@@ -1,0 +1,135 @@
+name: Eros — protected Voyage diagnostic
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact main SHA containing this workflow and the pinned checker
+        required: true
+        type: string
+      confirm_read_only_check:
+        description: Run the fixed synthetic DOCUMENT and QUERY Voyage credential check
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  # Serialize against the existing Native production transaction.
+  group: gpoint-native-production-transaction
+  cancel-in-progress: false
+
+jobs:
+  verify-voyage-api:
+    name: Read-only Voyage API check
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.confirm_read_only_check == true &&
+      inputs.source_sha == github.sha &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      deployment: false
+    concurrency:
+      # Also serialize with the existing protected operations job.
+      group: gpoint-production-release
+      cancel-in-progress: false
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact main SHA without persisted credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Fail closed on actor, ref, SHA, and checker drift
+        env:
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+          OWNER_ACTOR: ${{ github.actor }}
+          OWNER_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$EVENT_NAME" = workflow_dispatch
+          test "$EVENT_REF" = refs/heads/main
+          test "$OWNER_ACTOR" = "$REPOSITORY_OWNER"
+          test "$OWNER_TRIGGERING_ACTOR" = "$REPOSITORY_OWNER"
+          test "$REQUESTED_SHA" = "$EVENT_SHA"
+          [[ "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$REQUESTED_SHA"
+          actual_checker_sha="$(sha256sum scripts/eros-production-secrets.py | awk '{print $1}')"
+          test "$actual_checker_sha" = 129cecaf63ed7574d52a29f768968d2ede793801170922ed4f17356ef41eb6f9
+
+      - name: Install existing protected SSH credentials
+        env:
+          GPOINT_PRODUCTION_HOST: ${{ secrets.GPOINT_KAMAL_HOST }}
+          SSH_PRIVATE_KEY: ${{ secrets.GPOINT_KAMAL_SSH_PRIVATE_KEY }}
+          VERIFIED_KNOWN_HOSTS: ${{ secrets.GPOINT_KAMAL_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$GPOINT_PRODUCTION_HOST"
+          test -n "$SSH_PRIVATE_KEY"
+          test -n "$VERIFIED_KNOWN_HOSTS"
+          [[ "$GPOINT_PRODUCTION_HOST" == "95.133.236.59" ]] || {
+            echo 'production target must match the verified Layer7 address' >&2; exit 1;
+          }
+          known_hosts_preflight="$(mktemp "$RUNNER_TEMP/gpoint-known-hosts.XXXXXX")"
+          trap 'rm -f "$known_hosts_preflight"' EXIT
+          printf '%s\n' "$VERIFIED_KNOWN_HOSTS" > "$known_hosts_preflight"
+          chmod 600 "$known_hosts_preflight"
+          ssh-keygen -F "$GPOINT_PRODUCTION_HOST" -f "$known_hosts_preflight" >/dev/null || {
+            echo 'Layer7 SSH host key is not pinned for the production target' >&2; exit 1;
+          }
+          install -d -m 700 "$RUNNER_TEMP/gpoint-voyage-ssh"
+          chmod 700 "$RUNNER_TEMP/gpoint-voyage-ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/gpoint-voyage-ssh/id_ed25519"
+          install -m 600 "$known_hosts_preflight" "$RUNNER_TEMP/gpoint-voyage-ssh/known_hosts"
+          chmod 600 "$RUNNER_TEMP/gpoint-voyage-ssh/id_ed25519"
+
+      - name: Run only the pinned read-only Voyage checker
+        id: check
+        env:
+          GPOINT_PRODUCTION_HOST: ${{ secrets.GPOINT_KAMAL_HOST }}
+        run: |
+          set -euo pipefail
+          output_file="$RUNNER_TEMP/gpoint-voyage-result.txt"
+          trap 'rm -f "$RUNNER_TEMP/gpoint-voyage-ssh/id_ed25519" "$RUNNER_TEMP/gpoint-voyage-ssh/known_hosts" "$output_file"; rmdir "$RUNNER_TEMP/gpoint-voyage-ssh" 2>/dev/null || true' EXIT
+          timeout --signal=TERM 210s ssh -T \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/gpoint-voyage-ssh/known_hosts" \
+            -o IdentityFile="$RUNNER_TEMP/gpoint-voyage-ssh/id_ed25519" \
+            "root@${GPOINT_PRODUCTION_HOST}" \
+            python3 - --verify-voyage-api \
+            < scripts/eros-production-secrets.py > "$output_file"
+          grep -Eq '^VOYAGE_DOCUMENT=PASS count=3 dimensions=512 tokens=[0-9]+$' "$output_file"
+          grep -Eq '^VOYAGE_QUERY=PASS count=3 dimensions=512 tokens=[0-9]+$' "$output_file"
+          pass_lines="$(grep -E '^VOYAGE_(DOCUMENT|QUERY)=PASS count=3 dimensions=512 tokens=[0-9]+$' "$output_file")"
+          test "$(printf '%s\n' "$pass_lines" | wc -l | tr -d ' ')" = 2
+          while IFS= read -r line; do
+            tokens="${line##* tokens=}"
+            [[ "$tokens" =~ ^[0-9]+$ ]]
+            (( tokens <= 128 )) || { echo 'Voyage diagnostic token ceiling exceeded' >&2; exit 1; }
+          done <<< "$pass_lines"
+          printf '%s\n' "$pass_lines" >> "$GITHUB_STEP_SUMMARY"
+          echo 'VOYAGE_CHECK=PASS' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove temporary SSH credentials
+        if: always()
+        run: |
+          set -euo pipefail
+          if [[ -d "$RUNNER_TEMP/gpoint-voyage-ssh" ]]; then
+            rm -f "$RUNNER_TEMP/gpoint-voyage-ssh/id_ed25519" "$RUNNER_TEMP/gpoint-voyage-ssh/known_hosts"
+            rmdir "$RUNNER_TEMP/gpoint-voyage-ssh"
+          fi
