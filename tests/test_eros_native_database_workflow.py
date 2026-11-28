@@ -550,9 +550,10 @@ def test_stock_eros_text_task_parity():
         "world_comment": "98940c36c87eccf0d9887aa91d9c09bd53411c18e0befc6ce522287a01be34cb",
         "world_reply": "058ef651120346e085a3b931e45f094847f2108677b6280a2bf975b3822a4a4c",
     }
-    # Intentional prompt-only overrides; every other task retains stock parity.
+    # Intentional prompt-only overrides; V10.5 adds the tested you/your attribution rule.
+    # Every other task retains stock parity.
     v8_extraction_overrides = {
-        "character_insight_extraction": "0f0735d19aaaca0a19e6cd1d56b7ec15935a23a31ce6ee1a3fc8a6f95270e899",
+        "character_insight_extraction": "fc9d6c9839af098eb746b9d4479ac53d631a84048953d501240956ac21aac40e",
         "insight_extraction": "2580d9e1563a8d02dfeb131250f70bece7b059a9e02e0653f5b41f30c537cc30",
     }
     assert set(v8_extraction_overrides) == {"character_insight_extraction", "insight_extraction"}
