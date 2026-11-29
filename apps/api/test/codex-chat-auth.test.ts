@@ -156,3 +156,28 @@ test('refresh authorization is revoked when current creator ownership is gone', 
   assert.equal(await isCodexRefreshOwnerCurrent('owner-1', 'creator-1', new Set(['owner-1']), async () => false), false);
   assert.equal(await isCodexRefreshOwnerCurrent('owner-1', 'creator-1', new Set(), async () => true), false);
 });
+
+test('test-persona management grant can reach only an owner-owned hidden draft test persona', async () => {
+  const { hashCodexCredential, resolveCodexTestPersonaManagementSession } = await import('../src/codex-chat-auth.js');
+  const now = 10_000;
+  const grant = {
+    id: 'test-grant-1', userId: 'owner-1', accessTokenHash: hashCodexCredential('test-management-token'),
+    accessExpiresAt: now + 1_000, revokedAt: null,
+  };
+  const deps = {
+    now: () => now,
+    ownerUserIds: new Set(['owner-1']),
+    findByAccessTokenHash: async (hash: string) => hash === grant.accessTokenHash ? grant : null,
+    ownsHiddenDraftTestPersona: async (userId: string, creatorId: string) => userId === 'owner-1' && creatorId === 'test-draft-1',
+  };
+
+  assert.deepEqual(await resolveCodexTestPersonaManagementSession('test-management-token', 'test-draft-1', deps), {
+    grantId: 'test-grant-1', userId: 'owner-1',
+  });
+  assert.equal(await resolveCodexTestPersonaManagementSession('test-management-token', 'production-persona', deps), null);
+  assert.equal(await resolveCodexTestPersonaManagementSession('unknown', 'test-draft-1', deps), null);
+  assert.equal(await resolveCodexTestPersonaManagementSession('test-management-token', 'test-draft-1', { ...deps, ownerUserIds: new Set() }), null);
+  assert.equal(await resolveCodexTestPersonaManagementSession('test-management-token', 'test-draft-1', { ...deps, ownsHiddenDraftTestPersona: async () => false }), null);
+  assert.equal(await resolveCodexTestPersonaManagementSession('test-management-token', 'test-draft-1', { ...deps, findByAccessTokenHash: async () => ({ ...grant, revokedAt: new Date(now) }) }), null);
+  assert.equal(await resolveCodexTestPersonaManagementSession('test-management-token', 'test-draft-1', { ...deps, findByAccessTokenHash: async () => ({ ...grant, accessExpiresAt: now }) }), null);
+});

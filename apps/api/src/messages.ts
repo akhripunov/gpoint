@@ -4,7 +4,8 @@ import { publicCreator } from './core-v2.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 import { resolveSession } from './session.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
-import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserIds, parseCodexTestCreatorIds, resolveCodexMessageSession } from './codex-chat-auth.js';
+import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserIds, parseCodexTestCreatorIds, resolveCodexMessageSession, resolveCodexTestPersonaManagementSession } from './codex-chat-auth.js';
+import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
 import { decodeErosCursor, encodeErosCursor, ErosAdapterError, createErosEngineClient, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isGpointOwnedErosMode, isGpointOwnedChatIdentity, isSyntheticErosPair, prepareErosRelationship, markErosAssistantMessagesRead, erosInboxLastMessageSummary, unreadErosAssistantCounts, resolveErosRelationshipInstanceId, recordErosAssistantMessage, syncErosAssistantMessageStates, erosAssistantReadAtById } from './eros-adapter.js';
 import { isGpointMessageAgeEligible, loadGpointAgeAssurance, loadGpointChatState, recordGpointChatConsent, recordGpointSelfAttestation, revokeGpointChatConsent } from './gpoint-chat-store.js';
 
@@ -206,10 +207,12 @@ function authenticatedUser(headers: Record<string, string | undefined>): string 
   return id;
 }
 
-async function authenticatedMessageUser(headers: Record<string, string | undefined>, creatorId: string, action: 'read' | 'send', method: string, path: string): Promise<string> {
+type AuthenticatedMessageUser = { userId: string; testPersonaManagement: boolean };
+
+async function authenticatedMessageUser(headers: Record<string, string | undefined>, creatorId: string, action: 'read' | 'send', method: string, path: string): Promise<AuthenticatedMessageUser> {
   const token = headers.authorization?.replace(/^Bearer\s+/i, '');
   const sessionUserId = resolveSession(token);
-  if (sessionUserId) return sessionUserId;
+  if (sessionUserId) return { userId: sessionUserId, testPersonaManagement: false };
   if (!isAllowedCodexMessageRequest(method, path, creatorId)) throw new UnauthorizedException();
   const ownerUserIds = parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS);
   const scoped = await resolveCodexMessageSession(token, creatorId, action, {
@@ -221,17 +224,27 @@ async function authenticatedMessageUser(headers: Record<string, string | undefin
     },
     isCurrentCreatorOwner: async (userId, currentCreatorId) => Boolean(await prisma.creatorOwner.findFirst({ where: { userId, creatorId: currentCreatorId }, select: { creatorId: true } })),
   });
-  if (scoped && isCodexOwnerAllowed(scoped.userId, ownerUserIds)) return scoped.userId;
+  if (scoped && isCodexOwnerAllowed(scoped.userId, ownerUserIds)) return { userId: scoped.userId, testPersonaManagement: false };
+  const testManagement = await resolveCodexTestPersonaManagementSession(token, creatorId, {
+    now: Date.now,
+    ownerUserIds,
+    findByAccessTokenHash: async hash => {
+      const row = await prisma.codexTestPersonaGrant.findUnique({ where: { accessTokenHash: hash } });
+      return row ? { id: row.id, userId: row.userId, accessTokenHash: row.accessTokenHash, accessExpiresAt: row.accessExpiresAt, revokedAt: row.revokedAt } : null;
+    },
+    ownsHiddenDraftTestPersona: (userId, selectedCreatorId) => ownsHiddenDraftTestPersona(prisma, userId, selectedCreatorId),
+  });
+  if (testManagement) return { userId: testManagement.userId, testPersonaManagement: true };
   throw new UnauthorizedException();
 }
 
-async function findApprovedCreator(id: string, userId: string) {
+async function findApprovedCreator(id: string, userId: string, testPersonaManagement = false) {
   const creator = await prisma.creator.findFirst({
     where: { id, OR: [{ profile: { status: 'APPROVED', isTestPersona: false } }, { profile: { status: 'DRAFT', isTestPersona: true }, owners: { some: { userId } } }] },
     include: CREATOR_INCLUDE,
   });
   if (!creator) throw new NotFoundException({ code: 'CREATOR_UNAVAILABLE' });
-  if (creator.profile?.isTestPersona && (!isCodexOwnerAllowed(userId, parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS)) || !parseCodexTestCreatorIds(process.env.GPOINT_CODEX_TEST_CREATOR_IDS).has(id))) throw new NotFoundException({ code: 'CREATOR_UNAVAILABLE' });
+  if (creator.profile?.isTestPersona && (!isCodexOwnerAllowed(userId, parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS)) || (!testPersonaManagement && !parseCodexTestCreatorIds(process.env.GPOINT_CODEX_TEST_CREATOR_IDS).has(id)))) throw new NotFoundException({ code: 'CREATOR_UNAVAILABLE' });
   return creator;
 }
 
@@ -318,10 +331,11 @@ export class MessagesController {
     @Query('limit') limitValue?: string,
     @Req() request?: { method?: string; url?: string },
   ) {
-    const userId = await authenticatedMessageUser(headers, creatorId, 'read', request?.method ?? 'GET', request?.url ?? `/messages/creator/${encodeURIComponent(creatorId)}`);
+    const auth = await authenticatedMessageUser(headers, creatorId, 'read', request?.method ?? 'GET', request?.url ?? `/messages/creator/${encodeURIComponent(creatorId)}`);
+    const { userId, testPersonaManagement } = auth;
     const limit = limitValue === undefined ? 50 : Number(limitValue);
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new BadRequestException({ code: 'invalid_limit' });
-    const creator = await findApprovedCreator(creatorId, userId);
+    const creator = await findApprovedCreator(creatorId, userId, testPersonaManagement);
     try {
       if (!isErosChatAllowed(userId, creatorId)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
       await requireMessageAgeAssurance(userId);
@@ -358,12 +372,13 @@ export class MessagesController {
     @Body() body: { clientMessageId?: unknown; text?: unknown },
     @Req() request?: { method?: string; url?: string },
   ) {
-    const userId = await authenticatedMessageUser(headers, creatorId, 'send', request?.method ?? 'POST', request?.url ?? `/messages/creator/${encodeURIComponent(creatorId)}`);
+    const auth = await authenticatedMessageUser(headers, creatorId, 'send', request?.method ?? 'POST', request?.url ?? `/messages/creator/${encodeURIComponent(creatorId)}`);
+    const { userId, testPersonaManagement } = auth;
     if (typeof body?.clientMessageId !== 'string' || !UUID_PATTERN.test(body.clientMessageId) || typeof body.text !== 'string') throw new BadRequestException({ code: 'invalid_message' });
     const text = body.text.trim();
     if (!text || text.length > 4000) throw new BadRequestException({ code: 'invalid_message' });
     if (!sendLimiter.allow(`messages:${userId}`)) throw new HttpException({ code: 'RATE_LIMITED' }, 429);
-    const creator = await findApprovedCreator(creatorId, userId);
+    const creator = await findApprovedCreator(creatorId, userId, testPersonaManagement);
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
     if (!user) throw new UnauthorizedException();
     try {

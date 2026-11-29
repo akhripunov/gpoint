@@ -64,7 +64,7 @@ function approvalStore(payload: string, telegramId: string, approvedCount: () =>
     codexDeviceAuthorization: {
       findFirst: async (args: any) => {
         assert.equal(args.where.telegramChallengeHash, hashCodexCredential(payload));
-        return { id: 'authorization-1', creatorId: IDS.creator };
+        return { id: 'authorization-1', creatorId: IDS.creator, purpose: 'CONVERSATION' };
       },
       updateMany: async (args: any) => {
         assert.equal(args.where.id, 'authorization-1');
@@ -174,6 +174,36 @@ test('Codex Telegram approval refuses an Eros relationship without existing hist
     } finally {
       await eros.close();
     }
+  });
+});
+
+test('Telegram OWNER approval can grant test-persona management without an existing persona or conversation', async () => {
+  const telegramId = String(Date.now() + 300_005);
+  const payload = 'M'.repeat(43);
+  let updated = false;
+  await withOwnedErosEnvironment(async () => {
+    const db = {
+      user: { findUnique: async () => ({ id: IDS.owner }) },
+      codexDeviceAuthorization: {
+        findFirst: async (args: any) => {
+          assert.equal(args.where.telegramChallengeHash, hashCodexCredential(payload));
+          return { id: 'management-authorization', creatorId: null, purpose: 'TEST_PERSONA_MANAGEMENT' };
+        },
+        updateMany: async (args: any) => {
+          assert.equal(args.where.id, 'management-authorization');
+          assert.equal(args.data.userId, IDS.owner);
+          updated = true;
+          return { count: 1 };
+        },
+      },
+    } as unknown as PrismaClient;
+    const result = await approveCodexDeviceWithTelegram(
+      { 'x-telegram-webhook-secret': 'disposable-test-webhook-secret' },
+      { payload, chat: { id: telegramId, type: 'private' }, from: { id: telegramId } },
+      db,
+    );
+    assert.deepEqual(result, { approved: true });
+    assert.equal(updated, true);
   });
 });
 
@@ -294,4 +324,49 @@ test('test persona creation requires administrator and stores one hidden native 
     assert.equal(created,1);
     assert.equal(jobs,1);
   } finally { if(previous===undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS=previous; }
+});
+
+test('separately granted OWNER can create a hidden native Genome without an Admin role', async () => {
+  const { createCodexTestPersona } = await import('../src/codex-test-persona.js');
+  const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = IDS.owner;
+  const card={spec:'eros-character',spec_version:'1.1',data:{name:'Bea',system_prompt:'A distinct but fictional test identity.'}};
+  let administratorLookups=0;
+  const db: any = {
+    userRole: { findUnique: async () => { administratorLookups++; return null; } },
+    creator: { findUnique: async () => null, create: async (args: any) => {
+      assert.equal(args.data.slug,'eros-test-bea');
+      assert.equal(args.data.profile.create.status,'DRAFT');
+      assert.equal(args.data.profile.create.isTestPersona,true);
+      assert.deepEqual(JSON.parse(args.data.profile.create.personaGenomeJson),{spec:'eros-character',spec_version:'1.1',data:{name:'Bea',system_prompt:'A distinct but fictional test identity.',tip_personality:null,art_metadata:{}}});
+      assert.equal(args.data.owners.create.userId,IDS.owner);
+      return {id:'test_bea',slug:'eros-test-bea',displayName:'Bea',profile:{status:'DRAFT',isTestPersona:true}};
+    }},
+    creatorProfile:{findUnique:async()=>({erosGenomeId:null})},
+    erosGenomeProvisioningJob:{upsert:async()=>{}},
+    $transaction:async(fn:any)=>fn(db),
+  };
+  try {
+    await assert.rejects(createCodexTestPersona(db,IDS.owner,{displayName:'Bea',slug:'eros-test-bea',card}),UnauthorizedException);
+    const result=await createCodexTestPersona(db,IDS.owner,{displayName:'Bea',slug:'eros-test-bea',card},{managementGrant:true});
+    assert.equal(result.profile?.status,'DRAFT');
+    assert.equal(administratorLookups,1,'only the legacy Admin route checks the Admin role');
+  } finally {
+    if(previous===undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS=previous;
+  }
+});
+
+test('test-persona listing returns only the owner’s hidden DRAFT personas', async () => {
+  const { listCodexTestPersonas } = await import('../src/codex-test-persona.js');
+  const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = IDS.owner;
+  let query: any;
+  const db = { creator: { findMany: async (args: any) => { query = args; return [{ id: 'test_a', profile: { status: 'DRAFT', isTestPersona: true } }]; } } } as unknown as PrismaClient;
+  try {
+    assert.deepEqual(await listCodexTestPersonas(db, IDS.owner), [{ id: 'test_a', profile: { status: 'DRAFT', isTestPersona: true } }]);
+    assert.deepEqual(query.where, { profile: { status: 'DRAFT', isTestPersona: true }, owners: { some: { userId: IDS.owner } } });
+    await assert.rejects(listCodexTestPersonas(db, 'other_owner'), UnauthorizedException);
+  } finally {
+    if(previous===undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS=previous;
+  }
 });

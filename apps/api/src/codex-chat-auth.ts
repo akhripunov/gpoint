@@ -136,3 +136,18 @@ export async function resolveCodexMessageSession(token: string | undefined, crea
   if (action !== 'revoke' && (!deps.isCurrentCreatorOwner || !(await deps.isCurrentCreatorOwner(row.userId, row.creatorId)))) return null;
   return { connectionId: row.id, userId: row.userId };
 }
+
+/** Resolve the separate OWNER-authorized capability for hidden draft test personas only. */
+export async function resolveCodexTestPersonaManagementSession( token: string | undefined, creatorId: string, deps: {
+  now: () => number;
+  ownerUserIds: ReadonlySet<string>;
+  findByAccessTokenHash: (hash: string) => Promise<{ id: string; userId: string; accessTokenHash: string; accessExpiresAt: number | Date; revokedAt: Date | null } | null>;
+  ownsHiddenDraftTestPersona: (userId: string, creatorId: string) => Promise<boolean>;
+}) {
+  if (!token || !creatorId) return null;
+  const row = await deps.findByAccessTokenHash(hashCodexCredential(token));
+  const expiry = row?.accessExpiresAt instanceof Date ? row.accessExpiresAt.getTime() : row?.accessExpiresAt;
+  if (!row || !constantTimeEqual(row.accessTokenHash, hashCodexCredential(token)) || row.revokedAt || expiry === undefined || expiry <= deps.now() || !isCodexOwnerAllowed(row.userId, deps.ownerUserIds)) return null;
+  if (!await deps.ownsHiddenDraftTestPersona(row.userId, creatorId)) return null;
+  return { grantId: row.id, userId: row.userId };
+}

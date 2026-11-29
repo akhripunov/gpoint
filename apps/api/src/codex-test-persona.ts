@@ -9,9 +9,9 @@ const createLimiter = new FixedWindowRateLimiter(5, 60_000);
 export type TestPersonaInput = { displayName?: unknown; slug?: unknown; card?: unknown };
 
 /** Only an explicitly allowlisted administrator may create a hidden, native Genome. */
-export async function createCodexTestPersona(db: PrismaClient, ownerUserId: string, body: TestPersonaInput) {
+export async function createCodexTestPersona(db: PrismaClient, ownerUserId: string, body: TestPersonaInput, options: { managementGrant?: boolean } = {}) {
   if (!parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS).has(ownerUserId) ||
-      !await db.userRole.findUnique({ where: { userId_role: { userId: ownerUserId, role: 'ADMIN' } } })) throw new UnauthorizedException('test persona owner required');
+      (!options.managementGrant && !await db.userRole.findUnique({ where: { userId_role: { userId: ownerUserId, role: 'ADMIN' } } }))) throw new UnauthorizedException('test persona owner required');
   const displayName = typeof body?.displayName === 'string' ? body.displayName.trim() : '';
   const testSlug = typeof body?.slug === 'string' ? body.slug.trim().toLowerCase() : '';
   if (!displayName || displayName.length > 160 || !/^eros-test-[a-z0-9](?:[a-z0-9-]{0,45}[a-z0-9])?$/.test(testSlug)) throw new BadRequestException('test persona requires a name and an eros-test-* slug');
@@ -25,6 +25,19 @@ export async function createCodexTestPersona(db: PrismaClient, ownerUserId: stri
     await enqueueErosGenomeProvisioning(tx, creator.id, true);
     return creator;
   });
+}
+
+export async function listCodexTestPersonas(db: Pick<PrismaClient, 'creator'>, ownerUserId: string) {
+  if (!parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS).has(ownerUserId)) throw new UnauthorizedException();
+  return db.creator.findMany({
+    where: { profile: { status: 'DRAFT', isTestPersona: true }, owners: { some: { userId: ownerUserId } } },
+    select: { id: true, displayName: true, slug: true, profile: { select: { status: true, isTestPersona: true, erosGenomeId: true, personaGenomeJson: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+export async function ownsHiddenDraftTestPersona(db: Pick<PrismaClient, 'creator'>, ownerUserId: string, creatorId: string): Promise<boolean> {
+  return Boolean(await db.creator.findFirst({ where: { id: creatorId, profile: { status: 'DRAFT', isTestPersona: true }, owners: { some: { userId: ownerUserId } } }, select: { id: true } }));
 }
 
 /** Existing ordinary chat grants never gain test-management authority. */
