@@ -508,7 +508,7 @@ def test_stock_eros_text_task_parity():
         "character_insight_extraction": (0.2, 800),
         "character_insight_structuring": (0.2, 2400),
         "insight_extraction": (0.2, 1200),
-        "profile_rebuild": (0.2, 2400),
+        "profile_rebuild": (0.2, 4096),
         "user_insight_extraction": (0.2, 800),
         "user_insight_structuring": (0.2, 2400),
         "affinity_evaluation": (0.3, 400),
