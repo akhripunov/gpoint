@@ -10,6 +10,12 @@ test('OWNER allowlist is exact and fails closed when unset', async () => {
   assert.equal(auth.isCodexOwnerAllowed('', allowlist), false);
 });
 
+test('test persona creator allowlist accepts only exact IDs and ignores malformed entries', async () => {
+  const { parseCodexTestCreatorIds } = await import('../src/codex-chat-auth.js');
+  assert.deepEqual([...parseCodexTestCreatorIds(undefined)], []);
+  assert.deepEqual([...parseCodexTestCreatorIds('test-creator-1, bad id, test-creator-2')], ['test-creator-1', 'test-creator-2']);
+});
+
 test('device approval requires allowlist, approved creator and existing owner history', async () => {
   const { createCodexDeviceAuthorizationStore } = await import('../src/codex-chat-auth.js');
   let now = 1_000;

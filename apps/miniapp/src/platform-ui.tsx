@@ -18,6 +18,7 @@ import {
   creatorPostUpdate,
   creatorProfileUpdate,
   creatorPersonaGenome,
+  creatorPersonas,
   creatorPersonaGenomeUpdate,
   creatorReelCreate,
   creatorReels,
@@ -920,8 +921,11 @@ export function CreatorWorkspaceDashboard() {
     enabled: true,
   });
   const profileSave = useMutation({ mutationFn: (body: any) => creatorProfileUpdate(body), onSuccess: () => q.refetch() });
-  const genomeQuery = useQuery({ queryKey: ["creator-persona-genome"], queryFn: creatorPersonaGenome, enabled: tab === "Persona Genome" });
-  const genomeSave = useMutation({ mutationFn: creatorPersonaGenomeUpdate, onSuccess: () => genomeQuery.refetch() });
+  const personaList = useQuery({ queryKey: ["creator-personas"], queryFn: creatorPersonas, enabled: tab === "Persona Genome" });
+  const [genomeCreatorId, setGenomeCreatorId] = useState("");
+  useEffect(() => { if (q.data?.creator?.id) setGenomeCreatorId(current => current || q.data.creator.id); }, [q.data?.creator?.id]);
+  const genomeQuery = useQuery({ queryKey: ["creator-persona-genome", genomeCreatorId], queryFn: () => creatorPersonaGenome(genomeCreatorId), enabled: tab === "Persona Genome" && Boolean(genomeCreatorId) });
+  const genomeSave = useMutation({ mutationFn: ({ creatorId, card }: { creatorId: string; card: any }) => creatorPersonaGenomeUpdate(creatorId, card), onSuccess: () => genomeQuery.refetch() });
   const [genomeJson, setGenomeJson] = useState("");
   const [genomeError, setGenomeError] = useState("");
   useEffect(() => { if (genomeQuery.data) setGenomeJson(genomeQuery.data.card ? JSON.stringify(genomeQuery.data.card, null, 2) : ""); }, [genomeQuery.data]);
@@ -971,11 +975,15 @@ export function CreatorWorkspaceDashboard() {
           {genomeQuery.isLoading && <p>Loading Persona Genome…</p>}
           {genomeQuery.isError && <p className="dashboard-error" role="alert">Persona Genome is temporarily unavailable.</p>}
           {!genomeQuery.isLoading && <>
+            <label className="dashboard-field">Character<select aria-label="Persona Genome character" value={genomeCreatorId} onChange={(e) => { setGenomeCreatorId(e.target.value); setGenomeJson(""); }}>
+              {(personaList.data?.items ?? []).map(persona => <option key={persona.id} value={persona.id}>{persona.displayName}{persona.isTestPersona ? " — isolated test persona" : ""}</option>)}
+            </select></label>
+            {personaList.isError && <p className="dashboard-error" role="alert">Couldn't load your characters.</p>}
             <label className="dashboard-field">Native Eros Character JSON<textarea aria-label="Native Eros Character JSON" rows={18} value={genomeJson} onChange={(e) => { setGenomeJson(e.target.value); setGenomeError(""); }} placeholder={JSON.stringify({ spec: "eros-character", spec_version: "1.1", data: { name: creator.displayName, system_prompt: "Write the authored biography, character, and voice here.", tip_personality: null, art_metadata: { backstory: "", speech_style: "", topics: [], quirks: [], employed: "part_time", setting: "modern" } } }, null, 2)} /></label>
             <p className="dashboard-copy">Use native fields such as backstory, speech_style, topics, quirks, habits, health, employed, outdoorsy, setting, prefer_trip and prefer_events in art_metadata. Eros ignores unsupported metadata keys.</p>
             {genomeError && <p className="dashboard-error" role="alert">{genomeError}</p>}
             {genomeSave.isError && <p className="dashboard-error" role="alert">Couldn't save the Persona Genome. Check the native v1.1 JSON and try again.</p>}
-            <button className="dashboard-primary" disabled={genomeSave.isPending || genomeQuery.isError} onClick={() => { try { const parsed = JSON.parse(genomeJson); setGenomeError(""); genomeSave.mutate(parsed); } catch { setGenomeError("Enter a valid JSON Eros Character v1.1 document."); } }}><Save size={15} />{genomeSave.isPending ? "Saving…" : "Save Persona Genome"}</button>
+            <button className="dashboard-primary" disabled={genomeSave.isPending || genomeQuery.isError || !genomeCreatorId} onClick={() => { try { const parsed = JSON.parse(genomeJson); setGenomeError(""); genomeSave.mutate({ creatorId: genomeCreatorId, card: parsed }); } catch { setGenomeError("Enter a valid JSON Eros Character v1.1 document."); } }}><Save size={15} />{genomeSave.isPending ? "Saving…" : "Save Persona Genome"}</button>
           </>}
           <div className="profile-state"><ShieldCheck size={16} /><span>Eros runtime:</span><DesignStatusBadge status={genomeQuery.data?.provisioned ? "Provisioned" : "Not provisioned"} tone={genomeQuery.data?.provisioned ? "success" : "warm"} /></div>
         </div>

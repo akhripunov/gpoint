@@ -3,7 +3,7 @@ import test from 'node:test';
 import { erosGenomeCardFor, erosGenomeIdentityFor } from '../src/eros-adapter.js';
 import { enqueueErosGenomeProvisioning, runErosGenomeProvisioningOnce } from '../src/eros-genome-provisioning.js';
 
-function fakeDb(options: { savedGenomeId?: string | null; failSaveOnce?: boolean; personaGenomeJson?: string } = {}) {
+function fakeDb(options: { savedGenomeId?: string | null; failSaveOnce?: boolean; personaGenomeJson?: string; isTestPersona?: boolean } = {}) {
   let attempts = 0;
   let failSave = options.failSaveOnce ?? false;
   const calls: string[] = [];
@@ -14,7 +14,7 @@ function fakeDb(options: { savedGenomeId?: string | null; failSaveOnce?: boolean
       async updateMany(args: any) { calls.push(`retry:${args.data.lastErrorCode}`); return { count: 1 }; },
       async deleteMany() { calls.push('delete-job'); return { count: 1 }; },
     },
-    creator: { async findUnique() { return { displayName: 'Synthetic Creator', profile: { erosGenomeId: null, personaGenomeJson: options.personaGenomeJson ?? null }, telegramChannel: { status: 'CONNECTED' } }; } },
+    creator: { async findUnique() { return { displayName: 'Synthetic Creator', profile: { erosGenomeId: null, personaGenomeJson: options.personaGenomeJson ?? null, isTestPersona: options.isTestPersona ?? false }, telegramChannel: { status: options.isTestPersona ? null : 'CONNECTED' } }; } },
     async $queryRawUnsafe(_sql: string, leaseToken: string) {
       if (attempts >= 2) return [];
       attempts += 1;
@@ -51,6 +51,12 @@ test('provisioning sends the saved native Persona Genome to stock Eros unchanged
   const client = { async createGenome(_id: string, value: unknown) { delivered = value; return erosGenomeIdentityFor('creator_cuid_1'); } };
   assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'READY');
   assert.deepEqual(delivered, card);
+});
+
+test('isolated test personas can provision a genome without a public Telegram channel', async () => {
+  const { db } = fakeDb({ isTestPersona: true });
+  const client = { async createGenome(id: string) { return id; } };
+  assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'READY');
 });
 
 test('lost persistence after Eros creation retries the same UUID and recovers idempotently', async () => {

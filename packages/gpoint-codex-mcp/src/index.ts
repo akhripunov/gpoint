@@ -9,7 +9,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
 
 const SERVICE = 'com.gpoint.codex-chat';
-const accounts = { pending: 'pending-device-code', access: 'access-token', refresh: 'refresh-token', expiry: 'access-expiry', creator: 'creator-id' } as const;
+const accounts = { pending: 'pending-device-code', access: 'access-token', refresh: 'refresh-token', expiry: 'access-expiry', creator: 'creator-id', testPersona: 'test-persona' } as const;
 type Keychain = { get: (account: string) => Promise<string | null>; set: (account: string, value: string) => Promise<void>; delete: (account: string) => Promise<void> };
 type Api = { request: <T>(path: string, init?: RequestInit) => Promise<T> };
 
@@ -78,6 +78,7 @@ type Tokens = { accessToken: string; refreshToken: string; accessExpiresAt: stri
 
 export function createCodexTools(api: Api, keychain: Keychain) {
   let sendTail: Promise<void> = Promise.resolve();
+  let scenario: { maxTurns: number; turns: number; blocked: boolean } | null = null;
   let refreshInFlight: Promise<{ access: string; creatorId: string }> | null = null;
   const enqueueSend = <T,>(operation: () => Promise<T>): Promise<T> => {
     const current = sendTail.then(operation, operation);
@@ -107,13 +108,17 @@ export function createCodexTools(api: Api, keychain: Keychain) {
     })().finally(() => { refreshInFlight = null; });
     return refreshInFlight;
   };
-  return {
-    async connect(creatorSlug: string) {
+  const startConnection = async (creatorSlug: string, testPersona = false) => {
       if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(creatorSlug)) throw new Error('Use the existing GPoint creator slug for your conversation.');
-      const started = await api.request<{ deviceCode: string; telegramLink: string; expiresIn: number }>('/auth/codex/device/start', { method: 'POST', body: JSON.stringify({ creatorSlug }) });
+      if (testPersona && !/^eros-test-[a-z0-9](?:[a-z0-9-]{0,45}[a-z0-9])?$/.test(creatorSlug)) throw new Error('Test persona slugs must use the reserved eros-test-* form.');
+      const started = await api.request<{ deviceCode: string; telegramLink: string; expiresIn: number }>('/auth/codex/device/start', { method: 'POST', body: JSON.stringify({ creatorSlug, ...(testPersona ? { testPersona: true } : {}) }) });
       await keychain.set(accounts.pending, started.deviceCode);
+      await keychain.set(accounts.testPersona, testPersona ? 'true' : 'false');
       return `Confirm this one-time connection in the existing GPoint bot chat: ${started.telegramLink}\nThe link expires in ${Math.round(started.expiresIn / 60)} minutes. After confirming, run finish_gpoint_connection.`;
-    },
+  };
+  return {
+    connect(creatorSlug: string) { return startConnection(creatorSlug); },
+    connectTestPersona(creatorSlug: string) { return startConnection(creatorSlug, true); },
     async finish() {
       const deviceCode = await readCredential(accounts.pending);
       const result = await api.request<{ status: string } & Partial<Tokens>>('/auth/codex/device/exchange', { method: 'POST', body: JSON.stringify({ deviceCode }) });
@@ -122,6 +127,7 @@ export function createCodexTools(api: Api, keychain: Keychain) {
       return `Connected to the approved GPoint conversation (creator ${result.creatorId}). Access is stored in macOS Keychain.`;
     },
     async history(limit = 50) {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('History limit must be from 1 to 100.');
       const { access, creatorId } = await getAccess();
       const result = await api.request<{ items: Array<{ role: string; text: string; occurredAt: string }>; nextCursor: string | null }>(`/messages/creator/${encodeURIComponent(creatorId)}?limit=${limit}`, { headers: authorization(access) });
       return result.items.map(message => `${message.role === 'assistant' ? 'AGATA' : 'OWNER'} [${message.occurredAt}]: ${message.text}`).join('\n');
@@ -136,6 +142,22 @@ export function createCodexTools(api: Api, keychain: Keychain) {
       return `AGATA accepted message ${id}; its reply is still pending and was not correlated to this request. Run read_gpoint_history to see new messages.`;
       });
     },
+    async beginScenario(maxTurns: number, description: string) {
+      if (await keychain.get(accounts.testPersona) !== 'true') throw new Error('Connect an allowlisted test persona before starting a scenario.');
+      if (!Number.isInteger(maxTurns) || maxTurns < 1 || maxTurns > 20 || !description.trim() || description.length > 2000) throw new Error('A scenario requires a description and a 1–20 turn cap.');
+      scenario = { maxTurns, turns: 0, blocked: false };
+      return `Test scenario started with a ${maxTurns}-turn cap. Existing Eros conversation history is retained.`;
+    },
+    async sendScenarioTurn(text: string) {
+      if (!scenario) throw new Error('Begin a bounded test scenario first.');
+      if (scenario.blocked) throw new Error('A previous turn is unresolved; read history before continuing.');
+      if (scenario.turns >= scenario.maxTurns) throw new Error('Scenario turn cap reached. Begin another block to continue.');
+      const reply = await this.send(text);
+      if (reply.startsWith('AGATA accepted message ')) { scenario.blocked = true; return reply; }
+      scenario.turns += 1;
+      return reply;
+    },
+    stopScenario() { const turns = scenario?.turns ?? 0; scenario = null; return `Test scenario stopped after ${turns} completed turns; Eros history remains available.`; },
     async disconnect() {
       const { access, creatorId } = await getAccess();
       await api.request(`/auth/codex/connection/${encodeURIComponent(creatorId)}/revoke`, { method: 'POST', headers: authorization(access) });
@@ -150,8 +172,12 @@ export function buildServer() {
   const tools = createCodexTools(api, macKeychain);
   const server = new McpServer({ name: 'gpoint-agata', version: '0.1.0' });
   server.registerTool('connect_gpoint', { description: 'Begin owner-authorized connection to one existing GPoint conversation using its GPoint creator slug and a one-time link to the existing Telegram bot.', inputSchema: z.object({ creatorSlug: z.string().min(1).max(64) }) }, async ({ creatorSlug }) => ({ content: [{ type: 'text', text: await tools.connect(creatorSlug) }] }));
+  server.registerTool('connect_test_persona', { description: 'Connect only to a separately provisioned, explicitly allowlisted eros-test-* persona. The API enforces the exact test creator ID allowlist.', inputSchema: z.object({ creatorSlug: z.string().regex(/^eros-test-[a-z0-9](?:[a-z0-9-]{0,45}[a-z0-9])?$/) }) }, async ({ creatorSlug }) => ({ content: [{ type: 'text', text: await tools.connectTestPersona(creatorSlug) }] }));
   server.registerTool('finish_gpoint_connection', { description: 'Complete the approved one-time GPoint connection and store capability tokens in macOS Keychain.', inputSchema: z.object({}) }, async () => ({ content: [{ type: 'text', text: await tools.finish() }] }));
   server.registerTool('read_gpoint_history', { description: 'Read the latest messages from the one owner-approved GPoint conversation.', inputSchema: z.object({ limit: z.number().int().min(1).max(100).default(50) }) }, async ({ limit }) => ({ content: [{ type: 'text', text: await tools.history(limit) }] }));
+  server.registerTool('begin_models_hub_scenario', { description: 'Begin one bounded test-persona dialogue block. Use up to 20 turns per block; Eros retains the conversation and persona-scoped memory between blocks.', inputSchema: z.object({ maxTurns: z.number().int().min(1).max(20), scenario: z.string().min(1).max(2000) }) }, async ({ maxTurns, scenario }) => ({ content: [{ type: 'text', text: await tools.beginScenario(maxTurns, scenario) }] }));
+  server.registerTool('send_models_hub_scenario_turn', { description: 'Send exactly one turn to the selected allowlisted test persona and return its reply before continuing.', inputSchema: z.object({ text: z.string().min(1).max(4000) }) }, async ({ text }) => ({ content: [{ type: 'text', text: await tools.sendScenarioTurn(text) }] }));
+  server.registerTool('stop_models_hub_scenario', { description: 'Stop the active bounded test block without changing the persisted Eros conversation history.', inputSchema: z.object({}) }, async () => ({ content: [{ type: 'text', text: tools.stopScenario() }] }));
   server.registerTool('send_gpoint_message', { description: 'Send the owner’s exact text to AGATA through the existing GPoint message pipeline and return the exact AGATA response.', inputSchema: z.object({ text: z.string().min(1).max(4000) }) }, async ({ text }) => ({ content: [{ type: 'text', text: await tools.send(text) }] }));
   server.registerTool('disconnect_gpoint', { description: 'Revoke this Codex connection and remove local Keychain credentials.', inputSchema: z.object({}) }, async () => ({ content: [{ type: 'text', text: await tools.disconnect() }] }));
   return server;

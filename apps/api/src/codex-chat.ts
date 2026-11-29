@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { BadRequestException, Body, Controller, Headers, HttpException, Param, Post, Req, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { ErosAdapterError, createErosEngineClient, erosIdentityFor, isGpointOwnedChatIdentity, isGpointOwnedErosMode } from './eros-adapter.js';
-import { hashCodexCredential, isCodexOwnerAllowed, isCodexRefreshOwnerCurrent, parseCodexOwnerUserIds, parseCodexTrustedProxyIps, resolveCodexDeviceStartRateKey, resolveCodexMessageSession, validateTelegramCodexApproval, validTelegramWebhookSecret, CODEX_ACCESS_TTL_MS, CODEX_DEVICE_TTL_MS, CODEX_REFRESH_TTL_MS } from './codex-chat-auth.js';
+import { hashCodexCredential, isCodexOwnerAllowed, isCodexRefreshOwnerCurrent, parseCodexOwnerUserIds, parseCodexTestCreatorIds, parseCodexTrustedProxyIps, resolveCodexDeviceStartRateKey, resolveCodexMessageSession, validateTelegramCodexApproval, validTelegramWebhookSecret, CODEX_ACCESS_TTL_MS, CODEX_DEVICE_TTL_MS, CODEX_REFRESH_TTL_MS } from './codex-chat-auth.js';
 import { isGpointMessageAgeEligible, loadGpointChatState } from './gpoint-chat-store.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 
@@ -56,8 +56,9 @@ export async function approveCodexDeviceWithTelegram(
   if (!user || !isCodexOwnerAllowed(user.id, ownerIds())) throw new UnauthorizedException();
   const authorization = await db.codexDeviceAuthorization.findFirst({ where: { telegramChallengeHash: hashCodexCredential(payload), expiresAt: { gt: new Date() }, userId: null, consumedAt: null }, select: { id: true, creatorId: true } });
   if (!authorization?.creatorId) throw new UnauthorizedException();
-  const creator = await db.creator.findFirst({ where: { id: authorization.creatorId, profile: { status: 'APPROVED' }, owners: { some: { userId: user.id } } }, select: { id: true } });
+  const creator = await db.creator.findFirst({ where: { id: authorization.creatorId, owners: { some: { userId: user.id } }, OR: [{ profile: { status: 'APPROVED' } }, { profile: { isTestPersona: true } }] }, select: { id: true, profile: { select: { isTestPersona: true } } } });
   if (!creator) throw new UnauthorizedException();
+  if (creator.profile?.isTestPersona && !parseCodexTestCreatorIds(process.env.GPOINT_CODEX_TEST_CREATOR_IDS).has(creator.id)) throw new UnauthorizedException();
   if (!isGpointOwnedErosMode() || !isGpointOwnedChatIdentity(user.id, creator.id)) throw new UnauthorizedException();
   if (!isGpointMessageAgeEligible(await loadGpointChatState(db, user.id))) throw new UnauthorizedException();
   const eros = createErosEngineClient();
@@ -69,7 +70,7 @@ export async function approveCodexDeviceWithTelegram(
     if (error instanceof ErosAdapterError) throw new HttpException({ code: 'EROS_UNAVAILABLE' }, 503);
     throw error;
   }
-  if (!hasHistory) throw new UnauthorizedException();
+  if (!hasHistory && !creator.profile?.isTestPersona) throw new UnauthorizedException();
 
   const now = new Date();
   const updated = await db.codexDeviceAuthorization.updateMany({
@@ -82,14 +83,16 @@ export async function approveCodexDeviceWithTelegram(
 
 @Controller('auth/codex')
 export class CodexChatController {
-  @Post('device/start') async start(@Req() request: { ip?: string; headers?: Record<string, string | string[] | undefined> }, @Body() body: { creatorSlug?: unknown }) {
+  @Post('device/start') async start(@Req() request: { ip?: string; headers?: Record<string, string | string[] | undefined> }, @Body() body: { creatorSlug?: unknown; testPersona?: unknown }) {
     const sourceIp = resolveCodexDeviceStartRateKey({ peerIp: request.ip, forwardedFor: typeof request.headers?.['x-forwarded-for'] === 'string' ? request.headers['x-forwarded-for'] as string : undefined }, { production: process.env.NODE_ENV === 'production', trustedProxyIps: parseCodexTrustedProxyIps(process.env.GPOINT_CODEX_DEVICE_START_TRUSTED_PROXY_IPS) });
     if (!sourceIp) throw new HttpException({ code: 'CODEX_AUTH_NOT_CONFIGURED' }, 503);
     const now = Date.now();
     const sourceHash = hashCodexCredential(sourceIp);
     await prisma.$executeRaw`DELETE FROM "CodexDeviceAuthorization" WHERE "id" IN (SELECT "id" FROM "CodexDeviceAuthorization" WHERE "expiresAt" <= ${new Date(now)} OR ("consumedAt" IS NOT NULL AND "createdAt" <= ${new Date(now - 24 * 60 * 60_000)}) ORDER BY "createdAt" ASC LIMIT 100)`;
     if (typeof body?.creatorSlug !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(body.creatorSlug)) throw new BadRequestException({ code: 'invalid_codex_authorization' });
-    const creator = await prisma.creator.findFirst({ where: { slug: body.creatorSlug, profile: { status: 'APPROVED' } }, select: { id: true } });
+    const testPersona = body.testPersona === true;
+    const creator = await prisma.creator.findFirst({ where: { slug: body.creatorSlug, profile: testPersona ? { isTestPersona: true } : { status: 'APPROVED' } }, select: { id: true } });
+    if (testPersona && (!creator || !parseCodexTestCreatorIds(process.env.GPOINT_CODEX_TEST_CREATOR_IDS).has(creator.id))) throw new UnauthorizedException();
     const botUsername = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '');
     if (!creator || !botUsername || !/^[A-Za-z0-9_]{5,32}$/.test(botUsername)) throw new UnauthorizedException();
     const deviceCode = secret();

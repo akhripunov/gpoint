@@ -145,6 +145,16 @@ test('production creator overview uses real dashboard data instead of the local-
   assert.match(dashboard, /enabled: tab === ['"]Overview['"] \|\| tab === ['"]Imported Posts['"]/);
 });
 
+test('Persona Genome editor is separate from public profile settings and can target an owner-approved test persona', async () => {
+  const platform = await readFile(join(root, 'src', 'platform-ui.tsx'), 'utf8');
+  const dashboard = platform.slice(platform.indexOf('export function CreatorWorkspaceDashboard'));
+  assert.match(dashboard, /'Persona Genome'/);
+  assert.match(dashboard, /creatorPersonas/);
+  assert.match(dashboard, /isTestPersona \? " — isolated test persona"/);
+  assert.match(dashboard, /Native Eros Character JSON/);
+  assert.match(dashboard, /Profile settings/);
+});
+
 test('authenticated app passes the single authenticated user into the app shell', async () => {
   const main = await readFile(join(root, 'src', 'main.tsx'), 'utf8');
   const appStart = main.indexOf('function App({ initialUser }');

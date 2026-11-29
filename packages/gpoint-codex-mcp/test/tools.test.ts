@@ -25,6 +25,33 @@ test('MCP connection persists device secret privately and surfaces only the shor
   await assert.rejects(tools.connect('../other'), /creator slug/);
 });
 
+test('test persona connection requires the reserved slug and asks the API to enforce its allowlist', async () => {
+  const link = 'https://t.me/GPointBot?start=codex_' + 'T'.repeat(43);
+  const { tools, calls } = fixture([{ deviceCode: 'x'.repeat(43), telegramLink: link, expiresIn: 300 }]);
+  await assert.rejects(tools.connectTestPersona('models-hub'), /reserved eros-test/);
+  await tools.connectTestPersona('eros-test-mira');
+  assert.equal(JSON.parse(String(calls[0].init?.body)).testPersona, true);
+  assert.equal(JSON.parse(String(calls[0].init?.body)).creatorSlug, 'eros-test-mira');
+});
+
+test('test scenario sends sequentially within its cap and keeps prior Eros history readable between blocks', async () => {
+  const { tools, values, calls } = fixture([
+    { status: 'completed', response: { text: 'First reply.' } },
+    { items: [{ role: 'assistant', text: 'First reply.', occurredAt: '2026-11-29T00:00:00Z' }] },
+    { status: 'completed', response: { text: 'Second reply.' } },
+  ]);
+  values.set('test-persona', 'true');
+  values.set('access-token', 'a'.repeat(43)); values.set('access-expiry', new Date(Date.now() + 600_000).toISOString()); values.set('creator-id', 'test-creator');
+  await tools.beginScenario(1, 'English test block one.');
+  assert.equal(await tools.sendScenarioTurn('Hello.'), 'First reply.');
+  await assert.rejects(tools.sendScenarioTurn('Blocked by turn cap.'), /cap reached/);
+  tools.stopScenario();
+  assert.match(await tools.history(), /First reply/);
+  await tools.beginScenario(1, 'English test block two.');
+  assert.equal(await tools.sendScenarioTurn('Continue.'), 'Second reply.');
+  assert.equal(calls.filter(call => call.path.startsWith('/messages/creator/')).length, 3);
+});
+
 test('MCP exchange keeps both credentials in Keychain and history uses the one bound creator', async () => {
   const { tools, values, calls } = fixture([{ status: 'connected', accessToken: 'a'.repeat(43), refreshToken: 'r'.repeat(43), accessExpiresAt: new Date(Date.now() + 600_000).toISOString(), refreshExpiresAt: new Date(Date.now() + 90_000_000).toISOString(), creatorId: 'creator/one' }, { items: [{ role: 'assistant', text: 'Exact history.', occurredAt: '2026-01-01T00:00:00Z' }] }]);
   values.set('pending-device-code', 'd'.repeat(43));

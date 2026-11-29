@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Patch, Post, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Patch, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -19,6 +19,7 @@ const imageMimes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const videoMimes = new Set(['video/mp4']);
 function uid(h: Record<string, string | undefined>): string { const id = resolveSession(h.authorization?.replace(/^Bearer\s+/i, '')); if (!id) throw new UnauthorizedException(); return id; }
 async function owned(userId: string): Promise<any> { const owner = await prisma.creatorOwner.findFirst({ where: { userId }, include: { creator: { include: { profile: true, bots: true, vipOffers: true, telegramChannel: true } } } }); return owner?.creator; }
+async function ownedBy(userId: string, creatorId: string): Promise<any> { const owner = await prisma.creatorOwner.findFirst({ where: { userId, creatorId }, include: { creator: { include: { profile: true, bots: true, vipOffers: true, telegramChannel: true } } } }); return owner?.creator; }
 function tags(value: unknown): string { if (!Array.isArray(value)) throw new BadRequestException('tags must be an array'); const clean = value.map(String).map(x => x.trim().toLowerCase()).filter(Boolean).slice(0, 12); return JSON.stringify(clean); }
 function slug(value: string): string { const s = value.toLowerCase().trim(); if (!/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/.test(s) || ['admin','api','creator','profile','vip','reels','explore','settings','login'].includes(s)) throw new BadRequestException('invalid or reserved slug'); return s; }
 function dto(c: any) { return { id: c.id, displayName: c.displayName, slug: c.slug, status: c.profile?.status ?? 'DRAFT', bio: c.profile?.bio ?? '', tags: JSON.parse(c.profile?.tagsJson ?? '[]'), moderationReason: c.profile?.moderationReason ?? null }; }
@@ -26,9 +27,10 @@ function dto(c: any) { return { id: c.id, displayName: c.displayName, slug: c.sl
 @Controller('creator')
 export class CreatorPlatformController {
   @Get('me') async me(@Headers() h: Record<string, string | undefined>) { const c = await owned(uid(h)); if (!c) return { creator: null }; return { creator: dto(c), vip: c.vipOffers[0] ?? null }; }
-  @Get('me/persona-genome') async personaGenome(@Headers() h: Record<string, string | undefined>) { const c = await owned(uid(h)); if (!c?.profile) throw new NotFoundException('creator not found'); return { card: c.profile.personaGenomeJson ? parseErosGenomeCard(JSON.parse(c.profile.personaGenomeJson)) : null, provisioned: Boolean(c.profile.erosGenomeId) }; }
-  @Patch('me/persona-genome') async updatePersonaGenome(@Headers() h: Record<string, string | undefined>, @Body() b: { card?: unknown }) {
-    const c = await owned(uid(h)); if (!c?.profile) throw new NotFoundException('creator not found');
+  @Get('me/personas') async personas(@Headers() h: Record<string, string | undefined>) { const userId = uid(h); const rows = await prisma.creatorOwner.findMany({ where: { userId }, include: { creator: { include: { profile: true } } } }); return { items: rows.map((row: any) => ({ id: row.creator.id, displayName: row.creator.displayName, slug: row.creator.slug, status: row.creator.profile?.status ?? 'DRAFT', isTestPersona: row.creator.profile?.isTestPersona === true, provisioned: Boolean(row.creator.profile?.erosGenomeId) })) }; }
+  @Get('me/persona-genome') async personaGenome(@Headers() h: Record<string, string | undefined>, @Query('creatorId') creatorId?: string) { const userId = uid(h); const c = creatorId ? await ownedBy(userId, creatorId) : await owned(userId); if (!c?.profile) throw new NotFoundException('creator not found'); return { creatorId: c.id, card: c.profile.personaGenomeJson ? parseErosGenomeCard(JSON.parse(c.profile.personaGenomeJson)) : null, provisioned: Boolean(c.profile.erosGenomeId) }; }
+  @Patch('me/persona-genome') async updatePersonaGenome(@Headers() h: Record<string, string | undefined>, @Body() b: { creatorId?: string; card?: unknown }) {
+    const userId = uid(h); const c = b.creatorId ? await ownedBy(userId, b.creatorId) : await owned(userId); if (!c?.profile) throw new NotFoundException('creator not found');
     let card; try { card = parseErosGenomeCard(b.card); } catch (error) { if (error instanceof ErosAdapterError) throw new BadRequestException(error.code); throw error; }
     const saved = await prisma.$transaction(async tx => {
       await tx.creatorProfile.update({ where: { creatorId: c.id }, data: { personaGenomeJson: JSON.stringify(card) } });
@@ -60,6 +62,12 @@ export class CreatorPlatformController {
 @Controller('admin')
 export class AdminPlatformController {
   private admin(h: Record<string, string | undefined>) { const id = uid(h); return prisma.userRole.findUnique({ where: { userId_role: { userId: id, role: 'ADMIN' } } }).then(x => { if (!x || !isAdmin(['ADMIN'])) throw new UnauthorizedException('admin required'); return id; }); }
+  @Post('test-personas') async createTestPersona(@Headers() h: Record<string, string | undefined>, @Body() b: { displayName?: string; slug?: string }) {
+    const ownerUserId = await this.admin(h); const displayName = b.displayName?.trim(); const testSlug = b.slug?.trim().toLowerCase();
+    if (!displayName || displayName.length > 160 || !testSlug || !/^eros-test-[a-z0-9](?:[a-z0-9-]{0,45}[a-z0-9])?$/.test(testSlug)) throw new BadRequestException('test persona requires a name and an eros-test-* slug');
+    if (await prisma.creator.findUnique({ where: { slug: testSlug }, select: { id: true } })) throw new BadRequestException('test persona slug already used');
+    return prisma.creator.create({ data: { displayName, slug: testSlug, profile: { create: { status: 'DRAFT', isTestPersona: true } }, owners: { create: { userId: ownerUserId } } }, select: { id: true, displayName: true, slug: true, profile: { select: { status: true, isTestPersona: true } } } });
+  }
   @Get('creators') async creators(@Headers() h: Record<string, string | undefined>) { await this.admin(h); return prisma.creator.findMany({ include: { profile: true, owners: true, vipOffers: true }, orderBy: { createdAt: 'desc' } }); }
   @Post('creators/:id/:action') async moderateCreator(@Headers() h: Record<string, string | undefined>, @Param('id') id: string, @Param('action') action: string, @Body() b: { reason?: string }) { const adminId = await this.admin(h); if (!['APPROVE','REJECT','SUSPEND'].includes(action)) throw new BadRequestException('invalid moderation action'); if (action !== 'APPROVE' && !b.reason?.trim()) throw new BadRequestException('moderation reason required'); const status = action === 'APPROVE' ? 'APPROVED' : action === 'REJECT' ? 'REJECTED' : 'SUSPENDED'; return prisma.$transaction(async tx => { const c = await tx.creator.findUnique({ where: { id }, include: { profile: true } }); if (!c) throw new NotFoundException(); const p = await tx.creatorProfile.update({ where: { creatorId: id }, data: { status, moderationReason: b.reason?.trim() ?? null, moderatedByUserId: adminId, moderatedAt: new Date() } }); await tx.moderationAction.create({ data: { adminUserId: adminId, targetType: 'CREATOR', targetId: id, action, reason: b.reason?.trim() } }); return p; }); }
   @Get('posts') async posts(@Headers() h: Record<string, string | undefined>) { await this.admin(h); return prisma.post.findMany({ include: { creator: true, media: { include: { media: true } } }, orderBy: { createdAt: 'desc' } }); }

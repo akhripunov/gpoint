@@ -81,7 +81,7 @@ export async function runErosGenomeProvisioningOnce(
       where: { id: job.creatorId },
       include: { profile: true, telegramChannel: { select: { status: true } } },
     });
-    if (!creator || creator.telegramChannel?.status !== 'CONNECTED' || !creator.profile) {
+    if (!creator || (!creator.profile?.isTestPersona && creator.telegramChannel?.status !== 'CONNECTED') || !creator.profile) {
       await db.erosGenomeProvisioningJob.deleteMany({ where: { creatorId: job.creatorId, leaseToken: job.leaseToken } });
       return 'IDLE';
     }

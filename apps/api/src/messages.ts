@@ -4,7 +4,7 @@ import { publicCreator } from './core-v2.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 import { resolveSession } from './session.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
-import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserIds, resolveCodexMessageSession } from './codex-chat-auth.js';
+import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserIds, parseCodexTestCreatorIds, resolveCodexMessageSession } from './codex-chat-auth.js';
 import { decodeErosCursor, encodeErosCursor, ErosAdapterError, createErosEngineClient, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isGpointOwnedErosMode, isGpointOwnedChatIdentity, isSyntheticErosPair, prepareErosRelationship, markErosAssistantMessagesRead, erosInboxLastMessageSummary, unreadErosAssistantCounts, resolveErosRelationshipInstanceId, recordErosAssistantMessage, syncErosAssistantMessageStates, erosAssistantReadAtById } from './eros-adapter.js';
 import { isGpointMessageAgeEligible, loadGpointAgeAssurance, loadGpointChatState, recordGpointChatConsent, recordGpointSelfAttestation, revokeGpointChatConsent } from './gpoint-chat-store.js';
 
@@ -225,12 +225,13 @@ async function authenticatedMessageUser(headers: Record<string, string | undefin
   throw new UnauthorizedException();
 }
 
-async function findApprovedCreator(id: string) {
+async function findApprovedCreator(id: string, userId: string) {
   const creator = await prisma.creator.findFirst({
-    where: { id, profile: { status: 'APPROVED' } },
+    where: { id, OR: [{ profile: { status: 'APPROVED' } }, { profile: { isTestPersona: true }, owners: { some: { userId } } }] },
     include: CREATOR_INCLUDE,
   });
   if (!creator) throw new NotFoundException({ code: 'CREATOR_UNAVAILABLE' });
+  if (creator.profile?.isTestPersona && (!isCodexOwnerAllowed(userId, parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS)) || !parseCodexTestCreatorIds(process.env.GPOINT_CODEX_TEST_CREATOR_IDS).has(id))) throw new NotFoundException({ code: 'CREATOR_UNAVAILABLE' });
   return creator;
 }
 
@@ -254,7 +255,7 @@ export class MessagesController {
     const userId = authenticatedUser(headers);
     const ids = validateReadBatch(body, true);
     try {
-      const creator = await findApprovedCreator(creatorId);
+      const creator = await findApprovedCreator(creatorId, userId);
       if (isErosChatAllowed(userId, creatorId)) {
         await requireMessageAgeAssurance(userId);
         if (await canRouteErosChat(userId, creator)) {
@@ -320,7 +321,7 @@ export class MessagesController {
     const userId = await authenticatedMessageUser(headers, creatorId, 'read', request?.method ?? 'GET', request?.url ?? `/messages/creator/${encodeURIComponent(creatorId)}`);
     const limit = limitValue === undefined ? 50 : Number(limitValue);
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new BadRequestException({ code: 'invalid_limit' });
-    const creator = await findApprovedCreator(creatorId);
+    const creator = await findApprovedCreator(creatorId, userId);
     try {
       if (!isErosChatAllowed(userId, creatorId)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
       await requireMessageAgeAssurance(userId);
@@ -362,7 +363,7 @@ export class MessagesController {
     const text = body.text.trim();
     if (!text || text.length > 4000) throw new BadRequestException({ code: 'invalid_message' });
     if (!sendLimiter.allow(`messages:${userId}`)) throw new HttpException({ code: 'RATE_LIMITED' }, 429);
-    const creator = await findApprovedCreator(creatorId);
+    const creator = await findApprovedCreator(creatorId, userId);
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
     if (!user) throw new UnauthorizedException();
     try {

@@ -9,6 +9,11 @@ export function parseCodexOwnerUserIds(value: string | undefined): ReadonlySet<s
   return new Set((value ?? '').split(',').map(item => item.trim()).filter(Boolean));
 }
 
+/** Exact opt-in IDs for hidden test-only personas; unset/invalid entries fail closed. */
+export function parseCodexTestCreatorIds(value: string | undefined): ReadonlySet<string> {
+  return new Set((value ?? '').split(',').map(item => item.trim()).filter(item => /^[A-Za-z0-9_-]{1,64}$/.test(item)));
+}
+
 export function isCodexOwnerAllowed(userId: string, allowlist: ReadonlySet<string>): boolean {
   return Boolean(userId) && allowlist.has(userId);
 }
