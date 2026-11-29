@@ -92,6 +92,8 @@ export const creatorMediaIntent=(body:any)=>request<any>('/creator/me/media/inte
 export const creatorMediaFinalize=(id:string)=>request<any>(`/creator/me/media/${id}/finalize`,{method:'POST'});
 export const creatorMediaDelete=(id:string)=>request<any>(`/creator/me/media/${id}`,{method:'DELETE'});
 export const creatorProfileUpdate=(body:any)=>request<any>('/creator/me/profile',{method:'PATCH',body:JSON.stringify(body)});
+export const creatorPersonaGenome=()=>request<{card:any;provisioned:boolean}>('/creator/me/persona-genome');
+export const creatorPersonaGenomeUpdate=(card:any)=>request<any>('/creator/me/persona-genome',{method:'PATCH',body:JSON.stringify({card})});
 
 export const messagesUnread=(signal?:AbortSignal)=>request<MessagesUnreadDTO>('/messages/unread',{signal});
 export const markCreatorMessagesRead=(creatorId:string,messageIds:string[])=>request<{acknowledgedMessageIds:string[]}>(`/messages/creator/${encodeURIComponent(creatorId)}/read`,{method:'POST',body:JSON.stringify({messageIds})});

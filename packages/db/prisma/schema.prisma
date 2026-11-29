@@ -108,6 +108,8 @@ model CreatorProfile {
   bio String?
   tagsJson String @default("[]")
   erosGenomeId String? @unique @db.Uuid
+  // Authored Eros Character v1.1 document; Eros remains the runtime authority.
+  personaGenomeJson String?
   avatarMediaId String?
   coverMediaId String?
   moderationReason String?

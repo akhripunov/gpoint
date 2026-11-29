@@ -17,6 +17,8 @@ import {
   creatorPostCreate,
   creatorPostUpdate,
   creatorProfileUpdate,
+  creatorPersonaGenome,
+  creatorPersonaGenomeUpdate,
   creatorReelCreate,
   creatorReels,
   creatorSubmit,
@@ -918,6 +920,11 @@ export function CreatorWorkspaceDashboard() {
     enabled: true,
   });
   const profileSave = useMutation({ mutationFn: (body: any) => creatorProfileUpdate(body), onSuccess: () => q.refetch() });
+  const genomeQuery = useQuery({ queryKey: ["creator-persona-genome"], queryFn: creatorPersonaGenome, enabled: tab === "Persona Genome" });
+  const genomeSave = useMutation({ mutationFn: creatorPersonaGenomeUpdate, onSuccess: () => genomeQuery.refetch() });
+  const [genomeJson, setGenomeJson] = useState("");
+  const [genomeError, setGenomeError] = useState("");
+  useEffect(() => { if (genomeQuery.data) setGenomeJson(genomeQuery.data.card ? JSON.stringify(genomeQuery.data.card, null, 2) : ""); }, [genomeQuery.data]);
   const [profileName, setProfileName] = useState("");
   const [profileSlug, setProfileSlug] = useState("");
   const [profileBio, setProfileBio] = useState("");
@@ -939,7 +946,7 @@ export function CreatorWorkspaceDashboard() {
   return (
     <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}`} aria-label="Creator tools">
       <div className="dashboard-heading"><h1><span>Creator</span> Dashboard</h1><p>Your content, your audience, more possibilities.</p></div>
-      <Tabs items={['Overview', 'Profile settings', 'Imported Posts', 'Stats']} active={tab} onChange={setTab} className="content-tabs" />
+      <Tabs items={['Overview', 'Profile settings', 'Persona Genome', 'Imported Posts', 'Stats']} active={tab} onChange={setTab} className="content-tabs" />
       {tab === 'Overview' && <>
         <CreatorDashboardSummary data={stats.data} isLoading={stats.isLoading} isError={stats.isError} />
         <TelegramChannelControls />
@@ -955,6 +962,22 @@ export function CreatorWorkspaceDashboard() {
           <label className="dashboard-field">Bio<textarea aria-label="Creator bio" rows={4} value={profileBio} onChange={(e) => setProfileBio(e.target.value)} placeholder="Tell people what you create." /></label>
           <button className="dashboard-primary" disabled={profileSave.isPending} onClick={() => profileSave.mutate({ displayName: profileName, slug: profileSlug, bio: profileBio, tags: [] })}><Save size={15} />{profileSave.isPending ? "Saving…" : "Save profile"}</button>
           <div className="profile-state"><ShieldCheck size={16} /><span>Public profile:</span><DesignStatusBadge status={creator.status === "APPROVED" ? "Live" : "Pending review"} tone={creator.status === "APPROVED" ? "success" : "warm"} /></div>
+        </div>
+      )}
+      {tab === 'Persona Genome' && (
+        <div className="dashboard-section profile-settings-panel">
+          <SectionEyebrow>EROS CHARACTER 1.1</SectionEyebrow><h2>Author the character</h2>
+          <p className="dashboard-copy">This is the native Eros Character v1.1 document. Keep public creator details in Profile settings. Eros runs the active character; changes are queued for its normal provisioning lifecycle.</p>
+          {genomeQuery.isLoading && <p>Loading Persona Genome…</p>}
+          {genomeQuery.isError && <p className="dashboard-error" role="alert">Persona Genome is temporarily unavailable.</p>}
+          {!genomeQuery.isLoading && <>
+            <label className="dashboard-field">Native Eros Character JSON<textarea aria-label="Native Eros Character JSON" rows={18} value={genomeJson} onChange={(e) => { setGenomeJson(e.target.value); setGenomeError(""); }} placeholder={JSON.stringify({ spec: "eros-character", spec_version: "1.1", data: { name: creator.displayName, system_prompt: "Write the authored biography, character, and voice here.", tip_personality: null, art_metadata: { backstory: "", speech_style: "", topics: [], quirks: [], employed: "part_time", setting: "modern" } } }, null, 2)} /></label>
+            <p className="dashboard-copy">Use native fields such as backstory, speech_style, topics, quirks, habits, health, employed, outdoorsy, setting, prefer_trip and prefer_events in art_metadata. Eros ignores unsupported metadata keys.</p>
+            {genomeError && <p className="dashboard-error" role="alert">{genomeError}</p>}
+            {genomeSave.isError && <p className="dashboard-error" role="alert">Couldn't save the Persona Genome. Check the native v1.1 JSON and try again.</p>}
+            <button className="dashboard-primary" disabled={genomeSave.isPending || genomeQuery.isError} onClick={() => { try { const parsed = JSON.parse(genomeJson); setGenomeError(""); genomeSave.mutate(parsed); } catch { setGenomeError("Enter a valid JSON Eros Character v1.1 document."); } }}><Save size={15} />{genomeSave.isPending ? "Saving…" : "Save Persona Genome"}</button>
+          </>}
+          <div className="profile-state"><ShieldCheck size={16} /><span>Eros runtime:</span><DesignStatusBadge status={genomeQuery.data?.provisioned ? "Provisioned" : "Not provisioned"} tone={genomeQuery.data?.provisioned ? "success" : "warm"} /></div>
         </div>
       )}
       {tab === 'Imported Posts' && (

@@ -7,7 +7,7 @@ import { createErosWorldEnrollment, enrollErosWorld, worldEnrollmentConnection }
 import { PrismaClient } from '@prisma/client';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { createErosEngineClient, decodeErosCursor, encodeErosCursor, ErosAdapterError, ErosEngineClient, erosGenomeCardFor, erosGenomeIdentityFor, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isSyntheticErosPair, markErosAssistantMessagesRead, erosInboxLastMessageSummary, prepareErosRelationship, recordErosAssistantMessage, resolveErosRelationshipInstanceId, syncErosAssistantMessageStates, unreadErosAssistantCounts, uuidV5 } from '../src/eros-adapter.js';
+import { createErosEngineClient, decodeErosCursor, encodeErosCursor, ErosAdapterError, ErosEngineClient, erosGenomeCardFor, erosGenomeIdentityFor, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isSyntheticErosPair, markErosAssistantMessagesRead, erosInboxLastMessageSummary, parseErosGenomeCard, prepareErosRelationship, recordErosAssistantMessage, resolveErosRelationshipInstanceId, syncErosAssistantMessageStates, unreadErosAssistantCounts, uuidV5 } from '../src/eros-adapter.js';
 
 test('Creator genomes use a stable identity namespace and a non-invented stock card', () => {
   const genomeId = erosGenomeIdentityFor('creator_cuid_1');
@@ -25,6 +25,13 @@ test('Creator genomes use a stable identity namespace and a non-invented stock c
     },
   });
   assert.throws(() => erosGenomeCardFor('  '), /eros_genome_card_invalid/);
+});
+
+test('native Eros Character v1.1 genome round trips supported authored fields and rejects invalid envelopes', () => {
+  const card = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Mira', system_prompt: 'A thoughtful person.', tip_personality: null, art_metadata: { backstory: 'A librarian.', speech_style: 'Dry, warm humor.', quirks: ['Collects ticket stubs'], topics: ['architecture'], employed: 'full_time', setting: 'modern' } } };
+  assert.deepEqual(parseErosGenomeCard(card), card);
+  assert.throws(() => parseErosGenomeCard({ ...card, unsupported: true }), /eros_genome_card_invalid/);
+  assert.throws(() => parseErosGenomeCard({ ...card, data: { ...card.data, shadow_personality_engine: 'x' } }), /eros_genome_card_invalid/);
 });
 
 test('stock genome write uses the dedicated secret and accepts only exact 200/201 UUID confirmation', async () => {

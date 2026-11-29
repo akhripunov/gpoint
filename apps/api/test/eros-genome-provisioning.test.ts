@@ -3,7 +3,7 @@ import test from 'node:test';
 import { erosGenomeCardFor, erosGenomeIdentityFor } from '../src/eros-adapter.js';
 import { enqueueErosGenomeProvisioning, runErosGenomeProvisioningOnce } from '../src/eros-genome-provisioning.js';
 
-function fakeDb(options: { savedGenomeId?: string | null; failSaveOnce?: boolean } = {}) {
+function fakeDb(options: { savedGenomeId?: string | null; failSaveOnce?: boolean; personaGenomeJson?: string } = {}) {
   let attempts = 0;
   let failSave = options.failSaveOnce ?? false;
   const calls: string[] = [];
@@ -14,7 +14,7 @@ function fakeDb(options: { savedGenomeId?: string | null; failSaveOnce?: boolean
       async updateMany(args: any) { calls.push(`retry:${args.data.lastErrorCode}`); return { count: 1 }; },
       async deleteMany() { calls.push('delete-job'); return { count: 1 }; },
     },
-    creator: { async findUnique() { return { displayName: 'Synthetic Creator', profile: { erosGenomeId: null }, telegramChannel: { status: 'CONNECTED' } }; } },
+    creator: { async findUnique() { return { displayName: 'Synthetic Creator', profile: { erosGenomeId: null, personaGenomeJson: options.personaGenomeJson ?? null }, telegramChannel: { status: 'CONNECTED' } }; } },
     async $queryRawUnsafe(_sql: string, leaseToken: string) {
       if (attempts >= 2) return [];
       attempts += 1;
@@ -42,6 +42,15 @@ test('verified Creator provisioning enqueues a stable genome UUID and persists o
   assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'READY');
   assert.equal(apiCalls, 1);
   assert.deepEqual(calls, [`enqueue:${erosGenomeIdentityFor('creator_cuid_1')}`, `save:${erosGenomeIdentityFor('creator_cuid_1')}`, 'delete-job']);
+});
+
+test('provisioning sends the saved native Persona Genome to stock Eros unchanged', async () => {
+  const card = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Mira', system_prompt: 'A precise, gentle architect.', tip_personality: null, art_metadata: { backstory: 'Raised near the coast.', speech_style: 'Measured and wry.', topics: ['architecture'], quirks: ['Keeps ticket stubs'], employed: 'full_time', setting: 'modern' } } };
+  const { db } = fakeDb({ personaGenomeJson: JSON.stringify(card) });
+  let delivered: unknown;
+  const client = { async createGenome(_id: string, value: unknown) { delivered = value; return erosGenomeIdentityFor('creator_cuid_1'); } };
+  assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'READY');
+  assert.deepEqual(delivered, card);
 });
 
 test('lost persistence after Eros creation retries the same UUID and recovers idempotently', async () => {

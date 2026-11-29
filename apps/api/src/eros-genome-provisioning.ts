@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createErosEngineClient, erosGenomeCardFor, erosGenomeIdentityFor, ErosAdapterError } from './eros-adapter.js';
+import { createErosEngineClient, erosGenomeCardFor, erosGenomeIdentityFor, ErosAdapterError, parseErosGenomeCard } from './eros-adapter.js';
 
 let prismaClient: ProvisioningDb | undefined;
 const LEASE_MS = 120_000;
@@ -92,7 +92,9 @@ export async function runErosGenomeProvisioningOnce(
       return 'READY';
     }
     if (!client) throw new ErosAdapterError('eros_not_configured');
-    const card = erosGenomeCardFor(creator.displayName);
+    const card = creator.profile.personaGenomeJson
+      ? parseErosGenomeCard(JSON.parse(creator.profile.personaGenomeJson))
+      : erosGenomeCardFor(creator.displayName);
     if (storedGenomeId && job.syncRequested) await client.updateGenome(job.genomeId, card);
     else if (!storedGenomeId) await client.createGenome(job.genomeId, card);
     const finalized = await db.$transaction(async (tx: ProvisioningDb) => {
