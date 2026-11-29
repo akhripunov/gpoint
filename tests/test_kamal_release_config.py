@@ -1134,6 +1134,7 @@ def test_ordinary_verify_receives_baseline_facts_in_remote_shell():
         }, separators=(',', ':')).encode()).decode(),
         'expected_eros_upstream': 'c' * 40,
         'EROS_INSTALLED': 'true',
+        'EROS_PATCH_SET': 'sha256:' + 'a' * 64,
         'BASELINE_ROLE_VERSION': 'b' * 40 + '-100-1', 'BASELINE_ROLE_SOURCE_SHA': 'b' * 40,
         'DB_MOUNTS_SHA256': 'c' * 64, 'REDIS_MOUNTS_SHA256': 'd' * 64,
     }
