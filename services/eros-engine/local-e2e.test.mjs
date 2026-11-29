@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -355,22 +356,25 @@ test('Native release uses its pinned Buildx action and has no legacy Prepare wor
   const workflow = readFileSync(new URL('../../.github/workflows/gpoint-release.yml', directory), 'utf8');
   assert.match(workflow, /uses: docker\/setup-buildx-action@[0-9a-f]{40}/);
   assert.doesNotMatch(workflow, /name: Build stock Eros test image/);
-  assert.match(workflow, /name: Run stock Eros SQLx and synthetic conversation E2E on built images/);
+  assert.match(workflow, /name: Run patched Eros SQLx and synthetic conversation E2E on built images/);
   assert.doesNotMatch(workflow, /setup-docker-action|gpoint-setup-docker|gpoint-prepare\.yml/);
 });
 
-test('Eros image requires stock upstream provenance and rejects downstream patches', () => {
+test('Eros image requires the exact V10.10 patch set and rejects mismatched patches', () => {
   const policy = readFileSync(new URL('local-test-policy.mjs', directory), 'utf8');
   assert.match(policy, /com\.gpoint\.integration\.revision/);
   const upstream = readFileSync(new URL('upstream.sha', directory), 'utf8').trim();
-  const reference = `gpoint-eros:stock-${upstream}`;
+  const patchSha = createHash('sha256')
+    .update(readFileSync(new URL('patches/0005-english-noise-cancellation.patch', directory)))
+    .digest('hex');
+  const reference = `gpoint-eros:patched-${upstream}-${patchSha}`;
   const metadata = {
     id: `sha256:${'a'.repeat(64)}`,
     os: 'linux',
     architecture: 'amd64',
     source: 'https://github.com/etherfunlab/eros-engine',
     upstreamRevision: upstream,
-    patchSha256: 'none',
+    patchSha256: `sha256:${patchSha}`,
     buildRevision: upstream,
   };
   assert.equal(validateErosImageInspection(reference, metadata), metadata.id);
@@ -384,19 +388,21 @@ test('Eros image requires stock upstream provenance and rejects downstream patch
     integrationRevision: 'c'.repeat(40),
   }), /eros_integration_revision_mismatch/);
   assert.throws(() => validateErosImageInspection(`gpoint-eros-pilot:${candidateSha}`, metadata), /eros_integration_revision_missing/);
-  assert.throws(() => validateErosImageInspection('gpoint-eros:latest', metadata), /stock_eros_image_tag_required/);
-  assert.throws(() => validateErosImageInspection(reference, { ...metadata, patchSha256: 'sha256-of-a-patch' }), /eros_downstream_patch_forbidden/);
+  assert.throws(() => validateErosImageInspection('gpoint-eros:latest', metadata), /patched_eros_image_tag_required/);
+  assert.throws(() => validateErosImageInspection(reference, { ...metadata, patchSha256: 'sha256-of-a-patch' }), /eros_patch_set_mismatch/);
   assert.throws(() => validateErosImageInspection(reference, { ...metadata, id: 'mutable-tag' }), /immutable_image_id_required/);
 });
 
-test('the Eros patch applier is disabled and the stock builder pins a clean source', () => {
+test('the Eros patch applier and existing builder pin and apply the V10.10 patch', () => {
   const applier = readFileSync(new URL('apply-patches.sh', directory), 'utf8');
   const builder = readFileSync(new URL('build-stock-image.sh', directory), 'utf8');
-  assert.match(applier, /fails closed|patches_disabled/i);
-  assert.doesNotMatch(applier, /git .* apply/);
+  assert.match(applier, /eros_v10_10_patch_incompatible/);
+  assert.match(applier, /git .* apply/);
+  assert.match(applier, /0005-english-noise-cancellation\.patch/);
   assert.match(builder, /eros_source_not_clean/);
   assert.match(builder, /upstream\.sha/);
-  assert.match(builder, /patch-set\.sha256=none/);
+  assert.match(builder, /apply-patches\.sh/);
+  assert.match(builder, /patch-set\.sha256=sha256:/);
 });
 
 test('the local fixture provisions through the stock genome-write API and verifies the GPoint mapping', () => {

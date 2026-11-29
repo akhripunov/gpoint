@@ -1,26 +1,27 @@
-# ME-36 — stock Eros integration
+# Eros integration — stock upstream with temporary V10.10 patch
 
-## Owner decision
+## Upstream and patch policy
 
-Use the unmodified upstream `etherfunlab/eros-engine` source at
-`b547130739716888524e9b8b82ab444b0b453c1b` (v2.8.4). Do not apply Rust
-patches, maintain a fork, replace the installed GPOINT Mac Product Worker, or
-add an EROS Worker/lane. The files in `patches/` are retained as historical
-audit evidence only. `apply-patches.sh` now fails closed without changing its
-input.
+Use the official `etherfunlab/eros-engine` v2.8.4 source at
+`b547130739716888524e9b8b82ab444b0b453c1b` as the immutable base. Keep that
+upstream repository unchanged and do not create a fork. For V10.10 only, the
+existing GPoint Native Release Build applies
+[`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)
+to a disposable clean checkout before building the Eros image. This owner
+instruction supersedes the earlier stock-only decision for this one scoped
+punctuation fix; it does not authorize other Rust changes, a new workflow, a
+new runtime, or a release.
 
-Build a local stock image from a clean exact upstream checkout:
+The workflow pins the exact upstream Git context and the patch-set SHA-256.
+The small GPoint Dockerfile mirrors the upstream v2.8.4 build/runtime stages,
+applies only the stored patch, and builds the existing immutable GPoint Eros
+image. Its provenance binds the GPoint candidate and exact upstream Git
+material. Deploy preflight verifies those identities and runs the existing
+synthetic Eros/SQLx E2E on the built digest. No local Docker build is needed on
+Mac.
 
-```sh
-services/eros-engine/build-stock-image.sh \
-  /path/to/clean-eros-engine-checkout \
-  gpoint-eros:stock-b547130739716888524e9b8b82ab444b0b453c1b
-```
-
-The script verifies the upstream commit and clean Git tree before invoking the
-upstream Dockerfile. It labels the local image with source, revision and
-`patch-set=none`; the local E2E runner rejects unverified images. This is a
-local build only and does not publish an image.
+The patch and removal criteria are documented in [`patches/README.md`](patches/README.md).
+The historical `0001`–`0004` patches remain inactive audit records.
 
 ## Existing Worker adapter
 
@@ -51,8 +52,9 @@ alter its installed configuration.
   unnecessary when Eros owns a dedicated database. `0003` implemented the
   GPOINT bridge inside Eros; it is replaced by the external GPoint provider
   adapter. `0004` attempted to fence a delayed memory write after archive; it
-  remains an unverified stock-engine race, not an applied patch. None of these
-  patches is used in the pinned stock image.
+  remains an unverified stock-engine race, not an applied patch. These
+  historical patches remain inactive; only the V10.10 English punctuation
+  patch is applied to the pinned source for the GPoint image.
 - Stock Eros's relationship archive endpoint soft-deletes sessions and removes
   some relationship memory, but deliberately retains transcript history.
   OWNER withdrew a stock full-erasure API as a separate ME-36 Pilot and version

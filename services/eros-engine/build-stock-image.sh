@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build an explicitly pinned, unmodified upstream Eros image locally.
+# Build a locally tagged Eros image with the temporary V10.10 patch.
 set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
@@ -27,13 +27,20 @@ if [ -n "$(git -C "$source_dir" status --porcelain)" ]; then
   printf '%s\n' 'eros_source_not_clean' >&2
   exit 1
 fi
+patch_output=$("$script_dir/apply-patches.sh" "$source_dir")
+printf '%s\n' "$patch_output"
+patch_sha=$(printf '%s\n' "$patch_output" | sed -n 's/^EROS_PATCH_SET_SHA256=//p')
+if ! printf '%s\n' "$patch_sha" | grep -Eq '^[0-9a-f]{64}$'; then
+  printf '%s\n' 'eros_patch_identity_missing' >&2
+  exit 1
+fi
 docker build \
   --label 'org.opencontainers.image.source=https://github.com/etherfunlab/eros-engine' \
   --label "org.opencontainers.image.revision=$actual_sha" \
   --label "com.gpoint.eros.upstream-revision=$actual_sha" \
-  --label 'com.gpoint.eros.patch-set.sha256=none' \
+  --label "com.gpoint.eros.patch-set.sha256=sha256:$patch_sha" \
   --tag "$image_tag" \
   --file "$source_dir/docker/Dockerfile" \
   "$source_dir"
 image_id=$(docker image inspect "$image_tag" --format '{{.Id}}')
-printf 'STOCK_EROS_BUILD=PASS\nEROS_SOURCE_SHA=%s\nEROS_IMAGE_ID=%s\n' "$actual_sha" "$image_id"
+printf 'PATCHED_EROS_BUILD=PASS\nEROS_SOURCE_SHA=%s\nEROS_PATCH_SET_SHA256=sha256:%s\nEROS_IMAGE_ID=%s\n' "$actual_sha" "$patch_sha" "$image_id"

@@ -1,0 +1,114 @@
+diff --git a/crates/eros-engine-server/src/repetition.rs b/crates/eros-engine-server/src/repetition.rs
+index 535f7c3..85869e5 100644
+--- a/crates/eros-engine-server/src/repetition.rs
++++ b/crates/eros-engine-server/src/repetition.rs
+@@ -26,2 +26,3 @@ pub struct Injected {
+-/// Characters that end a sentence, used by [`strip_leading_sentence`] to find
+-/// the boundary of a turn's first sentence.
++/// Sentence-ending characters used by [`strip_leading_sentence`]. An ASCII
++/// period is checked separately because periods in abbreviations and decimal
++/// numbers are not sentence boundaries.
+@@ -29,0 +31,32 @@ const SENTENCE_DELIMS: &[char] = &['。', '！', '？', '\n', '…', '!', '?', '
++fn is_ascii_period_terminator(text: &str, byte_index: usize) -> bool {
++    let before = &text[..byte_index];
++    let after = &text[byte_index + 1..];
++    let previous = before.chars().next_back();
++    let next = after.chars().next();
++
++    if previous.is_some_and(|c| c.is_ascii_digit()) && next.is_some_and(|c| c.is_ascii_digit()) {
++        return false;
++    }
++
++    let last_word = before.split_whitespace().last().unwrap_or("");
++    if ["Mr", "Mrs", "Ms", "Dr"]
++        .iter()
++        .any(|abbreviation| last_word.eq_ignore_ascii_case(abbreviation))
++        || last_word.eq_ignore_ascii_case("e.g")
++        || last_word.eq_ignore_ascii_case("i.e")
++        || (before.ends_with('e') && after.starts_with("g."))
++        || (before.ends_with('i') && after.starts_with("e."))
++    {
++        return false;
++    }
++
++    let mut following = after.chars().peekable();
++    while following
++        .peek()
++        .is_some_and(|c| matches!(c, '\"' | '\'' | '”' | '’' | ')' | ']' | '}'))
++    {
++        following.next();
++    }
++    following.peek().is_none_or(|c| c.is_whitespace())
++}
++
+@@ -46 +79,5 @@ pub fn strip_leading_sentence(text: &str) -> String {
+-        let end = rest.find(SENTENCE_DELIMS);
++        let end = rest.char_indices().find_map(|(index, character)| {
++            (SENTENCE_DELIMS.contains(&character)
++                || (character == '.' && is_ascii_period_terminator(rest, index)))
++            .then_some(index)
++        });
+@@ -350,0 +388,63 @@ mod tests {
++    #[test]
++    fn strip_splits_on_ascii_english_period() {
++        assert_eq!(
++            strip_leading_sentence("I sketch in the morning. The river is nearby."),
++            "The river is nearby."
++        );
++    }
++
++    #[test]
++    fn strip_of_one_english_sentence_remains_empty() {
++        assert_eq!(strip_leading_sentence("Good morning."), "");
++    }
++
++    #[test]
++    fn strip_does_not_split_on_common_english_abbreviations() {
++        assert_eq!(
++            strip_leading_sentence(
++                "Mr. Smith and Dr. Lee mentioned e.g. good books, i.e. novels. Then we left."
++            ),
++            "Then we left."
++        );
++        assert_eq!(
++            strip_leading_sentence("MR. Smith left. The train arrived."),
++            "The train arrived."
++        );
++    }
++
++    #[test]
++    fn strip_does_not_split_decimal_numbers() {
++        assert_eq!(
++            strip_leading_sentence("The reading was 3.14 today. It was stable."),
++            "It was stable."
++        );
++    }
++
++    #[test]
++    fn strip_handles_ascii_and_unicode_ellipses() {
++        assert_eq!(
++            strip_leading_sentence("Well... Here is the point."),
++            "Here is the point."
++        );
++        assert_eq!(
++            strip_leading_sentence("Well… Here is the point."),
++            "Here is the point."
++        );
++    }
++
++    #[test]
++    fn strip_preserves_mixed_punctuation_and_non_english_delimiters() {
++        assert_eq!(
++            strip_leading_sentence("First sentence. Wait?! 第三句。最後です。"),
++            "Wait?! 第三句。最後です。"
++        );
++        assert_eq!(
++            strip_leading_sentence("これは最初の文です。これは次の文です。"),
++            "これは次の文です。"
++        );
++        assert_eq!(
++            strip_leading_sentence("Сначала первое предложение! Затем второе. Еще одно."),
++            "Затем второе. Еще одно."
++        );
++    }
++

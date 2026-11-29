@@ -2,10 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join, normalize } from 'node:path';
 import { readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const PINNED_UPSTREAM = readFileSync(new URL('./upstream.sha', import.meta.url), 'utf8').trim();
 if (!/^[0-9a-f]{40}$/.test(PINNED_UPSTREAM)) throw new Error('invalid_eros_upstream_revision');
 const PINNED_SOURCE = 'https://github.com/etherfunlab/eros-engine';
+const PATCH_SHA256 = createHash('sha256')
+  .update(readFileSync(new URL('./patches/0005-english-noise-cancellation.patch', import.meta.url)))
+  .digest('hex');
 
 export function validateDockerEndpoint(endpoint, {
   home = homedir(),
@@ -39,9 +43,9 @@ export function validateDockerEndpoint(endpoint, {
 }
 
 export function validateErosImageInspection(reference, metadata) {
-  const stockSourceTag = /^gpoint-eros:stock-([a-f0-9]{40})$/i.exec(reference ?? '');
+  const patchedSourceTag = /^gpoint-eros:patched-([a-f0-9]{40})-([a-f0-9]{64})$/i.exec(reference ?? '');
   const pilotCandidateTag = /^gpoint-eros-pilot:([a-f0-9]{40})$/i.exec(reference ?? '');
-  if (!stockSourceTag && !pilotCandidateTag) throw new Error('stock_eros_image_tag_required');
+  if (!patchedSourceTag && !pilotCandidateTag) throw new Error('patched_eros_image_tag_required');
   if (!metadata || !/^sha256:[0-9a-f]{64}$/.test(metadata.id ?? '')) {
     throw new Error('immutable_image_id_required');
   }
@@ -49,14 +53,17 @@ export function validateErosImageInspection(reference, metadata) {
   if (metadata.source !== PINNED_SOURCE || metadata.upstreamRevision !== PINNED_UPSTREAM) {
     throw new Error('eros_upstream_provenance_mismatch');
   }
-  if (metadata.patchSha256 !== 'none') throw new Error('eros_downstream_patch_forbidden');
+  if (metadata.patchSha256 !== `sha256:${PATCH_SHA256}`) throw new Error('eros_patch_set_mismatch');
   if (!/^[0-9a-f]{40}$/.test(metadata.buildRevision ?? '')) {
     throw new Error('eros_build_revision_missing');
   }
-  if (stockSourceTag && stockSourceTag[1] !== metadata.upstreamRevision) {
+  if (patchedSourceTag && patchedSourceTag[1] !== metadata.upstreamRevision) {
     throw new Error('eros_upstream_tag_mismatch');
   }
-  if (stockSourceTag && metadata.buildRevision !== metadata.upstreamRevision) {
+  if (patchedSourceTag && patchedSourceTag[2] !== PATCH_SHA256) {
+    throw new Error('eros_patch_tag_mismatch');
+  }
+  if (patchedSourceTag && metadata.buildRevision !== metadata.upstreamRevision) {
     throw new Error('eros_build_revision_mismatch');
   }
   if (pilotCandidateTag && !/^[0-9a-f]{40}$/.test(metadata.integrationRevision ?? '')) {

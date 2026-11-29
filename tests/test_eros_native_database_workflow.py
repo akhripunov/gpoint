@@ -430,13 +430,16 @@ def test_kamal_roles_share_the_private_eros_network_with_stable_service_aliases(
     assert tasks["pde_decision"]["model"] == "anthropic/claude-haiku-4.5"
 
 
-def test_hosted_stock_eros_e2e_uses_exact_build_digest_and_approved_local_alias():
+def test_hosted_patched_eros_e2e_uses_exact_build_digest_and_approved_local_alias():
     assert not any("run-local-e2e.sh" in step.get("run", "") for step in steps_for("tests"))
     e2e = next(step for step in steps_for("deploy") if step.get("id") == "eros_e2e")
+    assert e2e["name"] == "Run patched Eros SQLx and synthetic conversation E2E on built images"
     assert e2e["env"]["EROS_DIGEST"] == "${{ steps.component_plan.outputs.eros_digest }}"
     assert e2e["env"]["APP_DIGEST"] == "${{ needs.build.outputs.app_digest }}"
     assert 'services/eros-engine/upstream.sha' in e2e["run"]
-    assert 'image="gpoint-eros:stock-$upstream"' in e2e["run"]
+    assert 'image="gpoint-eros:patched-${upstream}-${EROS_PATCH_SET#sha256:}"' in e2e["run"]
+    assert 'EROS_PATCH_SET: ${{ needs.build.outputs.eros_patch_set_sha256 }}' in yaml.safe_dump(e2e)
+    assert '"$test_container" "$upstream" "$EROS_PATCH_SET"' in e2e["run"]
     assert 'docker tag "$eros" "$image"' in e2e["run"]
     assert 'ghcr.io/akhripunov/gpoint-eros@$EROS_DIGEST' in e2e["run"]
     assert 'run-local-e2e.sh "$image" "$core"' in e2e["run"]

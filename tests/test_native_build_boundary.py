@@ -497,13 +497,19 @@ class NativeReleaseBoundaryTests(unittest.TestCase):
         self.assertNotIn("kamal deploy --skip-push", script)
         self.assertIn("GPOINT_KAMAL_VERIFY=PASS", script)
 
-    def test_eros_uses_exact_stock_artifact_and_existing_selective_kamal_chain(self):
+    def test_eros_uses_exact_patched_artifact_and_existing_selective_kamal_chain(self):
         workflow_text = WORKFLOW.read_text()
         jobs = self.workflow["jobs"]
         build = jobs["build"]
         eros_build = next(step for step in build["steps"] if step.get("id") == "eros")
         self.assertEqual(eros_build["with"]["context"],
-                         "https://github.com/etherfunlab/eros-engine.git#${{ env.EROS_UPSTREAM_SHA }}")
+                         "https://github.com/akhripunov/gpoint.git#${{ github.sha }}")
+        self.assertEqual(eros_build["with"]["file"], "services/eros-engine/Dockerfile")
+        self.assertIn("Pin Eros patch set for the immutable build", yaml.safe_dump(build["steps"]))
+        self.assertIn("eros-upstream=https://github.com/etherfunlab/eros-engine.git#${{ env.EROS_UPSTREAM_SHA }}",
+                      yaml.safe_dump(eros_build["with"]))
+        self.assertIn("git apply --unidiff-zero --check", (ROOT / "services/eros-engine/Dockerfile").read_text())
+        self.assertIn("com.gpoint.eros.patch-set.sha256=${{ env.EROS_PATCH_SET }}", workflow_text)
         self.assertEqual(eros_build["with"]["platforms"], "linux/amd64")
         self.assertTrue(eros_build["with"]["push"])
         self.assertIn("sbom: true", yaml.safe_dump(eros_build["with"]))

@@ -355,6 +355,7 @@ jobs:
       app_digest: ${{ steps.app.outputs.digest }}
       miniapp_digest: ${{ steps.miniapp.outputs.digest }}
       eros_digest: ${{ steps.eros.outputs.digest }}
+      eros_patch_set_sha256: ${{ steps.eros_patch.outputs.patch_set_sha256 }}
       image_version: ${{ steps.image_version.outputs.image_version }}
       app_image_bytes: ${{ steps.image_readback.outputs.app_image_bytes }}
     steps:
@@ -369,6 +370,16 @@ jobs:
           upstream="$(cat services/eros-engine/upstream.sha)"
           [[ "$upstream" =~ ^[0-9a-f]{40}$ ]]
           echo "EROS_UPSTREAM_SHA=$upstream" >> "$GITHUB_ENV"
+      - name: Pin Eros patch set for the immutable build
+        id: eros_patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f services/eros-engine/patches/0005-english-noise-cancellation.patch
+          patch_sha="$(sha256sum services/eros-engine/patches/0005-english-noise-cancellation.patch | awk '{print $1}')"
+          [[ "$patch_sha" =~ ^[0-9a-f]{64}$ ]]
+          echo "patch_set_sha256=sha256:$patch_sha" >> "$GITHUB_OUTPUT"
+          echo "EROS_PATCH_SET=sha256:$patch_sha" >> "$GITHUB_ENV"
       - name: Select exact immutable image version
         id: image_version
         env:
@@ -436,12 +447,13 @@ jobs:
           cache-to: type=gha,scope=gpoint-miniapp,mode=max
           sbom: true
           provenance: mode=max
-      - name: Build and publish stock Eros image
+      - name: Build and publish patched Eros image
         id: eros
         uses: docker/build-push-action@ca877d9245402d1537745e0e356eab47c3520991
         with:
-          context: https://github.com/etherfunlab/eros-engine.git#${{ env.EROS_UPSTREAM_SHA }}
-          file: docker/Dockerfile
+          context: https://github.com/akhripunov/gpoint.git#${{ github.sha }}
+          file: services/eros-engine/Dockerfile
+          build-contexts: eros-upstream=https://github.com/etherfunlab/eros-engine.git#${{ env.EROS_UPSTREAM_SHA }}
           platforms: linux/amd64
           push: true
           tags: |
@@ -452,7 +464,7 @@ jobs:
             org.opencontainers.image.revision=${{ env.EROS_UPSTREAM_SHA }}
             com.gpoint.source.revision=${{ github.sha }}
             com.gpoint.eros.upstream-revision=${{ env.EROS_UPSTREAM_SHA }}
-            com.gpoint.eros.patch-set.sha256=none
+            com.gpoint.eros.patch-set.sha256=${{ env.EROS_PATCH_SET }}
             service=gpoint-eros-pilot
           cache-from: type=gha,scope=gpoint-eros-release,timeout=30s
           cache-to: type=gha,scope=gpoint-eros-release,mode=max,timeout=45s,ignore-error=true
@@ -464,6 +476,7 @@ jobs:
           APP_DIGEST: ${{ steps.app.outputs.digest }}
           MINIAPP_DIGEST: ${{ steps.miniapp.outputs.digest }}
           EROS_DIGEST: ${{ steps.eros.outputs.digest }}
+          EROS_PATCH_SET: ${{ steps.eros_patch.outputs.patch_set_sha256 }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -507,7 +520,8 @@ jobs:
             if [[ "$role" == eros ]]; then
               python3 scripts/verify_native_eros_image.py \
                 "$RUNNER_TEMP/$role-image.json" "$RUNNER_TEMP/$role-sbom.json" \
-                "$RUNNER_TEMP/$role-provenance.json" "$digest" "$CANDIDATE_SHA"
+                "$RUNNER_TEMP/$role-provenance.json" "$digest" "$CANDIDATE_SHA" \
+                --patch-set-sha256 "$EROS_PATCH_SET"
             else
               python3 scripts/verify_native_image_readback.py \
                 "$RUNNER_TEMP/$role-image.json" "$image" "$digest" "$CANDIDATE_SHA"
@@ -931,6 +945,7 @@ jobs:
           APP_DIGEST: ${{ needs.build.outputs.app_digest }}
           MINIAPP_DIGEST: ${{ needs.build.outputs.miniapp_digest }}
           EROS_DIGEST: ${{ needs.build.outputs.eros_digest }}
+          EROS_PATCH_SET: ${{ needs.build.outputs.eros_patch_set_sha256 }}
         run: |
           set -euo pipefail
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -981,6 +996,7 @@ jobs:
               print(output + "=" + digest)
           PY
       - name: Verify immutable candidate images selected for the live scope
+        id: candidate_images
         timeout-minutes: 6
         if: inputs.mode != 'rollback'
         env:
@@ -988,6 +1004,9 @@ jobs:
           APP_DIGEST: ${{ needs.build.outputs.app_digest }}
           MINIAPP_DIGEST: ${{ needs.build.outputs.miniapp_digest }}
           EROS_DIGEST: ${{ needs.build.outputs.eros_digest }}
+          EROS_PATCH_SET: ${{ needs.build.outputs.eros_patch_set_sha256 }}
+          EFFECTIVE_EROS_DIGEST: ${{ steps.component_plan.outputs.eros_digest }}
+          DEPLOY_EROS: ${{ steps.component_plan.outputs.deploy_eros }}
         run: |
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
@@ -1004,15 +1023,26 @@ jobs:
             if [[ "$item" == eros ]]; then
               test "$(docker image inspect "$repository:$IMAGE_VERSION" --format '{{index .Config.Labels "com.gpoint.source.revision"}}')" = "$CANDIDATE_SHA"
               test "$(docker image inspect "$repository:$IMAGE_VERSION" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$(cat services/eros-engine/upstream.sha)"
+              test "$(docker image inspect "$repository:$IMAGE_VERSION" --format '{{index .Config.Labels "com.gpoint.eros.patch-set.sha256"}}')" = "$EROS_PATCH_SET"
             else
               test "$(docker image inspect "$repository:$IMAGE_VERSION" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$CANDIDATE_SHA"
             fi
           done
-      - name: Run stock Eros SQLx and synthetic conversation E2E on built images
+          [[ "$EFFECTIVE_EROS_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker pull --platform linux/amd64 "ghcr.io/akhripunov/gpoint-eros@$EFFECTIVE_EROS_DIGEST"
+          effective_patch_set="$(docker image inspect "ghcr.io/akhripunov/gpoint-eros@$EFFECTIVE_EROS_DIGEST" --format '{{index .Config.Labels "com.gpoint.eros.patch-set.sha256"}}')"
+          if [[ "$DEPLOY_EROS" == true ]]; then
+            test "$effective_patch_set" = "$EROS_PATCH_SET"
+          else
+            [[ "$effective_patch_set" == none || "$effective_patch_set" =~ ^sha256:[0-9a-f]{64}$ ]]
+          fi
+          echo "eros_patch_set_sha256=$effective_patch_set" >> "$GITHUB_OUTPUT"
+      - name: Run patched Eros SQLx and synthetic conversation E2E on built images
         id: eros_e2e
         if: steps.component_plan.outputs.deploy_eros == 'true' && inputs.mode != 'rollback'
         env:
           EROS_DIGEST: ${{ steps.component_plan.outputs.eros_digest }}
+          EROS_PATCH_SET: ${{ steps.candidate_images.outputs.eros_patch_set_sha256 }}
           APP_DIGEST: ${{ needs.build.outputs.app_digest }}
         run: |
           set -euo pipefail
@@ -1023,13 +1053,13 @@ jobs:
           core="ghcr.io/akhripunov/gpoint-runtime@$APP_DIGEST"
           test "$(docker image inspect "$eros" --format '{{index .Config.Labels "com.gpoint.source.revision"}}')" = "$CANDIDATE_SHA"
           test "$(docker image inspect "$core" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$CANDIDATE_SHA"
-          image="gpoint-eros:stock-$upstream"
+          image="gpoint-eros:patched-${upstream}-${EROS_PATCH_SET#sha256:}"
           docker tag "$eros" "$image"
           test "$(docker image inspect "$image" --format '{{.Id}}')" = "$(docker image inspect "$eros" --format '{{.Id}}')"
           bash services/eros-engine/run-local-e2e.sh "$image" "$core"
           test_container="$(docker create "$eros")"
           trap 'docker rm -f "$test_container" >/dev/null 2>&1 || true' EXIT
-          python3 scripts/verify-eros-runtime-labels.py "$test_container" "$upstream" none
+          python3 scripts/verify-eros-runtime-labels.py "$test_container" "$upstream" "$EROS_PATCH_SET"
           echo "GPOINT_EROS_DEPLOY_E2E=PASS DIGEST=$EROS_DIGEST" >> "$GITHUB_STEP_SUMMARY"
       - name: Require exact Eros preflight outcome before Apply
         if: inputs.mode != 'rollback'
@@ -1088,6 +1118,7 @@ jobs:
         env:
           CANDIDATE_SHA: ${{ github.sha }}
           EROS_DIGEST: ${{ steps.component_plan.outputs.eros_digest }}
+          EROS_PATCH_SET: ${{ steps.candidate_images.outputs.eros_patch_set_sha256 }}
           EROS_INSTALLED: ${{ steps.topology.outputs.EROS_INSTALLED }}
           EROS_BOOTSTRAP: ${{ steps.component_plan.outputs.eros_bootstrap }}
         run: |
@@ -1526,6 +1557,7 @@ jobs:
           REDIS_MOUNTS_SHA256: ${{ steps.topology.outputs.REDIS_MOUNTS_SHA256 }}
           EXPECTED_ROLE_IDENTITIES_B64: ${{ steps.component_plan.outputs.expected_role_identities_b64 }}
           EROS_DIGEST: ${{ steps.component_plan.outputs.eros_digest }}
+          EROS_PATCH_SET: ${{ steps.candidate_images.outputs.eros_patch_set_sha256 }}
           EROS_INSTALLED: ${{ steps.topology.outputs.EROS_INSTALLED }}
           EXPECTED_PRISMA_HEAD: ${{ steps.migration_apply.outputs.prisma_head }}
           EXPECTED_PRISMA_MIGRATIONS: ${{ steps.migration_apply.outputs.prisma_migrations }}
@@ -1581,7 +1613,7 @@ jobs:
           test -n "$EXPECTED_PRISMA_HEAD" && test -n "$EXPECTED_PRISMA_MIGRATIONS" && test -n "$EXPECTED_PRISMA_CHECKSUMS"
           test -n "$BASELINE_PRISMA_HEAD" && test -n "$BASELINE_PRISMA_MIGRATIONS" && test -n "$BASELINE_PRISMA_CHECKSUMS"
           expected_eros_upstream="$(cat services/eros-engine/upstream.sha)"
-          facts="$(ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- "$CANDIDATE_SHA" "$IMAGE_VERSION" "$APP_DIGEST" "$MINIAPP_DIGEST" "$DB_CONTAINER_ID" "$REDIS_CONTAINER_ID" "$DEPLOYMENT_ID" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$writer_remote" "$EXPECTED_PRISMA_MIGRATIONS" "$EXPECTED_PRISMA_CHECKSUMS" "$EXPECTED_PRISMA_HEAD" "$DB_MOUNTS_SHA256" "$REDIS_MOUNTS_SHA256" "$BASELINE_PRISMA_MIGRATIONS" "$BASELINE_PRISMA_CHECKSUMS" "$BASELINE_PRISMA_HEAD" "${PENDING_PRISMA_MIGRATIONS:--}" "${PENDING_PRISMA_CHECKSUMS:--}" "$EXPECTED_ROLE_IDENTITIES_B64" "${EROS_DIGEST:--}" "$expected_eros_upstream" "$EROS_INSTALLED" <<'REMOTE'
+          facts="$(ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- "$CANDIDATE_SHA" "$IMAGE_VERSION" "$APP_DIGEST" "$MINIAPP_DIGEST" "$DB_CONTAINER_ID" "$REDIS_CONTAINER_ID" "$DEPLOYMENT_ID" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$writer_remote" "$EXPECTED_PRISMA_MIGRATIONS" "$EXPECTED_PRISMA_CHECKSUMS" "$EXPECTED_PRISMA_HEAD" "$DB_MOUNTS_SHA256" "$REDIS_MOUNTS_SHA256" "$BASELINE_PRISMA_MIGRATIONS" "$BASELINE_PRISMA_CHECKSUMS" "$BASELINE_PRISMA_HEAD" "${PENDING_PRISMA_MIGRATIONS:--}" "${PENDING_PRISMA_CHECKSUMS:--}" "$EXPECTED_ROLE_IDENTITIES_B64" "${EROS_DIGEST:--}" "$expected_eros_upstream" "$EROS_INSTALLED" "${EROS_PATCH_SET:--}" <<'REMOTE'
           set -euo pipefail
           sha="$1"; version="$2"; app="$3"; miniapp="$4"; db_id="$5"; redis_id="$6"; deployment_id="$7"; run_id="$8"; attempt="$9"; writer="${10}"
           expected_prisma_migrations="${11}"; expected_prisma_checksums="${12}"; expected_prisma_head="${13}"
@@ -1593,6 +1625,8 @@ jobs:
           [[ "$eros_digest" != "-" ]] || eros_digest=""
           expected_eros_upstream="${23}"
           eros_installed="${24}"
+          expected_eros_patch_set="${25}"
+          [[ "$expected_eros_patch_set" =~ ^sha256:[0-9a-f]{64}$ || "$expected_eros_patch_set" == "-" ]]
           [[ "$pending_prisma_migrations" != "-" ]] || pending_prisma_migrations=""
           [[ "$pending_prisma_checksums" != "-" ]] || pending_prisma_checksums=""
           [[ "$run_id" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ ]]
@@ -1704,7 +1738,7 @@ jobs:
             docker inspect --format '{{json .NetworkSettings.Networks}}' "gpoint-eros-pilot-engine-$eros_version" | python3 -c 'import json,sys; assert set(json.load(sys.stdin)) == {"gpoint_eros_data","kamal"}'
             echo EROS_PROVIDER_CONFIG=PASS provider=openrouter chat=deepseek/deepseek-v4.1-flash-1017 analysis=anthropic/claude-haiku-5.5
             echo EROS_EMBEDDING_PROVIDER=PASS provider=voyage model=voyage-4-lite dimensions=512
-            python3 "/run/gpoint-eros-runtime-labels-${run_id}-${attempt}.py" "gpoint-eros-pilot-engine-$eros_version" "$expected_eros_upstream" none
+            python3 "/run/gpoint-eros-runtime-labels-${run_id}-${attempt}.py" "gpoint-eros-pilot-engine-$eros_version" "$expected_eros_upstream" "$expected_eros_patch_set"
             rm -f -- "/run/gpoint-eros-runtime-labels-${run_id}-${attempt}.py"
             echo "GPOINT_EROS_HEALTH=PASS UPSTREAM_SHA=$expected_eros_upstream DIGEST=$eros_digest"
             docker exec --workdir /app/apps/api "gpoint-core-api-$core_version" node --input-type=module -e 'import { createRequire } from "node:module";const require=createRequire("/app/apps/api/package.json");const {PrismaClient}=require("@prisma/client");if(process.env.EROS_WORLD_ENROLLMENT_REQUIRED!=="true"||!process.env.EROS_WORLD_ENROLLMENT_DATABASE_URL)process.exit(1);const db=new PrismaClient({datasourceUrl:process.env.EROS_WORLD_ENROLLMENT_DATABASE_URL,log:[]});try{const rows=await db.$queryRawUnsafe("SELECT current_user AS role,current_database() AS db");if(rows.length!==1||rows[0].role!=="eros_world_writer"||rows[0].db!=="eros")process.exitCode=1}catch{process.exitCode=1}finally{await db.$disconnect()}'
@@ -2033,6 +2067,10 @@ jobs:
             [[ "$EROS_DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$EROS_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
             eros_upstream_sha="$(git show "${EROS_SOURCE_SHA}:services/eros-engine/upstream.sha")"
             [[ "$eros_upstream_sha" =~ ^[0-9a-f]{40}$ ]]
+            eros_patch_set=none
+            if git cat-file -e "${EROS_SOURCE_SHA}:services/eros-engine/patches/0005-english-noise-cancellation.patch" 2>/dev/null; then
+              eros_patch_set="sha256:$(git show "${EROS_SOURCE_SHA}:services/eros-engine/patches/0005-english-noise-cancellation.patch" | sha256sum | awk '{print $1}')"
+            fi
             image=ghcr.io/akhripunov/gpoint-eros
             docker pull --platform linux/amd64 "$image@$EROS_DIGEST"
             docker image inspect "$image@$EROS_DIGEST" > "$RUNNER_TEMP/gpoint-rollback/eros-image.json"
@@ -2041,7 +2079,7 @@ jobs:
             python3 scripts/verify_native_eros_image.py \
               "$RUNNER_TEMP/gpoint-rollback/eros-image.json" "$RUNNER_TEMP/gpoint-rollback/eros-sbom.json" \
               "$RUNNER_TEMP/gpoint-rollback/eros-provenance.json" "$EROS_DIGEST" "$EROS_SOURCE_SHA" \
-              --upstream-sha "$eros_upstream_sha"
+              --upstream-sha "$eros_upstream_sha" --patch-set-sha256 "$eros_patch_set"
           fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         if: (inputs.mode == 'rollback')

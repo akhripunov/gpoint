@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed verification of the stock Eros runtime identity labels."""
+"""Fail-closed verification of Eros runtime identity labels."""
 
 from __future__ import annotations
 
@@ -32,8 +32,8 @@ def main(argv: list[str]) -> int:
     if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
         print("invalid expected Eros upstream SHA", file=sys.stderr)
         return 2
-    if expected_patch_set != "none":
-        print("stock Eros runtime must have patch-set label none", file=sys.stderr)
+    if expected_patch_set != "none" and not re.fullmatch(r"sha256:[0-9a-f]{64}", expected_patch_set):
+        print("invalid expected Eros patch-set SHA-256", file=sys.stderr)
         return 2
 
     expected = {
