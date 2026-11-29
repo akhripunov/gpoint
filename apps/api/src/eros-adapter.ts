@@ -36,10 +36,10 @@ export function uuidV5(namespace: string, name: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export function erosIdentityFor(input: { userId: string; creatorId: string }): ErosIdentity {
+export function erosIdentityFor(input: { userId: string; creatorId: string; testPersona?: boolean }): ErosIdentity {
   if (!input.userId || !input.creatorId) throw new Error('eros_identity_input_invalid');
   return {
-    userId: uuidV5(USER_NAMESPACE, input.userId),
+    userId: uuidV5(USER_NAMESPACE, input.testPersona ? `test-persona\0${input.userId}\0${input.creatorId}` : input.userId),
     creatorId: uuidV5(CREATOR_NAMESPACE, input.creatorId),
     relationshipId: uuidV5(RELATIONSHIP_NAMESPACE, `${input.userId}\0${input.creatorId}`),
   };
@@ -160,6 +160,7 @@ export interface ErosCreatorProfile {
   id: string;
   displayName: string;
   genomeId?: string | null;
+  testPersona?: boolean;
 }
 
 export interface ErosRelationshipMappingStore {
@@ -185,7 +186,7 @@ export async function prepareErosRelationship(
   store: ErosRelationshipMappingStore,
   input: { userId: string; creator: ErosCreatorProfile },
 ): Promise<{ identity: ErosIdentity; session: { sessionId: string; instanceId: string } }> {
-  const identity = erosIdentityFor({ userId: input.userId, creatorId: input.creator.id });
+  const identity = erosIdentityFor({ userId: input.userId, creatorId: input.creator.id, testPersona: input.creator.testPersona });
   const mappedInstanceId = await resolveErosRelationshipInstanceId(store, input.userId, input.creator.id);
   const genomeId = input.creator.genomeId;
   if (!mappedInstanceId && (typeof genomeId !== 'string' || !UUID_PATTERN.test(genomeId))) {

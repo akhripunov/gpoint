@@ -240,3 +240,58 @@ test('Codex Telegram approval fails closed when Eros history is unavailable', as
     assert.equal(updates, 0);
   });
 });
+
+test('test management rejects ordinary or non-allowlisted credentials before creator lookup', async () => {
+  const { isCodexTestManagementAllowed } = await import('../src/codex-test-persona.js');
+  const previousOwner = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  const previousTest = process.env.GPOINT_CODEX_TEST_CREATOR_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = IDS.owner;
+  process.env.GPOINT_CODEX_TEST_CREATOR_IDS = 'test_creator';
+  let reads=0;
+  const db={ creator: { findFirst: async (args: any) => { reads++; assert.deepEqual(args.where.profile,{status:'DRAFT',isTestPersona:true}); assert.deepEqual(args.where.owners.some,{userId:IDS.owner}); return {id:'test_creator'}; } } } as unknown as PrismaClient;
+  try {
+    assert.equal(await isCodexTestManagementAllowed(db, IDS.owner, IDS.creator), false);
+    assert.equal(await isCodexTestManagementAllowed(db, 'other_user', 'test_creator'), false);
+    assert.equal(reads, 0);
+    assert.equal(await isCodexTestManagementAllowed(db, IDS.owner, 'test_creator'), true);
+    assert.equal(reads, 1);
+  } finally {
+    if (previousOwner === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS=previousOwner;
+    if (previousTest === undefined) delete process.env.GPOINT_CODEX_TEST_CREATOR_IDS; else process.env.GPOINT_CODEX_TEST_CREATOR_IDS=previousTest;
+  }
+});
+
+test('test persona creation requires administrator and stores one hidden native card plus provisioning job', async () => {
+  const { createCodexTestPersona } = await import('../src/codex-test-persona.js');
+  const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = IDS.owner;
+  const card={spec:'eros-character',spec_version:'1.1',data:{name:'Aria',system_prompt:'Fictional test persona.'}};
+  let administrator=false;
+  let created=0;
+  let jobs=0;
+  const db: any = {
+    userRole: { findUnique: async () => administrator ? {role:'ADMIN'} : null },
+    creator: { findUnique: async () => null, create: async (args: any) => {
+      assert.equal(args.data.profile.create.status,'DRAFT');
+      assert.equal(args.data.profile.create.isTestPersona,true);
+      assert.equal(JSON.parse(args.data.profile.create.personaGenomeJson).data.name,'Aria');
+      assert.equal(args.data.owners.create.userId,IDS.owner);
+      created++;
+      return {id:'test_creator',slug:args.data.slug,displayName:args.data.displayName,profile:{status:'DRAFT',isTestPersona:true}};
+    }},
+    creatorProfile:{findUnique:async()=>({erosGenomeId:null})},
+    erosGenomeProvisioningJob:{upsert:async(args:any)=>{assert.equal(args.where.creatorId,'test_creator');jobs++;}},
+    $transaction:async(fn:any)=>fn(db)
+  };
+  try {
+    await assert.rejects(createCodexTestPersona(db,IDS.owner,{displayName:'Aria',slug:'eros-test-a',card}), UnauthorizedException);
+    assert.equal(created,0);
+    administrator=true;
+    await assert.rejects(createCodexTestPersona(db,'ordinary_owner',{displayName:'Aria',slug:'eros-test-a',card}), UnauthorizedException);
+    await assert.rejects(createCodexTestPersona(db,IDS.owner,{displayName:'Aria',slug:'models-hub',card}));
+    const result=await createCodexTestPersona(db,IDS.owner,{displayName:'Aria',slug:'eros-test-a',card});
+    assert.equal(result.profile?.status,'DRAFT');
+    assert.equal(created,1);
+    assert.equal(jobs,1);
+  } finally { if(previous===undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS=previous; }
+});

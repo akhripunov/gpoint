@@ -30,12 +30,12 @@ const erosRelationshipStore = {
   },
 };
 
-async function prepareErosChat(userId: string, creator: { id: string; displayName: string; profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null } | null }) {
+async function prepareErosChat(userId: string, creator: { id: string; displayName: string; profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null; isTestPersona?: boolean } | null }) {
   const client = createErosEngineClient();
   if (!client) throw new ErosAdapterError('eros_disabled');
   return prepareErosRelationship(client, erosRelationshipStore, {
     userId,
-    creator: { id: creator.id, displayName: creator.displayName, genomeId: creator.profile?.erosGenomeId },
+    creator: { id: creator.id, displayName: creator.displayName, genomeId: creator.profile?.erosGenomeId, testPersona: creator.profile?.isTestPersona === true },
   });
 }
 
@@ -66,7 +66,7 @@ function gpointChatPolicyCreator(userId: string): string | null {
 
 async function sendErosMessage(userId: string, creatorId: string, creator: {
   id: string; displayName: string;
-  profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null } | null;
+  profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null; isTestPersona?: boolean } | null;
 }, clientMessageId: string, text: string) {
   const { identity, session } = await prepareErosChat(userId, creator);
   const eros = createErosEngineClient();
@@ -79,8 +79,8 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
     response: { id: response.id, role: 'assistant' as const, text: response.text, occurredAt: new Date().toISOString(), incomingReadAt: null } };
 }
 
-async function findErosSession(userId: string, creatorId: string): Promise<{ userId: string; sessionId: string } | null> {
-  const identity = erosIdentityFor({ userId, creatorId });
+async function findErosSession(userId: string, creatorId: string, testPersona = false): Promise<{ userId: string; sessionId: string } | null> {
+  const identity = erosIdentityFor({ userId, creatorId, testPersona });
   const client = createErosEngineClient();
   if (!client) return null;
   const instanceId = await resolveErosRelationshipInstanceId(erosRelationshipStore, userId, creatorId);
@@ -109,7 +109,7 @@ async function localErosConversations(userId: string) {
   if (!client) return [];
   const mappedUser = erosIdentityFor({ userId, creatorId: creatorIds[0] }).userId;
   const sessions = await client.sessions(mappedUser);
-  const creators = (await prisma.creator.findMany({ where: { id: { in: creatorIds }, profile: { status: 'APPROVED' } }, include: CREATOR_INCLUDE }))
+  const creators = (await prisma.creator.findMany({ where: { id: { in: creatorIds }, profile: { status: 'APPROVED', isTestPersona: false } }, include: CREATOR_INCLUDE }))
     .filter((creator) => ownedMode || isSyntheticErosPair(user!, { slug: creator.slug, profileStatus: creator.profile?.status ?? '' }));
   const legacy = await prisma.gpointLegacyConversationFence.findMany({
     where: { userId, creatorId: { in: creators.map((creator) => creator.id) } },
@@ -227,7 +227,7 @@ async function authenticatedMessageUser(headers: Record<string, string | undefin
 
 async function findApprovedCreator(id: string, userId: string) {
   const creator = await prisma.creator.findFirst({
-    where: { id, OR: [{ profile: { status: 'APPROVED' } }, { profile: { isTestPersona: true }, owners: { some: { userId } } }] },
+    where: { id, OR: [{ profile: { status: 'APPROVED', isTestPersona: false } }, { profile: { status: 'DRAFT', isTestPersona: true }, owners: { some: { userId } } }] },
     include: CREATOR_INCLUDE,
   });
   if (!creator) throw new NotFoundException({ code: 'CREATOR_UNAVAILABLE' });
@@ -259,7 +259,7 @@ export class MessagesController {
       if (isErosChatAllowed(userId, creatorId)) {
         await requireMessageAgeAssurance(userId);
         if (await canRouteErosChat(userId, creator)) {
-          const session = await findErosSession(userId, creatorId);
+          const session = await findErosSession(userId, creatorId, creator.profile?.isTestPersona === true);
           if (!session) return { acknowledgedMessageIds: [] };
           const acknowledgedMessageIds = await markErosAssistantMessagesRead(prisma, userId, creatorId, session.sessionId, ids);
           return { acknowledgedMessageIds };
@@ -326,7 +326,7 @@ export class MessagesController {
       if (!isErosChatAllowed(userId, creatorId)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
       await requireMessageAgeAssurance(userId);
       if (!await canRouteErosChat(userId, creator)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
-      const session = await findErosSession(userId, creatorId);
+      const session = await findErosSession(userId, creatorId, creator.profile?.isTestPersona === true);
       const dto = await publicCreator(creator);
       if (!session) return { creator: dto, items: [], nextCursor: null };
       const before = decodeErosCursor(cursor);

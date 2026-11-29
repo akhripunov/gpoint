@@ -5,6 +5,7 @@ import { ErosAdapterError, createErosEngineClient, erosIdentityFor, isGpointOwne
 import { hashCodexCredential, isCodexOwnerAllowed, isCodexRefreshOwnerCurrent, parseCodexOwnerUserIds, parseCodexTestCreatorIds, parseCodexTrustedProxyIps, resolveCodexDeviceStartRateKey, resolveCodexMessageSession, validateTelegramCodexApproval, validTelegramWebhookSecret, CODEX_ACCESS_TTL_MS, CODEX_DEVICE_TTL_MS, CODEX_REFRESH_TTL_MS } from './codex-chat-auth.js';
 import { isGpointMessageAgeEligible, loadGpointChatState } from './gpoint-chat-store.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
+import { createCodexTestPersona, isCodexTestManagementAllowed, type TestPersonaInput } from './codex-test-persona.js';
 
 const prisma = new PrismaClient();
 const approvalLimiter = new FixedWindowRateLimiter(20, 60_000);
@@ -56,7 +57,7 @@ export async function approveCodexDeviceWithTelegram(
   if (!user || !isCodexOwnerAllowed(user.id, ownerIds())) throw new UnauthorizedException();
   const authorization = await db.codexDeviceAuthorization.findFirst({ where: { telegramChallengeHash: hashCodexCredential(payload), expiresAt: { gt: new Date() }, userId: null, consumedAt: null }, select: { id: true, creatorId: true } });
   if (!authorization?.creatorId) throw new UnauthorizedException();
-  const creator = await db.creator.findFirst({ where: { id: authorization.creatorId, owners: { some: { userId: user.id } }, OR: [{ profile: { status: 'APPROVED' } }, { profile: { isTestPersona: true } }] }, select: { id: true, profile: { select: { isTestPersona: true } } } });
+  const creator = await db.creator.findFirst({ where: { id: authorization.creatorId, owners: { some: { userId: user.id } }, OR: [{ profile: { status: 'APPROVED', isTestPersona: false } }, { profile: { status: 'DRAFT', isTestPersona: true } }] }, select: { id: true, profile: { select: { isTestPersona: true } } } });
   if (!creator) throw new UnauthorizedException();
   if (creator.profile?.isTestPersona && !parseCodexTestCreatorIds(process.env.GPOINT_CODEX_TEST_CREATOR_IDS).has(creator.id)) throw new UnauthorizedException();
   if (!isGpointOwnedErosMode() || !isGpointOwnedChatIdentity(user.id, creator.id)) throw new UnauthorizedException();
@@ -65,7 +66,7 @@ export async function approveCodexDeviceWithTelegram(
   if (!eros) throw new HttpException({ code: 'EROS_UNAVAILABLE' }, 503);
   let hasHistory: boolean;
   try {
-    hasHistory = await hasExistingErosCodexConversation(user.id, creator.id, db, eros);
+    hasHistory = creator.profile?.isTestPersona === true ? false : await hasExistingErosCodexConversation(user.id, creator.id, db, eros);
   } catch (error) {
     if (error instanceof ErosAdapterError) throw new HttpException({ code: 'EROS_UNAVAILABLE' }, 503);
     throw error;
@@ -91,7 +92,7 @@ export class CodexChatController {
     await prisma.$executeRaw`DELETE FROM "CodexDeviceAuthorization" WHERE "id" IN (SELECT "id" FROM "CodexDeviceAuthorization" WHERE "expiresAt" <= ${new Date(now)} OR ("consumedAt" IS NOT NULL AND "createdAt" <= ${new Date(now - 24 * 60 * 60_000)}) ORDER BY "createdAt" ASC LIMIT 100)`;
     if (typeof body?.creatorSlug !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(body.creatorSlug)) throw new BadRequestException({ code: 'invalid_codex_authorization' });
     const testPersona = body.testPersona === true;
-    const creator = await prisma.creator.findFirst({ where: { slug: body.creatorSlug, profile: testPersona ? { isTestPersona: true } : { status: 'APPROVED' } }, select: { id: true } });
+    const creator = await prisma.creator.findFirst({ where: { slug: body.creatorSlug, profile: testPersona ? { status: 'DRAFT', isTestPersona: true } : { status: 'APPROVED', isTestPersona: false } }, select: { id: true } });
     if (testPersona && (!creator || !parseCodexTestCreatorIds(process.env.GPOINT_CODEX_TEST_CREATOR_IDS).has(creator.id))) throw new UnauthorizedException();
     const botUsername = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '');
     if (!creator || !botUsername || !/^[A-Za-z0-9_]{5,32}$/.test(botUsername)) throw new UnauthorizedException();
@@ -121,6 +122,8 @@ export class CodexChatController {
     if (!authorization) return { status: 'expired' as const };
     if (!authorization.userId || !authorization.creatorId) return { status: 'pending' as const };
     if (!isCodexOwnerAllowed(authorization.userId, ownerIds())) return { status: 'expired' as const };
+    const selected = await prisma.creator.findFirst({ where: { id: authorization.creatorId, owners: { some: { userId: authorization.userId } }, OR: [{ profile: { status: 'APPROVED', isTestPersona: false } }, { profile: { status: 'DRAFT', isTestPersona: true } }] }, select: { id: true, profile: { select: { isTestPersona: true } } } });
+    if (!selected || (selected.profile?.isTestPersona && !parseCodexTestCreatorIds(process.env.GPOINT_CODEX_TEST_CREATOR_IDS).has(selected.id))) return { status: 'expired' as const };
     const accessToken = secret();
     const refreshToken = secret();
     const accessExpiresAt = new Date(Date.now() + CODEX_ACCESS_TTL_MS);
@@ -132,7 +135,7 @@ export class CodexChatController {
       return true;
     });
     if (!result) return { status: 'expired' as const };
-    return { status: 'connected' as const, accessToken, refreshToken, accessExpiresAt: accessExpiresAt.toISOString(), refreshExpiresAt: refreshExpiresAt.toISOString(), creatorId: authorization.creatorId };
+    return { status: 'connected' as const, accessToken, refreshToken, accessExpiresAt: accessExpiresAt.toISOString(), refreshExpiresAt: refreshExpiresAt.toISOString(), creatorId: authorization.creatorId, testPersona: selected.profile?.isTestPersona === true };
   }
 
   @Post('device/refresh') async refresh(@Body() body: unknown) {
@@ -147,12 +150,28 @@ export class CodexChatController {
       async (userId, creatorId) => Boolean(await prisma.creatorOwner.findFirst({ where: { userId, creatorId }, select: { creatorId: true } })),
     );
     if (!ownerIsCurrent) throw new UnauthorizedException();
+    const selected = await prisma.creator.findFirst({ where: { id: current.creatorId, OR: [{ profile: { status: 'APPROVED', isTestPersona: false } }, { profile: { status: 'DRAFT', isTestPersona: true } }] }, select: { id: true, profile: { select: { isTestPersona: true } } } });
+    if (!selected || (selected.profile?.isTestPersona && !parseCodexTestCreatorIds(process.env.GPOINT_CODEX_TEST_CREATOR_IDS).has(selected.id))) throw new UnauthorizedException();
     const accessToken = secret();
     const nextRefreshToken = secret();
     const accessExpiresAt = new Date(Date.now() + CODEX_ACCESS_TTL_MS);
     const changed = await prisma.codexChatConnection.updateMany({ where: { id: current.id, refreshTokenHash: current.refreshTokenHash, revokedAt: null, refreshExpiresAt: { gt: now } }, data: { accessTokenHash: hashCodexCredential(accessToken), refreshTokenHash: hashCodexCredential(nextRefreshToken), accessExpiresAt } });
     if (!changed.count) throw new UnauthorizedException();
-    return { accessToken, refreshToken: nextRefreshToken, accessExpiresAt: accessExpiresAt.toISOString(), refreshExpiresAt: current.refreshExpiresAt.toISOString(), creatorId: current.creatorId };
+    return { accessToken, refreshToken: nextRefreshToken, accessExpiresAt: accessExpiresAt.toISOString(), refreshExpiresAt: current.refreshExpiresAt.toISOString(), creatorId: current.creatorId, testPersona: selected.profile?.isTestPersona === true };
+  }
+
+  @Post('connection/:creatorId/test-personas') async createTestPersona(@Param('creatorId') creatorId: string, @Headers() headers: Record<string, string | undefined>, @Body() body: TestPersonaInput) {
+    const token = headers.authorization?.replace(/^Bearer\s+/i, '');
+    const scoped = await resolveCodexMessageSession(token, creatorId, 'send', {
+      now: Date.now, ownerUserIds: ownerIds(),
+      findByAccessTokenHash: async hash => {
+        const row = await prisma.codexChatConnection.findUnique({ where: { accessTokenHash: hash } });
+        return row ? { id: row.id, userId: row.userId, creatorId: row.creatorId, accessTokenHash: row.accessTokenHash, accessExpiresAt: row.accessExpiresAt, revokedAt: row.revokedAt } : null;
+      },
+      isCurrentCreatorOwner: (userId, selectedId) => isCodexTestManagementAllowed(prisma, userId, selectedId),
+    });
+    if (!scoped) throw new UnauthorizedException();
+    return createCodexTestPersona(prisma, scoped.userId, body);
   }
 
   @Post('connection/:creatorId/revoke') async revoke(@Param('creatorId') creatorId: string, @Headers() headers: Record<string, string | undefined>) {

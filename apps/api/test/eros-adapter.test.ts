@@ -774,3 +774,14 @@ test('hosted disposable PostgreSQL verifies actual application enrollment, isola
     if (roleCreated) psql('gpoint','DROP ROLE eros_world_writer;');
   }
 });
+
+test('test persona users are isolated from the owner and the other A/B arm', () => {
+  const userId = 'user_cuid_1';
+  const a = erosIdentityFor({ userId, creatorId: 'creator_a', testPersona: true });
+  const b = erosIdentityFor({ userId, creatorId: 'creator_b', testPersona: true });
+  const normal = erosIdentityFor({ userId, creatorId: 'creator_a' });
+  assert.notEqual(a.userId, normal.userId);
+  assert.notEqual(a.userId, b.userId);
+  assert.equal(erosIdentityFor({ userId, creatorId: 'creator_b' }).userId, normal.userId);
+  assert.deepEqual(erosIdentityFor({ userId, creatorId: 'creator_a', testPersona: true }), a);
+});
