@@ -1626,7 +1626,7 @@ jobs:
           expected_eros_upstream="${23}"
           eros_installed="${24}"
           expected_eros_patch_set="${25}"
-          [[ "$expected_eros_patch_set" =~ ^sha256:[0-9a-f]{64}$ || "$expected_eros_patch_set" == "-" ]]
+          [[ "$expected_eros_patch_set" == none || "$expected_eros_patch_set" =~ ^sha256:[0-9a-f]{64}$ || "$expected_eros_patch_set" == "-" ]]
           [[ "$pending_prisma_migrations" != "-" ]] || pending_prisma_migrations=""
           [[ "$pending_prisma_checksums" != "-" ]] || pending_prisma_checksums=""
           [[ "$run_id" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ ]]

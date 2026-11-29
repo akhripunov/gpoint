@@ -438,7 +438,7 @@ def test_hosted_patched_eros_e2e_uses_exact_build_digest_and_approved_local_alia
     assert e2e["env"]["APP_DIGEST"] == "${{ needs.build.outputs.app_digest }}"
     assert 'services/eros-engine/upstream.sha' in e2e["run"]
     assert 'image="gpoint-eros:patched-${upstream}-${EROS_PATCH_SET#sha256:}"' in e2e["run"]
-    assert 'EROS_PATCH_SET: ${{ needs.build.outputs.eros_patch_set_sha256 }}' in yaml.safe_dump(e2e)
+    assert e2e["env"]["EROS_PATCH_SET"] == "${{ steps.candidate_images.outputs.eros_patch_set_sha256 }}"
     assert '"$test_container" "$upstream" "$EROS_PATCH_SET"' in e2e["run"]
     assert 'docker tag "$eros" "$image"' in e2e["run"]
     assert 'ghcr.io/akhripunov/gpoint-eros@$EROS_DIGEST' in e2e["run"]
@@ -591,3 +591,17 @@ def test_world_writer_protected_lifecycle_and_stock_fixture():
     runner = (ROOT / "services/eros-engine/run-local-e2e.sh").read_text()
     assert "LOCAL_E2E_WORLD_WRITER_ACL=PASS" in runner
     assert "LOCAL_E2E_WORLD_ENROLLMENT=PASS" in runner
+
+
+def test_runtime_patch_guard_accepts_retained_stock_and_exact_patched_identity():
+    import subprocess
+    verify = next(step for step in steps_for("deploy") if step.get("id") == "verify")
+    guard = next(line.strip() for line in verify["run"].splitlines()
+                 if line.strip().startswith('[[ "$expected_eros_patch_set"'))
+    assert verify["env"]["EROS_PATCH_SET"] == "${{ steps.candidate_images.outputs.eros_patch_set_sha256 }}"
+    for value, accepted in [("none", True), ("sha256:" + "a" * 64, True),
+                            ("-", True), ("patched", False), ("sha256:bad", False),
+                            ("", False)]:
+        result = subprocess.run(["bash", "-c", 'expected_eros_patch_set="$1"; ' + guard,
+                                 "guard", value], check=False)
+        assert (result.returncode == 0) is accepted, value

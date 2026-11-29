@@ -506,8 +506,8 @@ class NativeReleaseBoundaryTests(unittest.TestCase):
                          "https://github.com/akhripunov/gpoint.git#${{ github.sha }}")
         self.assertEqual(eros_build["with"]["file"], "services/eros-engine/Dockerfile")
         self.assertIn("Pin Eros patch set for the immutable build", yaml.safe_dump(build["steps"]))
-        self.assertIn("eros-upstream=https://github.com/etherfunlab/eros-engine.git#${{ env.EROS_UPSTREAM_SHA }}",
-                      yaml.safe_dump(eros_build["with"]))
+        self.assertEqual(eros_build["with"]["build-contexts"],
+                         "eros-upstream=https://github.com/etherfunlab/eros-engine.git#${{ env.EROS_UPSTREAM_SHA }}")
         self.assertIn("git apply --unidiff-zero --check", (ROOT / "services/eros-engine/Dockerfile").read_text())
         self.assertIn("com.gpoint.eros.patch-set.sha256=${{ env.EROS_PATCH_SET }}", workflow_text)
         self.assertEqual(eros_build["with"]["platforms"], "linux/amd64")
