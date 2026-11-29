@@ -1,25 +1,11 @@
-# GPoint Dialogue Lab MCP
+# GPoint AGATA Codex connection
 
-Uses the existing GPoint message API and stock Eros. No direct LLM calls.
-The normal Models Hub connection is unchanged. Credentials and unresolved
-message IDs are stored only in the running local memory agent, not Keychain.
-Use the existing authorized Swift memory agent; never copy live tokens.
+This local MCP process is a client for GPoint's existing message API. It never calls an LLM. Once the server/API migration has been released and the OWNER allowlist configured, set `GPOINT_API_URL` in the environment inherited by Codex to the trusted GPoint API base URL (HTTPS). The value is an address, not a credential.
 
-For a test persona, an authenticated allowlisted OWNER administrator creates a
-DRAFT persona via POST /admin/test-personas with displayName, eros-test-* slug,
-and a native Eros Character v1.1 card. It is provisioned by the existing job.
-The exact returned ID must be configured in GPOINT_CODEX_TEST_CREATOR_IDS
-through the approved deployment configuration. This route uses the normal
-administrator session; existing creator-scoped MCP grants do not confer
-administrative authority. A newly authorized, allowlisted test-only connection can
-create additional hidden drafts via create_test_persona, subject to administrator
-role and exact server checks; the initial bootstrap uses the administrator API.
-Creation never extends the allowlist.
+Restart/open a new Codex session after MCP configuration changes. Run `connect_gpoint` with the existing GPoint creator slug. Open the returned one-time Telegram deep link in the existing GPoint bot chat and then run `finish_gpoint_connection`. The MCP stores the device code and resulting scoped tokens in the macOS login Keychain. `read_gpoint_history` and `send_gpoint_message` are bound to that one approved creator. `disconnect_gpoint` revokes the server connection and deletes local Keychain items. No Codex controls are present in the Mini App.
 
-After provisioning, use connect_test_persona, approve the one-time Telegram
-link, finish_gpoint_connection, then begin_test_persona_scenario. Use up to
-20 turns per block, send_models_hub_scenario_turn sequentially, and stop the
-scenario before switching. If delivery is uncertain, resume_pending_gpoint_message
-must reuse the same ID; do not send a replacement. Test personas have distinct
-Eros user UUIDs, including separate user-scoped insights, and are not public.
-The normal connection still uses connect_gpoint with models-hub.
+The API must be deployed through the normal release process with `GPOINT_CODEX_OWNER_USER_IDS` set to the exact OWNER GPoint user ID. Missing configuration disables OWNER access. Never add Telegram initData, GPoint session cookies/tokens, bearer tokens, or API secrets to project config or chat.
+
+Before enabling device authorization in production, configure `GPOINT_INGEST_URL` to the HTTPS ingress URL ending in `/api/internal/telegram/update`; the bot fails closed at startup without it. Production Caddy routes `/api/*` to the API after stripping `/api`, so the derived callback is `/api/auth/codex/telegram/codex-approve`. This is required because the production Docker network bridge is not encrypted. DevOps must verify the effective TLS ingress reaches the API and exposes the required paths before release. Also set `TELEGRAM_BOT_USERNAME` to the existing bot username and `GPOINT_CODEX_OWNER_USER_IDS` to the exact OWNER GPoint user ID. Set `GPOINT_CODEX_DEVICE_START_TRUSTED_PROXY_IPS` to the exact socket-peer IPs of every trusted reverse-proxy hop; the API walks the forwarded chain outward and trusts only those hops. Every forwarding proxy must append its observed peer to `X-Forwarded-For`; missing or malformed chains fail closed. For direct exposure, configure `none`. Do not add wildcard entries or use client-provided forwarded IPs as trusted proxies. Fastify proxy trust remains disabled globally.
+
+Messages sent with `send_gpoint_message` pass through `POST /messages/creator/:creatorId`, including GPoint's current consent/age gates, idempotency, Persona/profile construction, AGATA relationship/history/memory handling, Naturalness V1, configured provider and Mac Worker. Pending replies remain pending; the tool does not write synthetic messages or invent a reply.
