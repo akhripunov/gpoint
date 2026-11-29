@@ -466,6 +466,16 @@ def test_openrouter_runtime_verification_and_rollback_provider_guard():
     assert 'Eros rollback target lacks compatible provider networking' in retained
 
 
+def test_experimental_user_insights_tasks_and_provider_routes_are_disabled():
+    config = tomllib.loads((ROOT / "services/eros-engine/eros-production-model-config.toml").read_text())
+    assert "user_insight_extraction" not in config["tasks"]
+    assert "user_insight_structuring" not in config["tasks"]
+    provider_tasks = [task for provider in config["providers"].values()
+                      for body in provider["body"] for task in body["tasks"]]
+    assert "user_insight_extraction" not in provider_tasks
+    assert "user_insight_structuring" not in provider_tasks
+
+
 def test_openrouter_uses_upstream_chat_and_group_reasoning_rules():
     config = tomllib.loads((ROOT / "services/eros-engine/eros-production-model-config.toml").read_text())
     assert set(config["providers"]) == {"openrouter"}
@@ -473,7 +483,7 @@ def test_openrouter_uses_upstream_chat_and_group_reasoning_rules():
         {"tasks": ["chat_companion"], "params": {"reasoning": {"enabled": False}}},
         {"tasks": ["group_director", "world_director"], "params": {"reasoning": {"enabled": False}, "response_format": {"type": "json_object"}}},
         {"tasks": ["world_stories_director"], "params": {"reasoning": {"enabled": False}, "response_format": {"type": "json_object"}}},
-        {"tasks": ["insight_extraction", "character_insight_extraction", "character_insight_structuring", "user_insight_extraction", "user_insight_structuring", "affinity_summary", "world_comment", "world_reply"], "params": {"reasoning": {"enabled": False}}},
+        {"tasks": ["insight_extraction", "character_insight_extraction", "character_insight_structuring", "affinity_summary", "world_comment", "world_reply"], "params": {"reasoning": {"enabled": False}}},
         {"tasks": ["affinity_evaluation", "activity_judge", "profile_rebuild", "dreaming_scan", "arc_rewrite"], "params": {"reasoning": {"effort": "low"}}},
     ]
     assert config["tasks"]["chat_companion"] == {
@@ -512,8 +522,6 @@ def test_stock_eros_text_task_parity():
         "character_insight_structuring": (0.2, 2400),
         "insight_extraction": (0.2, 1200),
         "profile_rebuild": (0.2, 4096),
-        "user_insight_extraction": (0.2, 800),
-        "user_insight_structuring": (0.2, 2400),
         "affinity_evaluation": (0.3, 400),
         "activity_judge": (0.3, 1200),
         "affinity_summary": (0.6, 200),
@@ -546,7 +554,6 @@ def test_stock_eros_text_task_parity():
         "dreaming_scan": "289513d33da87001b9ffe4a237ed313a358d4be69b1f2094cb5f708ee61451f9",
         "character_insight_extraction": "db2f06cd32f92b27cfefa0ecf81027ec3fa7c3570680362471bb83313f12c2ba",
         "insight_extraction": "9ba059b3c325c4c0d4326ad696b4e6ecc7a9757b3f66fede692a28f913d0a177",
-        "user_insight_extraction": "881016104709f3b2b8920c8dbbfde0b442497feee04125bf3e51f81abbf7a45b",
         "group_director": "6eeee1664c42106d2fc6045a2ec583298b931971dea1e3e6258e95423a3966a3",
         "world_director": "532a4cd219c80d559ede860c4f9fa63d6bf9bdd6a3478cd66f56dcf3d1c83a08",
         "world_stories_director": "086491d63fe8f21b162b0a87e61bae56e3ad875d4ef26e63f3d7b45d61291145",
