@@ -28,7 +28,7 @@ test('Creator genomes use a stable identity namespace and a non-invented stock c
 });
 
 test('native Eros Character v1.1 genome round trips supported authored fields and rejects invalid envelopes', () => {
-  const card = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Mira', system_prompt: 'A thoughtful person.', tip_personality: null, art_metadata: { backstory: 'A librarian.', speech_style: 'Dry, warm humor.', quirks: ['Collects ticket stubs'], topics: ['architecture'], employed: 'full_time', setting: 'modern' } } };
+  const card = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Mira', system_prompt: 'A thoughtful person.', tip_personality: 'Patient, curious, and observant.', art_metadata: { backstory: 'A librarian.', speech_style: 'Dry, warm humor.', quirks: ['Collects ticket stubs'], topics: ['architecture'], employed: 'full_time', setting: 'modern' } } };
   assert.deepEqual(parseErosGenomeCard(card), card);
   assert.throws(() => parseErosGenomeCard({ ...card, unsupported: true }), /eros_genome_card_invalid/);
   assert.throws(() => parseErosGenomeCard({ ...card, data: { ...card.data, shadow_personality_engine: 'x' } }), /eros_genome_card_invalid/);

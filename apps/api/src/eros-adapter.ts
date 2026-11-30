@@ -56,7 +56,7 @@ export interface ErosGenomeCard {
   data: {
     name: string;
     system_prompt: string;
-    tip_personality: null;
+    tip_personality: string | null;
     art_metadata: Record<string, unknown>;
   };
 }

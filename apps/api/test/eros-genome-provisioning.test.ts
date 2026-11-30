@@ -14,11 +14,11 @@ function fakeDb(options: { savedGenomeId?: string | null; failSaveOnce?: boolean
       async updateMany(args: any) { calls.push(`retry:${args.data.lastErrorCode}`); return { count: 1 }; },
       async deleteMany() { calls.push('delete-job'); return { count: 1 }; },
     },
-    creator: { async findUnique() { return { displayName: 'Synthetic Creator', profile: { erosGenomeId: null, personaGenomeJson: options.personaGenomeJson ?? null, isTestPersona: options.isTestPersona ?? false }, telegramChannel: { status: options.isTestPersona ? null : 'CONNECTED' } }; } },
+    creator: { async findUnique() { return { displayName: 'Synthetic Creator', profile: { erosGenomeId: options.savedGenomeId ?? null, personaGenomeJson: options.personaGenomeJson ?? null, isTestPersona: options.isTestPersona ?? false }, telegramChannel: { status: options.isTestPersona ? null : 'CONNECTED' } }; } },
     async $queryRawUnsafe(_sql: string, leaseToken: string) {
       if (attempts >= 2) return [];
       attempts += 1;
-      return [{ creatorId: 'creator_cuid_1', genomeId: erosGenomeIdentityFor('creator_cuid_1'), syncRequested: false, attempts: attempts - 1, generation: 1, leaseToken }];
+      return [{ creatorId: 'creator_cuid_1', genomeId: erosGenomeIdentityFor('creator_cuid_1'), syncRequested: Boolean(options.savedGenomeId), attempts: attempts - 1, generation: 1, leaseToken }];
     },
     async $transaction(callback: (tx: any) => Promise<void>) {
       return callback({
@@ -51,6 +51,20 @@ test('provisioning sends the saved native Persona Genome to stock Eros unchanged
   const client = { async createGenome(_id: string, value: unknown) { delivered = value; return erosGenomeIdentityFor('creator_cuid_1'); } };
   assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'READY');
   assert.deepEqual(delivered, card);
+});
+
+test('editing an existing Persona Genome updates its stable Eros ID without creating a second character', async () => {
+  const genomeId = erosGenomeIdentityFor('creator_cuid_1');
+  const card = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Mira Updated', system_prompt: 'Existing authored prompt.', tip_personality: 'Thoughtful.', art_metadata: { backstory: 'Updated confirmed biography.' } } };
+  const { db } = fakeDb({ savedGenomeId: genomeId, personaGenomeJson: JSON.stringify(card) });
+  const calls: string[] = [];
+  const client = {
+    async createGenome(id: string) { calls.push(`create:${id}`); return id; },
+    async updateGenome(id: string, value: unknown) { calls.push(`update:${id}`); assert.deepEqual(value, card); return id; },
+  };
+  await enqueueErosGenomeProvisioning(db, 'creator_cuid_1', true);
+  assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'READY');
+  assert.deepEqual(calls, [`update:${genomeId}`]);
 });
 
 test('isolated test personas can provision a genome without a public Telegram channel', async () => {

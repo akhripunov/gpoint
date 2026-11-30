@@ -151,7 +151,14 @@ test('Persona Genome editor is separate from public profile settings and can tar
   assert.match(dashboard, /'Persona Genome'/);
   assert.match(dashboard, /creatorPersonas/);
   assert.match(dashboard, /isTestPersona \? " — isolated test persona"/);
-  assert.match(dashboard, /Native Eros Character JSON/);
+  assert.match(dashboard, /Character biography/);
+  assert.match(dashboard, /Character age/);
+  assert.match(dashboard, /Communication style/);
+  assert.match(dashboard, /Character interests/);
+  assert.match(dashboard, /Character habits/);
+  assert.doesNotMatch(dashboard, /Native Eros Character JSON/);
+  assert.doesNotMatch(dashboard, /JSON\.parse\(genome/);
+  assert.match(dashboard, /does not edit your public profile or clear subscriber relationships and memories/);
   assert.match(dashboard, /Profile settings/);
 });
 

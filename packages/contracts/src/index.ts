@@ -1,4 +1,6 @@
 export type CreatorBotStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+export { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard } from './persona-genome.js';
+export type { ErosCharacterV1_1, PersonaGenomeAuthoring } from './persona-genome.js';
 export type AffiliateProgramStatus = 'UNKNOWN' | 'ACTIVE' | 'ENDED' | 'REVOKED';
 export type AffiliateClickPlacement = 'EXPLORE_CARD' | 'CREATOR_PROFILE' | 'FREE_POST' | 'REEL' | 'VIP_CTA';
 
