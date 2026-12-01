@@ -156,6 +156,10 @@ test('Persona Genome editor is separate from public profile settings and can tar
   assert.match(dashboard, /Communication style/);
   assert.match(dashboard, /Character interests/);
   assert.match(dashboard, /Character habits/);
+  assert.match(dashboard, /Character gender/);
+  assert.match(dashboard, /Character hometown/);
+  assert.match(dashboard, /Character employment level/);
+  assert.match(dashboard, /Character outdoor preference/);
   assert.doesNotMatch(dashboard, /Native Eros Character JSON/);
   assert.doesNotMatch(dashboard, /JSON\.parse\(genome/);
   assert.match(dashboard, /does not edit your public profile or clear subscriber relationships and memories/);
