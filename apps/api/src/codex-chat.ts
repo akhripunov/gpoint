@@ -1,14 +1,16 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, Body, Controller, Get, Headers, HttpException, Param, Post, Req, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import { ErosAdapterError, createErosEngineClient, erosIdentityFor, isGpointOwnedChatIdentity, isGpointOwnedErosMode } from './eros-adapter.js';
+import { ErosAdapterError, createErosEngineClient, erosIdentityFor, isErosMemoryScope, isGpointOwnedChatIdentity, isGpointOwnedErosMode } from './eros-adapter.js';
 import { hashCodexCredential, isCodexOwnerAllowed, isCodexRefreshOwnerCurrent, parseCodexOwnerUserIds, parseCodexTestCreatorIds, parseCodexTrustedProxyIps, resolveCodexDeviceStartRateKey, resolveCodexMessageSession, resolveCodexTestPersonaManagementSession, validateTelegramCodexApproval, validTelegramWebhookSecret, CODEX_ACCESS_TTL_MS, CODEX_DEVICE_TTL_MS, CODEX_REFRESH_TTL_MS } from './codex-chat-auth.js';
 import { isGpointMessageAgeEligible, loadGpointChatState } from './gpoint-chat-store.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 import { createCodexTestPersona, isCodexTestManagementAllowed, listCodexTestPersonas, ownsHiddenDraftTestPersona, type TestPersonaInput } from './codex-test-persona.js';
+import { ensureCodexTestSubscribers, readCodexTestSubscriberHistory, sendCodexTestSubscriberMessage, startCodexTestSubscriberSession } from './codex-test-subscriber.js';
 
 const prisma = new PrismaClient();
 const approvalLimiter = new FixedWindowRateLimiter(20, 60_000);
+const testPersonaSessionLimiter = new FixedWindowRateLimiter(10, 60_000);
 const ownerIds = () => parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS);
 const secret = () => randomBytes(32).toString('base64url');
 const challenge = () => randomBytes(32).toString('base64url');
@@ -245,6 +247,64 @@ export class CodexChatController {
 
   @Get('test-personas') async listOwnerTestPersonas(@Headers() headers: Record<string, string | undefined>) {
     return { items: await listCodexTestPersonas(prisma, await this.testPersonaManagementOwner(headers)) };
+  }
+
+  @Post('test-personas/:creatorId/subscribers') async ensureTestPersonaSubscribers(@Param('creatorId') creatorId: string, @Headers() headers: Record<string, string | undefined>) {
+    const ownerUserId = await this.testPersonaManagementOwner(headers);
+    return { items: await ensureCodexTestSubscribers(prisma, ownerUserId, creatorId) };
+  }
+
+  private testPersonaEros() {
+    const eros = isGpointOwnedErosMode() ? createErosEngineClient() : null;
+    if (!eros) throw new HttpException({ code: 'EROS_UNAVAILABLE' }, 503);
+    return eros;
+  }
+
+  @Post('test-personas/:creatorId/subscribers/:subscriberId/sessions') async startTestPersonaSubscriberSession(
+    @Param('creatorId') creatorId: string,
+    @Param('subscriberId') subscriberId: string,
+    @Headers() headers: Record<string, string | undefined>,
+    @Body() body: { forceNew?: unknown },
+  ) {
+    if (body?.forceNew !== undefined && typeof body.forceNew !== 'boolean') throw new BadRequestException({ code: 'invalid_session_options' });
+    const ownerUserId = await this.testPersonaManagementOwner(headers);
+    if (!testPersonaSessionLimiter.allow(`${ownerUserId}:${creatorId}:${subscriberId}`)) throw new HttpException({ code: 'RATE_LIMITED' }, 429);
+    try { return await startCodexTestSubscriberSession(prisma, this.testPersonaEros(), ownerUserId, creatorId, subscriberId, body?.forceNew === true); }
+    catch (error) {
+      if (error instanceof ErosAdapterError) throw new HttpException({ code: error.code }, error.status);
+      throw error;
+    }
+  }
+
+  @Post('test-personas/:creatorId/subscribers/:subscriberId/messages') async sendTestPersonaSubscriberMessage(
+    @Param('creatorId') creatorId: string,
+    @Param('subscriberId') subscriberId: string,
+    @Headers() headers: Record<string, string | undefined>,
+    @Body() body: { clientMessageId?: unknown; text?: unknown; memoryScope?: unknown },
+  ) {
+    if (typeof body?.text !== 'string' || typeof body.clientMessageId !== 'string') throw new BadRequestException({ code: 'invalid_message' });
+    if (body.memoryScope !== undefined && !isErosMemoryScope(body.memoryScope)) throw new BadRequestException({ code: 'eros_memory_scope_invalid' });
+    const ownerUserId = await this.testPersonaManagementOwner(headers);
+    try {
+      return await sendCodexTestSubscriberMessage(prisma, this.testPersonaEros(), ownerUserId, creatorId, subscriberId,
+        body.clientMessageId, body.text, body.memoryScope);
+    } catch (error) {
+      if (error instanceof ErosAdapterError) throw new HttpException({ code: error.code }, error.status);
+      throw error;
+    }
+  }
+
+  @Get('test-personas/:creatorId/subscribers/:subscriberId/history') async readTestPersonaSubscriberHistory(
+    @Param('creatorId') creatorId: string,
+    @Param('subscriberId') subscriberId: string,
+    @Headers() headers: Record<string, string | undefined>,
+  ) {
+    const ownerUserId = await this.testPersonaManagementOwner(headers);
+    try { return await readCodexTestSubscriberHistory(prisma, this.testPersonaEros(), ownerUserId, creatorId, subscriberId); }
+    catch (error) {
+      if (error instanceof ErosAdapterError) throw new HttpException({ code: error.code }, error.status);
+      throw error;
+    }
   }
 
   @Post('test-personas/grant/revoke') async revokeTestPersonaManagement(@Headers() headers: Record<string, string | undefined>) {

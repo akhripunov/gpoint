@@ -88,3 +88,54 @@ test('GPoint API URL rejects non-TLS non-loopback destinations', () => {
   assert.throws(() => createApi('https://gpoint.invalid/?token=unsafe'), /credentials/);
   assert.doesNotThrow(() => createApi('http://127.0.0.1:3000'));
 });
+
+test('test-persona management uses a separate OWNER grant and preserves A/B subscriber isolation controls', async () => {
+  const { tools, values, calls } = fixture([
+    { deviceCode: 'd'.repeat(43), telegramLink: 'https://t.me/GPointBot?start=codex_' + 't'.repeat(43), expiresIn: 300, scope: 'TEST_PERSONA_MANAGEMENT' },
+    { status: 'connected', scope: 'TEST_PERSONA_MANAGEMENT', accessToken: 'x'.repeat(43), refreshToken: 'y'.repeat(43), accessExpiresAt: new Date(Date.now() + 600_000).toISOString() },
+    { items: [{ id: 'hidden_creator', displayName: 'Maya', slug: 'eros-test-maya', profile: { status: 'DRAFT', isTestPersona: true, erosGenomeId: 'genome' } }] },
+    { items: [{ id: 'sub_a', slot: 'A', instanceId: null }, { id: 'sub_b', slot: 'B', instanceId: null }] },
+    { subscriberId: 'sub_b', slot: 'B', erosUserId: 'eros_user_b', genomeId: 'genome', instanceId: 'instance_b', sessionId: 'session_b', isNew: true },
+    { subscriberId: 'sub_b', response: { id: 'message', text: 'I remember only this subscriber.' } },
+    { items: [{ role: 'assistant', text: 'I remember only this subscriber.' }] },
+  ]);
+
+  assert.match(await tools.connectTestPersonaManagement(), /hidden test personas only/);
+  assert.equal(values.get('test-pending-device-code'), 'd'.repeat(43));
+  assert.match(await tools.finishTestPersonaManagement(), /OWNER-approved hidden test-persona/);
+  assert.equal(values.get('test-management-access-token'), 'x'.repeat(43));
+  assert.equal(await tools.listTestPersonas().then(items => items[0].slug), 'eros-test-maya');
+  const subscribers = await tools.ensureTestPersonaSubscribers('hidden_creator');
+  assert.deepEqual(subscribers.items.map(item => item.slot), ['A', 'B']);
+  assert.equal((await tools.startTestPersonaSession('hidden_creator', 'sub_b', true)).sessionId, 'session_b');
+  const sent = await tools.sendTestPersonaMessage('hidden_creator', 'sub_b', 'What do you recall?', 'insights_only');
+  assert.equal((sent as any).response.text, 'I remember only this subscriber.');
+  await tools.readTestPersonaHistory('hidden_creator', 'sub_b');
+
+  assert.equal(calls[0].path, '/auth/codex/test-personas/device/start');
+  assert.equal(calls[1].path, '/auth/codex/device/exchange');
+  assert.equal(calls[2].path, '/auth/codex/test-personas');
+  assert.equal(calls[3].path, '/auth/codex/test-personas/hidden_creator/subscribers');
+  assert.equal(JSON.parse(String(calls[4].init?.body)).forceNew, true);
+  assert.equal(calls[5].path, '/auth/codex/test-personas/hidden_creator/subscribers/sub_b/messages');
+  assert.equal(JSON.parse(String(calls[5].init?.body)).memoryScope, 'insights_only');
+  assert.equal(new Headers(calls[5].init?.headers).get('authorization'), `Bearer ${'x'.repeat(43)}`);
+  assert.equal(calls[6].path, '/auth/codex/test-personas/hidden_creator/subscribers/sub_b/history');
+  assert.equal(values.has('access-token'), false, 'test management credentials never overwrite regular conversation credentials');
+});
+
+test('parallel test-persona calls rotate the scoped management token only once', async () => {
+  const { tools, values, calls } = fixture([
+    { accessToken: 'n'.repeat(43), refreshToken: 'q'.repeat(43), accessExpiresAt: new Date(Date.now() + 600_000).toISOString(), scope: 'TEST_PERSONA_MANAGEMENT' },
+    { items: [] },
+    { items: [] },
+  ]);
+  values.set('test-management-access-token', 'o'.repeat(43));
+  values.set('test-management-access-expiry', new Date(Date.now() - 60_000).toISOString());
+  values.set('test-management-refresh-token', 'p'.repeat(43));
+
+  await Promise.all([tools.listTestPersonas(), tools.listTestPersonas()]);
+  assert.equal(calls.filter(({ path }) => path === '/auth/codex/device/refresh').length, 1);
+  assert.equal(calls.filter(({ path }) => path === '/auth/codex/test-personas').length, 2);
+  assert.equal(values.get('test-management-access-token'), 'n'.repeat(43));
+});

@@ -14,6 +14,11 @@ const MESSAGE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_REPLY_CHARS = 4_096;
 const MAX_STREAM_BYTES = 128 * 1024;
 const MAX_EROS_REQUEST_TIMEOUT_MS = 240_000;
+const EROS_MEMORY_SCOPES = new Set(['full', 'neutral_and_relationship', 'relationship_only', 'neutral_only', 'insights_only', 'none']);
+export type ErosMemoryScope = 'full' | 'neutral_and_relationship' | 'relationship_only' | 'neutral_only' | 'insights_only' | 'none';
+export function isErosMemoryScope(value: unknown): value is ErosMemoryScope {
+  return typeof value === 'string' && EROS_MEMORY_SCOPES.has(value);
+}
 
 export interface ErosIdentity {
   userId: string;
@@ -505,11 +510,13 @@ export class ErosEngineClient {
     return this.writeGenome('PUT', genomeId, card);
   }
 
-  async startSession(userId: string, genomeId: string | null | undefined, instanceId?: string): Promise<{ sessionId: string; instanceId: string }> {
+  async startSession(userId: string, genomeId: string | null | undefined, instanceId?: string, options: { forceNew?: boolean } = {}): Promise<{ sessionId: string; instanceId: string }> {
     if (!UUID_PATTERN.test(userId)) throw new ErosAdapterError('eros_identity_invalid', 400);
     if (instanceId && !UUID_PATTERN.test(instanceId)) throw new ErosAdapterError('eros_identity_invalid', 400);
     if (!instanceId && (typeof genomeId !== 'string' || !UUID_PATTERN.test(genomeId))) throw new ErosAdapterError('eros_identity_invalid', 400);
-    const response = await this.request('/comp/chat/start', userId, instanceId ? { instance_id: instanceId } : { genome_id: genomeId });
+    if (options.forceNew && !instanceId) throw new ErosAdapterError('eros_force_new_requires_instance', 400);
+    const body = instanceId ? { instance_id: instanceId } : { genome_id: genomeId };
+    const response = await this.request('/comp/chat/start', userId, options.forceNew ? { ...body, force_new: true } : body);
     let value: ErosStartResponse;
     try { value = await response.json() as ErosStartResponse; } catch { throw new ErosAdapterError('eros_response_invalid'); }
     if (typeof value.session_id !== 'string' || !UUID_PATTERN.test(value.session_id) ||
@@ -554,6 +561,7 @@ export class ErosEngineClient {
     clientMessageId: string,
     content: string,
     identity?: { creatorId: string; instanceId: string },
+    options: { memoryScope?: ErosMemoryScope } = {},
   ): Promise<{ id: string; text: string }> {
     if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(sessionId) || !UUID_PATTERN.test(clientMessageId) || !content.trim() || content.length > 4_000) {
       throw new ErosAdapterError('eros_request_invalid', 400);
@@ -562,6 +570,7 @@ export class ErosEngineClient {
         !this.workerSecret || !this.workerTenantId) {
       throw new ErosAdapterError('eros_worker_identity_unavailable');
     }
+    if (options.memoryScope !== undefined && !isErosMemoryScope(options.memoryScope)) throw new ErosAdapterError('eros_memory_scope_invalid', 400);
     const bridgeIdentity = signBridgeIdentity({
       tenantId: this.workerTenantId,
       userId,
@@ -581,9 +590,9 @@ export class ErosEngineClient {
     }
     const response = await this.request(`/comp/chat/${encodeURIComponent(sessionId)}/message/stream`, userId,
       {
-        // Memory scope belongs to Eros; the GPoint adapter leaves it at the engine default.
         content,
         client_msg_id: clientMessageId,
+        ...(options.memoryScope === undefined ? {} : { memory_scope: options.memoryScope }),
         prompt_traits: GPOINT_EROS_RESPONSE_PROMPT_TRAITS,
         audit: { user: bridgeIdentity },
       }, 'text/event-stream');

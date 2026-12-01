@@ -28,6 +28,7 @@ model User {
   channelInstallAttempts CreatorChannelInstallAttempt[]
   codexChatConnections CodexChatConnection[]
   codexTestPersonaGrants CodexTestPersonaGrant[]
+  codexTestSubscribers CodexTestSubscriber[]
   codexDeviceAuthorizations CodexDeviceAuthorization[]
   erosRelationships ErosRelationshipMapping[]
   erosAssistantMessageStates ErosAssistantMessageState[]
@@ -67,6 +68,7 @@ model Creator {
   erosRelationships ErosRelationshipMapping[]
   erosAssistantMessageStates ErosAssistantMessageState[]
   erosGenomeProvisioningJob ErosGenomeProvisioningJob?
+  codexTestSubscribers CodexTestSubscriber[]
 }
 
 // Contains only revocable, hashed Codex capability tokens. Conversation data remains in AGATA.
@@ -102,6 +104,22 @@ model CodexTestPersonaGrant {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, revokedAt])
   @@index([refreshExpiresAt])
+}
+
+// Two owner-managed synthetic subscribers for isolated Eros memory/relationship QA.
+// Message bodies and long-term state remain exclusively in Eros.
+model CodexTestSubscriber {
+  id String @id @default(cuid())
+  ownerUserId String
+  creatorId String
+  slot String
+  instanceId String? @unique @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  creator Creator @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  @@unique([ownerUserId, creatorId, slot])
+  @@index([ownerUserId, creatorId])
 }
 
 model CodexDeviceAuthorization {

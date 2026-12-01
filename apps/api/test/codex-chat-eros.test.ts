@@ -370,3 +370,106 @@ test('test-persona listing returns only the owner’s hidden DRAFT personas', as
     if(previous===undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS=previous;
   }
 });
+
+test('OWNER test management creates exactly two stable, independent synthetic subscribers for one hidden persona', async () => {
+  const { ensureCodexTestSubscribers } = await import('../src/codex-test-subscriber.js');
+  const { erosIdentityFor } = await import('../src/eros-adapter.js');
+  const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = IDS.owner;
+  const rows = new Map<string, { id: string; slot: string; ownerUserId: string; creatorId: string; instanceId: string | null }>();
+  let ownerLookups = 0;
+  const db: any = {
+    creator: { findFirst: async (args: any) => {
+      ownerLookups++;
+      assert.deepEqual(args.where, { id: IDS.creator, profile: { status: 'DRAFT', isTestPersona: true }, owners: { some: { userId: IDS.owner } } });
+      return { id: IDS.creator };
+    } },
+    codexTestSubscriber: { upsert: async (args: any) => {
+      const { slot } = args.create;
+      assert.ok(['A', 'B'].includes(slot));
+      const row = rows.get(slot) ?? { id: `synthetic_${slot}`, slot, ownerUserId: IDS.owner, creatorId: IDS.creator, instanceId: null };
+      rows.set(slot, row);
+      return row;
+    } },
+  };
+  try {
+    const first = await ensureCodexTestSubscribers(db, IDS.owner, IDS.creator);
+    const second = await ensureCodexTestSubscribers(db, IDS.owner, IDS.creator);
+    assert.deepEqual(first.map((item: any) => item.slot), ['A', 'B']);
+    assert.deepEqual(second, first, 'provisioning is idempotent and preserves subscriber IDs');
+    const a = erosIdentityFor({ userId: first[0].id, creatorId: IDS.creator, testPersona: true });
+    const b = erosIdentityFor({ userId: first[1].id, creatorId: IDS.creator, testPersona: true });
+    assert.notEqual(a.userId, b.userId);
+    assert.notEqual(a.relationshipId, b.relationshipId);
+    assert.equal(rows.size, 2);
+    assert.equal(ownerLookups, 2);
+    await assert.rejects(ensureCodexTestSubscribers(db, 'other-owner', IDS.creator), UnauthorizedException);
+    assert.equal(ownerLookups, 2, 'unauthorized owners are rejected before hidden persona lookup');
+  } finally {
+    if (previous === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = previous;
+  }
+});
+
+test('synthetic A and B have separate persistent Eros user, instance, session and message mappings', async () => {
+  const { startCodexTestSubscriberSession, sendCodexTestSubscriberMessage } = await import('../src/codex-test-subscriber.js');
+  const { erosIdentityFor } = await import('../src/eros-adapter.js');
+  const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = IDS.owner;
+  const subscriberIds = { A: 'synthetic_a', B: 'synthetic_b' };
+  const instanceIds = { synthetic_a: IDS.instance, synthetic_b: '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc4' };
+  const sessions = { synthetic_a: IDS.session, synthetic_b: '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc5' };
+  const sent: Array<{ userId: string; sessionId: string; identity: unknown; options: unknown }> = [];
+  let expectForceNew = false;
+  const db: any = {
+    creator: { findFirst: async () => ({ id: IDS.creator }) },
+    codexTestSubscriber: {
+      findFirst: async ({ where }: any) => ({ id: where.id, ownerUserId: IDS.owner, creatorId: IDS.creator, slot: where.id === subscriberIds.A ? 'A' : 'B', instanceId: instanceIds[where.id as keyof typeof instanceIds], creator: { profile: { erosGenomeId: IDS.instance } } }),
+    },
+  };
+  const eros: any = {
+    startSession: async (userId: string, _genomeId: string, instanceId?: string, options?: { forceNew?: boolean }) => {
+      assert.equal(instanceId, instanceIds[Object.keys(instanceIds).find((key) => erosIdentityFor({ userId: key, creatorId: IDS.creator, testPersona: true }).userId === userId)! as keyof typeof instanceIds]);
+      assert.equal(options?.forceNew, expectForceNew || undefined);
+      return { sessionId: sessions[Object.keys(sessions).find((key) => erosIdentityFor({ userId: key, creatorId: IDS.creator, testPersona: true }).userId === userId)! as keyof typeof sessions], instanceId };
+    },
+    sendMessage: async (userId: string, sessionId: string, _messageId: string, _text: string, identity: unknown, options: unknown) => {
+      sent.push({ userId, sessionId, identity, options });
+      return { id: 'm-' + sent.length, text: 'Separate reply.' };
+    },
+  };
+  try {
+    const outputs = [];
+    for (const id of Object.values(subscriberIds)) {
+      expectForceNew = true;
+      outputs.push(await startCodexTestSubscriberSession(db, eros, IDS.owner, IDS.creator, id, true));
+      expectForceNew = false;
+      await sendCodexTestSubscriberMessage(db, eros, IDS.owner, IDS.creator, id, crypto.randomUUID(), 'A synthetic test message.');
+    }
+    assert.notEqual(outputs[0].erosUserId, outputs[1].erosUserId);
+    assert.notEqual(outputs[0].instanceId, outputs[1].instanceId);
+    assert.notEqual(outputs[0].sessionId, outputs[1].sessionId);
+    assert.notEqual(sent[0].userId, sent[1].userId);
+    assert.notEqual(sent[0].identity, sent[1].identity);
+  } finally {
+    if (previous === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = previous;
+  }
+});
+
+test('synthetic subscriber scope rejects non-owner, non-hidden, and foreign subscriber mappings', async () => {
+  const { startCodexTestSubscriberSession } = await import('../src/codex-test-subscriber.js');
+  const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = IDS.owner;
+  let sessionStarts = 0;
+  const db: any = {
+    creator: { findFirst: async () => ({ id: IDS.creator }) },
+    codexTestSubscriber: { findFirst: async () => null },
+  };
+  const eros: any = { startSession: async () => { sessionStarts++; throw new Error('must not start Eros for unauthorized mapping'); } };
+  try {
+    await assert.rejects(startCodexTestSubscriberSession(db, eros, IDS.owner, IDS.creator, 'foreign-subscriber'), UnauthorizedException);
+    await assert.rejects(startCodexTestSubscriberSession(db, eros, 'not-owner', IDS.creator, 'foreign-subscriber'), UnauthorizedException);
+    assert.equal(sessionStarts, 0);
+  } finally {
+    if (previous === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = previous;
+  }
+});
