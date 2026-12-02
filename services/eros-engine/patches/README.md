@@ -16,7 +16,7 @@ used.
   unchanged from the prior Eros pin.
 - **Changed upstream file:** `crates/eros-engine-server/src/repetition.rs`.
 - **Patch file:** `0005-english-noise-cancellation.patch`.
-- **Patch SHA-256:** `fe5ab1b3460ef515d463793f0651eadfdaf4a8d8dac1cb949b4234628c16d18e`.
+- **Patch SHA-256:** `c4f0708c3f802efd3cb361f9d6149cc58181fa1745a060316af8b8e008f76b93`.
 - **Behavior:** retain full English assistant history, including one-sentence
   and multi-sentence replies. Remove only an allowlisted opening hesitation
   (`um`, `umm`, `uh`, `uhh`, `er`, `err`) when followed by explicit punctuation
@@ -27,7 +27,7 @@ used.
   openers, standalone interjections, abbreviations, decimals, ellipses, mixed
   punctuation, mixed English/non-English text, and native Chinese, Japanese,
   and Russian sentence behavior. The existing immutable Eros image build runs
-  `cargo test --locked -p eros-engine-server` against the pinned upstream tree
+  `cargo test --locked -p eros-engine-server repetition::tests::` against the pinned upstream tree
   after applying this patch and before building the release binary.
 - **V10.26 replay:** the existing Models Hub history exposed 25 saved assistant
   replies (not the full 50-cycle transcript). Offline transformation of those
@@ -40,6 +40,17 @@ used.
   The 6 new Rust test cases are present in the patch. Exact-source patch
   application was checked against Eros v2.9.2 `repetition.rs` (source blob
   `535f7c317e8293ab80bd0444c73a7ffdae4fe228`).
+- **Build repair (2026-12-02):** attempt 2 of run 46920818940 reached the Eros
+  compiler and failed on a malformed apostrophe character literal. This is
+  corrected to the equivalent single Unicode scalar `\u{27}`; the intended
+  history behavior and the six new test cases are unchanged. The Docker
+  builder runs all `repetition::tests::` Rust tests, including the new six,
+  instead of running unrelated SQLx integration tests in a build container
+  without PostgreSQL. The existing protected PostgreSQL/SQLx, synthetic
+  conversation, backup/restore and Runtime Verify gates remain unchanged.
+  The repaired source has been checked against the exact upstream blob;
+  successful Rust execution remains pending hosted Build evidence.
+
 ### Historical evidence retained
 
 - V10.10 originally targeted Eros `v2.8.4`, commit
