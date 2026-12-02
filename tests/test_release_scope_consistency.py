@@ -49,6 +49,20 @@ def test_every_candidate_path_is_mapped_or_explicitly_non_runtime(candidate_path
         f"{unmapped}")
 
 
+@pytest.mark.parametrize("path", [
+    "packages/gpoint-codex-mcp/src/index.ts",
+    "packages/gpoint-codex-mcp/test/tools.test.ts",
+    "services/eros-engine/eros-language-contract.test.mjs",
+])
+def test_local_mcp_and_response_policy_tests_do_not_select_runtime(tmp_path, path):
+    assert intent._component_paths(path) == set()
+    assert intent._known_non_runtime_path(path)
+    repo, _baseline, candidate, inventory = _scope_repo(
+        tmp_path, changed_paths=(path,))
+    scope = intent.classify_component_scope(repo, candidate, inventory)
+    assert scope["scope"] == "NONE"
+
+
 def test_unknown_roots_stay_fail_closed():
     # The planner must keep rejecting a path it cannot classify.
     assert intent._component_paths("somewhere/else.txt") == set()

@@ -51,6 +51,7 @@
     "!services/eros-engine/ollama-model.lock.json",
     "!services/eros-engine/local-test-e2e.mjs",
     "!services/eros-engine/local-e2e.test.mjs",
+    "!services/eros-engine/eros-language-contract.test.mjs",
     "!services/eros-engine/run-local-e2e.sh",
     "!services/eros-engine/compose.release-test.yml",
     "!services/eros-engine/local-test-api-entrypoint.mjs"

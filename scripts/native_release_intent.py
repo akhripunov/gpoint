@@ -87,6 +87,7 @@ KNOWN_NON_RUNTIME_FILES = frozenset({
     "scripts/write-kamal-production-manifest.py",
     "services/eros-engine/local-test-e2e.mjs",
     "services/eros-engine/local-e2e.test.mjs",
+    "services/eros-engine/eros-language-contract.test.mjs",
     "services/eros-engine/run-local-e2e.sh",
     "services/eros-engine/compose.release-test.yml",
     "services/eros-engine/local-test-api-entrypoint.mjs",
@@ -465,6 +466,10 @@ def _known_non_runtime_path(path: str) -> bool:
     if path in RETIRED_OLLAMA_COMPOSE_PATHS:
         return True
     if path.startswith(("services/agata/", "packages/agata-client/", "config/deploy.agata.yml")):
+        return True
+    # Standalone local MCP source/tests are excluded from the production
+    # dependency graph and the canonical component filters.
+    if path.startswith(("packages/gpoint-codex-mcp/src/", "packages/gpoint-codex-mcp/test/")):
         return True
     return (_non_runtime_documentation_path(path)
             or path == "config/deploy.ollama.yml"
