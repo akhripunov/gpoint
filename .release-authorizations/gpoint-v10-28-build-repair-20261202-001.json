@@ -1,0 +1,84 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-v10-28-build-repair-20261202-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-02_V10_28_BUILD_FIX_RELEASE",
+  "owner_task_reference": "OWNER explicitly requests checking the failed V10.28 Build, fixing the cause, and releasing again. Previous approved V10.28 candidate is f15d56ef1494c5130275237db58afcc8dbe7397f; production last verified ea6f4d2fb173aefae773d54a2a20dfddf1613e24.",
+  "task": "Repair the malformed apostrophe literal in V10.28 patch 0005 and run its complete database-independent repetition module suite in the existing Eros builder. Preserve all original intended behavior and protected release gates.",
+  "production_baseline_sha": "ea6f4d2fb173aefae773d54a2a20dfddf1613e24",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-v10-28-build-repair-20261202-001.json",
+    ".release-authorizations/addenda/gpoint-eros-v292-20261202-001/gpoint-v10-28-patch0005-20261202.json",
+    "services/eros-engine/Dockerfile",
+    "services/eros-engine/patches/0005-english-noise-cancellation.patch",
+    "services/eros-engine/patches/README.md"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact main and verified production baseline; only the V10.28 repair and its previously reviewed commits.",
+    "Run every repetition::tests:: Rust regression on the exact patched v2.9.2 source before release build; no ignored tests or bypass.",
+    "Hosted workspace/Python Tests, immutable Build, protected Eros SQLx and synthetic dialogue E2E, backup/restore, unchanged SQLx ledger, canonical Deploy and Runtime Verify must pass."
+  ],
+  "exclusions": [
+    "No new database migrations or data reset; no model, prompt, Genome, memory, echo cancellation, package ACL, GitHub workflow, branch rule or unrelated component changes; no bypass of protected Eros E2E."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        "services/eros-engine/Dockerfile",
+        "services/eros-engine/patches/0005-english-noise-cancellation.patch",
+        "services/eros-engine/patches/README.md",
+        ".release-authorizations/gpoint-v10-28-build-repair-20261202-001.json",
+        ".release-authorizations/addenda/gpoint-eros-v292-20261202-001/gpoint-v10-28-patch0005-20261202.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "ea6f4d2fb173aefae773d54a2a20dfddf1613e24",
+      "risk_description": "Existing Build command added all server tests including SQLx tests requiring a database not present in the Docker builder. Scope the command to the entire repetition module while preserving the original protected PostgreSQL E2E. Fix the Rust lexical error without changing intended behavior.",
+      "required_gates": [
+        "Exact main and verified production baseline; only the V10.28 repair and its previously reviewed commits.",
+        "Run every repetition::tests:: Rust regression on the exact patched v2.9.2 source before release build; no ignored tests or bypass.",
+        "Hosted workspace/Python Tests, immutable Build, protected Eros SQLx and synthetic dialogue E2E, backup/restore, unchanged SQLx ledger, canonical Deploy and Runtime Verify must pass."
+      ],
+      "backup_plan": "Retain existing canonical protected encrypted Eros backup and isolated restore rehearsal. Require exact existing head 91, no new migration.",
+      "rollback_plan": "Use only canonical image rollback after compatibility and explicit recovery authorization if required; do not restore or downgrade the database automatically.",
+      "stop_conditions": [
+        "unexpected source/scope drift",
+        "failed Rust regressions",
+        "failed protected Build, backup, rehearsal, E2E or Verify",
+        "unexpected database migration or ambiguous production apply"
+      ]
+    }
+  },
+  "preauthorized_commits": [
+    "5709463c9043f5e0d8c954c46041fbab4bfa7b1a",
+    "f15d56ef1494c5130275237db58afcc8dbe7397f"
+  ],
+  "preauthorized_paths": [
+    ".release-authorizations/addenda/gpoint-eros-v292-20261202-001/gpoint-v10-28-patch0005-20261202.json",
+    "services/eros-engine/Dockerfile",
+    "services/eros-engine/patches/0005-english-noise-cancellation.patch",
+    "services/eros-engine/patches/README.md"
+  ],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "2d478b94b2cccb581d4102be1bc9d3992835c8c0f03bb70abcc1ff5bca41de9e"
+}
