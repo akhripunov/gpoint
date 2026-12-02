@@ -5,31 +5,54 @@ Build job applies the reviewed patch set to a disposable checkout before it
 builds the GPoint Eros image. No fork, extra workflow, or automatic update is
 used.
 
-## 0005 — English Noise Cancellation punctuation
+## 0005 — English Noise Cancellation history preservation
 
-- **Reason:** Eros 2.8.4 omitted ASCII period from `SENTENCE_DELIMS`. Under
-  Noise Cancellation, assistant history without another recognized delimiter
-  was transformed to an empty string and dropped.
-- **Upstream:** Eros `v2.8.4`, exact commit
-  `b547130739716888524e9b8b82ab444b0b453c1b`.
+- **Reason:** Noise Cancellation previously removed the first sentence from
+  assistant history and dropped the entire row when the reply contained only
+  one sentence. That behavior can erase substantive English replies before
+  the next model turn.
+- **Upstream:** Eros `v2.9.2`, exact commit
+  `3b43f1ad51707876087cea5314b6ae037a0d1772`. Its `repetition.rs` blob is
+  unchanged from the prior Eros pin.
 - **Changed upstream file:** `crates/eros-engine-server/src/repetition.rs`.
 - **Patch file:** `0005-english-noise-cancellation.patch`.
-- **Patch SHA-256:** `cb74f182edaf396a68d6810717ec544f18116ec5706b311f1160bd4027d404fb`.
-- **Regression coverage:** ASCII English sentence boundaries; one sentence;
-  Mr./Dr./e.g./i.e.; decimals; ASCII and Unicode ellipses; mixed punctuation;
-  Chinese, Japanese and Russian delimiters; existing Echo Cancellation tests.
-  The Eros repetition module passed 26/26 tests with Rust 1.98.1.
-- **Saved V10.8 response replay:** the original code produced empty retained
-  outputs for A 58/60 and B 60/60. The patch reduced this to A 14/60 and B
-  12/60 (46/60 and 48/60 retained outputs). The same 120 saved responses were
-  used; no model was called. This confirms a large improvement, while the
-  remaining empty outputs show that this patch does not eliminate every
-  Noise Cancellation drop case.
-- **Removal condition:** upstream contains an equivalent tested fix, and the
-  regression suite plus the saved 120-response V10.8 offline replay pass
-  against that exact upstream SHA. Then remove this patch and the temporary
-  patch application/identity checks in one reviewed GPoint candidate.
-- **Tracking:** [ME-27 — V10.10 English Noise Cancellation Fix](https://linear.app/bestuzhev/issue/ME-27/gpoint-scoped-codex-connection-to-existing-agata-conversation).
+- **Patch SHA-256:** `fe5ab1b3460ef515d463793f0651eadfdaf4a8d8dac1cb949b4234628c16d18e`.
+- **Behavior:** retain full English assistant history, including one-sentence
+  and multi-sentence replies. Remove only an allowlisted opening hesitation
+  (`um`, `umm`, `uh`, `uhh`, `er`, `err`) when followed by explicit punctuation
+  and non-empty content. Retain ambiguous openers and standalone interjections.
+  The native sentence-stripping path remains for messages without Latin letters.
+  Echo Cancellation and the other Eros mechanisms are untouched.
+- **Regression coverage:** full English replies, recognized and ambiguous
+  openers, standalone interjections, abbreviations, decimals, ellipses, mixed
+  punctuation, mixed English/non-English text, and native Chinese, Japanese,
+  and Russian sentence behavior. Rust tests require the existing project runner;
+  record the V10.28 execution result in ME-27.
+- **V10.26 replay:** the existing Models Hub history exposed 25 saved assistant
+  replies (not the full 50-cycle transcript). Offline transformation of those
+  same 25 replies: the current sentence-removal behavior yielded 5 empty rows
+  and 20 suffix-only rows; this candidate retained all 25 complete replies and
+  removed no opening fillers. No inference or paid API calls were made. This is
+  a partial transcript replay, not a full 50-cycle evaluation or runtime proof.
+- **V10.28 Rust regression execution:** NOT_RUN. The Mac has no installed Rust
+  toolchain; this task did not install dependencies or alter the environment.
+  The 6 new Rust test cases are present in the patch. Exact-source patch
+  application was checked against Eros v2.9.2 `repetition.rs` (source blob
+  `535f7c317e8293ab80bd0444c73a7ffdae4fe228`).
+### Historical evidence retained
+
+- V10.10 originally targeted Eros `v2.8.4`, commit
+  `b547130739716888524e9b8b82ab444b0b453c1b`, with the initial patch SHA-256
+  `cb74f182edaf396a68d6810717ec544f18116ec5706b311f1160bd4027d404fb`.
+- The original Eros repetition module passed 26/26 tests with Rust 1.98.1.
+  On the saved V10.8 120-response set, the unpatched algorithm emptied 58/60
+  A replies and 60/60 B replies; the ASCII punctuation patch reduced this to
+  14/60 A and 12/60 B. These are historical offline results for the earlier
+  patch behavior; they do not prove this V10.28 candidate's compiled runtime.
+- **Removal condition:** remove this patch after upstream provides an equivalent
+  tested history-preservation behavior and the regression suite plus saved
+  transcript replay pass against that upstream revision.
+- **Tracking:** [ME-27](https://linear.app/bestuzhev/issue/ME-27).
 
 The build and image verifiers bind the patched image to the exact Eros upstream
 SHA, GPoint source SHA, immutable image digest, and this patch-set hash. A

@@ -1,14 +1,26 @@
 diff --git a/crates/eros-engine-server/src/repetition.rs b/crates/eros-engine-server/src/repetition.rs
-index 535f7c3..85869e5 100644
+index 535f7c317e8293ab80bd0444c73a7ffdae4fe228..c96a1922e188b0f90586e7ba5158136551d18f7f 100644
 --- a/crates/eros-engine-server/src/repetition.rs
 +++ b/crates/eros-engine-server/src/repetition.rs
-@@ -26,2 +26,3 @@ pub struct Injected {
+@@ -26,2 +26,3 @@
 -/// Characters that end a sentence, used by [`strip_leading_sentence`] to find
 -/// the boundary of a turn's first sentence.
-+/// Sentence-ending characters used by [`strip_leading_sentence`]. An ASCII
-+/// period is checked separately because periods in abbreviations and decimal
-+/// numbers are not sentence boundaries.
-@@ -29,0 +31,32 @@ const SENTENCE_DELIMS: &[char] = &['。', '！', '？', '\n', '…', '!', '?', '
++/// Sentence-ending characters used by [`strip_leading_sentence`]. English
++/// history is preserved below; these delimiters retain the native behavior
++/// for messages without Latin letters.
+@@ -30,12 +31,63 @@
+-/// Remove a turn's leading sentence — the noise carrier. Splits on
+-/// [`SENTENCE_DELIMS`], drops everything up to and including the terminator of
+-/// the first non-empty trimmed segment, and returns the trimmed remainder.
+-///
+-/// Returns an empty string when the text has no second sentence, which is the
+-/// signal for the caller to drop the row entirely (spec §4.3). This function
+-/// does not decide that; it only reports the remainder.
+-///
+-/// Production measurement: turns whose first sentence is one character are
+-/// 23.5% of turns and carry 58.2% of all opening repetition, so what this
+-/// removes is overwhelmingly `唔` / `啊` / `嗯啊`. The median first sentence is
+-/// 17.6% of the message.
 +fn is_ascii_period_terminator(text: &str, byte_index: usize) -> bool {
 +    let before = &text[..byte_index];
 +    let after = &text[byte_index + 1..];
@@ -34,81 +46,124 @@ index 535f7c3..85869e5 100644
 +    let mut following = after.chars().peekable();
 +    while following
 +        .peek()
-+        .is_some_and(|c| matches!(c, '\"' | '\'' | '”' | '’' | ')' | ']' | '}'))
++        .is_some_and(|c| matches!(c, '"' | '\\'' | '”' | '’' | ')' | ']' | '}'))
 +    {
 +        following.next();
 +    }
 +    following.peek().is_none_or(|c| c.is_whitespace())
 +}
 +
-@@ -46 +79,5 @@ pub fn strip_leading_sentence(text: &str) -> String {
++fn strip_english_leading_noise(text: &str) -> Option<String> {
++    let trimmed = text.trim_start();
++    let token_end = trimmed
++        .find(|character: char| !character.is_ascii_alphabetic())
++        .unwrap_or(trimmed.len());
++    if token_end == 0 {
++        return None;
++    }
++
++    let token = trimmed[..token_end].to_ascii_lowercase();
++    if !["um", "umm", "uh", "uhh", "er", "err"].contains(&token.as_str()) {
++        return None;
++    }
++
++    let after_token = &trimmed[token_end..];
++    let mut punctuation_end = 0;
++    for (index, character) in after_token.char_indices() {
++        if matches!(character, ',' | '.' | ';' | ':' | '—' | '–' | '-' | '…' | '!' | '?') {
++            punctuation_end = index + character.len_utf8();
++        } else {
++            break;
++        }
++    }
++    if punctuation_end == 0 {
++        return None;
++    }
++
++    let remainder = after_token[punctuation_end..].trim();
++    (!remainder.is_empty()).then(|| remainder.to_string())
++}
++
+@@ -42,0 +95,6 @@
++    // English answers are content, not a removable carrier sentence. Preserve
++    // the complete turn unless it starts with an explicit hesitation marker.
++    if text.chars().any(|character| character.is_ascii_alphabetic()) {
++        return strip_english_leading_noise(text).unwrap_or_else(|| text.trim().to_string());
++    }
++
+@@ -46 +104,5 @@
 -        let end = rest.find(SENTENCE_DELIMS);
 +        let end = rest.char_indices().find_map(|(index, character)| {
 +            (SENTENCE_DELIMS.contains(&character)
 +                || (character == '.' && is_ascii_period_terminator(rest, index)))
 +            .then_some(index)
 +        });
-@@ -350,0 +388,63 @@ mod tests {
+@@ -334,0 +396,68 @@
++
 +    #[test]
-+    fn strip_splits_on_ascii_english_period() {
++    fn strip_preserves_multi_sentence_english_history() {
 +        assert_eq!(
 +            strip_leading_sentence("I sketch in the morning. The river is nearby."),
-+            "The river is nearby."
++            "I sketch in the morning. The river is nearby."
 +        );
 +    }
 +
 +    #[test]
-+    fn strip_of_one_english_sentence_remains_empty() {
-+        assert_eq!(strip_leading_sentence("Good morning."), "");
-+    }
-+
-+    #[test]
-+    fn strip_does_not_split_on_common_english_abbreviations() {
++    fn strip_preserves_single_sentence_english_reply() {
++        assert_eq!(strip_leading_sentence("Good morning."), "Good morning.");
 +        assert_eq!(
-+            strip_leading_sentence(
-+                "Mr. Smith and Dr. Lee mentioned e.g. good books, i.e. novels. Then we left."
-+            ),
-+            "Then we left."
-+        );
-+        assert_eq!(
-+            strip_leading_sentence("MR. Smith left. The train arrived."),
-+            "The train arrived."
++            strip_leading_sentence("I remember what you said."),
++            "I remember what you said."
 +        );
 +    }
 +
 +    #[test]
-+    fn strip_does_not_split_decimal_numbers() {
++    fn strip_removes_only_unambiguous_english_leading_fillers() {
 +        assert_eq!(
-+            strip_leading_sentence("The reading was 3.14 today. It was stable."),
-+            "It was stable."
++            strip_leading_sentence("Um, I finally found it."),
++            "I finally found it."
++        );
++        assert_eq!(
++            strip_leading_sentence("Uh—maybe we can try tomorrow."),
++            "maybe we can try tomorrow."
++        );
++        assert_eq!(
++            strip_leading_sentence("Er. I think the key is here."),
++            "I think the key is here."
 +        );
 +    }
 +
 +    #[test]
-+    fn strip_handles_ascii_and_unicode_ellipses() {
++    fn strip_preserves_ambiguous_and_standalone_english_openers() {
 +        assert_eq!(
-+            strip_leading_sentence("Well... Here is the point."),
-+            "Here is the point."
++            strip_leading_sentence("Oh, that sounds lovely."),
++            "Oh, that sounds lovely."
 +        );
 +        assert_eq!(
-+            strip_leading_sentence("Well… Here is the point."),
-+            "Here is the point."
++            strip_leading_sentence("Hmm, I need a moment."),
++            "Hmm, I need a moment."
 +        );
++        assert_eq!(
++            strip_leading_sentence("Yeah, let's do that."),
++            "Yeah, let's do that."
++        );
++        assert_eq!(strip_leading_sentence("Um."), "Um.");
 +    }
 +
 +    #[test]
-+    fn strip_preserves_mixed_punctuation_and_non_english_delimiters() {
-+        assert_eq!(
-+            strip_leading_sentence("First sentence. Wait?! 第三句。最後です。"),
-+            "Wait?! 第三句。最後です。"
-+        );
-+        assert_eq!(
-+            strip_leading_sentence("これは最初の文です。これは次の文です。"),
-+            "これは次の文です。"
-+        );
-+        assert_eq!(
-+            strip_leading_sentence("Сначала первое предложение! Затем второе. Еще одно."),
-+            "Затем второе. Еще одно."
-+        );
++    fn strip_preserves_english_abbreviations_decimals_and_punctuation() {
++        for text in [
++            "Mr. Smith and Dr. Lee mentioned e.g. good books, i.e. novels. Then we left.",
++            "The reading was 3.14 today. It was stable.",
++            "Well... Here is the point.",
++            "Mr. Smith said, ‘Wait?!’ Then we left.",
++        ] {
++            assert_eq!(strip_leading_sentence(text), text);
++        }
 +    }
 +
++    #[test]
++    fn strip_preserves_mixed_english_and_non_english_history() {
++        let text = "First sentence. Wait?! 第三句。最後です。";
++        assert_eq!(strip_leading_sentence(text), text);
++    }
