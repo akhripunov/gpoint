@@ -1,0 +1,95 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-v10-28-recall-fixture-repair-20261202-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-02_V10_28_DEPLOY_FIX_AND_BUILD_OPTIMIZATION",
+  "owner_task_reference": "OWNER explicitly requests independently checking the failed V10.28 Deploy, fixing its cause, and combining the prepared build optimization in the next release where safe.",
+  "task": "V10.28 synthetic acceptance fixture repair: preserve distinct topic-switch replies so the unchanged native Echo Cancellation does not artificially erase the provider history window. Remove duplicate Rust test-profile compilation from routine Docker builds after exact unchanged source passed 26/26. Keep all existing technical release gates.",
+  "production_baseline_sha": "ea6f4d2fb173aefae773d54a2a20dfddf1613e24",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/addenda/gpoint-eros-v292-20261202-001/gpoint-v10-28-patch0005-20261202.json",
+    ".release-authorizations/gpoint-v10-28-build-repair-20261202-001.json",
+    "services/eros-engine/Dockerfile",
+    "services/eros-engine/patches/0005-english-noise-cancellation.patch",
+    "services/eros-engine/patches/README.md",
+    "services/eros-engine/local-test-worker.py",
+    "services/eros-engine/local-test-e2e.mjs",
+    "services/eros-engine/local-e2e.test.mjs",
+    ".release-authorizations/gpoint-v10-28-recall-fixture-repair-20261202-001.json"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact main and verified last live production baseline. All prior V10.28 reviewed code retained, including the exact Eros v2.9.2 pin and patch SHA256 c4f0708c3f802efd3cb361f9d6149cc58181fa1745a060316af8b8e008f76b93.",
+    "Reuse hosted 26/26 Rust repetition test evidence from run 46925660709 for unchanged upstream and patch; routine Docker compile release profile only.",
+    "Hosted Tests including new isolated fixture regression; immutable Build; mandatory existing Eros SQLx and synthetic dialogue E2E, provider-context evidence all six facts true, minimum context unchanged, no skipped or weakened acceptance; exact existing DB ledger, backup/restore and canonical Deploy/Verify."
+  ],
+  "exclusions": [
+    "No new migration, data reset, change to production models, prompt, Genome, memory, Echo Cancellation, patch 0005, package ACL, workflow, branch rule, release gate thresholds or unrelated components. No bypass of provider-context or protected E2E."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/addenda/gpoint-eros-v292-20261202-001/gpoint-v10-28-patch0005-20261202.json",
+        ".release-authorizations/gpoint-v10-28-build-repair-20261202-001.json",
+        "services/eros-engine/Dockerfile",
+        "services/eros-engine/patches/0005-english-noise-cancellation.patch",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/local-test-worker.py",
+        "services/eros-engine/local-test-e2e.mjs",
+        "services/eros-engine/local-e2e.test.mjs",
+        ".release-authorizations/gpoint-v10-28-recall-fixture-repair-20261202-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "ea6f4d2fb173aefae773d54a2a20dfddf1613e24",
+      "risk_description": "Synthetic provider-context E2E failed after identical retained fixture responses were removed by native Echo Cancellation, leaving 9 history rows instead of the existing minimum 10. Correct only synthetic test replies and expected history. Use the already prepared Docker optimization after successful exact-source Rust regression evidence.",
+      "required_gates": [
+        "Exact main and verified last live production baseline. All prior V10.28 reviewed code retained, including the exact Eros v2.9.2 pin and patch SHA256 c4f0708c3f802efd3cb361f9d6149cc58181fa1745a060316af8b8e008f76b93.",
+        "Reuse hosted 26/26 Rust repetition test evidence from run 46925660709 for unchanged upstream and patch; routine Docker compile release profile only.",
+        "Hosted Tests including new isolated fixture regression; immutable Build; mandatory existing Eros SQLx and synthetic dialogue E2E, provider-context evidence all six facts true, minimum context unchanged, no skipped or weakened acceptance; exact existing DB ledger, backup/restore and canonical Deploy/Verify."
+      ],
+      "backup_plan": "Retain canonical protected encrypted Eros backup and isolated restore rehearsal. Require unchanged official head 91, no new migration.",
+      "rollback_plan": "Use only canonical compatible image rollback after read-only reconciliation and explicit recovery authorization if required; no automatic database restore or downgrade.",
+      "stop_conditions": [
+        "unexpected baseline or scope drift",
+        "failed fixture regression or protected provider-context/E2E",
+        "failed Build, backup, rehearsal or Verify",
+        "unexpected database migration or ambiguous production apply"
+      ]
+    }
+  },
+  "preauthorized_commits": [
+    "5709463c9043f5e0d8c954c46041fbab4bfa7b1a",
+    "f15d56ef1494c5130275237db58afcc8dbe7397f",
+    "541ae2aca4fd4f30a52a0a8da85ed3c7d154fb9e",
+    "0b5e6c1a82e5446c08684c85f4b9d93d396de2f8"
+  ],
+  "preauthorized_paths": [
+    ".release-authorizations/addenda/gpoint-eros-v292-20261202-001/gpoint-v10-28-patch0005-20261202.json",
+    ".release-authorizations/gpoint-v10-28-build-repair-20261202-001.json",
+    "services/eros-engine/Dockerfile",
+    "services/eros-engine/patches/0005-english-noise-cancellation.patch",
+    "services/eros-engine/patches/README.md"
+  ],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "463a3b0f98b34e9d92f8e1fe223fbe8724f77f308d318d569ca306fb47256589"
+}
