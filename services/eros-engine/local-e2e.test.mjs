@@ -211,11 +211,23 @@ test('runtime Eros profiles preserve the dreaming scan output contract and param
   assert.doesNotMatch(fixtureDreaming, /privacy rules|never retain .*credentials/i);
 });
 
-test('GPoint adapter and injected dialogue prompts do not control Eros memory scope or use', () => {
+test('Ordinary GPoint dialogue leaves memory to Eros; only owner-scoped synthetic diagnostics may override it', () => {
   const adapter = readFileSync(new URL('../../apps/api/src/eros-adapter.ts', import.meta.url), 'utf8');
   const responsePrompt = readFileSync(new URL('../../apps/api/src/eros-response-prompt.js', import.meta.url), 'utf8');
   const workerContract = readFileSync(new URL('../../apps/api/src/eros-worker-contract.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(adapter, /memory_scope\s*:/);
+  const messages = readFileSync(new URL('../../apps/api/src/messages.ts', import.meta.url), 'utf8');
+  const subscribers = readFileSync(new URL('../../apps/api/src/codex-test-subscriber.ts', import.meta.url), 'utf8');
+  const codex = readFileSync(new URL('../../apps/api/src/codex-chat.ts', import.meta.url), 'utf8');
+  assert.match(adapter, /options\.memoryScope === undefined \? \{\} : \{ memory_scope: options\.memoryScope \}/);
+  assert.match(adapter, /options\.forceNew \? \{ \.\.\.body, force_new: true \} : body/);
+  assert.match(adapter, /client\.startSession\(identity\.userId, genomeId, mappedInstanceId \?\? undefined\)/);
+  assert.doesNotMatch(messages, /memory_scope|memoryScope|force_new|forceNew/);
+  assert.match(messages, /await eros\.sendMessage\(identity\.userId, session\.sessionId, clientMessageId, text, \{\s*creatorId: identity\.creatorId, instanceId: identity\.relationshipId,\s*\}\)/);
+  assert.match(subscribers, /memoryScope === undefined \? undefined : \{ memoryScope \}/);
+  assert.match(subscribers, /await loadOwnedSubscriber\(db, ownerUserId, creatorId, subscriberId\)/);
+  assert.match(subscribers, /status: 'DRAFT', isTestPersona: true/);
+  assert.match(subscribers, /owners: \{ some: \{ userId: ownerUserId \} \}/);
+  assert.match(codex, /async sendTestPersonaSubscriberMessage\([\s\S]*?const ownerUserId = await this\.testPersonaManagementOwner\(headers\);\s*try \{\s*return await sendCodexTestSubscriberMessage/);
   assert.doesNotMatch(responsePrompt, /memories|memory/i);
   const dialoguePrompt = workerContract.split('const GPOINT_EROS_DIALOGUE_ADAPTER = `')[1]?.split('`;')[0] ?? '';
   assert.ok(dialoguePrompt, 'the GPoint dialogue adapter prompt is present');
