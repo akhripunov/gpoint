@@ -2,8 +2,8 @@
 
 ## Upstream and patch policy
 
-Use the official `etherfunlab/eros-engine` v2.8.4 source at
-`b547130739716888524e9b8b82ab444b0b453c1b` as the immutable base. Keep that
+Use the official `etherfunlab/eros-engine` v2.9.2 source at
+`3b43f1ad51707876087cea5314b6ae037a0d1772` as the immutable base. Keep that
 upstream repository unchanged and do not create a fork. For V10.10 only, the
 existing GPoint Native Release Build applies
 [`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)
@@ -13,7 +13,7 @@ punctuation fix; it does not authorize other Rust changes, a new workflow, a
 new runtime, or a release.
 
 The workflow pins the exact upstream Git context and the patch-set SHA-256.
-The small GPoint Dockerfile mirrors the upstream v2.8.4 build/runtime stages,
+The small GPoint Dockerfile uses the same pinned upstream build/runtime stages,
 applies only the stored patch, and builds the existing immutable GPoint Eros
 image. Its provenance binds the GPoint candidate and exact upstream Git
 material. Deploy preflight verifies those identities and runs the existing
@@ -22,6 +22,13 @@ Mac.
 
 The patch and removal criteria are documented in [`patches/README.md`](patches/README.md).
 The historical `0001`–`0004` patches remain inactive audit records.
+
+The v2.9.2 upgrade preserves the exact reviewed `0005` patch because the upstream
+`repetition.rs` blob is identical to v2.8.4. V10.28 remains a separate task.
+The existing model config and card versions are unchanged; the optional
+wardrobe steward is not enabled. The official SQLx 0091 transition requires
+the protected backup/restore and exact ledger gates described in
+[MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
 
 ## Existing Worker adapter
 

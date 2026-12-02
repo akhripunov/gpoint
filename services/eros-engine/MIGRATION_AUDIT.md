@@ -122,3 +122,25 @@ A plain image rollback to v2.8.1 must not be used without compatibility
 evidence; database recovery requires a separately authorized recovery plan.
 No memory deletion or migration rewrite is proposed. Local candidate only;
 production migration, cutover and live E2E are not yet authorized or verified.
+
+## v2.9.2 candidate review (2026-12-02)
+
+Official upstream v2.9.2, `3b43f1ad51707876087cea5314b6ae037a0d1772`. The 14 existing
+migration blobs are unchanged relative to v2.8.4; the sole new migration is
+`0091_chat_images_events_instance_time_idx.sql` (SQLx description
+`chat images events instance time idx`), SHA-384
+`b956caa465bbfdefbe46384ab8a00e5bd301d17da6d847053c75b46a9e4d4e225b22fe59b91188494c2258e829bd52bf`.
+It creates a composite instance/time index and drops the former single-column
+index on `engine.chat_images_events`; the transaction may block concurrent
+writes and, when dropping the old index, reads. It does not rewrite user data.
+The exact-history gate admits the official head 90 (or head 91 for a no-op),
+checks every migration checksum, and requires precisely migration 91 for the
+upgrade. Fresh disposable databases still support bootstrap to the same head.
+The existing encrypted backup and isolated restore/rehearsal must pass before
+production migration. The old migrator refuses ledger 91; see the
+[upstream migrating guide](https://github.com/etherfunlab/eros-engine/blob/v2.9.2/docs/migrating/v2-9-2-wardrobe-steward.md).
+Do not downgrade the database or use an unverified rollback. Model config,
+card format, patch 0005 and all other service behavior/configuration under
+GPoint control remain unchanged. OWNER authorized migration 0091 and canonical
+release on 2026-12-02. This is source-level candidate evidence, not a claim
+that hosted tests, rehearsal, production migration or runtime verification passed.

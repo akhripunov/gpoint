@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # syntax=docker/dockerfile:1.6
-# GPoint wrapper for the upstream Eros v2.8.4 Dockerfile. The source is supplied
+# GPoint wrapper for the pinned upstream Eros Dockerfile. The source is supplied
 # as an immutable BuildKit Git context; only the documented patch is applied.
 
 FROM rust:1.98-bookworm AS builder

@@ -35,3 +35,9 @@ The build and image verifiers bind the patched image to the exact Eros upstream
 SHA, GPoint source SHA, immutable image digest, and this patch-set hash. A
 rollback target predating this patch is expected to carry patch set `none` and
 continues to be verified by its exact previously deployed digest.
+
+For the official v2.9.2 pin (`3b43f1ad51707876087cea5314b6ae037a0d1772`), the upstream
+`repetition.rs` Git blob is identical to v2.8.4
+(`535f7c317e8293ab80bd0444c73a7ffdae4fe228`). The existing patch bytes are
+preserved unchanged for this version upgrade; V10.28 context preservation is
+separately scoped. Hosted build and synthetic E2E must still pass.
