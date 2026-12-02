@@ -1,0 +1,156 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-v292-20261202-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-02_GPOINT_EROS292_SQLX0091_GITHUB",
+  "owner_task_reference": "OWNER requested independently upgrade Eros to latest stable and release, explicitly approved official migration 0091 with backup and restore, then directed: Mac is off; update everything via GitHub.",
+  "task": "Upgrade GPoint pinned Eros to official v2.9.2 and exact SQLx 0091; preserve existing downstream patch, models, memory and parallel V10.28 work.",
+  "production_baseline_sha": "48e0997b84e12ca7a202a801a972af0313e7091e",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-eros-v292-20261202-001.json",
+    "scripts/eros-native-database.py",
+    "tests/test_eros_native_database.py",
+    "services/eros-engine/upstream.sha",
+    "services/eros-engine/README.md",
+    "services/eros-engine/MIGRATION_AUDIT.md",
+    "services/eros-engine/patches/README.md",
+    "services/eros-engine/Dockerfile"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact current main, unchanged authorized scope and verified production component identities before Apply.",
+    "Hosted Tests, immutable Build, patched Eros SQLx and synthetic conversation E2E must pass.",
+    "Protected encrypted backup, isolated restore and exact official SQLx 90 to 91 checksum verification before production migration.",
+    "Canonical Kamal Deploy and Runtime Verify; preserve model config, existing Genome cards, histories and other components."
+  ],
+  "exclusions": [
+    "No Prisma migration, direct SQL Apply, data reset, change to models/prompts/Genome, extra services, workflow changes, patch 0005 edits, or unrelated V10.28 implementation."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v292-20261202-001.json",
+        "scripts/eros-native-database.py",
+        "tests/test_eros_native_database.py",
+        "services/eros-engine/upstream.sha",
+        "services/eros-engine/README.md",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/Dockerfile"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "48e0997b84e12ca7a202a801a972af0313e7091e",
+      "risk_description": "Official Eros v2.8.4 to v2.9.2, one official SQLx index replacement 0091. Index build and drop may temporarily block image audit writes/reads. Old migrator rejects ledger 91. No new wardrobe task or card 1.3, no change to patch 0005 or model config.",
+      "required_gates": [
+        "Exact current main, unchanged authorized scope and verified production component identities before Apply.",
+        "Hosted Tests, immutable Build, patched Eros SQLx and synthetic conversation E2E must pass.",
+        "Protected encrypted backup, isolated restore and exact official SQLx 90 to 91 checksum verification before production migration.",
+        "Canonical Kamal Deploy and Runtime Verify; preserve model config, existing Genome cards, histories and other components."
+      ],
+      "backup_plan": "Canonical run-scoped protected encrypted Eros backup and isolated restore/rehearsal against exact built image before Apply.",
+      "rollback_plan": "No blind downgrade or old migrate against ledger 91. Stop and reconcile live state read-only. Upstream allows image-only rollback without migrate; use only if compatible with existing protected rollback gates; separately authorized recovery if required.",
+      "stop_conditions": [
+        "unexpected baseline or scope drift",
+        "unknown, failed or mismatched SQLx history",
+        "failed required CI, backup or restore gate",
+        "ambiguous apply",
+        "unverified runtime identity or health"
+      ]
+    },
+    "database_migration": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v292-20261202-001.json",
+        "scripts/eros-native-database.py",
+        "tests/test_eros_native_database.py",
+        "services/eros-engine/upstream.sha",
+        "services/eros-engine/README.md",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/Dockerfile"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "48e0997b84e12ca7a202a801a972af0313e7091e",
+      "risk_description": "Official Eros v2.8.4 to v2.9.2, one official SQLx index replacement 0091. Index build and drop may temporarily block image audit writes/reads. Old migrator rejects ledger 91. No new wardrobe task or card 1.3, no change to patch 0005 or model config.",
+      "required_gates": [
+        "Exact current main, unchanged authorized scope and verified production component identities before Apply.",
+        "Hosted Tests, immutable Build, patched Eros SQLx and synthetic conversation E2E must pass.",
+        "Protected encrypted backup, isolated restore and exact official SQLx 90 to 91 checksum verification before production migration.",
+        "Canonical Kamal Deploy and Runtime Verify; preserve model config, existing Genome cards, histories and other components."
+      ],
+      "backup_plan": "Canonical run-scoped protected encrypted Eros backup and isolated restore/rehearsal against exact built image before Apply.",
+      "rollback_plan": "No blind downgrade or old migrate against ledger 91. Stop and reconcile live state read-only. Upstream allows image-only rollback without migrate; use only if compatible with existing protected rollback gates; separately authorized recovery if required.",
+      "stop_conditions": [
+        "unexpected baseline or scope drift",
+        "unknown, failed or mismatched SQLx history",
+        "failed required CI, backup or restore gate",
+        "ambiguous apply",
+        "unverified runtime identity or health"
+      ],
+      "production_database_baselines": [
+        {
+          "database": "eros",
+          "upstream_sha": "b547130739716888524e9b8b82ab444b0b453c1b",
+          "sqlx_versions": [
+            0,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90
+          ],
+          "head": 90,
+          "successful": 14,
+          "failed": 0
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "Eros SQLx",
+          "upstream_version": "2.9.2",
+          "upstream_sha": "3b43f1ad51707876087cea5314b6ae037a0d1772",
+          "head": 91,
+          "migration_0091_sha384": "b956caa465bbfdefbe46384ab8a00e5bd301d17da6d847053c75b46a9e4d4e225b22fe59b91188494c2258e829bd52bf"
+        }
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "3d1a30a3d9e91bf63c9747b40ff818e6ca3c6c227f2c5381e835539f1849d1b5"
+}
