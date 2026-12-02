@@ -26,30 +26,34 @@ used.
 - **Regression coverage:** full English replies, recognized and ambiguous
   openers, standalone interjections, abbreviations, decimals, ellipses, mixed
   punctuation, mixed English/non-English text, and native Chinese, Japanese,
-  and Russian sentence behavior. The existing immutable Eros image build runs
-  `cargo test --locked -p eros-engine-server repetition::tests::` against the pinned upstream tree
-  after applying this patch and before building the release binary.
+  and Russian sentence behavior. Run `cargo test --locked -p eros-engine-server
+  repetition::tests::` separately on the exact pinned upstream checkout with
+  the reviewed patch applied when changing the Eros version or patch bytes.
+  Record the exact upstream and patch identities and test result before releasing
+  that change. Routine immutable Docker image builds compile only the release
+  binary; they do not repeat the separate Rust test compilation.
 - **V10.26 replay:** the existing Models Hub history exposed 25 saved assistant
   replies (not the full 50-cycle transcript). Offline transformation of those
   same 25 replies: the current sentence-removal behavior yielded 5 empty rows
   and 20 suffix-only rows; this candidate retained all 25 complete replies and
   removed no opening fillers. No inference or paid API calls were made. This is
   a partial transcript replay, not a full 50-cycle evaluation or runtime proof.
-- **V10.28 Rust regression execution:** NOT_RUN. The Mac has no installed Rust
-  toolchain; this task did not install dependencies or alter the environment.
-  The 6 new Rust test cases are present in the patch. Exact-source patch
-  application was checked against Eros v2.9.2 `repetition.rs` (source blob
-  `535f7c317e8293ab80bd0444c73a7ffdae4fe228`).
+- **V10.28 Rust regression execution:** PASS, 26 passed, 0 failed, 0 ignored
+  (including the six added cases), on exact candidate
+  `0b5e6c1a82e5446c08684c85f4b9d93d396de2f8` in
+  [hosted Build 46925660709](https://github.com/akhripunov/gpoint/actions/runs/46925660709/job/143622501598).
+  The upstream pin and patch SHA-256 above identify the verified source.
+  This is Rust-module regression evidence, not live dialogue quality evidence.
 - **Build repair (2026-12-02):** attempt 2 of run 46920818940 reached the Eros
   compiler and failed on a malformed apostrophe character literal. This is
   corrected to the equivalent single Unicode scalar `\u{27}`; the intended
-  history behavior and the six new test cases are unchanged. The Docker
-  builder runs all `repetition::tests::` Rust tests, including the new six,
-  instead of running unrelated SQLx integration tests in a build container
-  without PostgreSQL. The existing protected PostgreSQL/SQLx, synthetic
-  conversation, backup/restore and Runtime Verify gates remain unchanged.
-  The repaired source has been checked against the exact upstream blob;
-  successful Rust execution remains pending hosted Build evidence.
+  history behavior and the six new test cases are unchanged. The repaired
+  source passed the hosted repetition suite. The test-profile compilation took
+  3m23s and the release-profile compilation 3m18s. At the owner's direction,
+  the extra test invocation is removed from routine Docker builds; tests remain
+  in the patch and are run separately on future upstream or patch changes.
+  The existing protected PostgreSQL/SQLx, synthetic conversation,
+  backup/restore and Runtime Verify gates remain unchanged.
 
 ### Historical evidence retained
 

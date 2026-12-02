@@ -167,6 +167,11 @@ async function loadSyntheticCreatorMapping() {
   }
 }
 
+function expectedSyntheticReply(userText) {
+  const topic = /^Topic switch (1[0-3]|[1-9]): /.exec(userText);
+  return topic ? `DETERMINISTIC_LOCAL_E2E_REPLY_TOPIC_${topic[1]}` : 'DETERMINISTIC_LOCAL_E2E_REPLY';
+}
+
 async function assertCompleteHistory(token, stage, expectedTurns = 17) {
   const response = await readHistory(token);
   assert.equal(response.status, 200, `${stage}: history read`);
@@ -178,7 +183,11 @@ async function assertCompleteHistory(token, stage, expectedTurns = 17) {
   assert.ok(users.some((item) => item.text.includes('SYNTH_OLD_2026-10-22_18:40')), `${stage}: historical meeting`);
   assert.ok(users.some((item) => item.text.includes('SYNTH_CURRENT_2026-10-23_19:15')), `${stage}: current meeting`);
   if (expectedTurns === 17) assert.ok(users.some((item) => item.text.includes('SYNTH_RECALL_PROBE')), `${stage}: final recall probe`);
-  assert.ok(assistants.slice(0, -1).every((item) => item.text === 'DETERMINISTIC_LOCAL_E2E_REPLY'), `${stage}: assistant response pairs`);
+  const ordinaryTurns = expectedTurns === 17 ? expectedTurns - 1 : expectedTurns;
+  for (let index = 0; index < ordinaryTurns; index += 1) {
+    assert.equal(assistants[index].text, expectedSyntheticReply(users[index].text),
+      `${stage}: assistant response pair ${index + 1}`);
+  }
   if (expectedTurns === 17) assert.ok(assistants.at(-1)?.text.startsWith('SYNTH_RECALL_CONFIRMED'), `${stage}: recall response`);
   return users;
 }
@@ -314,7 +323,7 @@ for (const [index, text] of dialogue.entries()) {
   });
   assert.equal(response.status, 201, `turn ${index + 1}: ${JSON.stringify(response.data)}`);
   assert.equal(response.data?.status, 'completed', `turn ${index + 1}`);
-  assert.equal(response.data?.response?.text, 'DETERMINISTIC_LOCAL_E2E_REPLY', `turn ${index + 1}`);
+  assert.equal(response.data?.response?.text, expectedSyntheticReply(text), `turn ${index + 1}`);
 }
 console.log('LOCAL_E2E_15_TURN_DIALOGUE=PASS');
 

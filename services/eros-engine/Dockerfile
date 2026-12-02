@@ -32,7 +32,6 @@ RUN git apply --unidiff-zero --check /tmp/0005-english-noise-cancellation.patch 
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/build/target \
-    cargo test --locked -p eros-engine-server repetition::tests:: && \
     cargo build --release --locked -p eros-engine-server && \
     cp target/release/eros-engine /eros-engine
 

@@ -463,6 +463,23 @@ test('stock Eros API E2E exercises owner-bound session listing and foreign-sessi
   assert.match(runner, /LOCAL_E2E_EROS_DATABASE_USER_RLS=NOT_AVAILABLE stock_api_ownership_test=PASS/);
 });
 
+test('synthetic topic replies preserve a non-duplicated provider recall window', () => {
+  const worker = readFileSync(new URL('./local-test-worker.py', directory), 'utf8');
+  // Execute just the deterministic fixture function, never the live worker loop.
+  const result = spawnSync('python3', ['-c', "import ast, contextlib, io, json, re, sys\nfrom collections import Counter\n\ntree = ast.parse(sys.stdin.read())\nfixture = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'deterministic_inference')\nscope = {'json': json, 're': re}\nexec(compile(ast.Module(body=[fixture], type_ignores=[]), '<synthetic fixture>', 'exec'), scope)\ninfer = scope['deterministic_inference']\ndef call(messages):\n    return infer({'purpose': 'eros_chat_completion', 'request': {'messages': messages}})\n\nfacts = ['SYNTH_CITY_ZEPHYRBAY', 'SYNTH_OLD_2026-10-22_18:40', 'SYNTH_CURRENT_2026-10-23_19:15']\nhistory = [{'role': 'user', 'content': ' '.join(facts)}, {'role': 'assistant', 'content': 'DETERMINISTIC_LOCAL_E2E_REPLY'}]\nreplies = []\nfor number in range(1, 14):\n    history.append({'role': 'user', 'content': f'Topic switch {number}: unrelated synthetic topic.'})\n    reply = call(history)\n    replies.append(reply)\n    history.append({'role': 'assistant', 'content': reply})\n    assert reply == f'DETERMINISTIC_LOCAL_E2E_REPLY_TOPIC_{number}'\n\nhistory.append({'role': 'user', 'content': 'SYNTH_RECALL_PROBE: recall the earlier facts.'})\nwindow = history[-17:]\ncounts = Counter(item['content'] for item in window)\n# The native byte-exact echo rule removes all repeated rows except the driving user.\nwindow = [item for index, item in enumerate(window) if counts[item['content']] == 1 or index == len(window)-1]\nassert len(window) == 17\nassert not any(fact in row['content'] for row in window for fact in facts)\ndef recall(memory):\n    out = io.StringIO()\n    with contextlib.redirect_stdout(out):\n        reply = call([{'role': 'system', 'content': '[shared_memories]\\n' + ' '.join(memory)}] + window)\n    return {'reply': reply, 'log': out.getvalue()}\nprint(json.dumps({'replies': replies, 'baseline': call([{'role': 'user', 'content': 'Ordinary setup turn'}]),\n                  'complete': recall(facts), 'missing': recall(facts[:-1])}))"], {
+    input: worker, encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr || String(result.error ?? ''));
+  const evidence = JSON.parse(result.stdout);
+  assert.deepEqual(evidence.replies, Array.from({ length: 13 }, (_, index) =>
+    `DETERMINISTIC_LOCAL_E2E_REPLY_TOPIC_${index + 1}`));
+  assert.equal(evidence.baseline, 'DETERMINISTIC_LOCAL_E2E_REPLY');
+  assert.match(evidence.complete.reply, /^SYNTH_RECALL_CONFIRMED /);
+  assert.equal(readProviderContextEvidence(evidence.complete.log).status, 'PASS');
+  assert.equal(evidence.missing.reply, 'SYNTH_RECALL_MISSING');
+  assert.equal(readProviderContextEvidence(evidence.missing.log).status, 'BLOCKED');
+});
+
 test('provider context evidence reports PASS when one context contains every recall fact', () => {
   const log = JSON.stringify({
     event: 'LOCAL_TEST_PROVIDER_CONTEXT',

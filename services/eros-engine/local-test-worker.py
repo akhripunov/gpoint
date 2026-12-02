@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -97,6 +98,20 @@ def deterministic_inference(job, **_kwargs):
         if all(evidence.values()):
             return 'SYNTH_RECALL_CONFIRMED city=ZephyrBay meeting=2026-10-23_19:15 history=2026-10-22_18:40'
         return 'SYNTH_RECALL_MISSING'
+    # Keep the unrelated topic-switch replies distinct. A constant reply is
+    # now retained by English Noise Cancellation and then all of its repeated
+    # copies are removed by native Echo Cancellation, artificially shrinking
+    # the provider history below the recall probe's minimum window.
+    if purpose == 'eros_chat_completion':
+        user_messages = [
+            item for item in messages
+            if isinstance(item, dict) and item.get('role') == 'user'
+        ]
+        latest = user_messages[-1].get('content') if user_messages else None
+        if isinstance(latest, str):
+            topic = re.match(r'^Topic switch (1[0-3]|[1-9]): ', latest)
+            if topic:
+                return f'DETERMINISTIC_LOCAL_E2E_REPLY_TOPIC_{topic.group(1)}'
     return 'DETERMINISTIC_LOCAL_E2E_REPLY'
 
 
