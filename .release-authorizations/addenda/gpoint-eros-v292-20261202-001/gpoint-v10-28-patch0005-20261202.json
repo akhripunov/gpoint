@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "amendment_id": "gpoint-v10-28-patch0005-20261202",
+  "project": "gpoint",
+  "authorization_id": "gpoint-eros-v292-20261202-001",
+  "source_instruction_identifier": "OWNER_2026-12-02_V10_28_FINAL_VERIFICATION_RELEASE",
+  "owner_decision": "OWNER approved the prepared V10.28 English context-preservation change and authorized the canonical production release only after Rust regression tests pass. This append-only addendum extends the existing path scope to the exact patch 0005 file; the patch SHA and resulting file identities are bound below. The same owner instruction requires the existing Eros image build runner to execute the Rust tests before building the release binary. No other Eros behavior or component is changed.",
+  "original_authorization_record_blob_sha": "119746823e75e65fea3c1b957785928c58554048",
+  "scope_additions": [
+    {
+      "path": "services/eros-engine/patches/0005-english-noise-cancellation.patch",
+      "source_commit_sha": "5709463c9043f5e0d8c954c46041fbab4bfa7b1a",
+      "patch_sha256": "fe5ab1b3460ef515d463793f0651eadfdaf4a8d8dac1cb949b4234628c16d18e",
+      "result_file_sha256": "fe5ab1b3460ef515d463793f0651eadfdaf4a8d8dac1cb949b4234628c16d18e",
+      "result_blob_sha": "16fe77d0f718d7fd0cc9d8f7f70b0656aded3845"
+    }
+  ],
+  "amendment_commitment_sha256": "7a79b293159205fe62a6418769896081c25732b037bd2dcdfc1049e7c2208b4d"
+}

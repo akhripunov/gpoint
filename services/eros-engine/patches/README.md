@@ -26,8 +26,9 @@ used.
 - **Regression coverage:** full English replies, recognized and ambiguous
   openers, standalone interjections, abbreviations, decimals, ellipses, mixed
   punctuation, mixed English/non-English text, and native Chinese, Japanese,
-  and Russian sentence behavior. Rust tests require the existing project runner;
-  record the V10.28 execution result in ME-27.
+  and Russian sentence behavior. The existing immutable Eros image build runs
+  `cargo test --locked -p eros-engine-server` against the pinned upstream tree
+  after applying this patch and before building the release binary.
 - **V10.26 replay:** the existing Models Hub history exposed 25 saved assistant
   replies (not the full 50-cycle transcript). Offline transformation of those
   same 25 replies: the current sentence-removal behavior yielded 5 empty rows
