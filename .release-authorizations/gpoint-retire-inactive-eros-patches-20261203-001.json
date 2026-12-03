@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-retire-inactive-eros-patches-20261203-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-03_RETIRE_INACTIVE_EROS_PATCHES_RELEASE",
+  "owner_task_reference": "Owner requested deletion of all inactive patches, keeping active ones, and explicitly requested the release if needed. Publishing the prepared cleanup to main triggers the existing canonical release.",
+  "task": "Remove the four inactive historical patch files and clarify documentation; preserve the active patch and all runtime behavior.",
+  "production_baseline_sha": "041de08b2c56412a4acf90062eedac1c3151a1c4",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-retire-inactive-eros-patches-20261203-001.json",
+    "services/eros-engine/README.md",
+    "services/eros-engine/patches/0001-provider-and-startup-gates.patch",
+    "services/eros-engine/patches/0002-isolate-sqlx-ledger-in-engine-schema.patch",
+    "services/eros-engine/patches/0003-gpoint-worker-bridge-identity.patch",
+    "services/eros-engine/patches/0004-fence-delayed-dreaming-memory-writes.patch"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact main and verified production Eros baseline; only the four inactive patch deletions, README clarification and this authorization record.",
+    "Active patch 0005, upstream pin, Dockerfile, provider configuration, migrations, runtime code and release gates unchanged.",
+    "Canonical hosted Tests, immutable Build, protected Eros E2E and existing backup/restore, ledger and runtime verification."
+  ],
+  "exclusions": [
+    "No changes to Eros 0005, upstream source, models, prompts, memory, database schema, deployment workflow, branch protection, release gates or unrelated files."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-retire-inactive-eros-patches-20261203-001.json",
+        "services/eros-engine/README.md",
+        "services/eros-engine/patches/0001-provider-and-startup-gates.patch",
+        "services/eros-engine/patches/0002-isolate-sqlx-ledger-in-engine-schema.patch",
+        "services/eros-engine/patches/0003-gpoint-worker-bridge-identity.patch",
+        "services/eros-engine/patches/0004-fence-delayed-dreaming-memory-writes.patch"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "041de08b2c56412a4acf90062eedac1c3151a1c4",
+      "risk_description": "Repository housekeeping only. The canonical component filter treats removed files as Eros changes, requiring normal protected release; no gate or infrastructure implementation changes.",
+      "required_gates": [
+        "Exact main and verified production Eros baseline; only the four inactive patch deletions, README clarification and this authorization record.",
+        "Active patch 0005, upstream pin, Dockerfile, provider configuration, migrations, runtime code and release gates unchanged.",
+        "Canonical hosted Tests, immutable Build, protected Eros E2E and existing backup/restore, ledger and runtime verification."
+      ],
+      "backup_plan": "Existing canonical encrypted backup and isolated restore rehearsal, no new migration.",
+      "rollback_plan": "Use only canonical compatible rollback if needed and explicitly authorized.",
+      "stop_conditions": [
+        "unexpected diff or baseline drift",
+        "failed required check",
+        "ambiguous production apply"
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "042d6ec6e1dc2aba66094ac46c77d7f0fb154f9374f139086bc2203cb721a379"
+}
