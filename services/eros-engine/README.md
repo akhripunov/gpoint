@@ -21,7 +21,7 @@ synthetic Eros/SQLx E2E on the built digest. No local Docker build is needed on
 Mac.
 
 The patch and removal criteria are documented in [`patches/README.md`](patches/README.md).
-The historical `0001`–`0004` patches remain inactive audit records.
+The retired patches 0001–0004 have been removed from the working tree; their history is retained in Git. Patch 0005 is the only active patch.
 
 The v2.9.2 upgrade preserves the exact reviewed `0005` patch because the upstream
 `repetition.rs` blob is identical to v2.8.4. V10.28 remains a separate task.
@@ -60,8 +60,8 @@ alter its installed configuration.
   GPOINT bridge inside Eros; it is replaced by the external GPoint provider
   adapter. `0004` attempted to fence a delayed memory write after archive; it
   remains an unverified stock-engine race, not an applied patch. These
-  historical patches remain inactive; only the V10.10 English punctuation
-  patch is applied to the pinned source for the GPoint image.
+  historical patches have been removed; only patch 0005 (English history
+  preservation, updated in V10.28) is applied to the pinned source.
 - Stock Eros's relationship archive endpoint soft-deletes sessions and removes
   some relationship memory, but deliberately retains transcript history.
   OWNER withdrew a stock full-erasure API as a separate ME-36 Pilot and version
