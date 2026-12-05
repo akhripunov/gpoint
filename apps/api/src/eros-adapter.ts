@@ -493,7 +493,13 @@ export class ErosEngineClient {
       if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) throw new ErosAdapterError('eros_timeout', 504);
       throw new ErosAdapterError('eros_transport_error', 503);
     }
-    if ((method === 'POST' && response.status !== 200 && response.status !== 201) || (method === 'PUT' && response.status !== 200)) {
+    if (method === 'PUT') {
+      // Stock Eros overwrites the existing genome in place and confirms with
+      // 204 No Content; the stable id in the path is the confirmation.
+      if (response.status !== 204) throw new ErosAdapterError('eros_genome_write_failed', response.status >= 400 && response.status < 600 ? response.status : 503);
+      return genomeId;
+    }
+    if (response.status !== 200 && response.status !== 201) {
       throw new ErosAdapterError('eros_genome_write_failed', response.status >= 400 && response.status < 600 ? response.status : 503);
     }
     let result: { id?: unknown };

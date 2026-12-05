@@ -22,7 +22,7 @@ export function reconcileTelegramChannelMetadata(
     photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null,
   };
   const creatorPatch: { displayName?: string } = {};
-  if (current.title && creator.displayName === current.title && nextTitle) creatorPatch.displayName = nextTitle;
+  if (nextTitle && creator.displayName !== nextTitle) creatorPatch.displayName = nextTitle;
   const profilePatch: { bio?: string } = {};
   if (current.description !== null && current.description !== undefined && creator.profile?.bio === current.description) profilePatch.bio = nextDescription ?? '';
   return { channel, creator: creatorPatch, profile: profilePatch };

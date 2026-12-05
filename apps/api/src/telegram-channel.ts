@@ -4,7 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
 import { autoPublishVerifiedCreatorProfile } from './creator-publication-policy.js';
 import { mediaStorageFromEnv } from './media-storage.js';
-import { enqueueErosGenomeProvisioning, erosGenomeProvisioningState, runErosGenomeProvisioningOnce } from './eros-genome-provisioning.js';
+import { enqueueErosGenomeProvisioning, erosGenomeNameNeedsSync, erosGenomeProvisioningState, runErosGenomeProvisioningOnce } from './eros-genome-provisioning.js';
 import { reconcileTelegramChannelMetadata, type TelegramChannelMetadataSource } from './telegram-channel-metadata.js';
 import { connectedChannelUpsertData } from './telegram-channel-write.js';
 export { reconcileTelegramChannelMetadata } from './telegram-channel-metadata.js';
@@ -194,8 +194,12 @@ export async function refreshConnectedTelegramChannelMetadata(channelId: string)
         where: { id: current.id },
         data: { ...metadata.channel, avatarMediaId, lastTelegramMetadataSyncAt: appliedAt },
       });
-      if (current.title && current.creator.displayName === current.title && metadata.channel.title) {
+      if (metadata.channel.title && current.creator.displayName !== metadata.channel.title) {
         await tx.creator.update({ where: { id: current.creatorId }, data: { displayName: metadata.channel.title } });
+        await enqueueErosGenomeProvisioning(tx, current.creatorId, true);
+      } else if (current.creator.profile?.erosGenomeId && erosGenomeNameNeedsSync(current.creator.profile.personaGenomeJson, current.creator.displayName)) {
+        const pending = await tx.erosGenomeProvisioningJob.findUnique({ where: { creatorId: current.creatorId }, select: { creatorId: true } });
+        if (!pending) await enqueueErosGenomeProvisioning(tx, current.creatorId, true);
       }
       if (current.description !== null && current.description !== undefined && current.creator.profile?.bio === current.description) {
         await tx.creatorProfile.update({ where: { creatorId: current.creatorId }, data: { bio: metadata.channel.description ?? '' } });

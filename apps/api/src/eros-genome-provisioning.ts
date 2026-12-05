@@ -30,6 +30,16 @@ export async function enqueueErosGenomeProvisioning(db: ProvisioningDb, creatorI
   });
 }
 
+export function erosGenomeNameNeedsSync(personaGenomeJson: string | null | undefined, displayName: string): boolean {
+  if (!personaGenomeJson) return true;
+  try {
+    const savedName = parseErosGenomeCard(JSON.parse(personaGenomeJson)).data.name;
+    return savedName !== displayName.trim().slice(0, 160);
+  } catch {
+    return true;
+  }
+}
+
 async function claimNextJob(db: ProvisioningDb, onlyCreatorId?: string): Promise<ProvisioningJob | null> {
   const token = randomUUID();
   const now = new Date();
@@ -92,15 +102,18 @@ export async function runErosGenomeProvisioningOnce(
       return 'READY';
     }
     if (!client) throw new ErosAdapterError('eros_not_configured');
-    const card = creator.profile.personaGenomeJson
+    const savedCard = creator.profile.personaGenomeJson
       ? parseErosGenomeCard(JSON.parse(creator.profile.personaGenomeJson))
       : erosGenomeCardFor(creator.displayName);
+    const card = creator.telegramChannel?.status === 'CONNECTED'
+      ? { ...savedCard, data: { ...savedCard.data, name: creator.displayName.trim().slice(0, 160) } }
+      : savedCard;
     if (storedGenomeId && job.syncRequested) await client.updateGenome(job.genomeId, card);
     else if (!storedGenomeId) await client.createGenome(job.genomeId, card);
     const finalized = await db.$transaction(async (tx: ProvisioningDb) => {
       const saved = await tx.creatorProfile.updateMany({
         where: { creatorId: job.creatorId, OR: [{ erosGenomeId: null }, { erosGenomeId: job.genomeId }] },
-        data: { erosGenomeId: job.genomeId },
+        data: { erosGenomeId: job.genomeId, personaGenomeJson: JSON.stringify(card) },
       });
       if (saved.count !== 1) throw new ErosAdapterError('eros_genome_mapping_conflict', 409);
       const deleted = await tx.erosGenomeProvisioningJob.deleteMany({ where: { creatorId: job.creatorId, leaseToken: job.leaseToken, generation: job.generation } });

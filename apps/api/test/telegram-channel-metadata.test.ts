@@ -49,7 +49,7 @@ test('Telegram metadata refresh updates source-derived Creator fields without ch
   assert.deepEqual(result.profile, { bio: 'Updated Telegram description' });
 });
 
-test('Telegram metadata refresh does not overwrite independently edited GPoint profile fields', () => {
+test('Telegram title remains authoritative for Creator name while independent profile fields are preserved', () => {
   const result = reconcileTelegramChannelMetadata(current, {
     id: -10042,
     type: 'channel',
@@ -61,7 +61,7 @@ test('Telegram metadata refresh does not overwrite independently edited GPoint p
   assert.equal(result.channel.title, 'New Telegram title');
   assert.equal(result.channel.username, 'new_username');
   assert.equal(result.channel.description, 'New Telegram description');
-  assert.deepEqual(result.creator, {});
+  assert.deepEqual(result.creator, { displayName: 'New Telegram title' });
   assert.deepEqual(result.profile, {});
 });
 

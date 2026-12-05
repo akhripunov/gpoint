@@ -76,7 +76,7 @@ test('genome provisioning fails closed on a missing secret, invalid status, or m
   await assert.rejects(wrongId.createGenome(creatorId, erosGenomeCardFor('Creator')), (error: unknown) => error instanceof ErosAdapterError && error.code === 'eros_genome_response_invalid');
 });
 
-test('stock genome POST accepts idempotent 200 and PUT updates only the exact stable UUID', async () => {
+test('stock genome POST accepts idempotent 200 and native PUT 204 updates the exact stable UUID', async () => {
   const genomeId = erosGenomeIdentityFor('creator_cuid_1');
   const calls: Array<{ url: string; method?: string; body: unknown }> = [];
   const client = createErosEngineClient({
@@ -85,7 +85,7 @@ test('stock genome POST accepts idempotent 200 and PUT updates only the exact st
     EROS_GENOME_WRITE_SECRET: 'unit-test-genome-write-secret-at-least-32-bytes',
   }, async (input, init = {}) => {
     calls.push({ url: String(input), method: init.method, body: JSON.parse(String(init.body)) });
-    return Response.json({ id: genomeId }, { status: 200 });
+    return init.method === 'PUT' ? new Response(null, { status: 204 }) : Response.json({ id: genomeId }, { status: 200 });
   })!;
   const card = erosGenomeCardFor('Updated Creator');
   assert.equal(await client.createGenome(genomeId, card), genomeId);
@@ -94,6 +94,17 @@ test('stock genome POST accepts idempotent 200 and PUT updates only the exact st
     { url: 'http://eros:8080/svc/v1/genomes', method: 'POST', body: { id: genomeId, card } },
     { url: `http://eros:8080/svc/v1/genomes/${genomeId}`, method: 'PUT', body: { card } },
   ]);
+});
+
+test('native genome PUT rejects a success-shaped response other than the documented 204', async () => {
+  const genomeId = erosGenomeIdentityFor('creator_cuid_1');
+  const client = createErosEngineClient({
+    NODE_ENV: 'test', EROS_ENABLED: 'true', EROS_SERVICE_URL: 'http://eros:8080',
+    EROS_JWT_SECRET: 'unit-test-eros-jwt-secret-at-least-32-bytes',
+    EROS_GENOME_WRITE_SECRET: 'unit-test-genome-write-secret-at-least-32-bytes',
+  }, async () => Response.json({ id: genomeId }, { status: 200 }))!;
+  await assert.rejects(client.updateGenome(genomeId, erosGenomeCardFor('Creator')),
+    (error: unknown) => error instanceof ErosAdapterError && error.code === 'eros_genome_write_failed');
 });
 
 test('stock genome write preserves 400 and 403 rejection statuses', async () => {
