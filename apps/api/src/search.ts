@@ -1,9 +1,11 @@
 import { Controller, Get, Headers, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
+import { creatorSearchHits, creatorSearchWhere } from './creator-search.js';
+export { creatorSearchHits, creatorSearchWhere } from './creator-search.js';
 
 const prisma = new PrismaClient();
-type SearchHit = { id: string; type: 'creator' | 'post'; displayName?: string; slug?: string; caption?: string; creatorId?: string };
+type SearchHit = { id: string; type: 'creator' | 'post'; displayName?: string; slug?: string; telegramTitle?: string | null; telegramUsername?: string | null; telegramDescription?: string | null; caption?: string; creatorId?: string };
 
 export class SearchService {
   private readonly enabled = process.env.SEARCH_ENABLED === 'true' && !!process.env.MEILISEARCH_URL;
@@ -21,21 +23,24 @@ export class SearchService {
   }
   async search(q: string) {
     const query = q.trim().slice(0, 100); if (!query) return { query: '', items: [], provider: this.enabled ? 'meilisearch' : 'postgres-fallback' };
-    if (this.enabled) { try { const [creators, posts] = await Promise.all([this.meili('creators', query), this.meili('posts', query)]); return { query, items: [...creators, ...posts], provider: 'meilisearch' }; } catch { /* derived search outage must not break GPoint */ } }
-    const [creators, posts] = await Promise.all([
-      prisma.creator.findMany({ where: { profile: { status: 'APPROVED' }, OR: [{ displayName: { contains: query, mode: 'insensitive' } }, { slug: { contains: query, mode: 'insensitive' } }] }, take: 20, select: { id: true, displayName: true, slug: true } }),
-      prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } }, OR: [{ caption: { contains: query, mode: 'insensitive' } }, { sanitizedText: { contains: query, mode: 'insensitive' } }] }, take: 20, select: { id: true, caption: true, creatorId: true } }),
+    const [creatorRows, posts] = await Promise.all([
+      (prisma.creator as any).findMany({ where: creatorSearchWhere(query), take: 20, select: { id: true, displayName: true, slug: true, telegramChannel: { select: { status: true, title: true, username: true, description: true } } } }),
+      this.enabled ? this.meili('posts', query).catch(() => this.postgresPostHits(query)) : this.postgresPostHits(query),
     ]);
-    return { query, provider: 'postgres-fallback', items: [...creators.map(x => ({ ...x, type: 'creator' as const })), ...posts.map(x => ({ ...x, type: 'post' as const }))] };
+    return { query, provider: this.enabled ? 'meilisearch' : 'postgres-fallback', items: [...creatorSearchHits(creatorRows), ...posts] };
+  }
+  private async postgresPostHits(query: string): Promise<SearchHit[]> {
+    const posts = await prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } }, OR: [{ caption: { contains: query, mode: 'insensitive' } }, { sanitizedText: { contains: query, mode: 'insensitive' } }] }, take: 20, select: { id: true, caption: true, creatorId: true } });
+    return posts.map(x => ({ ...x, type: 'post' as const }));
   }
   async reindex() {
     if (!this.enabled) throw new Error('Meilisearch is disabled');
     const base = process.env.MEILISEARCH_URL!.replace(/\/$/, ''); const headers = { 'content-type': 'application/json', authorization: `Bearer ${process.env.MEILISEARCH_MASTER_KEY ?? ''}` };
     const [creators, posts] = await Promise.all([
-      prisma.creator.findMany({ where: { profile: { status: 'APPROVED' } }, select: { id: true, displayName: true, slug: true, profile: { select: { bio: true, tagsJson: true } } } }),
+      (prisma.creator as any).findMany({ where: { profile: { status: 'APPROVED' } }, select: { id: true, displayName: true, slug: true, profile: { select: { bio: true, tagsJson: true } }, telegramChannel: { select: { status: true, title: true, username: true, description: true } } } }),
       prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } } }, select: { id: true, caption: true, sanitizedText: true, creatorId: true } }),
     ]);
-    for (const [index, documents] of [['creators', creators.map(x => ({ id: x.id, displayName: x.displayName, slug: x.slug, bio: x.profile?.bio ?? '', tags: x.profile?.tagsJson ?? '[]' }))], ['posts', posts.map(x => ({ id: x.id, caption: x.caption ?? '', sanitizedText: x.sanitizedText ?? '', creatorId: x.creatorId }))] ] as const) {
+    for (const [index, documents] of [['creators', creators.map(x => ({ id: x.id, displayName: x.displayName, slug: x.slug, bio: x.profile?.bio ?? '', tags: x.profile?.tagsJson ?? '[]', telegramTitle: x.telegramChannel?.status === 'CONNECTED' ? x.telegramChannel.title ?? '' : '', telegramUsername: x.telegramChannel?.status === 'CONNECTED' ? x.telegramChannel.username ?? '' : '', telegramDescription: x.telegramChannel?.status === 'CONNECTED' ? x.telegramChannel.description ?? '' : '' }))], ['posts', posts.map(x => ({ id: x.id, caption: x.caption ?? '', sanitizedText: x.sanitizedText ?? '', creatorId: x.creatorId }))] ] as const) {
       const create = await fetch(`${base}/indexes`, { method: 'POST', headers, body: JSON.stringify({ uid: index, primaryKey: 'id' }) }); if (!create.ok && create.status !== 400 && create.status !== 409) throw new Error(`meilisearch index ${create.status}`);
       const clear = await fetch(`${base}/indexes/${index}/documents`, { method: 'DELETE', headers }); await this.waitTask(clear, base, headers);
       const add = await fetch(`${base}/indexes/${index}/documents`, { method: 'POST', headers, body: JSON.stringify(documents) }); await this.waitTask(add, base, headers);

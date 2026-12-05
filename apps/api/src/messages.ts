@@ -13,7 +13,7 @@ const prisma = new PrismaClient();
 const sendLimiter = new FixedWindowRateLimiter(30, 60_000);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EROS_MESSAGE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-const CREATOR_INCLUDE = { profile: true, vipOffers: { where: { status: 'ACTIVE' }, take: 1 } } as const;
+const CREATOR_INCLUDE = { profile: true, telegramChannel: { select: { status: true, title: true, username: true, description: true } }, vipOffers: { where: { status: 'ACTIVE' }, take: 1 } } as const;
 const erosRelationshipStore = {
   async getInstanceId(userId: string, creatorId: string): Promise<string | null> {
     const row = await prisma.erosRelationshipMapping.findUnique({

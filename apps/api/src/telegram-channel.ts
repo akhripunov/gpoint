@@ -5,6 +5,8 @@ import { resolveSession } from './session.js';
 import { autoPublishVerifiedCreatorProfile } from './creator-publication-policy.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 import { enqueueErosGenomeProvisioning, erosGenomeProvisioningState, runErosGenomeProvisioningOnce } from './eros-genome-provisioning.js';
+import { reconcileTelegramChannelMetadata, type TelegramChannelMetadataSource } from './telegram-channel-metadata.js';
+export { reconcileTelegramChannelMetadata } from './telegram-channel-metadata.js';
 
 const prisma = new PrismaClient();
 const storage = mediaStorageFromEnv();
@@ -14,6 +16,10 @@ export const telegramApiTimeoutMs = 8_000;
 export const telegramPhotoDownloadTimeoutMs = 8_000;
 export const telegramPhotoDownloadAttempts = 4;
 const telegramPhotoMaxBytes = 10 * 1024 * 1024;
+export const telegramChannelMetadataSyncIntervalMs = 15 * 60_000;
+export const telegramChannelMetadataSyncTickMs = 60_000;
+export const telegramChannelMetadataSyncBatchSize = 10;
+export const telegramChannelMetadataSyncDelayMs = 250;
 const userChannelAdministratorRights = { is_anonymous: false, can_manage_chat: true, can_delete_messages: false, can_manage_video_chats: false, can_restrict_members: false, can_promote_members: false, can_change_info: false, can_invite_users: false, can_post_stories: false, can_edit_stories: false, can_delete_stories: false, can_send_welcome_messages: false, can_post_messages: false } as const;
 export function preparedChannelButton(requestId: number) { if (!Number.isInteger(requestId) || requestId < -2_147_483_648 || requestId > 2_147_483_647) throw new Error('request_id must be a signed 32-bit integer'); return { text: 'Select Telegram channel', request_chat: { request_id: requestId, chat_is_channel: true, request_title: true, request_username: true, request_photo: true, user_administrator_rights: userChannelAdministratorRights } }; }
 export function preparedButtonId(result: { id?: unknown }) { if (typeof result.id !== 'string' || result.id.length === 0) throw new Error('Telegram returned an invalid PreparedKeyboardButton'); return result.id; }
@@ -92,7 +98,7 @@ async function telegramPhotoBytes(fileId: string) {
 }
 function channelSlug(value: string) { const normalized = value.toLowerCase().trim().replace(/^@/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); return normalized || 'creator'; }
 async function uniqueSlug(value: string) { const base = channelSlug(value); let candidate = base; for (let index = 2; await prisma.creator.findUnique({ where: { slug: candidate }, select: { id: true } }); index += 1) { const suffix = `-${index}`; candidate = `${base.slice(0, 40 - suffix.length)}${suffix}`; } return candidate; }
-export function publicChannel(c: any) { if (!c) return null; return { id: c.id, title: c.title, username: c.username, status: c.status, avatarUrl: c.avatarMediaId ? `/media/assets/${encodeURIComponent(c.avatarMediaId)}` : null, importMode: c.importMode, importHashtag: c.importHashtag, connectedAt: c.connectedAt, disconnectedAt: c.disconnectedAt, lastPostReceivedAt: c.lastPostReceivedAt, lastSuccessfulIngestAt: c.lastSuccessfulIngestAt, lastError: c.lastError }; }
+export function publicChannel(c: any) { if (!c) return null; return { id: c.id, title: c.title, username: c.username, description: c.description ?? null, status: c.status, avatarUrl: c.avatarMediaId ? `/media/assets/${encodeURIComponent(c.avatarMediaId)}` : null, importMode: c.importMode, importHashtag: c.importHashtag, connectedAt: c.connectedAt, disconnectedAt: c.disconnectedAt, lastPostReceivedAt: c.lastPostReceivedAt, lastSuccessfulIngestAt: c.lastSuccessfulIngestAt, lastError: c.lastError }; }
 async function prepareChannelAvatar(creatorId: string, chatId: string, photo?: { big_file_id?: string; small_file_id?: string }) {
   const fileId = photo?.big_file_id ?? photo?.small_file_id;
   if (!fileId) return null;
@@ -135,6 +141,101 @@ async function hydrateConnectedChannelAvatar(channel: any) {
     return channel;
   }
 }
+type TelegramFullChat = TelegramChannelMetadataSource & { photo?: TelegramChannelMetadataSource['photo'] & { big_file_id?: string; small_file_id?: string } };
+let metadataSyncTimer: ReturnType<typeof setInterval> | null = null;
+let metadataSyncTickRunning = false;
+
+/** Refresh one stable chat identity from Telegram. Called by the bounded API-process reconciliation tick. */
+export async function refreshConnectedTelegramChannelMetadata(channelId: string) {
+  const channelDelegate = prisma.telegramChannel as any;
+  const channel = await channelDelegate.findUnique({
+    where: { id: channelId },
+    include: { creator: { include: { profile: true } } },
+  });
+  if (!channel || channel.status !== 'CONNECTED') return false;
+
+  const claimedAt = new Date();
+  const claim = await channelDelegate.updateMany({
+    where: { id: channel.id, status: 'CONNECTED', lastTelegramMetadataSyncAttemptAt: channel.lastTelegramMetadataSyncAttemptAt ?? null },
+    data: { lastTelegramMetadataSyncAttemptAt: claimedAt },
+  });
+  if (claim.count !== 1) return false;
+
+  try {
+    const chat = await telegramApi<TelegramFullChat>('getChat', { chat_id: channel.telegramChatId });
+    const metadata = reconcileTelegramChannelMetadata(channel, chat, channel.creator);
+    const nextPhotoId = metadata.channel.photoFileUniqueId;
+    const currentAvatarAsset = channel.avatarMediaId
+      ? await prisma.mediaAsset.findFirst({ where: { id: channel.avatarMediaId, creatorId: channel.creatorId }, select: { status: true } })
+      : null;
+    let avatar = null;
+    if (!chat.photo) {
+      // The channel removed its Telegram photo. Keep the old asset for history, but stop serving it as current metadata.
+      avatar = null;
+    } else if (nextPhotoId !== (channel.photoFileUniqueId ?? null) || currentAvatarAsset?.status !== 'READY') {
+      avatar = await prepareChannelAvatar(channel.creatorId, channel.telegramChatId, chat.photo);
+    }
+
+    const updated = await prisma.$transaction(async tx => {
+      const txChannels = tx.telegramChannel as any;
+      const current = await txChannels.findFirst({
+        where: { id: channel.id, status: 'CONNECTED', lastTelegramMetadataSyncAttemptAt: claimedAt },
+        include: { creator: { include: { profile: true } } },
+      });
+      if (!current) return false;
+
+      let avatarMediaId = current.avatarMediaId ?? null;
+      if (!chat.photo) avatarMediaId = null;
+      else if (avatar) avatarMediaId = await attachChannelAvatar(tx, current.creatorId, avatar, current.avatarMediaId);
+
+      const appliedAt = new Date();
+      await txChannels.update({
+        where: { id: current.id },
+        data: { ...metadata.channel, avatarMediaId, lastTelegramMetadataSyncAt: appliedAt },
+      });
+      if (current.title && current.creator.displayName === current.title && metadata.channel.title) {
+        await tx.creator.update({ where: { id: current.creatorId }, data: { displayName: metadata.channel.title } });
+      }
+      if (current.description !== null && current.description !== undefined && current.creator.profile?.bio === current.description) {
+        await tx.creatorProfile.update({ where: { creatorId: current.creatorId }, data: { bio: metadata.channel.description ?? '' } });
+      }
+      return true;
+    });
+    return updated;
+  } catch (error) {
+    console.warn('[GPoint] Telegram channel metadata refresh failed', { reason: error instanceof Error ? error.name : 'UNKNOWN' });
+    return false;
+  }
+}
+
+export async function runTelegramChannelMetadataSyncTick() {
+  if (metadataSyncTickRunning) return { status: 'ALREADY_RUNNING', attempted: 0 };
+  metadataSyncTickRunning = true;
+  let attempted = 0;
+  try {
+    const cutoff = new Date(Date.now() - telegramChannelMetadataSyncIntervalMs);
+    const channels = await (prisma.telegramChannel as any).findMany({
+      where: { status: 'CONNECTED', OR: [{ lastTelegramMetadataSyncAttemptAt: null }, { lastTelegramMetadataSyncAttemptAt: { lte: cutoff } }] },
+      orderBy: [{ lastTelegramMetadataSyncAttemptAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
+      take: telegramChannelMetadataSyncBatchSize,
+      select: { id: true },
+    });
+    for (const channel of channels) {
+      attempted += 1;
+      await refreshConnectedTelegramChannelMetadata(channel.id);
+      await sleep(telegramChannelMetadataSyncDelayMs);
+    }
+    return { status: 'COMPLETE', attempted };
+  } finally {
+    metadataSyncTickRunning = false;
+  }
+}
+
+export function startTelegramChannelMetadataSync() {
+  if (metadataSyncTimer) return;
+  metadataSyncTimer = setInterval(() => { void runTelegramChannelMetadataSyncTick().catch(error => console.warn('[GPoint] Telegram channel metadata tick failed', { reason: error instanceof Error ? error.name : 'UNKNOWN' })); }, telegramChannelMetadataSyncTickMs);
+  metadataSyncTimer.unref?.();
+}
 export function userIsChannelAdmin(member: { status: string; can_manage_chat?: boolean; can_post_messages?: boolean; can_promote_members?: boolean }) { return member.status === 'creator' || (member.status === 'administrator' && (member.can_manage_chat === true || member.can_post_messages === true)); }
 export function botCanPost(member: { status: string; can_post_messages?: boolean } | null) { return !!member && (member.status === 'administrator' || member.status === 'creator') && member.can_post_messages === true; }
 async function optionalBotMember(chatId: string, botId: number) { try { return await telegramApi<{ status: string; can_post_messages?: boolean }>('getChatMember', { chat_id: chatId, user_id: botId }); } catch (error) { const message = error instanceof Error ? error.message : String(error); if (/not found|not a member|chat member|USER_NOT_PARTICIPANT|user not found|member not found/i.test(message)) return null; throw error; } }
@@ -145,7 +246,7 @@ async function ensurePendingChannel(challenge: any, chat: { title?: string; user
   return { status: state, channel: publicChannel(pending), instructions: state === 'WAITING_FOR_BOT' ? 'Add GPoint bot to the selected channel, then tap Continue.' : 'Grant GPoint bot permission to post messages, then tap Continue.' };
 }
 async function completeChannelSelection(challenge: any, senderId: string, chatId: string, shared: { title?: string; username?: string }) {
-  const chat = await telegramApi<{ id: number; type: string; title?: string; username?: string; description?: string; photo?: { big_file_id?: string; small_file_id?: string } }>('getChat', { chat_id: chatId });
+  const chat = await telegramApi<TelegramFullChat>('getChat', { chat_id: chatId });
   if (chat.type !== 'channel' || chat.id.toString() !== chatId) throw new BadRequestException('selected chat is not a channel');
   const member = await telegramApi<{ status: string; can_manage_chat?: boolean; can_post_messages?: boolean }>('getChatMember', { chat_id: chatId, user_id: senderId });
   if (!userIsChannelAdmin(member)) throw new UnauthorizedException('selected Telegram user is not a channel administrator');
@@ -159,7 +260,18 @@ async function completeChannelSelection(challenge: any, senderId: string, chatId
   if (!botCanPost(botMember)) { await prisma.telegramConnectionChallenge.update({ where: { id: challenge.id }, data: { telegramChatId: chatId } }); return ensurePendingChannel(challenge, chat, shared, 'WAITING_FOR_BOT_RIGHTS'); }
   const creatorId = currentOwner?.creatorId ?? (await prisma.creator.create({ data: { displayName: chat.title ?? shared.title ?? 'Telegram Creator', slug: await uniqueSlug(chat.username ?? chat.title ?? 'creator'), profile: { create: { bio: chat.description ?? '', tagsJson: '[]', status: 'DRAFT' } }, owners: { create: { userId: challenge.userId } } } })).id;
   const avatar = await prepareChannelAvatar(creatorId, chatId, chat.photo);
-  const connected = await prisma.$transaction(async tx => { const completedAt = new Date(); await tx.telegramConnectionChallenge.update({ where: { id: challenge.id }, data: { usedAt: completedAt, telegramChatId: chatId } }); await tx.creatorChannelInstallAttempt.upsert({ where: { id: challenge.id }, create: { id: challenge.id, gpointUserId: challenge.userId, telegramUserId: BigInt(senderId), state: 'CONNECTED', expiresAt: challenge.expiresAt, completedAt }, update: { state: 'CONNECTED', completedAt } }); const currentChannel = await tx.telegramChannel.findUnique({ where: { creatorId } }); const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.avatarMediaId); const channel = await tx.telegramChannel.upsert({ where: { creatorId }, create: { creatorId, telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, avatarMediaId, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, lastError: null }, update: { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, avatarMediaId, status: 'CONNECTED', connectedAt: completedAt, disconnectedAt: null, lastError: null } }); await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt }); await enqueueErosGenomeProvisioning(tx, creatorId); return channel; });
+  const connected = await prisma.$transaction(async tx => {
+    const completedAt = new Date();
+    await tx.telegramConnectionChallenge.update({ where: { id: challenge.id }, data: { usedAt: completedAt, telegramChatId: chatId } });
+    await tx.creatorChannelInstallAttempt.upsert({ where: { id: challenge.id }, create: { id: challenge.id, gpointUserId: challenge.userId, telegramUserId: BigInt(senderId), state: 'CONNECTED', expiresAt: challenge.expiresAt, completedAt }, update: { state: 'CONNECTED', completedAt } });
+    const currentChannel = await tx.telegramChannel.findUnique({ where: { creatorId } });
+    const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.avatarMediaId);
+    const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, lastError: null };
+    const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, create: { creatorId, ...channelData }, update: channelData });
+    await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt });
+    await enqueueErosGenomeProvisioning(tx, creatorId);
+    return channel;
+  });
   await runErosGenomeProvisioningOnce(prisma as any, undefined, creatorId).catch(() => 'RETRY');
   const erosProvisioning = await erosGenomeProvisioningState(prisma as any, creatorId);
   try { await telegramApi('sendMessage', { chat_id: senderId, text: `✅ ${chat.title ?? shared.title ?? 'Telegram channel'} connected to GPoint.`, ...(process.env.PUBLIC_APP_URL ? { reply_markup: { inline_keyboard: [[{ text: 'Open GPoint', web_app: { url: process.env.PUBLIC_APP_URL } }]] } } : {}) }); } catch (error) { console.warn('[GPoint] creator connection confirmation message unavailable', { reason: error instanceof Error ? error.message : 'UNKNOWN' }); }
@@ -167,7 +279,7 @@ async function completeChannelSelection(challenge: any, senderId: string, chatId
 }
 
 async function reconcileCreatorChannelConnection(challenge: any, senderId: string, chatId: string, shared: { title?: string; username?: string; description?: string }) {
-  const chat = await telegramApi<{ id: number; type: string; title?: string; username?: string; description?: string; photo?: { big_file_id?: string; small_file_id?: string } }>('getChat', { chat_id: chatId });
+  const chat = await telegramApi<TelegramFullChat>('getChat', { chat_id: chatId });
   if (chat.type !== 'channel' || chat.id.toString() !== chatId) throw new BadRequestException('selected chat is not a channel');
   const userMember = await telegramApi<{ status: string; can_manage_chat?: boolean; can_post_messages?: boolean }>('getChatMember', { chat_id: chatId, user_id: senderId });
   if (userMember.status !== 'creator' && userMember.status !== 'administrator') throw new UnauthorizedException('selected Telegram user is not a channel administrator');
@@ -182,7 +294,17 @@ async function reconcileCreatorChannelConnection(challenge: any, senderId: strin
   if (!botCanPost(botMember)) return ensurePendingChannel(challenge, chat, shared, 'WAITING_FOR_BOT_RIGHTS');
   const creatorId = currentOwner?.creatorId ?? (await prisma.creator.create({ data: { displayName: chat.title ?? shared.title ?? 'Telegram Creator', slug: await uniqueSlug(chat.username ?? chat.title ?? 'creator'), profile: { create: { bio: chat.description ?? shared.description ?? '', tagsJson: '[]', status: 'DRAFT' } }, owners: { create: { userId: challenge.userId } } } })).id;
   const avatar = await prepareChannelAvatar(creatorId, chatId, chat.photo);
-  const connected = await prisma.$transaction(async tx => { const completedAt = new Date(); await tx.telegramConnectionChallenge.update({ where: { id: challenge.id }, data: { usedAt: completedAt, telegramChatId: chatId } }); const currentChannel = await tx.telegramChannel.findUnique({ where: { creatorId } }); const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.avatarMediaId); const channel = await tx.telegramChannel.upsert({ where: { creatorId }, create: { creatorId, telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, avatarMediaId, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, lastError: null }, update: { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, avatarMediaId, status: 'CONNECTED', connectedAt: completedAt, disconnectedAt: null, lastError: null } }); await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt }); await enqueueErosGenomeProvisioning(tx, creatorId); return channel; });
+  const connected = await prisma.$transaction(async tx => {
+    const completedAt = new Date();
+    await tx.telegramConnectionChallenge.update({ where: { id: challenge.id }, data: { usedAt: completedAt, telegramChatId: chatId } });
+    const currentChannel = await tx.telegramChannel.findUnique({ where: { creatorId } });
+    const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.avatarMediaId);
+    const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, lastError: null };
+    const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, create: { creatorId, ...channelData }, update: channelData });
+    await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt });
+    await enqueueErosGenomeProvisioning(tx, creatorId);
+    return channel;
+  });
   await runErosGenomeProvisioningOnce(prisma as any, undefined, creatorId).catch(() => 'RETRY');
   const erosProvisioning = await erosGenomeProvisioningState(prisma as any, creatorId);
   return { status: 'CONNECTED', erosProvisioning, channel: publicChannel(connected) };

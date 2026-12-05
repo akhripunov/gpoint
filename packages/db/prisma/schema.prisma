@@ -356,6 +356,8 @@ model TelegramChannel {
   telegramChatId String @unique
   username String?
   title String?
+  description String?
+  photoFileUniqueId String?
   avatarMediaId String?
   status String @default("PENDING")
   importMode String @default("AUTO")
@@ -365,12 +367,15 @@ model TelegramChannel {
   disconnectedAt DateTime?
   lastPostReceivedAt DateTime?
   lastSuccessfulIngestAt DateTime?
+  lastTelegramMetadataSyncAt DateTime?
+  lastTelegramMetadataSyncAttemptAt DateTime?
   lastError String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   creator Creator @relation(fields: [creatorId], references: [id])
   posts Post[]
   @@index([status, updatedAt])
+  @@index([status, lastTelegramMetadataSyncAttemptAt])
 }
 model TelegramConnectionChallenge {
   id String @id @default(cuid())

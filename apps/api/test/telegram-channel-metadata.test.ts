@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { exploreCreatorDto } from '../src/explore-dto.js';
+import { creatorSearchHits, creatorSearchWhere } from '../src/creator-search.js';
+import { reconcileTelegramChannelMetadata } from '../src/telegram-channel-metadata.js';
+
+const current = {
+  id: 'channel-row',
+  telegramChatId: '-10042',
+  title: 'Models Hub',
+  username: 'models_hub',
+  description: 'Original Telegram description',
+  photoFileUniqueId: 'old-photo',
+  avatarMediaId: 'old-avatar',
+};
+
+test('Telegram metadata refresh updates source-derived Creator fields without changing channel identity', () => {
+  const result = reconcileTelegramChannelMetadata(current, {
+    id: -10042,
+    type: 'channel',
+    title: 'Models Hub Official',
+    username: 'models_hub_official',
+    description: 'Updated Telegram description',
+    photo: { big_file_id: 'photo-2', big_file_unique_id: 'photo-2-unique' },
+  }, { displayName: 'Models Hub', profile: { bio: 'Original Telegram description' } });
+
+  assert.deepEqual(result.channel, {
+    title: 'Models Hub Official',
+    username: 'models_hub_official',
+    description: 'Updated Telegram description',
+    photoFileUniqueId: 'photo-2-unique',
+  });
+  assert.deepEqual(result.creator, { displayName: 'Models Hub Official' });
+  assert.deepEqual(result.profile, { bio: 'Updated Telegram description' });
+});
+
+test('Telegram metadata refresh does not overwrite independently edited GPoint profile fields', () => {
+  const result = reconcileTelegramChannelMetadata(current, {
+    id: -10042,
+    type: 'channel',
+    title: 'New Telegram title',
+    username: 'new_username',
+    description: 'New Telegram description',
+  }, { displayName: 'GPoint custom name', profile: { bio: 'GPoint custom biography' } });
+
+  assert.equal(result.channel.title, 'New Telegram title');
+  assert.equal(result.channel.username, 'new_username');
+  assert.equal(result.channel.description, 'New Telegram description');
+  assert.deepEqual(result.creator, {});
+  assert.deepEqual(result.profile, {});
+});
+
+test('legacy channels without a stored Telegram description preserve their existing GPoint bio', () => {
+  const result = reconcileTelegramChannelMetadata({ ...current, description: null }, {
+    id: -10042,
+    type: 'channel',
+    title: 'Models Hub',
+    description: 'Telegram description discovered during recovery',
+  }, { displayName: 'Models Hub', profile: { bio: 'Existing profile bio' } });
+
+  assert.equal(result.channel.description, 'Telegram description discovered during recovery');
+  assert.deepEqual(result.profile, {});
+});
+
+test('metadata refresh rejects a getChat response for another Telegram chat', () => {
+  assert.throws(() => reconcileTelegramChannelMetadata(current, {
+    id: -10043,
+    type: 'channel',
+    title: 'Wrong channel',
+  }, { displayName: 'Models Hub', profile: { bio: 'Original Telegram description' } }), /chat identity mismatch/);
+});
+
+test('Explore cards receive the synchronized Telegram title, username, and description', () => {
+  assert.deepEqual(exploreCreatorDto({
+    id: 'creator-a',
+    slug: 'models-hub',
+    displayName: 'Models Hub Official',
+    bio: 'Independent GPoint bio',
+    vipPriceStars: null,
+    telegramTitle: 'Models Hub Official',
+    telegramUsername: 'models_hub_official',
+    telegramDescription: 'Latest Telegram description',
+  }, '/media/assets/avatar'), {
+    id: 'creator-a',
+    slug: 'models-hub',
+    displayName: 'Models Hub Official',
+    bio: 'Independent GPoint bio',
+    avatarUrl: '/media/assets/avatar',
+    coverUrl: null,
+    verified: false,
+    vipPriceStars: null,
+    telegramTitle: 'Models Hub Official',
+    telegramUsername: 'models_hub_official',
+    telegramDescription: 'Latest Telegram description',
+  });
+});
+
+test('creator search matches current Telegram channel metadata and returns it from PostgreSQL rows', () => {
+  const where = creatorSearchWhere('models hub');
+  assert.equal(where.OR.length, 5);
+  assert.deepEqual(where.OR.slice(2).map((filter: any) => Object.keys(filter.telegramChannel.is).at(-1)), ['title', 'username', 'description']);
+  assert.deepEqual(creatorSearchHits([{
+    id: 'creator-a', displayName: 'Models Hub Official', slug: 'models-hub',
+    telegramChannel: { status: 'CONNECTED', title: 'Models Hub Official', username: 'models_hub_official', description: 'Latest Telegram description' },
+  }]), [{
+    id: 'creator-a', displayName: 'Models Hub Official', slug: 'models-hub', type: 'creator',
+    telegramTitle: 'Models Hub Official', telegramUsername: 'models_hub_official', telegramDescription: 'Latest Telegram description',
+  }]);
+});
+
+test('creator search does not expose metadata from a disconnected Telegram channel', () => {
+  assert.deepEqual(creatorSearchHits([{
+    id: 'creator-a', displayName: 'Models Hub Official', slug: 'models-hub',
+    telegramChannel: { status: 'DISCONNECTED', title: 'Old channel title', username: 'old_username', description: 'Old description' },
+  }]), [{
+    id: 'creator-a', displayName: 'Models Hub Official', slug: 'models-hub', type: 'creator',
+    telegramTitle: null, telegramUsername: null, telegramDescription: null,
+  }]);
+});

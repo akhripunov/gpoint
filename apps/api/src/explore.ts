@@ -5,6 +5,8 @@ import { DISCOVERY_RANKING_CONFIG } from './discovery-ranking.js';
 import { boundedAffinity, diversifyCandidates, PERSONALIZATION_EVENT_WEIGHTS, personalizedScore, recencyDecay } from './discovery-ranking.js';
 import { resolveSession } from './session.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
+import { exploreCreatorDto } from './explore-dto.js';
+export { exploreCreatorDto } from './explore-dto.js';
 
 const prisma = new PrismaClient();
 const allowedTabs = new Set<ExploreTab>(['new', 'popular', 'trending', 'for-you']);
@@ -30,12 +32,13 @@ export async function queryExplore(tab: ExploreTab, limit = DEFAULT_LIMIT, curso
     + EXTRACT(EPOCH FROM c."createdAt") / 86400 / 1000
   )`;
   const cursorWhere = cursor ? `WHERE (score < ${cursor.score} OR (score = ${cursor.score} AND id > '${cursor.id.replaceAll("'", "''")}'))` : '';
-  const rows = await prisma.$queryRawUnsafe<Array<{ id: string; slug: string; displayName: string; bio: string | null; vipPriceStars: number | null; score: number }>>(`
+  const rows = await prisma.$queryRawUnsafe<Array<{ id: string; slug: string; displayName: string; bio: string | null; vipPriceStars: number | null; telegramTitle: string | null; telegramUsername: string | null; telegramDescription: string | null; score: number }>>(`
     WITH ranked AS (
-      SELECT c.id, c.slug, c."displayName", cp.bio, MIN(v."priceStars") FILTER (WHERE v.status = 'ACTIVE') AS "vipPriceStars", ${score} AS score
+      SELECT c.id, c.slug, c."displayName", cp.bio, tc.title AS "telegramTitle", tc.username AS "telegramUsername", tc.description AS "telegramDescription", MIN(v."priceStars") FILTER (WHERE v.status = 'ACTIVE') AS "vipPriceStars", ${score} AS score
       FROM "Creator" c JOIN "CreatorProfile" cp ON cp."creatorId" = c.id AND cp.status = 'APPROVED'
+      LEFT JOIN "TelegramChannel" tc ON tc."creatorId" = c.id AND tc.status = 'CONNECTED'
       LEFT JOIN "Follow" f ON f."creatorId" = c.id LEFT JOIN "ProductEvent" e ON e."creatorId" = c.id LEFT JOIN "VipOffer" v ON v."creatorId" = c.id
-      GROUP BY c.id, c.slug, c."displayName", cp.bio
+      GROUP BY c.id, c.slug, c."displayName", cp.bio, tc.title, tc.username, tc.description
     ) SELECT * FROM ranked ${cursorWhere} ORDER BY score DESC, id ASC LIMIT ${safeLimit + 1}`);
   const page = rows.slice(0, safeLimit);
   const avatars = await connectedTelegramChannelAvatarUrls(page.map(row => row.id), prisma);
@@ -44,28 +47,25 @@ export async function queryExplore(tab: ExploreTab, limit = DEFAULT_LIMIT, curso
   return { tab, items, nextCursor: last ? encodeCursor({ score: Number(last.score), id: last.id }) : null };
 }
 
-export function exploreCreatorDto(row: { id: string; slug: string; displayName: string; bio: string | null; vipPriceStars: number | null }, channelAvatarUrl: string | null = null) {
-  return { id: row.id, slug: row.slug, displayName: row.displayName, bio: row.bio, avatarUrl: channelAvatarUrl, coverUrl: null, verified: false, vipPriceStars: row.vipPriceStars };
-}
-
 export async function queryForYou(userId: string, limit = DEFAULT_LIMIT, cursorValue?: string): Promise<ExploreResponseDTO> {
   const safeLimit = Math.max(1, Math.min(Number(limit) || DEFAULT_LIMIT, MAX_LIMIT));
   const cursor = decodeCursor(cursorValue);
   const preferences = await prisma.userPreference.findMany({ where: { userId }, select: { preferenceType: true, entityType: true, entityId: true } });
   const blockedCreators = new Set(preferences.filter(p => p.preferenceType === 'DO_NOT_RECOMMEND_CREATOR' && p.entityType === 'CREATOR').map(p => p.entityId));
   const hiddenItems = new Set(preferences.filter(p => p.preferenceType === 'NOT_INTERESTED').map(p => `${p.entityType}:${p.entityId}`));
-  const candidates = await prisma.$queryRaw<Array<{ id: string; slug: string; displayName: string; bio: string | null; vipPriceStars: number | null; tagsJson: string; globalScore: number; follows: number; impressions: number; opens: number; events: Array<{ eventType: string; createdAt: Date }> }>>`
-    SELECT c.id, c.slug, c."displayName", cp.bio, MIN(v."priceStars") FILTER (WHERE v.status = 'ACTIVE') AS "vipPriceStars", cp."tagsJson",
+  const candidates = await prisma.$queryRaw<Array<{ id: string; slug: string; displayName: string; bio: string | null; vipPriceStars: number | null; telegramTitle: string | null; telegramUsername: string | null; telegramDescription: string | null; tagsJson: string; globalScore: number; follows: number; impressions: number; opens: number; events: Array<{ eventType: string; createdAt: Date }> }>>`
+    SELECT c.id, c.slug, c."displayName", cp.bio, tc.title AS "telegramTitle", tc.username AS "telegramUsername", tc.description AS "telegramDescription", MIN(v."priceStars") FILTER (WHERE v.status = 'ACTIVE') AS "vipPriceStars", cp."tagsJson",
       (COUNT(DISTINCT f."userId") * 4 + COUNT(DISTINCT e.id) FILTER (WHERE e."eventType" IN ('CREATOR_PROFILE_VIEW','POST_OPEN','REEL_START')) + COUNT(DISTINCT e.id) FILTER (WHERE e."eventType" IN ('REEL_COMPLETE','VIP_CTA_CLICK')) * 2) AS "globalScore",
       COUNT(DISTINCT ue.id) FILTER (WHERE ue."eventType" = 'FOLLOW_CREATOR') AS follows,
       COUNT(DISTINCT ue.id) FILTER (WHERE ue."eventType" IN ('CREATOR_IMPRESSION','POST_IMPRESSION','REEL_IMPRESSION')) AS impressions,
       COUNT(DISTINCT ue.id) FILTER (WHERE ue."eventType" IN ('CREATOR_PROFILE_VIEW','POST_OPEN','REEL_START','REEL_COMPLETE','VIP_CTA_CLICK')) AS opens,
       COALESCE(json_agg(json_build_object('eventType', ue."eventType", 'createdAt', ue."createdAt")) FILTER (WHERE ue.id IS NOT NULL), '[]') AS events
     FROM "Creator" c JOIN "CreatorProfile" cp ON cp."creatorId" = c.id AND cp.status = 'APPROVED'
+    LEFT JOIN "TelegramChannel" tc ON tc."creatorId" = c.id AND tc.status = 'CONNECTED'
     LEFT JOIN "Follow" f ON f."creatorId" = c.id LEFT JOIN "ProductEvent" e ON e."creatorId" = c.id
     LEFT JOIN "ProductEvent" ue ON ue."userId" = ${userId} AND ue."creatorId" = c.id AND ue."createdAt" >= GREATEST(NOW() - INTERVAL '90 days', COALESCE((SELECT "personalizationResetAt" FROM "User" WHERE id = ${userId}), TIMESTAMP 'epoch'))
     LEFT JOIN "VipOffer" v ON v."creatorId" = c.id
-    GROUP BY c.id, c.slug, c."displayName", cp.bio, cp."tagsJson"`;
+    GROUP BY c.id, c.slug, c."displayName", cp.bio, tc.title, tc.username, tc.description, cp."tagsJson"`;
   const eligibleCandidates = candidates.filter(c => !blockedCreators.has(c.id) && !hiddenItems.has(`CREATOR:${c.id}`));
   const userEvents = eligibleCandidates.flatMap(c => c.events);
   const tagWeights = new Map<string, number>();

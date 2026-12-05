@@ -1,0 +1,3 @@
+export function exploreCreatorDto(row: { id: string; slug: string; displayName: string; bio: string | null; vipPriceStars: number | null; telegramTitle?: string | null; telegramUsername?: string | null; telegramDescription?: string | null }, channelAvatarUrl: string | null = null) {
+  return { id: row.id, slug: row.slug, displayName: row.displayName, bio: row.bio, avatarUrl: channelAvatarUrl, coverUrl: null, verified: false, vipPriceStars: row.vipPriceStars, telegramTitle: row.telegramTitle ?? null, telegramUsername: row.telegramUsername ?? null, telegramDescription: row.telegramDescription ?? null };
+}

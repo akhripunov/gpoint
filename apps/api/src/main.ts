@@ -12,7 +12,7 @@ import { MediaReadController } from './media-read.js';
 import { DiscoveryHealthController, EngagementController, FollowingController } from './discovery.js';
 import { PreferencesController } from './preferences.js';
 import { TelegramIngestionController } from './telegram-ingestion.js';
-import { TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController } from './telegram-channel.js';
+import { TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, startTelegramChannelMetadataSync } from './telegram-channel.js';
 import { FeedController } from './feed.js';
 import { SearchController } from './search.js';
 import { DiagnosticsController } from './diagnostics.js';
@@ -22,7 +22,7 @@ import { ErosWorkerGatewayController } from './eros-worker-gateway.js';
 import { GpointWorkerGatewayController } from './gpoint-worker-gateway.js';
 import { startErosGenomeProvisioning } from './eros-genome-provisioning.js';
 @Module({ controllers: [HealthController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, MessagesController, AgeAssuranceController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
-export async function bootstrap() { const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter()); app.enableCors({ origin: process.env.MINIAPP_ORIGIN?.split(',') ?? true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] }); await app.listen({ port: Number(process.env.API_PORT ?? 3000), host: process.env.API_HOST ?? '0.0.0.0' }); startErosGenomeProvisioning(); return app; }
+export async function bootstrap() { const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter()); app.enableCors({ origin: process.env.MINIAPP_ORIGIN?.split(',') ?? true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] }); await app.listen({ port: Number(process.env.API_PORT ?? 3000), host: process.env.API_HOST ?? '0.0.0.0' }); startErosGenomeProvisioning(); startTelegramChannelMetadataSync(); return app; }
 if (process.env.NODE_ENV !== 'test') bootstrap();
 
 // OWNER-requested migration smoke: force this candidate's Core image through Build and Kamal.

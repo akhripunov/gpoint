@@ -189,7 +189,10 @@ function Card({
           <V on={c.verified} />
         </div>
         <span className="handle">@{c.slug}</span>
+        {c.telegramUsername && <span className="handle telegram-channel-handle">Telegram · @{c.telegramUsername}</span>}
+        {c.telegramTitle && c.telegramTitle !== c.displayName && <span className="handle telegram-channel-title">Telegram channel · {c.telegramTitle}</span>}
         {c.bio && <p>{c.bio}</p>}
+        {c.telegramDescription && c.telegramDescription !== c.bio && <p className="telegram-channel-description">{c.telegramDescription}</p>}
       </div>
       <PreferenceMenu entityType="CREATOR" entityId={c.id} creatorId={c.id} />
     </article>
@@ -246,11 +249,13 @@ function Explore({
     queryFn: ({ pageParam }) => explore(tab, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
     enabled: !isFollowing,
   });
   const items = q.data?.pages.flatMap((x) => x.items) ?? [];
   const filteredItems = search.trim()
-    ? items.filter((creator) => `${creator.displayName} ${creator.slug}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+    ? items.filter((creator) => `${creator.displayName} ${creator.slug} ${creator.telegramTitle ?? ""} ${creator.telegramUsername ?? ""} ${creator.telegramDescription ?? ""}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
     : items;
   return (
     <>
@@ -332,6 +337,8 @@ function Profile({ slug, back, explore, message }: { slug: string; back: () => v
     queryKey: ["creator", slug],
     queryFn: () => creator(slug),
     retry: shouldRetryModelProfileQuery,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
   });
   const [tab, setTab] = useState("Posts");
   const f = useMutation({
@@ -405,7 +412,10 @@ function Profile({ slug, back, explore, message }: { slug: string; back: () => v
           <div className="model-profile-details">
             <h1>{c.displayName}{c.verified && <BadgeCheck size={19} className="model-profile-verified" aria-label="Verified" />}</h1>
             <span className="model-profile-handle">@{c.slug}</span>
+            {c.telegramUsername && <span className="model-profile-handle telegram-channel-handle">Telegram · @{c.telegramUsername}</span>}
+            {c.telegramTitle && c.telegramTitle !== c.displayName && <span className="model-profile-handle telegram-channel-title">Telegram channel · {c.telegramTitle}</span>}
             {c.bio && <p className="model-profile-bio">{c.bio}</p>}
+            {c.telegramDescription && c.telegramDescription !== c.bio && <p className="model-profile-bio telegram-channel-description">{c.telegramDescription}</p>}
             <div className="model-profile-stats">
               <span><strong>{postCount}</strong><small>Posts</small></span>
               <span><strong>{Intl.NumberFormat("en", { notation: "compact" }).format(c.followersCount)}</strong><small>Followers</small></span>
@@ -1277,6 +1287,8 @@ function Feed({
       mode === "for-you" ? feedForYou(pageParam) : feedFollowing(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval: 5 * 60_000,
+    refetchIntervalInBackground: false,
   });
   const items = q.data?.pages.flatMap((x) => x.items) ?? [];
   if (q.isLoading)
