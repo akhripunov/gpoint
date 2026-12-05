@@ -6,6 +6,7 @@ import { autoPublishVerifiedCreatorProfile } from './creator-publication-policy.
 import { mediaStorageFromEnv } from './media-storage.js';
 import { enqueueErosGenomeProvisioning, erosGenomeProvisioningState, runErosGenomeProvisioningOnce } from './eros-genome-provisioning.js';
 import { reconcileTelegramChannelMetadata, type TelegramChannelMetadataSource } from './telegram-channel-metadata.js';
+import { connectedChannelUpsertData } from './telegram-channel-write.js';
 export { reconcileTelegramChannelMetadata } from './telegram-channel-metadata.js';
 
 const prisma = new PrismaClient();
@@ -267,7 +268,7 @@ async function completeChannelSelection(challenge: any, senderId: string, chatId
     const currentChannel = await tx.telegramChannel.findUnique({ where: { creatorId } });
     const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.avatarMediaId);
     const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, lastError: null };
-    const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, create: { creatorId, ...channelData }, update: channelData });
+    const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, ...connectedChannelUpsertData(creatorId, channelData) });
     await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt });
     await enqueueErosGenomeProvisioning(tx, creatorId);
     return channel;
@@ -300,7 +301,7 @@ async function reconcileCreatorChannelConnection(challenge: any, senderId: strin
     const currentChannel = await tx.telegramChannel.findUnique({ where: { creatorId } });
     const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.avatarMediaId);
     const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, lastError: null };
-    const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, create: { creatorId, ...channelData }, update: channelData });
+    const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, ...connectedChannelUpsertData(creatorId, channelData) });
     await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt });
     await enqueueErosGenomeProvisioning(tx, creatorId);
     return channel;

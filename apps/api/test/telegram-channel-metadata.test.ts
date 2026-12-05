@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { exploreCreatorDto } from '../src/explore-dto.js';
 import { creatorSearchHits, creatorSearchWhere } from '../src/creator-search.js';
 import { reconcileTelegramChannelMetadata } from '../src/telegram-channel-metadata.js';
+import { connectedChannelUpsertData } from '../src/telegram-channel-write.js';
 
 const current = {
   id: 'channel-row',
@@ -13,6 +14,20 @@ const current = {
   photoFileUniqueId: 'old-photo',
   avatarMediaId: 'old-avatar',
 };
+
+test('reconnecting a channel defaults importMode only on create and preserves existing settings on update', () => {
+  const write = connectedChannelUpsertData('creator-a', {
+    telegramChatId: '-10042',
+    title: 'Models Hub',
+    username: 'models_hub',
+    description: 'Channel description',
+    importMode: 'AUTO',
+  });
+
+  assert.equal(write.create.importMode, 'AUTO');
+  assert.equal('importMode' in write.update, false);
+  assert.equal(write.update.telegramChatId, '-10042');
+});
 
 test('Telegram metadata refresh updates source-derived Creator fields without changing channel identity', () => {
   const result = reconcileTelegramChannelMetadata(current, {
