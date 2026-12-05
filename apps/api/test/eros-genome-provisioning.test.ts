@@ -29,11 +29,71 @@ function fakeDb(options: { savedGenomeId?: string | null; failSaveOnce?: boolean
           if (failSave) { failSave = false; throw new Error('simulated_database_write_failure'); }
           return { count: 1 };
         } },
-        erosGenomeProvisioningJob: { async deleteMany() { calls.push('delete-job'); return { count: 1 }; } },
+        erosGenomeProvisioningJob: {
+          async updateMany() { return { count: 1 }; },
+          async deleteMany() { calls.push('delete-job'); return { count: 1 }; },
+        },
       });
     },
   };
   return { db, calls, persistedCards };
+}
+
+function racingProfileDb(initialCard: unknown) {
+  const genomeId = erosGenomeIdentityFor('creator_cuid_1');
+  const calls: unknown[] = [];
+  let personaGenomeJson: string | null = JSON.stringify(initialCard);
+  let generation = 1;
+  let leaseToken: string | null = null;
+  let jobExists = true;
+  const db: any = {
+    creatorProfile: { async findUnique() { return { erosGenomeId: genomeId }; } },
+    erosGenomeProvisioningJob: {
+      async upsert(args: any) {
+        calls.push(['upsert', args]);
+        jobExists = true;
+        if (args.update.generation?.increment) generation += args.update.generation.increment;
+      },
+      async updateMany(args: any) {
+        calls.push(['job-update', args]);
+        if (args.where.leaseToken !== undefined && args.where.leaseToken !== leaseToken) return { count: 0 };
+        if (args.where.generation !== undefined && args.where.generation !== generation) return { count: 0 };
+        if (args.data.leaseToken === null) leaseToken = null;
+        if (args.data.generation?.increment) generation += args.data.generation.increment;
+        return { count: 1 };
+      },
+      async deleteMany(args: any) {
+        calls.push(['job-delete', args]);
+        if (!jobExists || args.where.leaseToken !== leaseToken || args.where.generation !== generation) return { count: 0 };
+        jobExists = false;
+        leaseToken = null;
+        return { count: 1 };
+      },
+    },
+    creator: { async findUnique() { return { displayName: 'Anna', profile: { erosGenomeId: genomeId, personaGenomeJson, isTestPersona: false }, telegramChannel: { status: 'CONNECTED' } }; } },
+    async $queryRawUnsafe(_sql: string, token: string) {
+      if (!jobExists || leaseToken) return [];
+      leaseToken = token;
+      return [{ creatorId: 'creator_cuid_1', genomeId, syncRequested: true, attempts: 0, generation, leaseToken }];
+    },
+    async $transaction(callback: (tx: any) => Promise<unknown>) {
+      return callback({
+        creatorProfile: { async updateMany(args: any) {
+          calls.push(['profile-update', args]);
+          if ('personaGenomeJson' in args.where && args.where.personaGenomeJson !== personaGenomeJson) return { count: 0 };
+          if (args.where.erosGenomeId !== undefined && args.where.erosGenomeId !== genomeId) return { count: 0 };
+          personaGenomeJson = args.data.personaGenomeJson;
+          return { count: 1 };
+        } },
+        erosGenomeProvisioningJob: db.erosGenomeProvisioningJob,
+      });
+    },
+  };
+  return {
+    db, calls, genomeId,
+    get personaGenomeJson() { return personaGenomeJson; },
+    set personaGenomeJson(value: string | null) { personaGenomeJson = value; },
+  };
 }
 
 test('verified Creator provisioning enqueues a stable genome UUID and persists only after exact Eros confirmation', async () => {
@@ -112,6 +172,44 @@ test('a temporary Eros update failure keeps the same name-sync job and Genome id
   assert.ok(dbCalls.includes('retry:provisioning_failed'));
 });
 
+test('a stale name-sync job cannot overwrite newer persona settings and the next generation applies them', async () => {
+  const original = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Before', system_prompt: 'Original voice.', tip_personality: 'wry', art_metadata: { marker: 'preserve' } } };
+  const editedDuringSync = { ...original, data: { ...original.data, system_prompt: 'New owner-authored voice.' } };
+  const db = racingProfileDb(original);
+  const sentCards: unknown[] = [];
+  let firstCall = true;
+  const client = {
+    async createGenome(id: string) { assert.fail(`must not create a replacement genome: ${id}`); },
+    async updateGenome(id: string, card: unknown) {
+      assert.equal(id, db.genomeId);
+      sentCards.push(card);
+      if (firstCall) {
+        firstCall = false;
+        db.personaGenomeJson = JSON.stringify(editedDuringSync);
+      }
+      return id;
+    },
+  };
+
+  await enqueueErosGenomeProvisioning(db.db, 'creator_cuid_1', true);
+  assert.equal(await runErosGenomeProvisioningOnce(db.db, client as any), 'RETRY');
+  assert.deepEqual(JSON.parse(db.personaGenomeJson!), editedDuringSync);
+  assert.equal(await runErosGenomeProvisioningOnce(db.db, client as any), 'READY');
+  assert.deepEqual((sentCards[1] as any).data, { ...editedDuringSync.data, name: 'Anna' });
+  assert.deepEqual(JSON.parse(db.personaGenomeJson!), { ...editedDuringSync, data: { ...editedDuringSync.data, name: 'Anna' } });
+});
+
+test('an existing Genome without a local card is never replaced with a default identity during name sync', async () => {
+  const genomeId = erosGenomeIdentityFor('creator_cuid_1');
+  const { db, calls } = fakeDb({ savedGenomeId: genomeId, creatorDisplayName: 'Anna' });
+  let updates = 0;
+  const client = { async updateGenome() { updates += 1; return genomeId; } };
+  await enqueueErosGenomeProvisioning(db, 'creator_cuid_1', true);
+  assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'RETRY');
+  assert.equal(updates, 0);
+  assert.ok(calls.includes('retry:eros_genome_card_missing'));
+});
+
 test('editing an existing Persona Genome updates its stable Eros ID without creating a second character', async () => {
   const genomeId = erosGenomeIdentityFor('creator_cuid_1');
   const card = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Mira Updated', system_prompt: 'Existing authored prompt.', tip_personality: 'Thoughtful.', art_metadata: { backstory: 'Updated confirmed biography.' } } };
@@ -172,13 +270,17 @@ test('a newer request arriving during Eros API work remains queued for another p
     creatorProfile: { async updateMany() { calls.push('save-mapping'); return { count: 1 }; } },
     erosGenomeProvisioningJob: {
       async deleteMany(args: any) { return { count: args.where.generation === generation ? 1 : 0 }; },
-      async updateMany(args: any) { calls.push(`release:${args.where.leaseToken}`); return { count: 1 }; },
+      async updateMany(args: any) {
+        if (args.where.generation !== undefined && args.where.generation !== generation) return { count: 0 };
+        calls.push(`release:${args.where.leaseToken}`);
+        return { count: 1 };
+      },
     },
   });
   const client = { async createGenome() { await enqueueErosGenomeProvisioning(db, 'creator_cuid_1', true); return erosGenomeIdentityFor('creator_cuid_1'); } };
   assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'RETRY');
   assert.ok(calls.some((call) => call.startsWith('release:')));
-  assert.ok(calls.includes('save-mapping'));
+  assert.equal(calls.includes('save-mapping'), false);
 });
 
 test('Eros calls happen before the short persistence transaction begins', async () => {
@@ -188,7 +290,10 @@ test('Eros calls happen before the short persistence transaction begins', async 
     order.push('db_transaction_start');
     return callback({
       creatorProfile: { async updateMany() { order.push('mapping_saved'); return { count: 1 }; } },
-      erosGenomeProvisioningJob: { async deleteMany() { order.push('job_deleted'); return { count: 1 }; } },
+      erosGenomeProvisioningJob: {
+        async updateMany() { return { count: 1 }; },
+        async deleteMany() { order.push('job_deleted'); return { count: 1 }; },
+      },
     });
   };
   const client = { async createGenome() { order.push('eros_api_call'); return erosGenomeIdentityFor('creator_cuid_1'); } };

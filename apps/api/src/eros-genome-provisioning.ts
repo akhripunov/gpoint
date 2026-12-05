@@ -73,10 +73,18 @@ function safeErrorCode(error: unknown): string {
 
 async function rescheduleJob(db: ProvisioningDb, job: ProvisioningJob, error: unknown): Promise<void> {
   const delayMs = Math.min(60 * 60_000, 30_000 * (2 ** Math.min(job.attempts, 7)));
-  await db.erosGenomeProvisioningJob.updateMany({
-    where: { creatorId: job.creatorId, leaseToken: job.leaseToken },
+  const rescheduled = await db.erosGenomeProvisioningJob.updateMany({
+    where: { creatorId: job.creatorId, leaseToken: job.leaseToken, generation: job.generation },
     data: { attempts: { increment: 1 }, nextAttemptAt: new Date(Date.now() + delayMs), leaseToken: null, leaseExpiresAt: null, lastErrorCode: safeErrorCode(error) },
   });
+  if (rescheduled.count !== 1) {
+    // A newer generation may have inherited this lease while the Eros request
+    // was in flight. Release only our token; never reschedule that new job.
+    await db.erosGenomeProvisioningJob.updateMany({
+      where: { creatorId: job.creatorId, leaseToken: job.leaseToken },
+      data: { leaseToken: null, leaseExpiresAt: null },
+    });
+  }
 }
 
 export async function runErosGenomeProvisioningOnce(
@@ -92,18 +100,24 @@ export async function runErosGenomeProvisioningOnce(
       include: { profile: true, telegramChannel: { select: { status: true } } },
     });
     if (!creator || (!creator.profile?.isTestPersona && creator.telegramChannel?.status !== 'CONNECTED') || !creator.profile) {
-      await db.erosGenomeProvisioningJob.deleteMany({ where: { creatorId: job.creatorId, leaseToken: job.leaseToken } });
+      await db.erosGenomeProvisioningJob.deleteMany({ where: { creatorId: job.creatorId, leaseToken: job.leaseToken, generation: job.generation } });
       return 'IDLE';
     }
     const storedGenomeId = creator.profile.erosGenomeId as string | null;
     if (storedGenomeId && storedGenomeId !== job.genomeId) {
       // Existing mapped personas belong to older/approved identity flows; never replace them.
-      await db.erosGenomeProvisioningJob.deleteMany({ where: { creatorId: job.creatorId, leaseToken: job.leaseToken } });
+      await db.erosGenomeProvisioningJob.deleteMany({ where: { creatorId: job.creatorId, leaseToken: job.leaseToken, generation: job.generation } });
       return 'READY';
     }
     if (!client) throw new ErosAdapterError('eros_not_configured');
-    const savedCard = creator.profile.personaGenomeJson
-      ? parseErosGenomeCard(JSON.parse(creator.profile.personaGenomeJson))
+    const personaGenomeJsonSnapshot = creator.profile.personaGenomeJson as string | null;
+    if (storedGenomeId && !personaGenomeJsonSnapshot) {
+      // PUT replaces the full Eros card and stock Eros has no Genome read API.
+      // Do not replace an existing personality with a generated default card.
+      throw new ErosAdapterError('eros_genome_card_missing', 409);
+    }
+    const savedCard = personaGenomeJsonSnapshot
+      ? parseErosGenomeCard(JSON.parse(personaGenomeJsonSnapshot))
       : erosGenomeCardFor(creator.displayName);
     const card = creator.telegramChannel?.status === 'CONNECTED'
       ? { ...savedCard, data: { ...savedCard.data, name: creator.displayName.trim().slice(0, 160) } }
@@ -111,18 +125,33 @@ export async function runErosGenomeProvisioningOnce(
     if (storedGenomeId && job.syncRequested) await client.updateGenome(job.genomeId, card);
     else if (!storedGenomeId) await client.createGenome(job.genomeId, card);
     const finalized = await db.$transaction(async (tx: ProvisioningDb) => {
+      const currentJob = await tx.erosGenomeProvisioningJob.updateMany({
+        where: { creatorId: job.creatorId, leaseToken: job.leaseToken, generation: job.generation },
+        data: { updatedAt: new Date() },
+      });
+      if (currentJob.count !== 1) {
+        // enqueue may advance generation while retaining this worker's lease.
+        // Release only if the token is still ours; a newer claimant is untouched.
+        await tx.erosGenomeProvisioningJob.updateMany({
+          where: { creatorId: job.creatorId, leaseToken: job.leaseToken },
+          data: { leaseToken: null, leaseExpiresAt: null },
+        });
+        return false;
+      }
       const saved = await tx.creatorProfile.updateMany({
-        where: { creatorId: job.creatorId, OR: [{ erosGenomeId: null }, { erosGenomeId: job.genomeId }] },
-        data: { erosGenomeId: job.genomeId, personaGenomeJson: JSON.stringify(card) },
+        where: { creatorId: job.creatorId, erosGenomeId: storedGenomeId, personaGenomeJson: personaGenomeJsonSnapshot },
+        data: { ...(storedGenomeId ? {} : { erosGenomeId: job.genomeId }), personaGenomeJson: JSON.stringify(card) },
       });
-      if (saved.count !== 1) throw new ErosAdapterError('eros_genome_mapping_conflict', 409);
+      if (saved.count !== 1) {
+        await tx.erosGenomeProvisioningJob.updateMany({
+          where: { creatorId: job.creatorId, leaseToken: job.leaseToken, generation: job.generation },
+          data: { generation: { increment: 1 }, nextAttemptAt: new Date(), leaseToken: null, leaseExpiresAt: null, lastErrorCode: 'persona_card_changed' },
+        });
+        return false;
+      }
       const deleted = await tx.erosGenomeProvisioningJob.deleteMany({ where: { creatorId: job.creatorId, leaseToken: job.leaseToken, generation: job.generation } });
-      if (deleted.count === 1) return true;
-      await tx.erosGenomeProvisioningJob.updateMany({
-        where: { creatorId: job.creatorId, leaseToken: job.leaseToken },
-        data: { nextAttemptAt: new Date(), leaseToken: null, leaseExpiresAt: null },
-      });
-      return false;
+      if (deleted.count !== 1) throw new ErosAdapterError('eros_genome_mapping_conflict', 409);
+      return true;
     });
     return finalized ? 'READY' : 'RETRY';
   } catch (error) {
