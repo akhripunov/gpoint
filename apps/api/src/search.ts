@@ -5,7 +5,7 @@ import { creatorSearchHits, creatorSearchWhere } from './creator-search.js';
 export { creatorSearchHits, creatorSearchWhere } from './creator-search.js';
 
 const prisma = new PrismaClient();
-type SearchHit = { id: string; type: 'creator' | 'post'; displayName?: string; slug?: string; telegramTitle?: string | null; telegramUsername?: string | null; telegramDescription?: string | null; caption?: string; creatorId?: string };
+type SearchHit = { id: string; type: 'creator' | 'post'; displayName?: string; slug?: string; telegramTitle?: string | null; telegramUsername?: string | null; telegramDescription?: string | null; caption?: string | null; creatorId?: string };
 
 export class SearchService {
   private readonly enabled = process.env.SEARCH_ENABLED === 'true' && !!process.env.MEILISEARCH_URL;
@@ -24,7 +24,7 @@ export class SearchService {
   async search(q: string) {
     const query = q.trim().slice(0, 100); if (!query) return { query: '', items: [], provider: this.enabled ? 'meilisearch' : 'postgres-fallback' };
     const [creatorRows, posts] = await Promise.all([
-      (prisma.creator as any).findMany({ where: creatorSearchWhere(query), take: 20, select: { id: true, displayName: true, slug: true, telegramChannel: { select: { status: true, title: true, username: true, description: true } } } }),
+      prisma.creator.findMany({ where: creatorSearchWhere(query), take: 20, select: { id: true, displayName: true, slug: true, telegramChannel: { select: { status: true, title: true, username: true, description: true } } } }),
       this.enabled ? this.meili('posts', query).catch(() => this.postgresPostHits(query)) : this.postgresPostHits(query),
     ]);
     return { query, provider: this.enabled ? 'meilisearch' : 'postgres-fallback', items: [...creatorSearchHits(creatorRows), ...posts] };
@@ -37,7 +37,7 @@ export class SearchService {
     if (!this.enabled) throw new Error('Meilisearch is disabled');
     const base = process.env.MEILISEARCH_URL!.replace(/\/$/, ''); const headers = { 'content-type': 'application/json', authorization: `Bearer ${process.env.MEILISEARCH_MASTER_KEY ?? ''}` };
     const [creators, posts] = await Promise.all([
-      (prisma.creator as any).findMany({ where: { profile: { status: 'APPROVED' } }, select: { id: true, displayName: true, slug: true, profile: { select: { bio: true, tagsJson: true } }, telegramChannel: { select: { status: true, title: true, username: true, description: true } } } }),
+      prisma.creator.findMany({ where: { profile: { status: 'APPROVED' } }, select: { id: true, displayName: true, slug: true, profile: { select: { bio: true, tagsJson: true } }, telegramChannel: { select: { status: true, title: true, username: true, description: true } } } }),
       prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } } }, select: { id: true, caption: true, sanitizedText: true, creatorId: true } }),
     ]);
     for (const [index, documents] of [['creators', creators.map(x => ({ id: x.id, displayName: x.displayName, slug: x.slug, bio: x.profile?.bio ?? '', tags: x.profile?.tagsJson ?? '[]', telegramTitle: x.telegramChannel?.status === 'CONNECTED' ? x.telegramChannel.title ?? '' : '', telegramUsername: x.telegramChannel?.status === 'CONNECTED' ? x.telegramChannel.username ?? '' : '', telegramDescription: x.telegramChannel?.status === 'CONNECTED' ? x.telegramChannel.description ?? '' : '' }))], ['posts', posts.map(x => ({ id: x.id, caption: x.caption ?? '', sanitizedText: x.sanitizedText ?? '', creatorId: x.creatorId }))] ] as const) {
