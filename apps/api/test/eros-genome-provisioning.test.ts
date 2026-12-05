@@ -301,3 +301,56 @@ test('Eros calls happen before the short persistence transaction begins', async 
   assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'READY');
   assert.deepEqual(order, ['eros_api_call', 'db_transaction_start', 'mapping_saved', 'job_deleted']);
 });
+
+
+test('legacy recovery imports exact original card and queues sync without changing Genome ID or personality', async () => {
+  const { restoreLegacyErosGenomeCard } = await import('../src/eros-genome-recovery.js');
+  const creatorId = 'creator_cuid_1';
+  const genomeId = erosGenomeIdentityFor(creatorId);
+  const card = { ...erosGenomeCardFor('Models Hub'), data: { ...erosGenomeCardFor('Models Hub').data, tip_personality: 'preserve', art_metadata: { marker: ['unchanged'] } } };
+  const profile = { erosGenomeId: genomeId, personaGenomeJson: null as string | null, isTestPersona: false };
+  let queued = 0;
+  let writes = 0;
+  const tx = {
+    creator: { async findUnique() { return { displayName: 'Kristina', profile, telegramChannel: { status: 'CONNECTED', title: 'Kristina' } }; } },
+    creatorProfile: {
+      async findUnique() { return profile; },
+      async updateMany(args: any) { assert.equal(args.where.erosGenomeId, genomeId); assert.equal(args.where.personaGenomeJson, null);
+        assert.equal(args.where.isTestPersona, false); assert.deepEqual(Object.keys(args.data), ['personaGenomeJson']);
+        profile.personaGenomeJson = args.data.personaGenomeJson; writes++; return { count: 1 }; },
+    },
+    erosGenomeProvisioningJob: { async upsert(args: any) { assert.equal(args.create.genomeId, genomeId); assert.equal(args.create.syncRequested, true); queued++; } },
+  };
+  const db = { $transaction: async (fn: any) => fn(tx) } as any;
+  const input = { creatorId, genomeId, expectedTitle: 'Kristina', card };
+  assert.equal(await restoreLegacyErosGenomeCard(db, input), 'RECOVERY_QUEUED');
+  assert.deepEqual(JSON.parse(profile.personaGenomeJson!), card);
+  assert.equal(await restoreLegacyErosGenomeCard(db, input), 'ALREADY_RECOVERED');
+  assert.equal(writes, 1);
+  assert.equal(queued, 1);
+  await assert.rejects(restoreLegacyErosGenomeCard(db, { ...input, expectedTitle: 'Other' }), /recovery_target_changed/);
+  profile.isTestPersona = true;
+  await assert.rejects(restoreLegacyErosGenomeCard(db, input), /recovery_target_changed/);
+  assert.equal(writes, 1);
+});
+
+test('legacy recovery cannot overwrite a concurrently restored card or mismatched identity', async () => {
+  const { restoreLegacyErosGenomeCard } = await import('../src/eros-genome-recovery.js');
+  const creatorId = 'creator_cuid_1';
+  const genomeId = erosGenomeIdentityFor(creatorId);
+  const card = erosGenomeCardFor('Original');
+  const profile = { erosGenomeId: genomeId, personaGenomeJson: null as string | null, isTestPersona: false };
+  let queued = 0;
+  const db = { $transaction: async (fn: any) => fn({
+    creator: { async findUnique() { return { displayName: 'Current', profile, telegramChannel: { status: 'CONNECTED', title: 'Current' } }; } },
+    creatorProfile: { async updateMany() { return { count: 0 }; } },
+    erosGenomeProvisioningJob: { async upsert() { queued++; } },
+  }) } as any;
+  const input = { creatorId, genomeId, expectedTitle: 'Current', card };
+  await assert.rejects(restoreLegacyErosGenomeCard(db, input), /recovery_target_changed/);
+  await assert.rejects(restoreLegacyErosGenomeCard(db, { ...input, genomeId: erosGenomeIdentityFor('creator_cuid_2') }), /recovery_identity_invalid/);
+  profile.personaGenomeJson = JSON.stringify(erosGenomeCardFor('Different authored character'));
+  await assert.rejects(restoreLegacyErosGenomeCard(db, input), /recovery_existing_card_conflict/);
+  await assert.rejects(restoreLegacyErosGenomeCard(db, { ...input, card: { ...card, data: { ...card.data, name: ' Original ' } } }), /recovery_card_not_exact/);
+  assert.equal(queued, 0);
+});
