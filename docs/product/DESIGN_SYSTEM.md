@@ -37,13 +37,20 @@ Creator Dashboard V5 remains a screen, not a template replacement. Its reusable 
 | Status Badge | `StatusBadge` | existing |
 | Navigation / Tabs | `Tabs` | existing |
 | Navigation / Bottom | `BottomNav` | existing |
+| Form / Select | `SelectField` (Base UI) | adopted |
+| Form / Switch | `GPointSwitch` (Base UI) | available; mount only with a real persisted setting |
+| Overlay / Confirmation | `AlertConfirmation` (Base UI AlertDialog) | used in channel settings |
+| Overlay / Dialog | `GPointDialog` (Base UI Dialog) | available for a matching flow |
+| Overlay / Drawer | `GPointDrawer` (Base UI Drawer) | available for a matching flow |
+| Navigation / Menu | `GPointMenu` (Base UI Menu) | available for a matching flow |
+| Feedback / Toast | `GPointToastProvider` (Base UI Toast) | used for profile-save feedback |
 | Section / Eyebrow | `SectionEyebrow` | existing |
 | Creator / Workspace Status | `WorkspaceStatusCard` | existing |
 | Creator / Telegram Channel | `TelegramChannelCard` | existing |
 | Creator / Tool Card | `CreatorToolCard` | existing |
 | Creator / Import Settings | `ImportSettingsCard` | existing |
 
-Current future-facing primitives are intentionally deferred until a real screen needs them: `PageHeader`, `IconButton`, `Avatar`, `SearchField`, `SegmentedControl`, `Select`, `Input`, `Textarea`, `SettingsRow`, `ListRow`, `StatCard`, `MetricCard`, `ChartCard`, `EmptyState`, `LoadingSkeleton`, `ErrorState`, `ContentCard`, `CreatorCard`, `MediaCard`, `SectionHeader`, `Modal`, `Sheet`, `ConfirmationDialog`, `Toast`, `Divider`, `Badge`, `Pill`, and `FilterChip`.
+Current future-facing primitives remain deferred until a real screen needs them: `PageHeader`, `IconButton`, `Avatar`, `SearchField`, `SegmentedControl`, `Input`, `Textarea`, `SettingsRow`, `ListRow`, `StatCard`, `MetricCard`, `ChartCard`, `EmptyState`, `LoadingSkeleton`, `ErrorState`, `ContentCard`, `CreatorCard`, `MediaCard`, `SectionHeader`, `Divider`, `Badge`, `Pill`, and `FilterChip`. Dashboard tabs, selects, channel confirmation and save feedback use shared Base UI-backed GPoint components from `apps/miniapp/src/ui`; dialog, drawer, menu and switch wrappers are available for a matching product interaction. Existing tokens and CSS remain the styling authority. Base UI is preferred for new interactive primitives where it replaces handwritten focus, keyboard, dismissal, or selection logic. Keep existing controls when they are already accessible and a migration adds no concrete value. Never show a switch for a capability without a supported persisted API.
 
 Component states are variants, not duplicate components: channel connected/disconnected/loading/no-avatar/long-title; badges connected/pending/published/rejected; buttons primary/secondary/destructive/disabled/loading; and empty/loading/error feed states.
 
@@ -84,6 +91,7 @@ Every approved Pen modification must follow: **SAVE → verify disk hash changed
 - **Lucide:** actual usage confirmed through `lucide-react` imports in `apps/miniapp/src/main.tsx`, `platform-ui.tsx`, and `src/ui/components.tsx`; individual icons are preferred for tree-shaking.
 - **Radix:** no actual repository usage found; deferred.
 - **shadcn/ui:** no actual repository usage found; patterns may be consulted, but no catalogue is imported.
+- **Base UI:** `@base-ui/react@1.9.0` is the preferred source for ready interactive primitives in new GPoint components. GPoint wrappers in `apps/miniapp/src/ui/components.tsx` retain brand styling; use tree-shakeable component entry points and verify mobile focus, touch targets, safe-area, scroll, and portal behavior. Existing non-Dashboard screens are not migrated as part of the Creator Dashboard V2 step.
 - **Telegram UI:** use only as a source of Telegram Mini App behavior/patterns; no wholesale migration.
 - **Pen/Pencil MCP:** current MCP is already connected and is sufficient for this Factory. The official OpenAI `build-web-apps` plugin is installed in Codex for frontend implementation and rendered QA; it does not replace the repo-local GPoint skill.
 

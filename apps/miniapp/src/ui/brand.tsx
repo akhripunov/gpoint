@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
-export function GPointLogo() {
-  return <span className="gpoint-logo" aria-label="GPoint">GPoint<span aria-hidden="true">•</span></span>;
+export function GPointLogo({ variant = "wordmark" }: { variant?: "wordmark" | "monogram" }) {
+  return variant === "monogram"
+    ? <span className="gpoint-logo gpoint-logo-monogram" aria-label="GPoint">g<span aria-hidden="true">.</span></span>
+    : <span className="gpoint-logo" aria-label="GPoint">GPoint<span aria-hidden="true">•</span></span>;
 }
 
 export function GPointAppHeader({

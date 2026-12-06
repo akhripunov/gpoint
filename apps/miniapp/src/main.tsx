@@ -68,7 +68,7 @@ import { AvatarImage, BackButton, BottomNav } from "./ui";
 import { creatorChannelAvatarSource } from "./avatar-display.js";
 import { MessagesInbox, ModelChat } from "./messages-ui";
 import { MessagesUnreadProvider, useMessagesUnread } from "./messages-unread";
-import { GPointAppHeader } from "./ui/brand";
+import { GPointAppHeader, GPointLogo } from "./ui/brand";
 import { userProfileCounts } from "./user-profile-data.js";
 import { messagesPath, messagesRouteFromLocation } from "./messages-routing";
 import {
@@ -1447,12 +1447,12 @@ function App({ initialUser }: { initialUser: any }) {
     <div className={`app-shell${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}`}>
       {screen !== "chat" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
-        onHome={() => navigate("for-you")}
-        logo={undefined}
+        onHome={creatorWorkspace ? undefined : () => navigate("for-you")}
+        logo={creatorWorkspace ? <GPointLogo variant="monogram" /> : undefined}
         subtitle={screen === "for-you" ? "Curated for you" : undefined}
-        centered={false}
-        left={undefined}
-        right={messagesView ? undefined : creatorWorkspace ? <span className="creator-settings-control" aria-hidden="true"><Settings size={20} strokeWidth={1.7} /></span> : <button type="button" className="icon-button" aria-label="Explore creators" onClick={() => navigate("explore")}><Search size={18} strokeWidth={1.8} aria-hidden="true" /></button>}
+        centered={creatorWorkspace}
+        left={creatorWorkspace ? <button type="button" className="creator-dashboard-back" aria-label="Back to profile" onClick={() => setAccountView("profile")}><ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" /></button> : undefined}
+        right={messagesView || creatorWorkspace ? undefined : <button type="button" className="icon-button" aria-label="Explore creators" onClick={() => navigate("explore")}><Search size={18} strokeWidth={1.8} aria-hidden="true" /></button>}
       />}
       <main className={`page${messagesView ? " messages-page" : ""}`}>
         {screen === "for-you" && (

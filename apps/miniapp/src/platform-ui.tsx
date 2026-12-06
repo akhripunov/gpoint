@@ -9,6 +9,7 @@ import {
   adminVip,
   apiBase,
   creatorAnalytics,
+  creatorDashboard,
   creatorMedia,
   creatorMediaFinalize,
   creatorMediaIntent,
@@ -16,6 +17,7 @@ import {
   creatorOnboarding,
   creatorPostCreate,
   creatorPostUpdate,
+  creatorPosts,
   creatorProfileUpdate,
   creatorPersonaGenome,
   creatorPersonas,
@@ -36,30 +38,39 @@ import {
   updateTelegramChannel,
 } from "./api/client";
 import {
-  BarChart3,
   Check,
   CheckCircle2,
   ChevronRight,
+  Bot,
+  BarChart3,
+  Eye,
   FileText,
+  Heart,
   Import,
+  MessageCircle,
   Save,
   Send,
   Settings,
-  Settings2,
   ShieldCheck,
-  Users,
+  Star,
   Video,
-  Heart,
   Unplug,
   UserRound,
+  WalletCards,
 } from "lucide-react";
+import { modelProfilePath } from "./model-routing.js";
 import {
-  CreatorToolCard,
+  AlertConfirmation,
+  AvatarImage,
+  GPointToastProvider,
+  GPointSwitch,
   ImportSettingsCard,
+  SelectField,
   SectionEyebrow,
   StatusBadge as DesignStatusBadge,
   Tabs,
   TelegramChannelCard,
+  useGPointToast,
 } from "./ui";
 import { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, type PersonaGenomeAuthoring } from "../../../packages/contracts/src/persona-genome.js";
 
@@ -99,12 +110,12 @@ function Preview({ asset, admin = false }: { asset: any; admin?: boolean }) {
     />
   );
 }
-function Library({ onSelect }: { onSelect: (a: any) => void }) {
+function Library({ onSelect, kind }: { onSelect: (a: any) => void; kind?: "IMAGE" | "VIDEO" }) {
   const q = useQuery({ queryKey: ["creator-media"], queryFn: creatorMedia });
   return (
     <div className="free-grid">
       {q.data?.items
-        .filter((x: any) => x.status === "READY")
+        .filter((x: any) => x.status === "READY" && (!kind || x.kind === kind))
         .map((x: any) => (
           <button
             className="free-tile tile-2"
@@ -842,10 +853,9 @@ export function TelegramImportSettings() {
   const q = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
   const [mode, setMode] = useState("AUTO");
   const [hashtag, setHashtag] = useState("gpoint");
-  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [saved, setSaved] = useState(false);
   const update = useMutation({ mutationFn: () => updateTelegramChannel({ importMode: mode, importHashtag: hashtag }), onSuccess: () => { setSaved(true); q.refetch(); } });
-  const disconnect = useMutation({ mutationFn: disconnectTelegramChannel, onSuccess: () => { setConfirmDisconnect(false); q.refetch(); }, onError: () => { setConfirmDisconnect(false); } });
+  const disconnect = useMutation({ mutationFn: disconnectTelegramChannel, onSuccess: () => q.refetch() });
   const c = creatorDashboardVisualFixture ? visualFixtureChannel : q.data;
   useEffect(() => {
     if (c) { setMode(c.importMode); setHashtag(c.importHashtag || "gpoint"); }
@@ -858,13 +868,42 @@ export function TelegramImportSettings() {
       <ImportSettingsCard><div className="settings-card">
         <div className="settings-card-icon-zone"><div className="dashboard-icon-circle"><Settings size={20} /></div></div>
         <div className="settings-card-text-zone"><h3>Import mode</h3><p className="field-hint">{mode === "AUTO" ? "New posts will import automatically from your Telegram channel." : mode === "HASHTAG" ? "Only posts with this hashtag will be imported." : "Choose imported posts manually from your connected channel."}</p></div>
-        <label className="dashboard-field settings-card-select-zone"><span className="sr-only">Import mode</span><select aria-label="Import mode" value={mode} onChange={(e) => { setMode(e.target.value); setSaved(false); }}><option value="AUTO">Auto</option><option value="HASHTAG">Hashtag</option><option value="MANUAL">Manual</option></select></label>
+        <SelectField label="Import mode" labelClassName="sr-only" className="settings-card-select-zone" triggerClassName="settings-import-select" value={mode} options={[{ value: "AUTO", label: "Auto" }, { value: "HASHTAG", label: "Hashtag" }, { value: "MANUAL", label: "Manual" }]} onChange={(value) => { setMode(value); setSaved(false); }} />
         {mode === "HASHTAG" && <label className="dashboard-field">Hashtag<input aria-label="Import hashtag" value={hashtag} onChange={(e) => { setHashtag(e.target.value); setSaved(false); }} placeholder="gpoint" /></label>}
         <div className="settings-actions"><button className="dashboard-primary" disabled={!dirty || update.isPending} onClick={() => update.mutate()}><Save size={15} />{update.isPending ? "Saving…" : "Save settings"}</button>{saved && <span className="save-confirm" role="status"><Check size={14} /> Saved</span>}</div>
       </div></ImportSettingsCard>
-      <div className="danger-zone"><button className="danger-link" onClick={() => setConfirmDisconnect(true)}><Unplug size={15} /> Disconnect channel</button>{confirmDisconnect && <div className="confirm-panel" role="dialog" aria-label="Confirm channel disconnect"><strong>Disconnect this channel?</strong><p>Future sync will stop. Historical GPoint posts remain.</p><div><button onClick={() => setConfirmDisconnect(false)}>Cancel</button><button className="danger-confirm" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>Disconnect</button></div></div>}</div>
+      <div className="danger-zone"><AlertConfirmation trigger={<><Unplug size={15} aria-hidden="true" /> Disconnect channel</>} title="Disconnect this channel?" description="Future sync will stop. Historical GPoint posts remain." confirmLabel="Disconnect" onConfirm={() => disconnect.mutate()} pending={disconnect.isPending} /></div>
     </section>
   );
+}
+
+function CreatorImportToggle() {
+  const channelQuery = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
+  const channel = channelQuery.data;
+  const update = useMutation({
+    mutationFn: (enabled: boolean) => updateTelegramChannel({
+      importMode: enabled ? "AUTO" : "MANUAL",
+      importHashtag: channel?.importHashtag ?? null,
+    }),
+    onSuccess: () => channelQuery.refetch(),
+  });
+  const connected = channel?.status === "CONNECTED";
+  const enabled = channel?.importMode === "AUTO" || channel?.importMode === "HASHTAG";
+  return <section className="creator-dashboard-control-card creator-dashboard-import-card" aria-label="Telegram import controls">
+    <span className="creator-dashboard-control-icon"><Import size={23} aria-hidden="true" /></span>
+    <div className="creator-dashboard-control-copy">
+      <strong>Import from Telegram</strong>
+      <span>{connected ? enabled ? "Auto-import new posts" : "Auto-import paused" : "Connect Telegram to import posts"}</span>
+      {update.isError && <span className="dashboard-error" role="alert">Import setting could not be saved.</span>}
+    </div>
+    <GPointSwitch
+      label="Auto-import new posts"
+      labelVisible={false}
+      checked={Boolean(connected && enabled)}
+      disabled={!connected || channelQuery.isLoading || update.isPending}
+      onCheckedChange={(next) => update.mutate(next)}
+    />
+  </section>;
 }
 
 function dashboardMetric(value: unknown, loading: boolean, failed: boolean) {
@@ -873,21 +912,20 @@ function dashboardMetric(value: unknown, loading: boolean, failed: boolean) {
   return new Intl.NumberFormat().format(value);
 }
 
-function CreatorDashboardSummary({ data, isLoading, isError }: { data?: any; isLoading: boolean; isError: boolean }) {
+function CreatorDashboardSummary({ data, analytics, isLoading, isError }: { data?: any; analytics?: any; isLoading: boolean; isError: boolean }) {
   const metrics = [
-    { label: "PROFILE VIEWS", value: data?.profileViews, detail: "Last 30 days", icon: <UserRound size={22} /> },
-    { label: "POST VIEWS", value: data?.postViews, detail: "Last 30 days", icon: <FileText size={20} /> },
-    { label: "REEL VIEWS", value: data?.reelViews, detail: "Last 30 days", icon: <Video size={21} /> },
-    { label: "VIP CLICKS", value: data?.vipClicks, detail: "Last 30 days", icon: <Heart size={20} /> },
+    { label: "Followers", value: analytics?.followers ?? data?.followersCount, icon: <Heart size={22} fill="currentColor" strokeWidth={0} /> },
+    { label: "Profile views", value: analytics?.profileViews, icon: <BarChart3 size={22} /> },
+    { label: "Active chats", value: analytics?.activeChats, icon: <MessageCircle size={22} /> },
   ];
   return <section className="creator-dashboard-summary" aria-label="Creator analytics overview">
-    <section className="creator-dashboard-summary-hero" aria-label="Current followers">
-      <p>YOUR AUDIENCE</p>
-      <strong>{dashboardMetric(data?.followers, isLoading, isError)}</strong>
-      <span className="creator-dashboard-summary-caption">Followers</span>
-      <Users size={29} aria-hidden="true" />
+    <section className="creator-dashboard-summary-hero creator-dashboard-earnings-unavailable" aria-label="Earnings availability">
+      <p>EARNINGS THIS MONTH</p>
+      <strong aria-label="Earnings unavailable">— <Star className="creator-dashboard-earnings-star" size={27} fill="currentColor" aria-hidden="true" /></strong>
+      <span className="creator-dashboard-summary-caption">Available balance unavailable</span>
+      <WalletCards size={29} aria-hidden="true" />
     </section>
-    <div className="creator-dashboard-metric-grid">{metrics.map((metric) => <article className="creator-dashboard-metric-card" key={metric.label}><span className="creator-dashboard-metric-icon">{metric.icon}</span><div><small>{metric.label}</small><strong>{dashboardMetric(metric.value, isLoading, isError)}</strong><span>{metric.detail}</span></div></article>)}</div>
+    <div className="creator-dashboard-metric-grid">{metrics.map((metric) => <article className="creator-dashboard-metric-card" key={metric.label}><div className="creator-dashboard-metric-main"><span className="creator-dashboard-metric-icon">{metric.icon}</span>{metric.label === "Active chats" && typeof metric.value === "number" && metric.value > 0 && <span className="creator-dashboard-active-dot" aria-hidden="true" />}<strong>{dashboardMetric(metric.value, isLoading, isError)}</strong></div><span className="creator-dashboard-metric-label">{metric.label}</span></article>)}</div>
     {isError && <p className="dashboard-error" role="alert">Analytics are temporarily unavailable.</p>}
   </section>;
 }
@@ -902,30 +940,80 @@ function CreatorRecentActivity({ posts, isLoading, isError }: { posts?: any[]; i
   </section>;
 }
 
+function CreatorContentManager() {
+  const [section, setSection] = useState<"Posts" | "Reels">("Posts");
+  const [caption, setCaption] = useState("");
+  const [assets, setAssets] = useState<any[]>([]);
+  const [reel, setReel] = useState<any>();
+  const [reelCaption, setReelCaption] = useState("");
+  const posts = useQuery({ queryKey: ["creator-imported-posts"], queryFn: creatorPosts, enabled: section === "Posts" });
+  const reels = useQuery({ queryKey: ["creator-reels"], queryFn: creatorReels, enabled: section === "Reels" });
+  const createPost = useMutation({
+    mutationFn: () => creatorPostCreate({ type: "IMAGE", caption: caption.trim(), mediaIds: assets.map((asset) => asset.id) }),
+    onSuccess: async () => { setCaption(""); setAssets([]); await posts.refetch(); },
+  });
+  const createReel = useMutation({
+    mutationFn: () => creatorReelCreate({ caption: reelCaption.trim(), mediaIds: reel ? [reel.id] : [] }),
+    onSuccess: async () => { setReel(undefined); setReelCaption(""); await reels.refetch(); },
+  });
+  const resubmit = async (post: any) => {
+    await creatorPostUpdate(post.id, { caption: post.caption, status: "PENDING", mediaIds: post.media?.map((item: any) => item.mediaAssetId) });
+    await posts.refetch();
+  };
+  return <div className="creator-content-manager">
+    <Tabs items={["Posts", "Reels"]} active={section} onChange={(value) => { if (value === "Posts" || value === "Reels") setSection(value); }} className="creator-content-switch">
+    {section === "Posts" && <>
+      <div className="creator-content-composer">
+        <h2>Create a post</h2>
+        <MediaUpload kind="IMAGE" onReady={(asset) => setAssets((current) => [...current, asset])} />
+        <Library kind="IMAGE" onSelect={(asset) => setAssets((current) => [...current, asset])} />
+        {assets.length > 0 && <div className="creator-content-selected">{assets.map((asset) => <Preview key={asset.id} asset={asset} />)}</div>}
+        <label className="dashboard-field">Caption<textarea aria-label="Post caption" rows={3} value={caption} onChange={(event) => setCaption(event.target.value)} /></label>
+        {createPost.isError && <p className="dashboard-error" role="alert">The post could not be saved. Try again.</p>}
+        <button className="dashboard-primary" disabled={!caption.trim() || assets.length === 0 || createPost.isPending} onClick={() => createPost.mutate()}><Save size={15} />{createPost.isPending ? "Saving…" : "Save draft"}</button>
+      </div>
+      <div className="creator-content-list"><h2>Posts</h2>
+        {posts.isLoading && <p>Loading posts…</p>}
+        {posts.isError && <p className="dashboard-error" role="alert">Posts are temporarily unavailable.</p>}
+        {!posts.isLoading && !posts.isError && (posts.data?.items?.length ? posts.data.items.map((post: any) => <article className="creator-content-row" key={post.id}>
+          {post.media?.[0]?.readUrl ? <img src={mediaUrl(post.media[0].readUrl)} alt="" /> : <span className="creator-content-placeholder"><FileText size={18} /></span>}
+          <div><strong>{post.caption?.trim() || "Untitled post"}</strong><DesignStatusBadge status={post.status === "PUBLISHED" ? "Published" : post.status === "REJECTED" ? "Rejected" : post.status === "DRAFT" ? "Draft" : "Pending review"} tone={post.status === "PUBLISHED" ? "success" : post.status === "REJECTED" ? "danger" : "warm"} />{post.status === "REJECTED" && <button className="dashboard-secondary" onClick={() => void resubmit(post)}>Edit and resubmit</button>}</div>
+        </article>) : <div className="dashboard-empty-card"><FileText size={19} /><p>No posts yet.</p></div>)}
+      </div>
+    </>}
+    {section === "Reels" && <div className="creator-content-composer">
+      <h2>Create a Reel</h2>
+      <MediaUpload kind="VIDEO" onReady={setReel} />
+      {reel && <Preview asset={reel} />}
+      <label className="dashboard-field">Caption<textarea aria-label="Reel caption" rows={3} value={reelCaption} onChange={(event) => setReelCaption(event.target.value)} /></label>
+      {createReel.isError && <p className="dashboard-error" role="alert">The Reel could not be saved. Try again.</p>}
+      <button className="dashboard-primary" disabled={!reel || createReel.isPending} onClick={() => createReel.mutate()}><Save size={15} />{createReel.isPending ? "Saving…" : "Save draft"}</button>
+      <div className="creator-content-list"><h2>Your Reels</h2>
+        {reels.isLoading && <p>Loading Reels…</p>}{reels.isError && <p className="dashboard-error" role="alert">Reels are temporarily unavailable.</p>}
+        {!reels.isLoading && !reels.isError && (reels.data?.items?.length ? reels.data.items.map((item: any) => <article className="creator-content-row" key={item.id}><span className="creator-content-placeholder"><Video size={18} /></span><div><strong>{item.caption?.trim() || "Untitled Reel"}</strong><DesignStatusBadge status={item.status === "PUBLISHED" ? "Published" : item.status === "REJECTED" ? "Rejected" : "Pending review"} tone={item.status === "PUBLISHED" ? "success" : item.status === "REJECTED" ? "danger" : "warm"} /></div></article>) : <div className="dashboard-empty-card"><Video size={19} /><p>No Reels yet.</p></div>)}
+      </div>
+      <p className="dashboard-copy">Paid content and subscription pricing are not available in the current creator API.</p>
+    </div>}
+    </Tabs>
+  </div>;
+}
+
 export function CreatorWorkspaceDashboard() {
-  const q = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe });
+  return <GPointToastProvider><CreatorWorkspaceDashboardContent /></GPointToastProvider>;
+}
+
+function CreatorWorkspaceDashboardContent() {
+  const toast = useGPointToast();
   const [tab, setTab] = useState("Overview");
-  const posts = useQuery({
-    queryKey: ["creator-imported-posts"],
-    queryFn: async () => {
-      const response = await fetch(`${apiBase}/creator/me/posts`, {
-        headers: { authorization: `Bearer ${getToken()}` },
-      });
-      if (!response.ok) throw new Error(`posts ${response.status}`);
-      return response.json();
-    },
-    enabled: tab === "Overview" || tab === "Imported Posts",
-  });
-  const stats = useQuery({
-    queryKey: ["creator-analytics"],
-    queryFn: creatorAnalytics,
-    enabled: true,
-  });
-  const profileSave = useMutation({ mutationFn: (body: any) => creatorProfileUpdate(body), onSuccess: () => q.refetch() });
-  const personaList = useQuery({ queryKey: ["creator-personas"], queryFn: creatorPersonas, enabled: tab === "Persona Genome" });
+  const q = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe });
+  const dashboard = useQuery({ queryKey: ["creator-dashboard"], queryFn: creatorDashboard });
+  const creatorChannel = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
+  const analytics = useQuery({ queryKey: ["creator-analytics"], queryFn: creatorAnalytics, enabled: tab === "Overview" });
+  const profileSave = useMutation({ mutationFn: (body: any) => creatorProfileUpdate(body), onSuccess: () => { void q.refetch(); toast.success("Profile saved", "Your creator profile has been updated."); }, onError: () => toast.error("Profile wasn't saved", "Try again in a moment.") });
+  const personaList = useQuery({ queryKey: ["creator-personas"], queryFn: creatorPersonas, enabled: tab === "My AI" });
   const [genomeCreatorId, setGenomeCreatorId] = useState("");
   useEffect(() => { if (q.data?.creator?.id) setGenomeCreatorId(current => current || q.data.creator.id); }, [q.data?.creator?.id]);
-  const genomeQuery = useQuery({ queryKey: ["creator-persona-genome", genomeCreatorId], queryFn: () => creatorPersonaGenome(genomeCreatorId), enabled: tab === "Persona Genome" && Boolean(genomeCreatorId) });
+  const genomeQuery = useQuery({ queryKey: ["creator-persona-genome", genomeCreatorId], queryFn: () => creatorPersonaGenome(genomeCreatorId), enabled: tab === "My AI" && Boolean(genomeCreatorId) });
   const genomeSave = useMutation({ mutationFn: ({ creatorId, profile, existingCard }: { creatorId: string; profile: PersonaGenomeAuthoring; existingCard: any }) => creatorPersonaGenomeUpdate(creatorId, createErosCharacterFromAuthoring(profile, existingCard)), onSuccess: () => genomeQuery.refetch() });
   const [genomeAuthoring, setGenomeAuthoring] = useState<PersonaGenomeAuthoring>({});
   useEffect(() => {
@@ -946,42 +1034,56 @@ export function CreatorWorkspaceDashboard() {
   if (q.isLoading) return <div className="empty">Loading creator workspace…</div>;
   const creator = q.data?.creator;
   if (!creator) return <div className="empty">Creator workspace unavailable.</div>;
-  const tools = [
-    { tab: "Profile settings", title: "Profile settings", copy: "Manage your creator profile", icon: <UserRound size={20} /> },
-    { tab: "Imported Posts", title: "Imported posts", copy: "View and manage content", icon: <FileText size={18} /> },
-    { tab: "Stats", title: "Stats", copy: "Track your growth", icon: <BarChart3 size={18} /> },
-  ];
   return (
     <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}`} aria-label="Creator tools">
-      <div className="dashboard-heading"><h1><span>Creator</span> Dashboard</h1><p>Your content, your audience, more possibilities.</p></div>
-      <Tabs items={['Overview', 'Profile settings', 'Persona Genome', 'Imported Posts', 'Stats']} active={tab} onChange={setTab} className="content-tabs" />
+      <div className="dashboard-heading"><SectionEyebrow>CREATOR TOOLS</SectionEyebrow><h1>Creator Dashboard</h1><p>Manage your audience, earnings, AI and content.</p></div>
+      <Tabs items={['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']} active={tab} onChange={setTab} className="content-tabs creator-dashboard-tabs">
       {tab === 'Overview' && <>
-        <CreatorDashboardSummary data={stats.data} isLoading={stats.isLoading} isError={stats.isError} />
-        <TelegramChannelControls />
-        <div className="dashboard-section"><SectionEyebrow>CREATOR TOOLS</SectionEyebrow><div className="gpoint-tool-grid">{tools.map((tool) => <CreatorToolCard key={tool.tab} title={tool.title} description={tool.copy} icon={tool.icon} onClick={() => setTab(tool.tab)} />)}</div></div>
-        <TelegramImportSettings />
-        <CreatorRecentActivity posts={posts.data?.items} isLoading={posts.isLoading} isError={posts.isError} />
+        <section className="creator-dashboard-profile-row" aria-label="Creator profile">
+          <div className="creator-dashboard-profile-avatar"><AvatarImage src={creator.avatarUrl ?? creator.photoUrl ?? creator.avatarReadUrl ?? null} name={creator.displayName} imageClassName="creator-dashboard-profile-image" fallbackClassName="creator-dashboard-profile-fallback" alt="" /></div>
+          <div className="creator-dashboard-profile-copy"><strong>{creator.displayName}</strong><span className={creatorChannel.data?.status === "CONNECTED" ? "is-connected" : "is-neutral"}>{creatorChannel.isLoading ? "Checking Telegram connection…" : creatorChannel.isError ? "Telegram status unavailable" : creatorChannel.data?.status === "CONNECTED" ? <><Check size={16} aria-hidden="true" />Telegram connected</> : "Telegram not connected"}</span></div>
+          {creator.slug && <a className="creator-dashboard-view-profile" href={modelProfilePath(creator.slug)}><Eye size={18} aria-hidden="true" />View profile</a>}
+        </section>
+        <CreatorDashboardSummary data={dashboard.data?.stats} analytics={analytics.data} isLoading={dashboard.isLoading || analytics.isLoading} isError={dashboard.isError || analytics.isError} />
+        <CreatorImportToggle />
+        <section className="creator-dashboard-control-card creator-dashboard-ai-card" aria-label="AI Assistant status">
+          <span className="creator-dashboard-control-icon"><Bot size={24} aria-hidden="true" /></span>
+          <div className="creator-dashboard-control-copy"><strong>AI Assistant</strong><span>AI status unavailable</span></div>
+          <GPointSwitch label="AI Assistant status unavailable" labelVisible={false} checked={false} disabled onCheckedChange={() => undefined} />
+        </section>
       </>}
-      {tab === 'Profile settings' && (
+      {tab === 'Messages' && (
+        <div className="dashboard-section creator-dashboard-unavailable" role="status">
+          <SectionEyebrow>MESSAGES</SectionEyebrow><h2>Creator inbox is not connected yet</h2>
+          <p className="dashboard-copy">The current Messages API serves subscriber conversations with the AI character. It does not provide a creator inbox, manual replies, unread counts, or Take over / Resume AI controls.</p>
+        </div>
+      )}
+      {tab === 'Earnings' && (
+        <div className="dashboard-section creator-dashboard-unavailable" role="status">
+          <SectionEyebrow>EARNINGS</SectionEyebrow><h2>Earnings data is not available</h2>
+          <p className="dashboard-copy">GPoint does not yet expose a creator earnings ledger, available balance, transaction history, or payout API. No estimated amounts are shown here.</p>
+        </div>
+      )}
+      {tab === 'Settings' && (
         <div className="dashboard-section profile-settings-panel">
-          <SectionEyebrow>PROFILE SETTINGS</SectionEyebrow><h2>Shape your public profile</h2><p className="dashboard-copy">Keep your creator identity clear and easy to recognize.</p>
+          <SectionEyebrow>SETTINGS</SectionEyebrow><h2>Profile and channel settings</h2><p className="dashboard-copy">Update your public profile and manage the connected Telegram channel.</p>
           <label className="dashboard-field">Display name<input aria-label="Creator display name" value={profileName} onChange={(e) => setProfileName(e.target.value)} /></label>
           <label className="dashboard-field">GPoint handle<input aria-label="Creator handle" value={profileSlug} onChange={(e) => setProfileSlug(e.target.value)} /></label>
           <label className="dashboard-field">Bio<textarea aria-label="Creator bio" rows={4} value={profileBio} onChange={(e) => setProfileBio(e.target.value)} placeholder="Tell people what you create." /></label>
           <button className="dashboard-primary" disabled={profileSave.isPending} onClick={() => profileSave.mutate({ displayName: profileName, slug: profileSlug, bio: profileBio, tags: [] })}><Save size={15} />{profileSave.isPending ? "Saving…" : "Save profile"}</button>
           <div className="profile-state"><ShieldCheck size={16} /><span>Public profile:</span><DesignStatusBadge status={creator.status === "APPROVED" ? "Live" : "Pending review"} tone={creator.status === "APPROVED" ? "success" : "warm"} /></div>
+          <TelegramChannelControls />
+          <TelegramImportSettings />
         </div>
       )}
-      {tab === 'Persona Genome' && (
+      {tab === 'My AI' && (
         <div className="dashboard-section profile-settings-panel">
-          <SectionEyebrow>EROS CHARACTER 1.1</SectionEyebrow><h2>Author the character</h2>
+          <SectionEyebrow>MY AI</SectionEyebrow><h2>Persona Genome</h2>
           <p className="dashboard-copy">This is the native Eros Character v1.1 document. Keep public creator details in Profile settings. Eros runs the active character; changes are queued for its normal provisioning lifecycle.</p>
           {genomeQuery.isLoading && <p>Loading Persona Genome…</p>}
           {genomeQuery.isError && <p className="dashboard-error" role="alert">Persona Genome is temporarily unavailable.</p>}
           {!genomeQuery.isLoading && <>
-            <label className="dashboard-field">Character<select aria-label="Persona Genome character" value={genomeCreatorId} onChange={(e) => { setGenomeCreatorId(e.target.value); setGenomeAuthoring({ name: personaList.data?.items?.find((item) => item.id === e.target.value)?.displayName ?? "" }); }}>
-              {(personaList.data?.items ?? []).map(persona => <option key={persona.id} value={persona.id}>{persona.displayName}{persona.isTestPersona ? " — isolated test persona" : ""}</option>)}
-            </select></label>
+            <SelectField label="Persona Genome character" value={genomeCreatorId} options={(personaList.data?.items ?? []).map(persona => ({ value: persona.id, label: `${persona.displayName}${persona.isTestPersona ? " — isolated test persona" : ""}` }))} onChange={(value) => { setGenomeCreatorId(value); setGenomeAuthoring({ name: personaList.data?.items?.find((item) => item.id === value)?.displayName ?? "" }); }} />
             {personaList.isError && <p className="dashboard-error" role="alert">Couldn't load your characters.</p>}
             <p className="dashboard-copy">Share only details you want Eros to use as this character’s canon. Public Creator Profile details stay separate. Optional fields can be left blank.</p>
             <label className="dashboard-field">Character name<input aria-label="Character name" value={genomeAuthoring.name ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, name: e.target.value }))} /></label>
@@ -996,8 +1098,8 @@ export function CreatorWorkspaceDashboard() {
             <label className="dashboard-field">Profession<input aria-label="Character profession" value={genomeAuthoring.profession ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, profession: e.target.value }))} placeholder="Optional" /></label>
             <label className="dashboard-field">Daily schedule<textarea aria-label="Character daily schedule" rows={2} value={genomeAuthoring.dailySchedule ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, dailySchedule: e.target.value }))} placeholder="Optional" /></label>
             <label className="dashboard-field">Timezone<input aria-label="Character timezone" value={genomeAuthoring.timezone ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, timezone: e.target.value }))} placeholder="For example, Europe/London" /></label>
-            <label className="dashboard-field">Employment level<select aria-label="Character employment level" value={genomeAuthoring.employed ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, employed: e.target.value }))}><option value="">Not specified</option><option value="free">Not employed</option><option value="part_time">Part time</option><option value="full_time">Full time</option></select></label>
-            <label className="dashboard-field">Outdoor preference<select aria-label="Character outdoor preference" value={genomeAuthoring.outdoorsy ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, outdoorsy: e.target.value }))}><option value="">Not specified</option><option value="outdoor">Outdoorsy</option><option value="neutral">No strong preference</option><option value="indoor">Prefers indoors</option></select></label>
+            <SelectField label="Employment level" value={genomeAuthoring.employed ?? ""} options={[{ value: "", label: "Not specified" }, { value: "free", label: "Not employed" }, { value: "part_time", label: "Part time" }, { value: "full_time", label: "Full time" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, employed: value }))} />
+            <SelectField label="Outdoor preference" value={genomeAuthoring.outdoorsy ?? ""} options={[{ value: "", label: "Not specified" }, { value: "outdoor", label: "Outdoorsy" }, { value: "neutral", label: "No strong preference" }, { value: "indoor", label: "Prefers indoors" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, outdoorsy: value }))} />
             {genomeSave.isError && <p className="dashboard-error" role="alert">Couldn't save the character details. Try again; your current Genome remains unchanged until a save succeeds.</p>}
             <button className="dashboard-primary" disabled={genomeSave.isPending || genomeQuery.isError || !genomeCreatorId || !(genomeAuthoring.name ?? "").trim()} onClick={() => genomeSave.mutate({ creatorId: genomeCreatorId, profile: genomeAuthoring, existingCard: genomeQuery.data?.card })}><Save size={15} />{genomeSave.isPending ? "Saving…" : "Save character details"}</button>
             <p className="dashboard-copy">Saving updates this character’s existing Eros Genome through the normal provisioning queue. It does not edit your public profile or clear subscriber relationships and memories.</p>
@@ -1005,25 +1107,8 @@ export function CreatorWorkspaceDashboard() {
           <div className="profile-state"><ShieldCheck size={16} /><span>Eros runtime:</span><DesignStatusBadge status={genomeQuery.data?.provisioned ? "Provisioned" : "Not provisioned"} tone={genomeQuery.data?.provisioned ? "success" : "warm"} /></div>
         </div>
       )}
-      {tab === 'Imported Posts' && (
-        <div className="dashboard-section">
-          <div className="dashboard-section-title"><div><SectionEyebrow>CONTENT LIBRARY</SectionEyebrow><h2>Imported Posts</h2></div><span className="muted">{posts.data?.items?.length ?? 0} total</span></div>
-          {posts.isLoading && <p>Loading imported posts…</p>}
-          {posts.isError && <p className="dashboard-error" role="alert">Couldn't load creator data. Try again.</p>}
-          {posts.data?.items?.length ? posts.data.items.map((post: any) => (
-            <article className="imported-post-card" key={post.id}>
-              {post.media?.[0]?.readUrl ? <img src={mediaUrl(post.media[0].readUrl)} alt="" /> : <div className="post-placeholder"><FileText size={20} /></div>}
-              <div><p>{post.caption || 'Imported Telegram post'}</p><DesignStatusBadge status={post.safetyClassification === 'UNCERTAIN' || post.ingestStatus === 'PENDING_MODERATION' ? 'Pending review' : post.status === 'PUBLISHED' ? 'Published' : post.status === 'REJECTED' ? 'Rejected' : 'Pending review'} tone={post.status === 'REJECTED' ? 'danger' : post.status === 'PUBLISHED' ? 'success' : 'warm'} /></div><ChevronRight size={17} />
-            </article>
-          )) : !posts.isLoading && <div className="dashboard-empty-card"><FileText size={19} /><p>No imported posts yet.</p></div>}
-        </div>
-      )}
-      {tab === 'Stats' && (
-        <div className="dashboard-section">
-          <SectionEyebrow>YOUR MOMENTUM</SectionEyebrow><h2>Stats</h2><p className="dashboard-copy">A simple view of how your profile is being discovered.</p>
-          <div className="stat-grid">{[["Profile views", stats.data?.profileViews ?? 0], ["Followers", stats.data?.followers ?? 0], ["Post views", stats.data?.postViews ?? 0], ["Reel views", stats.data?.reelViews ?? 0]].map(([label, value]) => <div className="stat-card" key={String(label)}><strong>{value}</strong><span>{label}</span></div>)}</div>
-        </div>
-      )}
+      {tab === 'Content' && <CreatorContentManager />}
+      </Tabs>
     </section>
   );
 }

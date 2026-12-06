@@ -1,8 +1,20 @@
 import { useState, type ReactNode } from "react";
 import { badgeText } from "../messages-unread-policy.js";
-import { ChevronLeft, ChevronRight, LoaderCircle, Send } from "lucide-react";
+import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
+import { Dialog as BaseDialog } from "@base-ui/react/dialog";
+import { Drawer as BaseDrawer } from "@base-ui/react/drawer";
+import { Menu as BaseMenu } from "@base-ui/react/menu";
+import { Select as BaseSelect } from "@base-ui/react/select";
+import { Switch as BaseSwitch } from "@base-ui/react/switch";
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
+import { Toast as BaseToast } from "@base-ui/react/toast";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Send, X } from "lucide-react";
 import { mediaUrl } from "../api/client";
 import { avatarFallbackText, shouldShowAvatarImage } from "../avatar-display.js";
+
+// Canonical Base UI primitives for new GPoint interactions. Screen-level
+// components below apply the GPoint visual tokens and keep native behavior.
+export { BaseAlertDialog, BaseDialog, BaseDrawer, BaseMenu, BaseSelect, BaseSwitch, BaseTabs, BaseToast };
 
 export type StatusTone = "success" | "warm" | "danger" | "neutral";
 
@@ -27,8 +39,131 @@ export function AvatarImage({ src, name, imageClassName, fallbackClassName, fall
   return fallbackClassName ? <span className={fallbackClassName} aria-hidden="true">{text}</span> : <>{text}</>;
 }
 
-export function Tabs({ items, active, onChange, className = "" }: { items: string[]; active: string; onChange: (item: string) => void; className?: string }) {
-  return <div className={`gpoint-tabs ${className}`} role="tablist">{items.map((item) => <button type="button" aria-selected={active === item} className={active === item ? "selected" : ""} onClick={() => onChange(item)} key={item}>{item}</button>)}</div>;
+export function Tabs({ items, active, onChange, className = "", children }: { items: string[]; active: string; onChange: (item: string) => void; className?: string; children?: ReactNode }) {
+  return <BaseTabs.Root className="gpoint-tabs-root" value={active} onValueChange={(value) => { if (typeof value === "string") onChange(value); }}>
+    <BaseTabs.List className={`gpoint-tabs ${className}`}>
+      {items.map((item) => <BaseTabs.Tab type="button" value={item} className={active === item ? "selected" : ""} key={item}>{item}</BaseTabs.Tab>)}
+    </BaseTabs.List>
+    <BaseTabs.Panel className="gpoint-tabs-panel" value={active}>{children}</BaseTabs.Panel>
+  </BaseTabs.Root>;
+}
+
+export function SelectField({ label, value, options, onChange, className = "", triggerClassName = "", labelClassName = "", disabled = false }: { label: string; value: string; options: Array<{ value: string; label: string }>; onChange: (value: string) => void; className?: string; triggerClassName?: string; labelClassName?: string; disabled?: boolean }) {
+  return <div className={`dashboard-field gpoint-select-field ${className}`}>
+    <BaseSelect.Root<string> value={value} onValueChange={(next) => { if (typeof next === "string") onChange(next); }} items={options} disabled={disabled}>
+      <BaseSelect.Label className={labelClassName}>{label}</BaseSelect.Label>
+      <BaseSelect.Trigger className={`gpoint-select-trigger ${triggerClassName}`} aria-label={label}>
+        <BaseSelect.Value />
+        <BaseSelect.Icon><ChevronDown size={16} aria-hidden="true" /></BaseSelect.Icon>
+      </BaseSelect.Trigger>
+      <BaseSelect.Portal>
+        <BaseSelect.Positioner className="gpoint-select-positioner" sideOffset={5}>
+          <BaseSelect.Popup className="gpoint-select-popup">
+            <BaseSelect.List>{options.map((option) => <BaseSelect.Item className="gpoint-select-item" value={option.value} key={option.value}>
+              <BaseSelect.ItemText>{option.label}</BaseSelect.ItemText><BaseSelect.ItemIndicator><Check size={15} aria-hidden="true" /></BaseSelect.ItemIndicator>
+            </BaseSelect.Item>)}</BaseSelect.List>
+          </BaseSelect.Popup>
+        </BaseSelect.Positioner>
+      </BaseSelect.Portal>
+    </BaseSelect.Root>
+  </div>;
+}
+
+export function AlertConfirmation({ trigger, title, description, cancelLabel = "Cancel", confirmLabel, onConfirm, pending = false }: { trigger: ReactNode; title: string; description: string; cancelLabel?: string; confirmLabel: string; onConfirm: () => void; pending?: boolean }) {
+  return <BaseAlertDialog.Root>
+    <BaseAlertDialog.Trigger className="danger-link">{trigger}</BaseAlertDialog.Trigger>
+    <BaseAlertDialog.Portal>
+      <BaseAlertDialog.Backdrop className="gpoint-dialog-backdrop" />
+      <BaseAlertDialog.Viewport className="gpoint-dialog-viewport">
+        <BaseAlertDialog.Popup className="gpoint-dialog-popup gpoint-alert-dialog">
+          <BaseAlertDialog.Title className="gpoint-dialog-title">{title}</BaseAlertDialog.Title>
+          <BaseAlertDialog.Description className="gpoint-dialog-description">{description}</BaseAlertDialog.Description>
+          <div className="gpoint-dialog-actions">
+            <BaseAlertDialog.Close className="gpoint-dialog-button">{cancelLabel}</BaseAlertDialog.Close>
+            <BaseAlertDialog.Close className="gpoint-dialog-button danger-confirm" disabled={pending} onClick={onConfirm}>{confirmLabel}</BaseAlertDialog.Close>
+          </div>
+        </BaseAlertDialog.Popup>
+      </BaseAlertDialog.Viewport>
+    </BaseAlertDialog.Portal>
+  </BaseAlertDialog.Root>;
+}
+
+export function GPointSwitch({ label, checked, onCheckedChange, disabled = false, labelVisible = true }: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean; labelVisible?: boolean }) {
+  return <label className="gpoint-switch-field">
+    <span className={labelVisible ? undefined : "sr-only"}>{label}</span>
+    <BaseSwitch.Root className="gpoint-switch" checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} aria-label={label}>
+      <BaseSwitch.Thumb className="gpoint-switch-thumb" />
+    </BaseSwitch.Root>
+  </label>;
+}
+
+export function GPointDialog({ trigger, title, description, children, className = "" }: { trigger: React.ReactElement; title: string; description?: string; children: ReactNode; className?: string }) {
+  return <BaseDialog.Root>
+    <BaseDialog.Trigger render={trigger} />
+    <BaseDialog.Portal>
+      <BaseDialog.Backdrop className="gpoint-dialog-backdrop" />
+      <BaseDialog.Viewport className="gpoint-dialog-viewport">
+        <BaseDialog.Popup className={`gpoint-dialog-popup ${className}`}>
+          <BaseDialog.Title className="gpoint-dialog-title">{title}</BaseDialog.Title>
+          {description && <BaseDialog.Description className="gpoint-dialog-description">{description}</BaseDialog.Description>}
+          {children}
+        </BaseDialog.Popup>
+      </BaseDialog.Viewport>
+    </BaseDialog.Portal>
+  </BaseDialog.Root>;
+}
+
+export function GPointDrawer({ trigger, title, description, children, className = "" }: { trigger: React.ReactElement; title: string; description?: string; children: ReactNode; className?: string }) {
+  return <BaseDrawer.Root>
+    <BaseDrawer.Trigger render={trigger} />
+    <BaseDrawer.Portal>
+      <BaseDrawer.Backdrop className="gpoint-dialog-backdrop" />
+      <BaseDrawer.Viewport className="gpoint-drawer-viewport">
+        <BaseDrawer.Popup className={`gpoint-drawer-popup ${className}`}>
+          <BaseDrawer.Content>
+            <BaseDrawer.Title className="gpoint-dialog-title">{title}</BaseDrawer.Title>
+            {description && <BaseDrawer.Description className="gpoint-dialog-description">{description}</BaseDrawer.Description>}
+            {children}
+          </BaseDrawer.Content>
+          <BaseDrawer.Close className="gpoint-dialog-close" aria-label="Close"><X size={18} /></BaseDrawer.Close>
+        </BaseDrawer.Popup>
+      </BaseDrawer.Viewport>
+    </BaseDrawer.Portal>
+  </BaseDrawer.Root>;
+}
+
+export function GPointMenu({ trigger, items }: { trigger: React.ReactElement; items: Array<{ label: string; onSelect: () => void; destructive?: boolean; disabled?: boolean }> }) {
+  return <BaseMenu.Root>
+    <BaseMenu.Trigger render={trigger} />
+    <BaseMenu.Portal>
+      <BaseMenu.Positioner className="gpoint-menu-positioner" sideOffset={5}>
+        <BaseMenu.Popup className="gpoint-menu-popup">
+          <BaseMenu.List>{items.map((item) => <BaseMenu.Item key={item.label} disabled={item.disabled} className={`gpoint-menu-item${item.destructive ? " is-destructive" : ""}`} onClick={item.onSelect}>{item.label}</BaseMenu.Item>)}</BaseMenu.List>
+        </BaseMenu.Popup>
+      </BaseMenu.Positioner>
+    </BaseMenu.Portal>
+  </BaseMenu.Root>;
+}
+
+export function GPointToastProvider({ children }: { children: ReactNode }) {
+  return <BaseToast.Provider timeout={4000} limit={3}><GPointToastViewport />{children}</BaseToast.Provider>;
+}
+
+function GPointToastViewport() {
+  const manager = BaseToast.useToastManager();
+  return <BaseToast.Portal>
+    <BaseToast.Viewport className="gpoint-toast-viewport" aria-label="Notifications">
+      {manager.toasts.map((toast) => <BaseToast.Root className="gpoint-toast" key={toast.id} toast={toast}>
+        <BaseToast.Content><BaseToast.Title className="gpoint-toast-title" />{toast.description && <BaseToast.Description className="gpoint-toast-description" />}</BaseToast.Content>
+        <BaseToast.Close className="gpoint-toast-close" aria-label="Dismiss"><X size={15} /></BaseToast.Close>
+      </BaseToast.Root>)}
+    </BaseToast.Viewport>
+  </BaseToast.Portal>;
+}
+
+export function useGPointToast() {
+  const manager = BaseToast.useToastManager();
+  return { success: (title: string, description?: string) => manager.add({ title, description, type: "success" }), error: (title: string, description?: string) => manager.add({ title, description, type: "error", priority: "high" }) };
 }
 
 export function BottomNav({ items, active, onChange }: { items: Array<{ id: string; label: string; icon: ReactNode; badgeCount?: number }>; active: string; onChange: (id: string) => void }) {

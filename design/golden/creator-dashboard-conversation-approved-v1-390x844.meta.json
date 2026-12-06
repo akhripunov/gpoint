@@ -1,0 +1,26 @@
+{
+  "schema": "gpoint.visual-golden.pen-approved.v1",
+  "source": "design/gpoint-design-system.pen",
+  "source_sha256_at_approval": "d5e29154e0d6fe535abda790ec2f56d57526268e94219b0d41d838b2874357ce",
+  "screen": "Creator Dashboard V2 / Conversation",
+  "version": "v1",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "approval": "OWNER_VISUAL_APPROVAL=APPROVED_OWNER",
+  "approved_at": "2026-12-06",
+  "role": "immutable owner-approved Creator Dashboard V2 visual Golden",
+  "sha256": "29788ead1b2144a8dc9627d4e0d4616e32fafd0ecabbf13bc22f4905dbec0461",
+  "pen_nodes": [
+    "zzWvD"
+  ],
+  "dynamic_regions": [
+    "conversation participants and message history",
+    "AI/manual responder state"
+  ],
+  "fixture_data": true,
+  "known_pen_limitations": [
+    "Pen render is a static design reference; values and states are fixtures, not runtime truth."
+  ]
+}

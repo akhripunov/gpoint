@@ -1,0 +1,30 @@
+{
+  "schema": "gpoint.visual-golden.pen-approved.v1",
+  "source": "design/gpoint-design-system.pen",
+  "source_sha256_at_approval": "d5e29154e0d6fe535abda790ec2f56d57526268e94219b0d41d838b2874357ce",
+  "screen": "Creator Dashboard V2 / Content",
+  "version": "v1",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "approval": "OWNER_VISUAL_APPROVAL=APPROVED_OWNER",
+  "approved_at": "2026-12-06",
+  "role": "immutable owner-approved Creator Dashboard V2 visual Golden",
+  "sha256": "5cce89ef2cf612810ef8683c50ff9076a7584184cc3080d8ff5ee3438088b123",
+  "pen_nodes": [
+    "rBNdT"
+  ],
+  "dynamic_regions": [
+    "creator identity and connection state",
+    "earnings and analytics values",
+    "messages and unread state",
+    "AI state",
+    "content and import state",
+    "settings values"
+  ],
+  "fixture_data": true,
+  "known_pen_limitations": [
+    "Pen render is a static design reference; values and states are fixtures, not runtime truth."
+  ]
+}

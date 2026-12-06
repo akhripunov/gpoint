@@ -73,6 +73,7 @@ export const creatorMe=()=>request<{creator:any;vip:any}>('/creator/me');
 export const creatorOnboarding=(body:any)=>request<{creator:any}>('/creator/onboarding',{method:'POST',body:JSON.stringify(body)});
 export const creatorSubmit=()=>request<{status:string}>('/creator/me/submit',{method:'POST'});
 export const creatorAnalytics=()=>request<any>('/creator/me/analytics');
+export const creatorDashboard=()=>request<{creator:any;channel:any;stats:{importedPostCount:number;publishedCount:number;pendingCount:number;failedCount:number;followersCount:number}|null;importedPosts:any[]}>('/creator/me/dashboard');
 export const creatorPosts=()=>request<any>('/creator/me/posts');
 export const creatorPostCreate=(body:any)=>request<any>('/creator/me/posts',{method:'POST',body:JSON.stringify(body)});
 export const creatorPostUpdate=(id:string,body:any)=>request<any>(`/creator/me/posts/${id}`,{method:'PATCH',body:JSON.stringify(body)});

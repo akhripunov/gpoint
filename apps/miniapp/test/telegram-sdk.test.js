@@ -83,9 +83,11 @@ test('connected creators get a dedicated workspace without moderation or recomme
   assert.notEqual(dashboardStart, -1);
   const dashboard = platform.slice(dashboardStart);
   assert.match(dashboard, /CreatorDashboardSummary/);
+  assert.match(dashboard, /'Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings'/);
+  assert.match(dashboard, /CreatorImportToggle/);
   assert.match(dashboard, /Profile settings/);
-  assert.match(dashboard, /Imported Posts/);
-  assert.match(dashboard, /Stats/);
+  assert.match(dashboard, /Earnings data is not available/);
+  assert.match(dashboard, /Creator inbox is not connected yet/);
   assert.doesNotMatch(dashboard, /Submit for Moderation/);
   assert.doesNotMatch(dashboard, /Under review/);
   assert.doesNotMatch(dashboard, /Recommendation controls/);
@@ -134,21 +136,24 @@ test('production creator overview uses real dashboard data instead of the local-
   assert.notEqual(dashboardStart, -1);
   const dashboard = platform.slice(dashboardStart);
   const overviewStart = dashboard.indexOf("{tab === 'Overview'");
-  const nextTabStart = dashboard.indexOf("{tab === 'Profile settings'", overviewStart);
+  const nextTabStart = dashboard.indexOf("{tab === 'Messages'", overviewStart);
   assert.notEqual(overviewStart, -1);
   assert.notEqual(nextTabStart, -1);
   const overview = dashboard.slice(overviewStart, nextTabStart);
 
-  assert.match(overview, /<CreatorDashboardSummary[^>]*data=\{stats\.data\}/);
-  assert.match(overview, /<CreatorRecentActivity[^>]*posts=\{posts\.data\?\.items/);
+  assert.match(overview, /<CreatorDashboardSummary[^>]*data=\{dashboard\.data\?\.stats\}[^>]*analytics=\{analytics\.data\}/);
+  assert.match(overview, /<CreatorImportToggle/);
+  assert.match(overview, /creator-dashboard-ai-card/);
   assert.doesNotMatch(overview, /<WorkspaceStatusCard/);
-  assert.match(dashboard, /enabled: tab === ['"]Overview['"] \|\| tab === ['"]Imported Posts['"]/);
+  assert.match(dashboard, /queryFn: creatorDashboard/);
+  assert.match(dashboard, /queryFn: creatorAnalytics, enabled: tab === "Overview"/);
 });
 
 test('Persona Genome editor is separate from public profile settings and can target an owner-approved test persona', async () => {
   const platform = await readFile(join(root, 'src', 'platform-ui.tsx'), 'utf8');
   const dashboard = platform.slice(platform.indexOf('export function CreatorWorkspaceDashboard'));
-  assert.match(dashboard, /'Persona Genome'/);
+  assert.match(dashboard, /tab === 'My AI'/);
+  assert.match(dashboard, /Persona Genome/);
   assert.match(dashboard, /creatorPersonas/);
   assert.match(dashboard, /isTestPersona \? " — isolated test persona"/);
   assert.match(dashboard, /Character biography/);
@@ -158,8 +163,8 @@ test('Persona Genome editor is separate from public profile settings and can tar
   assert.match(dashboard, /Character habits/);
   assert.match(dashboard, /Character gender/);
   assert.match(dashboard, /Character hometown/);
-  assert.match(dashboard, /Character employment level/);
-  assert.match(dashboard, /Character outdoor preference/);
+  assert.match(dashboard, /Employment level/);
+  assert.match(dashboard, /Outdoor preference/);
   assert.doesNotMatch(dashboard, /Native Eros Character JSON/);
   assert.doesNotMatch(dashboard, /JSON\.parse\(genome/);
   assert.match(dashboard, /does not edit your public profile or clear subscriber relationships and memories/);
