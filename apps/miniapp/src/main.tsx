@@ -1,4 +1,6 @@
 import "./boot-diagnostics";
+import { installTelegramViewport } from "./telegram-viewport.js";
+import "./ui/telegram-viewport.css";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -82,6 +84,8 @@ import {
 import "./style.css";
 import "./ui/tokens.css";
 import { BootErrorBoundary, markBootStage } from "./boot-diagnostics";
+const disposeTelegramViewport = installTelegramViewport();
+if (import.meta.hot) import.meta.hot.dispose(disposeTelegramViewport);
 markBootStage("TELEGRAM_GLOBAL_READY", { telegramGlobalPresent: Boolean((window as any).Telegram?.WebApp) });
 console.info("[GPoint] build", {
   APP_BUILD_SHA: __GPOINT_BUILD_SHA__,

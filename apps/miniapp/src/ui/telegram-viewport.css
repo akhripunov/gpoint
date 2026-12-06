@@ -1,0 +1,23 @@
+/* Shared environment contract. Scoped layouts choose when to consume it.
+ * Native content and device insets remain separate until device validation.
+ * CSS env is the fallback for older Telegram versions and ordinary browsers. */
+:root {
+  --gpoint-viewport-height: 100dvh;
+  --gpoint-viewport-stable-height: 100dvh;
+  --gpoint-visual-top: 0px;
+}
+.gpoint-chat-layout {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.gpoint-chat-scroll {
+  min-height: 0;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}

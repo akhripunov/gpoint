@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resolveViewport, installTelegramViewport } from "../src/telegram-viewport.js";
+
+test("visible height follows Telegram collapse and keyboard visual viewport", () => {
+  assert.equal(resolveViewport({innerHeight:844,telegramHeight:600,stableHeight:844,visualHeight:844}).height,600);
+  assert.deepEqual(resolveViewport({innerHeight:844,telegramHeight:844,stableHeight:844,visualHeight:480,visualScale:1}), {height:480,stableHeight:844,visualTop:0});
+  assert.equal(resolveViewport({innerHeight:844,telegramHeight:844,visualHeight:844}).height,844);
+});
+test("browser and invalid native measurements have safe fallback; zoom is not keyboard", () => {
+  assert.equal(resolveViewport({innerHeight:800,telegramHeight:0,visualHeight:NaN}).height,800);
+  assert.equal(resolveViewport({innerHeight:800,visualHeight:400,visualScale:2}).height,800);
+  assert.equal(resolveViewport({innerHeight:800,visualHeight:450,visualScale:1,visualTop:40}).visualTop,40);
+});
+test("one installation, native events, resize, late SDK, cleanup", () => {
+  const values = new Map(), frames = new Map(); let nextFrame = 0;
+  const doc = new EventTarget();
+  doc.documentElement = {style:{getPropertyValue:k=>values.get(k)??"",setProperty:(k,v)=>values.set(k,v),removeProperty:k=>values.delete(k)}};
+  const vv = Object.assign(new EventTarget(), {height:844,scale:1,offsetTop:0});
+  const win = Object.assign(new EventTarget(), {document:doc,innerHeight:844,visualViewport:vv,
+    requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id)});
+  function flush() { for (const [id,fn] of [...frames]) {frames.delete(id);fn();} }
+  const cleanup = installTelegramViewport(win);
+  assert.equal(installTelegramViewport(win),cleanup);
+  assert.equal(values.get("--gpoint-viewport-height"),"844px");
+  const handlers = new Map();
+  const app = {viewportHeight:700,viewportStableHeight:700,safeAreaInset:{bottom:34},contentSafeAreaInset:{top:46},
+    onEvent:(event,fn)=>{assert.ok(!handlers.has(event));handlers.set(event,fn);},
+    offEvent:(event,fn)=>{assert.equal(handlers.get(event),fn);handlers.delete(event);}};
+  win.Telegram = {WebApp:app}; doc.dispatchEvent(new Event("DOMContentLoaded"));flush();
+  assert.equal(values.get("--gpoint-viewport-height"),"700px");
+  assert.equal(values.get("--gpoint-device-inset-bottom"),"34px");
+  assert.equal(values.get("--gpoint-content-inset-top"),"46px");
+  vv.height=420; vv.dispatchEvent(new Event("resize")); handlers.get("viewportChanged")();
+  assert.equal(frames.size,1);flush();
+  assert.equal(values.get("--gpoint-viewport-height"),"420px");
+  app.contentSafeAreaInset.top=0; handlers.get("contentSafeAreaChanged")(); flush();
+  assert.equal(values.get("--gpoint-content-inset-top"),"0px");
+  vv.height=844; app.viewportHeight=844; handlers.get("viewportChanged")();flush();
+  assert.equal(values.get("--gpoint-viewport-height"),"844px");
+  cleanup();assert.equal(handlers.size,0);assert.equal(values.size,0);
+  vv.dispatchEvent(new Event("resize"));assert.equal(frames.size,0);
+});
