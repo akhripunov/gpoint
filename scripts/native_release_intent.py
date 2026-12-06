@@ -52,6 +52,9 @@ RELEASE_AUTHORIZATION_RECORD = re.compile(
 RELEASE_AUTHORIZATION_ADDENDUM = re.compile(
     r"^\.release-authorizations/addenda/[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*\.json$"
 )
+# Design QA evidence is excluded from Docker contexts; future Golden revisions
+# do not select runtime components. Recognize only flat PNG and metadata files.
+GOLDEN_DESIGN_EVIDENCE = re.compile(r"^design/golden/[a-zA-Z0-9][a-zA-Z0-9_.-]*\.(?:png|meta\.json)$")
 # Explicitly reviewed non-runtime inputs that do not change an application image.
 KNOWN_NON_RUNTIME_FILES = frozenset({
     ".github/actionlint.yaml",
@@ -61,6 +64,10 @@ KNOWN_NON_RUNTIME_FILES = frozenset({
     ".github/filters/native-release.json",
     "packages/db/prisma/production-approved-migrations.json",
     "scripts/check-kamal-configs.sh",
+    "scripts/gpoint-vps-runner.sh",
+    "scripts/gpoint-vps-runner.test.mjs",
+    "scripts/gpoint-vps-scp-runner.sh",
+    "scripts/gpoint-vps-scp-runner.test.mjs",
     "scripts/classify-release-prepush.py",
     "scripts/eros-native-database.py",
     "scripts/eros-world-writer.py",
@@ -472,6 +479,7 @@ def _known_non_runtime_path(path: str) -> bool:
     if path.startswith(("packages/gpoint-codex-mcp/src/", "packages/gpoint-codex-mcp/test/")):
         return True
     return (_non_runtime_documentation_path(path)
+            or GOLDEN_DESIGN_EVIDENCE.fullmatch(path) is not None
             or path == "config/deploy.ollama.yml"
             or _existing_release_authorization_record(path)
             or _existing_release_authorization_addendum(path)

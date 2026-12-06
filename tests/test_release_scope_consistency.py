@@ -63,6 +63,37 @@ def test_local_mcp_and_response_policy_tests_do_not_select_runtime(tmp_path, pat
     assert scope["scope"] == "NONE"
 
 
+@pytest.mark.parametrize("path", [
+    "design/golden/creator-dashboard-overview-approved-v3-390x844.png",
+    "design/golden/creator-dashboard-overview-approved-v3-390x844.meta.json",
+    "design/golden/future-screen-approved-v99-430x932.png",
+    "design/golden/future-screen-approved-v99-430x932.meta.json",
+    "scripts/gpoint-vps-runner.sh",
+    "scripts/gpoint-vps-runner.test.mjs",
+    "scripts/gpoint-vps-scp-runner.sh",
+    "scripts/gpoint-vps-scp-runner.test.mjs",
+])
+def test_design_evidence_and_local_transport_do_not_select_runtime(tmp_path, path):
+    assert intent._component_paths(path) == set()
+    assert intent._known_non_runtime_path(path)
+    repo, _baseline, candidate, inventory = _scope_repo(tmp_path, changed_paths=(path,))
+    assert intent.classify_component_scope(repo, candidate, inventory)["scope"] == "NONE"
+
+
+@pytest.mark.parametrize("path", [
+    "design/golden/unknown.sh",
+    "design/golden/unknown.json",
+    "design/golden/nested/unknown.png",
+    "design/references/unknown.png",
+    "scripts/unknown-runner.sh",
+])
+def test_unrecognized_design_and_transport_paths_stay_fail_closed(tmp_path, path):
+    assert not intent._known_non_runtime_path(path)
+    repo, _baseline, candidate, inventory = _scope_repo(tmp_path, changed_paths=(path,))
+    with pytest.raises(ValueError, match="unmapped or unsafe"):
+        intent.classify_component_scope(repo, candidate, inventory)
+
+
 def test_unknown_roots_stay_fail_closed():
     # The planner must keep rejecting a path it cannot classify.
     assert intent._component_paths("somewhere/else.txt") == set()
