@@ -1,0 +1,112 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-creator-dashboard-v2-20261206-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_CREATOR_DASHBOARD_V2_RELEASE_AND_LAYER7_RUNNER_FIX_2026_12_06",
+  "owner_task_reference": "OWNER explicitly authorized implementation, mandatory QA, and canonical production release for Creator Dashboard V2; the follow-up explicitly authorized the Layer7 local runner correction, production baseline verification, and Linear RCA.",
+  "task": "Implement the owner-approved Creator Dashboard V2 in the existing React Mini App using the seven owner-approved AFTER Goldens; preserve real application data and existing APIs, and repair the stale Layer7-bound local VPS runners without touching EROS experiments.",
+  "production_baseline_sha": "b23526705734fb9bcbdb2f79594958ca59397524",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-creator-dashboard-v2-20261206-001.json",
+    ".impeccable/config.json",
+    ".codex/hooks.json",
+    "docs/release/GPOINT_SSH_TRANSPORT.md",
+    "scripts/gpoint-vps-runner.sh",
+    "scripts/gpoint-vps-scp-runner.sh",
+    "scripts/gpoint-vps-runner.test.mjs",
+    "scripts/gpoint-vps-scp-runner.test.mjs",
+    "apps/miniapp/src/platform-ui.tsx",
+    "apps/miniapp/src/style.css",
+    "apps/miniapp/src/ui/tokens.css",
+    "apps/miniapp/src/api/client.ts",
+    "apps/miniapp/test/creator-dashboard.test.js",
+    "apps/api/src/creator-platform.ts",
+    "apps/api/src/telegram-channel.ts",
+    "apps/api/src/messages.ts",
+    "apps/api/test/creator-dashboard.test.ts",
+    "apps/api/test/messages.test.ts",
+    "apps/api/test/telegram-ingestion.test.ts",
+    "tests/e2e/creator-dashboard-production.spec.ts",
+    "design/golden/creator-dashboard-overview-approved-v2-390x844.png",
+    "design/golden/creator-dashboard-overview-approved-v2-390x844.meta.json",
+    "design/golden/creator-dashboard-messages-approved-v1-390x844.png",
+    "design/golden/creator-dashboard-messages-approved-v1-390x844.meta.json",
+    "design/golden/creator-dashboard-earnings-approved-v1-390x844.png",
+    "design/golden/creator-dashboard-earnings-approved-v1-390x844.meta.json",
+    "design/golden/creator-dashboard-my-ai-approved-v1-390x844.png",
+    "design/golden/creator-dashboard-my-ai-approved-v1-390x844.meta.json",
+    "design/golden/creator-dashboard-content-approved-v1-390x844.png",
+    "design/golden/creator-dashboard-content-approved-v1-390x844.meta.json",
+    "design/golden/creator-dashboard-settings-approved-v1-390x844.png",
+    "design/golden/creator-dashboard-settings-approved-v1-390x844.meta.json",
+    "design/golden/creator-dashboard-conversation-approved-v1-390x844.png",
+    "design/golden/creator-dashboard-conversation-approved-v1-390x844.meta.json"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "preflight",
+    "prepare",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Use exactly the owner-approved seven AFTER Golden images; preserve all existing Pen files and older Goldens.",
+    "Implement Dashboard sections and controls only against real persisted GPoint data and existing supported APIs; never present fixtures or fabricated balances as real.",
+    "Preserve Telegram channel connectivity when pausing/resuming content import; retain existing AUTO/HASHTAG/MANUAL import modes.",
+    "AI Assistant enablement and per-conversation takeover/resume must be persisted and enforced by GPoint request handling without changing EROS experiments, memory, or A/B sessions.",
+    "Keep the existing Native First V3 / Kamal 2 release mechanism and every required security, Worker, artifact, migration, rollback, health and OWNER gate unchanged.",
+    "Update Layer7 runner source, installed local runners, local SSH identity configuration, transport documentation and bounded regression tests; preserve BatchMode, IdentitiesOnly, StrictHostKeyChecking, identity validation and bounded timeouts.",
+    "Corrected runner proves read-only access to the exact production baseline and verifies required runtime identities against successful GitHub Deployment 47490264113 before any authorized release operation.",
+    "All affected unit, typecheck, build, API/integration/E2E, visual and accessibility checks pass on the exact candidate; fixture assets are absent from production outputs."
+  ],
+  "exclusions": [
+    "All EROS experiment, memory, benchmark and A/B-session files or data; MAXIBOT; Pen source; unrelated changes/worktrees; all alternate release mechanisms or modifications to the Native First V3/Kamal workflow; production database mutations outside canonical release gates.",
+    "New payment processing, payout execution, or financial ledger/schema changes are excluded unless an existing production payment contract is verified or a matching explicit payments/database-migration risk contract is separately authorized and recorded before implementation. Do not invent balances, earnings or transaction history."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-creator-dashboard-v2-20261206-001.json",
+        "docs/release/GPOINT_SSH_TRANSPORT.md",
+        "scripts/gpoint-vps-runner.sh",
+        "scripts/gpoint-vps-scp-runner.sh",
+        "scripts/gpoint-vps-runner.test.mjs",
+        "scripts/gpoint-vps-scp-runner.test.mjs"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "preflight",
+        "prepare",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "b23526705734fb9bcbdb2f79594958ca59397524",
+      "risk_description": "The two tracked local release runners target retired VPS 38.180.110.92 although canonical production moved to Layer7 at 95.133.236.59. Correction is constrained to GPoint-local transport source/config/documentation and read-only identity verification; it must not change production hosts, credentials, workflow logic, database state, or unrelated projects.",
+      "required_gates": [
+        "Record pre-change source, installed-runner and local config hashes without exposing secrets.",
+        "Back up the exact local release-tools config outside Git with mode 0600 before changing its identity path; verify the approved Layer7 key fingerprint and file mode without printing key bytes.",
+        "Source and installed SSH/SCP runners must match byte-for-byte; tests preserve strict host checking, BatchMode, IdentitiesOnly, identity validation, single attempt and timeouts.",
+        "The corrected SSH runner must reach root@95.133.236.59 with the approved Layer7 identity and execute only the existing read-only production-baseline/runtime-identity verifier.",
+        "No production command that mutates runtime, database, files, users, networks or services may be run as part of runner validation.",
+        "Compare read-only runtime identity and successful Deployment SHA/run with the exact current baseline before continuing; stop on drift or ambiguity."
+      ],
+      "backup_plan": "Before local runner/config installation, create mode-0600 copies of both installed scripts and the exact local release-tools config under a task-scoped directory in /private/tmp. Preserve source Git blobs and the clean authorization commit. Never copy key material. The backup is local and is deleted only after successful read-back or preserved if rollback is required.",
+      "rollback_plan": "If source tests, installed-runner hash equality, host-key validation, identity check, read-only baseline, or runtime identity verification fails, stop using the corrected runner and perform no production mutation. Restore the exact local runner/config backups only for local recovery, record the resulting hashes, and keep the release blocked; do not reconnect to the retired host as a fallback. Tracked changes can be reverted only in this isolated task branch after preserving evidence. No database or production rollback is needed because validation is read-only.",
+      "stop_conditions": [
+        "Any active production release, current-main or production-baseline drift, missing/mismatched approved host identity, host-key mismatch, old VPS IP remaining in an active config, runner/SCP test failure, source-installed hash mismatch, ambiguous remote command outcome, any attempted write on production, or any scope/dependency overlap with EROS or another worktree."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "1cd30743eef84c48e9a83466b54427107d78699d7870639953c69d6878822975"
+}
