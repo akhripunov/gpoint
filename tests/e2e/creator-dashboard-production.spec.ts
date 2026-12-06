@@ -2,18 +2,25 @@ import { test, expect } from './test';
 import { creatorPage } from './helpers';
 
 test('default creator dashboard route renders live metrics and never exposes preview fixtures', async ({ page }) => {
-  let serverImportMode = 'AUTO';
+  let serverImportMode = 'HASHTAG';
+  let serverImportPaused = false;
+  const importPatches: Array<Record<string, unknown>> = [];
   await page.route('**/age-assurance/state', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ required: false, eligible: true, status: 'verified', method: 'e2e', jurisdiction: 'test', assertedAt: null, expiresAt: null, selfAttestationAllowed: false }),
   }));
   await page.route('**/creator/me/telegram-channel', async (route) => {
-    if (route.request().method() === 'PATCH') serverImportMode = route.request().postDataJSON().importMode;
+    if (route.request().method() === 'PATCH') {
+      const patch = route.request().postDataJSON();
+      importPatches.push(patch);
+      if (typeof patch.importMode === 'string') serverImportMode = patch.importMode;
+      if (typeof patch.importPaused === 'boolean') serverImportPaused = patch.importPaused;
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ id: 'e2e-channel', title: 'E2E Channel', username: 'e2e-channel', status: 'CONNECTED', importMode: serverImportMode, importHashtag: null, lastSuccessfulIngestAt: null, lastError: null }),
+      body: JSON.stringify({ id: 'e2e-channel', title: 'E2E Channel', username: 'e2e-channel', status: 'CONNECTED', importMode: serverImportMode, importPaused: serverImportPaused, importHashtag: 'gpoint', lastSuccessfulIngestAt: null, lastError: null }),
     });
   });
   await page.route('**/creator/channel/reverify', (route) => route.fulfill({
@@ -30,15 +37,22 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByText('CREATOR TOOLS', { exact: true })).toBeVisible();
   await expect(page.getByText('Followers', { exact: true })).toBeVisible();
   await expect(page.getByText('Profile views', { exact: true })).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Auto-import new posts' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Telegram import' })).toBeChecked();
   await expect(page.getByRole('link', { name: 'View profile' })).toHaveAttribute('href', /\/model\/e2e-creator-/);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-final-overview-390.png', scale: 'css' });
-  const importSwitch = page.getByRole('switch', { name: 'Auto-import new posts' });
+  const importSwitch = page.getByRole('switch', { name: 'Telegram import' });
   await importSwitch.click();
   await expect(importSwitch).not.toBeChecked();
   await expect(page.getByText('Telegram connected', { exact: true })).toBeVisible();
-  await expect.poll(() => serverImportMode).toBe('MANUAL');
+  await expect.poll(() => serverImportPaused).toBe(true);
+  expect(serverImportMode).toBe('HASHTAG');
+  expect(importPatches.at(-1)).toEqual({ importPaused: true });
+  await importSwitch.click();
+  await expect(importSwitch).toBeChecked();
+  await expect.poll(() => serverImportPaused).toBe(false);
+  expect(serverImportMode).toBe('HASHTAG');
+  expect(importPatches.at(-1)).toEqual({ importPaused: false });
   const dashboard = page.getByRole('region', { name: 'Creator tools' });
   for (const label of ['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']) {
     await expect(dashboard.getByRole('tab', { name: label, exact: true })).toBeVisible();

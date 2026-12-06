@@ -22,7 +22,7 @@ export class FallbackTranslationProvider implements TranslationProvider { async 
 export function sourceHash(text: string) { return createHash('sha256').update(text).digest('hex'); }
 function messageText(m: TelegramChannelPost) { return m.caption ?? m.text ?? ''; }
 function hasNoGpoint(text: string) { return /(^|\s)#nogpoint\b/i.test(text); }
-export function isEligibleImport(mode: string, hashtag: string | null, text: string) { if (hasNoGpoint(text)) return false; if (mode === 'HASHTAG') return new RegExp(`(^|\\s)#${(hashtag || 'gpoint').replace(/^#/, '')}\\b`, 'i').test(text); return mode === 'AUTO' || mode === 'MANUAL'; }
+export function isEligibleImport(mode: string, hashtag: string | null, text: string, paused = false) { if (paused || hasNoGpoint(text)) return false; if (mode === 'HASHTAG') return new RegExp(`(^|\\s)#${(hashtag || 'gpoint').replace(/^#/, '')}\\b`, 'i').test(text); return mode === 'AUTO' || mode === 'MANUAL'; }
 
 export class TelegramIngestionService {
   constructor(private readonly safety: ContentSafetyProvider = safetyProviderFromEnv(), private readonly translation: TranslationProvider = new FallbackTranslationProvider(), private readonly sanitizer = new ContentSanitizer(), private readonly storage = mediaStorageFromEnv()) {}
@@ -31,6 +31,7 @@ export class TelegramIngestionService {
     if (!message) return { status: 'IGNORED', reason: 'unsupported-update' };
     const chatId = String(message.chat.id); const channel = await prisma.telegramChannel.findUnique({ where: { telegramChatId: chatId } });
     if (!channel || channel.status !== 'CONNECTED') return { status: 'IGNORED', reason: 'channel-not-connected' };
+    if (channel.importPaused) return { status: 'IGNORED', reason: 'import-paused' };
     const raw = messageText(message); if (!isEligibleImport(channel.importMode, channel.importHashtag, raw)) { const existing = await prisma.post.findUnique({ where: { telegramChannelId_telegramMessageId: { telegramChannelId: channel.id, telegramMessageId: message.message_id } } }); await prisma.telegramChannel.update({ where: { id: channel.id }, data: { lastPostReceivedAt: new Date() } }); if (existing && update.edited_channel_post) { const sanitized = this.sanitizer.sanitize(raw, message.entities ?? message.caption_entities ?? []); await prisma.postTranslation.deleteMany({ where: { postId: existing.id } }); await prisma.post.update({ where: { id: existing.id }, data: { sourceText: raw || null, sanitizedText: sanitized.text || null, caption: sanitized.text || null, status: 'HIDDEN', ingestStatus: 'ARCHIVED', telegramEditedAt: new Date() } }); return { status: 'UPDATED', postId: existing.id, reason: 'ineligible-edit' }; } return { status: 'IGNORED', reason: 'ineligible' }; }
     const existing = await prisma.post.findUnique({ where: { telegramChannelId_telegramMessageId: { telegramChannelId: channel.id, telegramMessageId: message.message_id } } });
     if (existing && !update.edited_channel_post) { await prisma.telegramChannel.update({ where: { id: channel.id }, data: { lastPostReceivedAt: new Date() } }); return { status: 'DUPLICATE', postId: existing.id }; }

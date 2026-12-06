@@ -6,7 +6,8 @@ The durable local runner paths are `~/.local/bin/gpoint-vps-runner` and
 `~/.local/bin/gpoint-vps-scp-runner`; release tooling discovers those paths
 from the same config file in a fresh process.
 
-The runners connect only to `root@38.180.110.92` using OpenSSH with
+The runners connect only to `root@95.133.236.59` (the Layer7 production host)
+using OpenSSH with
 `IdentitiesOnly=yes`, `StrictHostKeyChecking=yes`, and `BatchMode=yes`. Missing
 or unreadable identity fails before network access. There is no automatic
 password or Expect fallback. The previous password-based bootstrap remains

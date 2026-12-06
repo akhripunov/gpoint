@@ -19,6 +19,10 @@ test('fixture channel post is idempotent and edited content updates one GPoint p
     assert.equal(await prisma.postMedia.count({ where: { postId: posts[0].id } }), 1);
     assert.equal(await prisma.mediaAsset.count({ where: { creatorId: creator.id, status: 'READY' } }), 1);
     assert.equal(await prisma.postTranslation.count({ where: { postId: posts[0].id } }), 0);
+    await prisma.telegramChannel.update({ where: { id: channel.id }, data: { importMode: 'HASHTAG', importHashtag: 'gpoint', importPaused: true } });
+    const paused = await service.ingest({ channel_post: { chat: { id: channel.telegramChatId }, message_id: 78, date: 1700000200, caption: 'This matches #gpoint but import is paused' } });
+    assert.deepEqual(paused, { status: 'IGNORED', reason: 'import-paused' });
+    assert.equal(await prisma.post.count({ where: { telegramChannelId: channel.id } }), 1);
   } finally {
     await prisma.postTranslation.deleteMany({ where: { post: { telegramChannelId: channel.id } } });
     const importedPosts = await prisma.post.findMany({ where: { telegramChannelId: channel.id }, select: { id: true } });

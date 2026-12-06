@@ -1,0 +1,30 @@
+{
+  "schema": "gpoint.visual-golden.pen-approved.v1",
+  "source": "design/gpoint-design-system.pen",
+  "source_sha256_at_approval": "2712113e0f35c27eb321f44e00e70b33fa81b63741944aaf9c33f0f3a4fa4709",
+  "screen": "Creator Dashboard V2 / Overview",
+  "version": "v3",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "approval": "OWNER_VISUAL_APPROVAL=APPROVED_OWNER",
+  "approved_at": "2026-12-06",
+  "role": "immutable owner-approved Creator Dashboard visual Golden",
+  "sha256": "8a4c8f59f6bb095bf110f9e103ba4931a692f090d2f1d3af67b1655cfd7814a9",
+  "pen_nodes": [
+    "s9uO1"
+  ],
+  "dynamic_regions": [
+    "creator identity and connection state",
+    "earnings and analytics values",
+    "Messages unread state",
+    "AI state",
+    "Telegram import state"
+  ],
+  "fixture_data": true,
+  "known_pen_limitations": [
+    "Pen render is a static design reference; values and states are fixtures, not runtime truth.",
+    "Global Bottom Navigation is the canonical shared GPoint component."
+  ]
+}

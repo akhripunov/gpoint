@@ -851,14 +851,14 @@ function CreatorReverifyAction({ onSuccess }: { onSuccess: () => void }) {
 
 export function TelegramImportSettings() {
   const q = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
-  const [mode, setMode] = useState("AUTO");
+  const [mode, setMode] = useState<"AUTO" | "HASHTAG" | "MANUAL">("AUTO");
   const [hashtag, setHashtag] = useState("gpoint");
   const [saved, setSaved] = useState(false);
   const update = useMutation({ mutationFn: () => updateTelegramChannel({ importMode: mode, importHashtag: hashtag }), onSuccess: () => { setSaved(true); q.refetch(); } });
   const disconnect = useMutation({ mutationFn: disconnectTelegramChannel, onSuccess: () => q.refetch() });
   const c = creatorDashboardVisualFixture ? visualFixtureChannel : q.data;
   useEffect(() => {
-    if (c) { setMode(c.importMode); setHashtag(c.importHashtag || "gpoint"); }
+    if (c) { setMode(c.importMode as "AUTO" | "HASHTAG" | "MANUAL"); setHashtag(c.importHashtag || "gpoint"); }
   }, [c?.id, c?.importMode, c?.importHashtag]);
   if (q.isLoading || !c || c.status !== "CONNECTED") return null;
   const dirty = mode !== c.importMode || hashtag !== (c.importHashtag || "gpoint");
@@ -868,7 +868,7 @@ export function TelegramImportSettings() {
       <ImportSettingsCard><div className="settings-card">
         <div className="settings-card-icon-zone"><div className="dashboard-icon-circle"><Settings size={20} /></div></div>
         <div className="settings-card-text-zone"><h3>Import mode</h3><p className="field-hint">{mode === "AUTO" ? "New posts will import automatically from your Telegram channel." : mode === "HASHTAG" ? "Only posts with this hashtag will be imported." : "Choose imported posts manually from your connected channel."}</p></div>
-        <SelectField label="Import mode" labelClassName="sr-only" className="settings-card-select-zone" triggerClassName="settings-import-select" value={mode} options={[{ value: "AUTO", label: "Auto" }, { value: "HASHTAG", label: "Hashtag" }, { value: "MANUAL", label: "Manual" }]} onChange={(value) => { setMode(value); setSaved(false); }} />
+        <SelectField label="Import mode" labelClassName="sr-only" className="settings-card-select-zone" triggerClassName="settings-import-select" value={mode} options={[{ value: "AUTO", label: "Auto" }, { value: "HASHTAG", label: "Hashtag" }, { value: "MANUAL", label: "Manual" }]} onChange={(value) => { setMode(value as "AUTO" | "HASHTAG" | "MANUAL"); setSaved(false); }} />
         {mode === "HASHTAG" && <label className="dashboard-field">Hashtag<input aria-label="Import hashtag" value={hashtag} onChange={(e) => { setHashtag(e.target.value); setSaved(false); }} placeholder="gpoint" /></label>}
         <div className="settings-actions"><button className="dashboard-primary" disabled={!dirty || update.isPending} onClick={() => update.mutate()}><Save size={15} />{update.isPending ? "Saving…" : "Save settings"}</button>{saved && <span className="save-confirm" role="status"><Check size={14} /> Saved</span>}</div>
       </div></ImportSettingsCard>
@@ -881,23 +881,20 @@ function CreatorImportToggle() {
   const channelQuery = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
   const channel = channelQuery.data;
   const update = useMutation({
-    mutationFn: (enabled: boolean) => updateTelegramChannel({
-      importMode: enabled ? "AUTO" : "MANUAL",
-      importHashtag: channel?.importHashtag ?? null,
-    }),
+    mutationFn: (enabled: boolean) => updateTelegramChannel({ importPaused: !enabled }),
     onSuccess: () => channelQuery.refetch(),
   });
   const connected = channel?.status === "CONNECTED";
-  const enabled = channel?.importMode === "AUTO" || channel?.importMode === "HASHTAG";
+  const enabled = channel?.importPaused !== true;
   return <section className="creator-dashboard-control-card creator-dashboard-import-card" aria-label="Telegram import controls">
     <span className="creator-dashboard-control-icon"><Import size={23} aria-hidden="true" /></span>
     <div className="creator-dashboard-control-copy">
       <strong>Import from Telegram</strong>
-      <span>{connected ? enabled ? "Auto-import new posts" : "Auto-import paused" : "Connect Telegram to import posts"}</span>
+      <span>{connected ? enabled ? `Import active · ${channel?.importMode === "HASHTAG" ? "Hashtag filter" : channel?.importMode === "MANUAL" ? "Manual review" : "Auto"}` : `Import paused · ${channel?.importMode ?? "Auto"} mode saved` : "Connect Telegram to import posts"}</span>
       {update.isError && <span className="dashboard-error" role="alert">Import setting could not be saved.</span>}
     </div>
     <GPointSwitch
-      label="Auto-import new posts"
+      label="Telegram import"
       labelVisible={false}
       checked={Boolean(connected && enabled)}
       disabled={!connected || channelQuery.isLoading || update.isPending}

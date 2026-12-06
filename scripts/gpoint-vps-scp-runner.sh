@@ -38,7 +38,7 @@ perl - "$deadline" scp \
   -o ServerAliveInterval=15 \
   -o ServerAliveCountMax=3 \
   -P 22 \
-  -- "$LOCAL_FILE" "root@38.180.110.92:$REMOTE_FILE" <<'PERL'
+  -- "$LOCAL_FILE" "root@95.133.236.59:$REMOTE_FILE" <<'PERL'
 use strict;
 use warnings;
 my $seconds = shift @ARGV;

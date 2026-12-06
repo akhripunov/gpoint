@@ -361,6 +361,7 @@ model TelegramChannel {
   avatarMediaId String?
   status String @default("PENDING")
   importMode String @default("AUTO")
+  importPaused Boolean @default(false)
   importHashtag String?
   verificationCodeHash String?
   connectedAt DateTime?

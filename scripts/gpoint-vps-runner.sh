@@ -71,7 +71,7 @@ perl "$perl_script" "$deadline" ssh \
   -o ServerAliveInterval=15 \
   -o ServerAliveCountMax=3 \
   -p 22 \
-  root@38.180.110.92 \
+  root@95.133.236.59 \
   "$REMOTE_CMD" 2>"$ssh_stderr"
 ssh_status=$?
 set -e

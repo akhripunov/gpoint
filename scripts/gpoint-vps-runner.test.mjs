@@ -24,7 +24,13 @@ test('remote command runner forwards stdin without adding it to command argument
   }});
   assert.equal(result.status, 0, result.stderr);
   assert.equal(fs.readFileSync(capture, 'utf8'), token + '\n');
-  assert.match(fs.readFileSync(args, 'utf8'), /read-stdin-and-pull-digests/);
+  const sshArgs = fs.readFileSync(args, 'utf8');
+  assert.match(sshArgs, /read-stdin-and-pull-digests/);
+  assert.match(sshArgs, /root@95\.133\.236\.59/);
+  assert.match(sshArgs, /IdentitiesOnly=yes/);
+  assert.match(sshArgs, /StrictHostKeyChecking=yes/);
+  assert.match(sshArgs, /BatchMode=yes/);
+  assert.doesNotMatch(sshArgs, /38\.180\.110\.92/);
   assert.doesNotMatch(fs.readFileSync(args, 'utf8'), /one-time-read-only-ghcr-token/);
   assert.doesNotMatch(result.stdout + result.stderr, /one-time-read-only-ghcr-token/);
 });

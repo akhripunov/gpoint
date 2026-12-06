@@ -15,6 +15,9 @@ test('sanitizer preserves ordinary caption and removes outbound promotion', () =
 test('import policy supports AUTO, HASHTAG, MANUAL and opt-out', () => {
   assert.equal(isEligibleImport('AUTO', null, 'hello'), true);
   assert.equal(isEligibleImport('MANUAL', null, 'hello'), true);
+  assert.equal(isEligibleImport('AUTO', null, 'hello', true), false);
+  assert.equal(isEligibleImport('HASHTAG', '#gpoint', 'hello #gpoint', true), false);
+  assert.equal(isEligibleImport('MANUAL', null, 'hello', true), false);
   assert.equal(isEligibleImport('HASHTAG', '#gpoint', 'hello #gpoint'), true);
   assert.equal(isEligibleImport('HASHTAG', '#gpoint', 'hello'), false);
   assert.equal(isEligibleImport('AUTO', null, 'hello #nogpoint'), false);

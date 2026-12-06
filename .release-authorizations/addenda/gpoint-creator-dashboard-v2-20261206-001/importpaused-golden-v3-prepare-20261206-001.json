@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "project": "gpoint",
+  "authorization_id": "gpoint-creator-dashboard-v2-20261206-001",
+  "amendment_id": "importpaused-golden-v3-prepare-20261206-001",
+  "original_authorization_record_blob_sha": "80c26b475999d7a7075eb86f96bf20f54b4cf3b0",
+  "owner_decision_reference": "OWNER messages in this chat on 2026-12-06: additive importPaused migration risk contract authorized; latest instruction limits this work to local candidate preparation and forbids push/deploy/release.",
+  "scope_additions": [
+    {
+      "path": "packages/db/prisma/schema.prisma",
+      "purpose": "Add durable TelegramChannel.importPaused boolean, default false."
+    },
+    {
+      "path": "packages/db/prisma/migrations/20261206170000_telegram_import_pause/migration.sql",
+      "purpose": "Add importPaused column only; no data backfill or other schema changes."
+    },
+    {
+      "path": "packages/db/prisma/production-approved-migrations.json",
+      "purpose": "Pin exact migration SHA-256 for canonical Native First V3 preflight."
+    },
+    {
+      "path": "design/golden/creator-dashboard-overview-approved-v3-390x844.png",
+      "purpose": "Owner-approved Golden v3 export from saved Pen; preserve Golden v2."
+    },
+    {
+      "path": "design/golden/creator-dashboard-overview-approved-v3-390x844.meta.json",
+      "purpose": "Golden v3 provenance, viewport, node and approval metadata."
+    }
+  ],
+  "acceptance_corrections": [
+    "Creator Dashboard Overview and import pause/resume behavior are in this scope.",
+    "Creator inbox, AI Assistant takeover/resume, and financial APIs/ledger are deferred to separately authorized phases and must not be reported as implemented.",
+    "Any unavailable runtime data must remain unavailable; no fabricated balance, earnings or production metrics."
+  ],
+  "candidate_preparation_only": {
+    "allowed_operations": [
+      "integrate",
+      "preflight"
+    ],
+    "prohibited_operations": [
+      "push",
+      "pull_request_publication",
+      "actions_dispatch",
+      "prepare_workflow",
+      "deploy",
+      "production_database_mutation"
+    ],
+    "reason": "Latest OWNER instruction asks for a clean local READY_FOR_RELEASE candidate only and explicitly says not to launch release, push main, or deploy."
+  },
+  "risk_contracts": {
+    "database_migration": {
+      "allowed_paths": [
+        "packages/db/prisma/schema.prisma",
+        "packages/db/prisma/migrations/20261206170000_telegram_import_pause/migration.sql",
+        "packages/db/prisma/production-approved-migrations.json"
+      ],
+      "allowed_operations": [
+        "local_schema_validation",
+        "disposable_postgresql_migration_test",
+        "read_only_production_baseline_capture",
+        "preflight"
+      ],
+      "production_baseline": {
+        "database": "gpoint_staging",
+        "role": "active Core API DATABASE_URL target; historical database name only",
+        "prisma_head": "20261205120000_telegram_channel_metadata_sync",
+        "prisma_head_checksum_sha256": "758d744c58e1dfcdd2bd555acbe44615d5ccc455f4e3710f22dce533a2fee730",
+        "successful_migrations": 29,
+        "unfinished_or_failed_migrations": 0,
+        "source_sha": "b23526705734fb9bcbdb2f79594958ca59397524",
+        "verification": "read-only Layer7 Prisma migration metadata query recorded before this amendment; no user rows read"
+      },
+      "target": {
+        "migration": "20261206170000_telegram_import_pause",
+        "sha256": "0149d21aee3f1abfbce0e3fa099a6867abf354e2e54add0661a05bae420cea76",
+        "operation": "Add one BOOLEAN NOT NULL DEFAULT false column TelegramChannel.importPaused."
+      },
+      "risk_description": "Additive nullable-risk-minimized flag with default false; ingestion pauses only when true, preserving channel connection and AUTO/HASHTAG/MANUAL selection. No existing records are rewritten.",
+      "required_gates": [
+        "exact live Prisma baseline and current-source reconciliation",
+        "migration checksum allowlist match",
+        "disposable PostgreSQL full migration deploy and integration test",
+        "canonical Native First V3 backup/restore and migration gates before any future Apply",
+        "runtime read-back and migration ledger verification after any separately authorized release"
+      ],
+      "backup_plan": "No production database operation is authorized by this amendment. Any later Apply must use only canonical Native First V3 backup and isolated restore gates.",
+      "rollback_plan": "No schema downgrade. If later Apply is authorized and application rollback is required, retain the additive column and roll back only to a compatible image; pause and reconcile on any mismatch.",
+      "stop_conditions": [
+        "baseline drift or ambiguity",
+        "migration checksum mismatch",
+        "database identity mismatch",
+        "unfinished migration rows",
+        "any scope touching EROS or another database",
+        "any attempted production write without a separate allowed release operation"
+      ]
+    }
+  },
+  "amendment_commitment_sha256": "ff6fc5a96028a456d63270df51b34c3cced8acf1cad2012dede66843aef1019c"
+}
