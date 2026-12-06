@@ -1,8 +1,10 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { bootstrap } from '../src/main.js';
 import { createSession } from '../src/session.js';
+import { erosIdentityFor } from '../src/eros-adapter.js';
 
 const prisma = new PrismaClient();
 const port = 3012;
@@ -69,6 +71,130 @@ test('unsupported and oversized media are rejected by the real API', async () =>
   const hugeImage = await call('/creator/me/media/intent', creatorToken, 'POST', { kind: 'IMAGE', mimeType: 'image/png', fileSize: 10 * 1024 * 1024 + 1 });
   const hugeVideo = await call('/creator/me/media/intent', creatorToken, 'POST', { kind: 'VIDEO', mimeType: 'video/mp4', fileSize: 50 * 1024 * 1024 + 1 });
   assert.equal(badMime.response.status, 400); assert.equal(hugeImage.response.status, 400); assert.equal(hugeVideo.response.status, 400);
+});
+
+test('Creator Messages reads only owned EROS text sessions and enforces the UTC history boundary', async () => {
+  const suffix = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
+  const ownerA = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 701n, firstName: 'Synthetic Owner A' } });
+  const ownerB = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 702n, firstName: 'Synthetic Owner B' } });
+  const subscriber = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 703n, firstName: 'Synthetic Subscriber' } });
+  const creatorA = await prisma.creator.create({ data: { displayName: 'Synthetic Persona A', slug: `cm-a-${suffix}` } });
+  const creatorB = await prisma.creator.create({ data: { displayName: 'Synthetic Persona B', slug: `cm-b-${suffix}` } });
+  await prisma.creatorProfile.createMany({ data: [
+    { creatorId: creatorA.id, status: 'APPROVED', isTestPersona: false },
+    { creatorId: creatorB.id, status: 'APPROVED', isTestPersona: false },
+  ] });
+  await prisma.creatorOwner.createMany({ data: [
+    { creatorId: creatorA.id, userId: ownerA.id, role: 'OWNER' },
+    { creatorId: creatorB.id, userId: ownerB.id, role: 'OWNER' },
+  ] });
+  const instanceA = randomUUID();
+  const instanceB = randomUUID();
+  await prisma.erosRelationshipMapping.createMany({ data: [
+    { userId: subscriber.id, creatorId: creatorA.id, instanceId: instanceA },
+    { userId: subscriber.id, creatorId: creatorB.id, instanceId: instanceB },
+  ] });
+  const tokenA = createSession(ownerA.id);
+  const tokenB = createSession(ownerB.id);
+  const identityA = erosIdentityFor({ userId: subscriber.id, creatorId: creatorA.id }).userId;
+  const identityB = erosIdentityFor({ userId: subscriber.id, creatorId: creatorB.id }).userId;
+  const sessionA1 = randomUUID();
+  const sessionA2 = randomUUID();
+  const sessionAOld = randomUUID();
+  const sessionAVoice = randomUUID();
+  const sessionAForeign = randomUUID();
+  const sessionB = randomUUID();
+  const cutoff = '2026-12-01T00:00:00Z';
+  const oldMessageId = 'synthetic-old-boundary-message';
+  const erosCalls: Array<{ method: string; path: string }> = [];
+  const previousFetch = globalThis.fetch;
+  const envNames = ['EROS_ENABLED', 'EROS_SERVICE_URL', 'EROS_JWT_SECRET', 'GPOINT_CHAT_POLICY_TENANT_ID', 'GPOINT_CREATOR_MESSAGES_ENABLED', 'GPOINT_CREATOR_MESSAGES_POLICY_VERSION', 'GPOINT_CREATOR_MESSAGES_HISTORY_FROM'];
+  const previousEnv = new Map(envNames.map((name) => [name, process.env[name]]));
+  process.env.EROS_ENABLED = 'true';
+  process.env.EROS_SERVICE_URL = 'http://127.0.0.1:3013';
+  process.env.EROS_JWT_SECRET = 'synthetic-creator-messages-test-secret-32-bytes-minimum';
+  process.env.GPOINT_CHAT_POLICY_TENANT_ID = '123e4567-e89b-42d3-a456-426614174000';
+  process.env.GPOINT_CREATOR_MESSAGES_ENABLED = 'true';
+  process.env.GPOINT_CREATOR_MESSAGES_POLICY_VERSION = 'synthetic-test-v1';
+  process.env.GPOINT_CREATOR_MESSAGES_HISTORY_FROM = cutoff;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.origin !== 'http://127.0.0.1:3013') return previousFetch(input, init);
+    const method = String(init?.method ?? 'GET').toUpperCase();
+    erosCalls.push({ method, path: url.pathname });
+    const sessionsMatch = /^\/comp\/chat\/([^/]+)\/sessions$/.exec(url.pathname);
+    if (sessionsMatch) {
+      const requestedIdentity = decodeURIComponent(sessionsMatch[1]);
+      if (requestedIdentity === identityA) return Response.json({ sessions: [
+        { session_id: sessionA1, instance_id: instanceA, channel: 'text', last_active_at: '2026-12-05T12:00:00.000Z' },
+        { session_id: sessionA2, instance_id: instanceA, channel: 'text', last_active_at: '2026-12-04T12:00:00.000Z' },
+        { session_id: sessionAOld, instance_id: instanceA, channel: 'text', last_active_at: '2026-11-30T23:59:59.999Z' },
+        { session_id: sessionAVoice, instance_id: instanceA, channel: 'voice', last_active_at: '2026-12-05T13:00:00.000Z' },
+        { session_id: sessionAForeign, instance_id: instanceB, channel: 'text', last_active_at: '2026-12-05T14:00:00.000Z' },
+      ] });
+      if (requestedIdentity === identityB) return Response.json({ sessions: [
+        { session_id: sessionB, instance_id: instanceB, channel: 'text', last_active_at: '2026-12-05T12:00:00.000Z' },
+      ] });
+      return Response.json({ sessions: [] });
+    }
+    const historyMatch = /^\/bff\/v1\/comp\/chat\/([^/]+)\/history$/.exec(url.pathname);
+    if (historyMatch) {
+      const sessionId = decodeURIComponent(historyMatch[1]);
+      if (sessionId === sessionA1) {
+        const messages = url.searchParams.get('limit') === '1' ? [
+          { id: 'synthetic-latest-message', role: 'assistant', content: 'Synthetic preview', sent_at: '2026-12-05T12:00:00.000Z' },
+        ] : [
+          { id: 'synthetic-recent-user', role: 'user', content: 'Synthetic recent message', sent_at: '2026-12-02T10:00:00.000Z' },
+          { id: 'synthetic-recent-assistant', role: 'assistant', content: 'Synthetic recent reply', sent_at: '2026-12-02T10:01:00.000Z' },
+          { id: oldMessageId, role: 'user', content: 'Synthetic pre-effective-date history', sent_at: '2026-11-30T23:59:59.999Z' },
+        ];
+        return Response.json({ messages, total: messages.length });
+      }
+      if (sessionId === sessionA2 || sessionId === sessionB) {
+        const messages = [{ id: 'synthetic-second-session-message', role: 'user', content: 'Synthetic second session', sent_at: '2026-12-04T12:00:00.000Z' }];
+        return Response.json({ messages, total: messages.length });
+      }
+      return Response.json({ messages: [], total: 0 });
+    }
+    return Response.json({ code: 'unexpected_synthetic_request' }, { status: 404 });
+  };
+  try {
+    const messageStateCountBefore = await prisma.erosAssistantMessageState.count({ where: { userId: subscriber.id, creatorId: creatorA.id } });
+    const inbox = await call('/creator/me/messages', tokenA);
+    assert.equal(inbox.response.status, 200, JSON.stringify(inbox.data));
+    assert.equal(inbox.data.items.length, 1);
+    assert.equal(inbox.data.items[0].id, sessionA1);
+    assert.equal(inbox.data.items[0].sessionCount, 2);
+    assert.equal(inbox.data.items[0].lastMessagePreview, 'Synthetic preview');
+
+    const sessions = await call(`/creator/me/messages/${subscriber.id}/sessions`, tokenA);
+    assert.equal(sessions.response.status, 200, JSON.stringify(sessions.data));
+    assert.deepEqual(sessions.data.items.map((item: { id: string }) => item.id), [sessionA1, sessionA2]);
+
+    const history = await call(`/creator/me/messages/${subscriber.id}/${sessionA1}`, tokenA);
+    assert.equal(history.response.status, 200, JSON.stringify(history.data));
+    assert.deepEqual(history.data.items.map((item: { id: string }) => item.id), ['synthetic-recent-user', 'synthetic-recent-assistant']);
+    assert.equal(JSON.stringify(history.data).includes(oldMessageId), false);
+    assert.equal(history.data.nextCursor, null);
+
+    const foreignSession = await call(`/creator/me/messages/${subscriber.id}/${sessionAForeign}`, tokenA);
+    assert.equal(foreignSession.response.status, 404);
+    const otherOwner = await call(`/creator/me/messages/${subscriber.id}/${sessionA1}`, tokenB);
+    assert.equal(otherOwner.response.status, 404);
+    assert.equal(await prisma.erosAssistantMessageState.count({ where: { userId: subscriber.id, creatorId: creatorA.id } }), messageStateCountBefore);
+    assert.ok(erosCalls.length > 0);
+    assert.ok(erosCalls.every((item) => item.method === 'GET'));
+    assert.ok(erosCalls.every((item) => item.path.includes('/sessions') || item.path.includes('/history')));
+    assert.equal(erosCalls.some((item) => item.path.includes('/memory') || item.path.includes('/message/stream') || item.path === '/comp/chat/start'), false);
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [name, value] of previousEnv) value === undefined ? delete process.env[name] : process.env[name] = value;
+    await prisma.erosRelationshipMapping.deleteMany({ where: { userId: subscriber.id, creatorId: { in: [creatorA.id, creatorB.id] } } });
+    await prisma.creatorOwner.deleteMany({ where: { userId: { in: [ownerA.id, ownerB.id] }, creatorId: { in: [creatorA.id, creatorB.id] } } });
+    await prisma.creatorProfile.deleteMany({ where: { creatorId: { in: [creatorA.id, creatorB.id] } } });
+    await prisma.creator.deleteMany({ where: { id: { in: [creatorA.id, creatorB.id] } } });
+    await prisma.user.deleteMany({ where: { id: { in: [ownerA.id, ownerB.id, subscriber.id] } } });
+  }
 });
 
 test('Telegram channel connection challenge is short-lived, single-use and cross-user safe', async () => {
