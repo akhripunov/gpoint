@@ -87,7 +87,7 @@ test('connected creators get a dedicated workspace without moderation or recomme
   assert.match(dashboard, /CreatorImportToggle/);
   assert.match(dashboard, /Profile settings/);
   assert.match(dashboard, /Earnings data is not available/);
-  assert.match(dashboard, /Creator inbox is not connected yet/);
+  assert.match(dashboard, /<CreatorMessagesPanel \/>/);
   assert.doesNotMatch(dashboard, /Submit for Moderation/);
   assert.doesNotMatch(dashboard, /Under review/);
   assert.doesNotMatch(dashboard, /Recommendation controls/);

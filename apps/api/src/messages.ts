@@ -8,6 +8,7 @@ import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserI
 import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
 import { decodeErosCursor, encodeErosCursor, ErosAdapterError, createErosEngineClient, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isGpointOwnedErosMode, isGpointOwnedChatIdentity, isSyntheticErosPair, prepareErosRelationship, markErosAssistantMessagesRead, erosInboxLastMessageSummary, unreadErosAssistantCounts, resolveErosRelationshipInstanceId, recordErosAssistantMessage, syncErosAssistantMessageStates, erosAssistantReadAtById } from './eros-adapter.js';
 import { isGpointMessageAgeEligible, loadGpointAgeAssurance, loadGpointChatState, recordGpointChatConsent, recordGpointSelfAttestation, revokeGpointChatConsent } from './gpoint-chat-store.js';
+import { assertCreatorVisibilityConsent, creatorMessagesPolicy, hasCreatorVisibilityConsent } from './creator-messages.js';
 
 const prisma = new PrismaClient();
 const sendLimiter = new FixedWindowRateLimiter(30, 60_000);
@@ -75,6 +76,8 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
   const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text, {
     creatorId: identity.creatorId, instanceId: identity.relationshipId,
   });
+  // Keep the existing relationship index ordered by recent activity; message bodies stay in Eros.
+  await erosRelationshipStore.saveInstanceId(userId, creatorId, identity.relationshipId);
   await recordErosAssistantMessage(prisma, userId, creatorId, session.sessionId, response.id);
   return { status: 'completed' as const, userMessageId: clientMessageId,
     response: { id: response.id, role: 'assistant' as const, text: response.text, occurredAt: new Date().toISOString(), incomingReadAt: null } };
@@ -384,6 +387,7 @@ export class MessagesController {
     try {
       if (!isErosChatAllowed(userId, creatorId)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
       await requireMessageAgeAssurance(userId);
+      assertCreatorVisibilityConsent(Boolean(creatorMessagesPolicy()), await hasCreatorVisibilityConsent(userId));
       if (!await canRouteErosChat(userId, creator)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
       return await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text);
     } catch (error) {

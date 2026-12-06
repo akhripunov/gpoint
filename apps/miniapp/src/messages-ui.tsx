@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUp, MessageCircle, Plus, Search, ShieldAlert } from "lucide-react";
-import { ApiError, creator, creatorMessages, messages, messagesState, sendCreatorMessage } from "./api/client";
+import { acceptCreatorVisibilityConsent, ApiError, creator, creatorMessages, creatorVisibilityConsent, messages, messagesState, sendCreatorMessage } from "./api/client";
 import type { ChatMessageDTO, MessageThreadDTO } from "../../../packages/contracts/src/index.js";
 import { mergePendingMessages } from "./messages-pending.js";
 import { messageChannelAvatarSource } from "./avatar-display.js";
@@ -78,6 +78,8 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const model = useQuery({ queryKey: ["creator", slug], queryFn: () => creator(slug), retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2 });
   const state = useQuery({ queryKey: ["messages-state"], queryFn: messagesState });
+  const visibility = useQuery({ queryKey: ["creator-visibility-consent"], queryFn: creatorVisibilityConsent, retry: false });
+  const acceptVisibility = useMutation({ mutationFn: () => acceptCreatorVisibilityConsent(visibility.data!.version), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["creator-visibility-consent"] }) });
   const creatorId = model.data?.id;
   const history = useInfiniteQuery({
     queryKey: ["creator-messages", creatorId],
@@ -134,11 +136,13 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
   const displayItems = mergePendingMessages(historyItems, pending) as DisplayMessage[];
   const ageBlocked = ageRequired || state.data?.ageAssuranceRequired === true;
   const aiUnavailable = providerUnavailable || state.data?.aiAvailable === false;
+  const visibilityRequired = visibility.data?.enabled === true && visibility.data.accepted !== true;
+  const visibilityPolicyUnavailable = visibility.isError && visibility.error instanceof ApiError && visibility.error.status !== 404;
   useEffect(() => {
     if (state.data?.ageAssuranceRequired) window.dispatchEvent(new Event("gpoint:age-assurance-required"));
   }, [state.data?.ageAssuranceRequired]);
   useVisibleMessageReads(creatorId, historyRoot, displayItems, Boolean(state.data?.enabled && !ageBlocked && !history.isLoading && !history.isError));
-  const canSend = Boolean(creatorId && state.data?.enabled && !ageBlocked && !aiUnavailable && !send.isPending);
+  const canSend = Boolean(creatorId && state.data?.enabled && !ageBlocked && !aiUnavailable && !visibilityRequired && !visibilityPolicyUnavailable && !visibility.isLoading && !send.isPending);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [displayItems.length]);
   useEffect(() => {
@@ -182,6 +186,8 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
         <div ref={bottomRef} />
       </div>
       {displayItems.some((item) => item.status === "failed") && <p className="chat-send-error" role="alert">Delivery couldn't be confirmed. Retrying uses the same message ID.</p>}
+      {visibilityPolicyUnavailable && <aside className="creator-visibility-disclosure" role="alert"><strong>Messaging is temporarily unavailable.</strong><span>We couldn't confirm the privacy notice required before sending a message.</span></aside>}
+      {visibilityRequired && <aside className="creator-visibility-disclosure" aria-label="Creator conversation visibility notice"><strong>You’re chatting with an AI character.</strong><span>The creator may review this conversation, including its existing history. EROS stores the conversation history.</span><button type="button" disabled={acceptVisibility.isPending} onClick={() => acceptVisibility.mutate()}>{acceptVisibility.isPending ? "Saving…" : "Continue and allow creator viewing"}</button>{acceptVisibility.isError && <small role="alert">Couldn't save your permission. Please try again.</small>}</aside>}
       <form className="chat-composer" onSubmit={submit}><textarea ref={fieldRef} value={draft} onChange={(event) => setDraft(event.target.value.slice(0, 4000))} onKeyDown={onKeyDown} placeholder="Message…" aria-label="Message" rows={1} maxLength={4000} disabled={!canSend} /><span className="chat-composer-meta">{draft.length > 3600 ? `${draft.length}/4000` : ""}</span><button type="submit" disabled={!draft.trim() || !canSend} aria-label="Send message"><ArrowUp size={19} /></button></form>
     </>}
   </section>;

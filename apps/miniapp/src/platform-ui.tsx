@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ChangeEvent, useEffect, useState } from "react";
+import { ChangeEvent, lazy, Suspense, useEffect, useState } from "react";
 import {
   adminCreators,
   adminModerateCreator,
@@ -72,6 +72,7 @@ import {
   useGPointToast,
 } from "./ui";
 import { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, type PersonaGenomeAuthoring } from "../../../packages/contracts/src/persona-genome.js";
+const CreatorMessagesPanel = lazy(() => import("./creator-messages-ui.js").then((module) => ({ default: module.CreatorMessagesPanel })));
 
 function Preview({ asset, admin = false }: { asset: any; admin?: boolean }) {
   const [url, setUrl] = useState("");
@@ -1043,12 +1044,7 @@ function CreatorWorkspaceDashboardContent() {
         <CreatorDashboardSummary data={dashboard.data?.stats} analytics={analytics.data} isLoading={dashboard.isLoading || analytics.isLoading} isError={dashboard.isError || analytics.isError} />
         <CreatorImportToggle />
       </>}
-      {tab === 'Messages' && (
-        <div className="dashboard-section creator-dashboard-unavailable" role="status">
-          <SectionEyebrow>MESSAGES</SectionEyebrow><h2>Creator inbox is not connected yet</h2>
-          <p className="dashboard-copy">The current Messages API serves subscriber conversations with the AI character. It does not provide a creator inbox, manual replies, unread counts, or Take over / Resume AI controls.</p>
-        </div>
-      )}
+      {tab === 'Messages' && <Suspense fallback={<div className="creator-messages-state" role="status">Loading messages…</div>}><CreatorMessagesPanel /></Suspense>}
       {tab === 'Earnings' && (
         <div className="dashboard-section creator-dashboard-unavailable" role="status">
           <SectionEyebrow>EARNINGS</SectionEyebrow><h2>Earnings data is not available</h2>

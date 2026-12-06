@@ -632,6 +632,11 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 .post-card[tabindex="0"]{cursor:pointer}
 .age-assurance-gate{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px;background:#080d18;color:#f7f2ef}.age-assurance-gate h1{font-family:var(--font-display,Georgia,serif);font-size:36px;line-height:1.08;margin:0}.age-assurance-gate p:not(.eyebrow){max-width:34rem;color:#b7becd;font-size:16px;line-height:1.55}.age-assurance-gate button{align-self:flex-start;min-height:50px;padding:0 28px;border:0;border-radius:16px;background:#e9b1a6;color:#201614;font-family:inherit;font-size:16px;font-weight:700}
 .chat-provider-unavailable{margin:12px 16px;padding:12px 14px;border:1px solid rgba(233,178,165,.35);border-radius:14px;background:rgba(233,178,165,.08);color:var(--text-secondary,#b7bac7);font-size:13px;line-height:1.45}
+.creator-visibility-disclosure{display:grid;gap:7px;margin:0 12px 8px;padding:12px 14px;border:1px solid rgba(227,178,166,.35);border-radius:14px;background:rgba(227,178,166,.07);color:var(--gpoint-text-secondary);font-size:11px;line-height:1.5}
+.creator-visibility-disclosure strong{color:var(--gpoint-text-primary);font-size:12px}
+.creator-visibility-disclosure button{justify-self:start;min-height:38px;margin-top:3px;padding:0 14px;border:0;border-radius:999px;background:var(--gpoint-accent-primary);color:var(--gpoint-background-primary);font:inherit;font-weight:600;cursor:pointer}
+.creator-visibility-disclosure button:disabled{opacity:.6}
+.creator-visibility-disclosure small{color:#e49b9b}
 
 /* Unread accounting extends the existing Messages layout and GPoint tokens. */
 .messages-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:var(--gpoint-radius-pill);background:var(--gpoint-accent-primary);color:var(--gpoint-background-primary);font-size:10px;font-weight:700;line-height:18px;white-space:nowrap}
@@ -640,3 +645,40 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 .messages-thread-meta{display:grid;justify-items:end;gap:6px;align-self:flex-start;padding-top:2px;flex-shrink:0}
 .messages-thread-meta time{color:var(--gpoint-text-muted);font-size:10px;white-space:nowrap}
 .messages-thread.unread .messages-thread-copy>span{color:var(--gpoint-text-primary);font-weight:500}
+.creator-messages{height:min(680px,calc(var(--gpoint-viewport-height) - 300px));min-height:360px;gap:14px;padding:4px 0 16px;color:var(--gpoint-text-primary)}
+.creator-messages-heading h2,.creator-conversation-heading h2{margin:0;font:500 27px/1.1 'Cormorant Garamond',Georgia,serif;color:var(--gpoint-text-primary)}
+.creator-messages-heading p:not(.eyebrow),.creator-conversation-heading p{margin:5px 0 0;color:var(--gpoint-text-muted);font-size:12px;line-height:1.4}
+.creator-messages-heading .eyebrow{margin:0 0 7px;color:var(--gpoint-accent-primary);font-size:10px;font-weight:600;letter-spacing:1.8px}
+.creator-messages-search{height:44px;display:flex;align-items:center;gap:10px;padding:0 13px;border:1px solid var(--gpoint-border-subtle);border-radius:14px;background:var(--gpoint-background-elevated);color:var(--gpoint-text-muted)}
+.creator-messages-search input{width:100%;border:0;outline:0;background:transparent;color:var(--gpoint-text-primary);font:inherit;font-size:13px}
+.creator-message-list{display:flex;flex-direction:column;gap:2px}
+.creator-message-row{min-height:72px;width:100%;display:flex;align-items:center;gap:12px;padding:10px 8px;border:0;border-bottom:1px solid var(--gpoint-border-subtle);background:transparent;color:inherit;text-align:left;cursor:pointer}
+.creator-message-row:hover,.creator-message-row:focus-visible{background:rgba(227,178,166,.06);outline:none}
+.creator-message-avatar{width:46px;height:46px;flex:none;display:grid;place-items:center;overflow:hidden;border:1px solid var(--gpoint-border-subtle);border-radius:50%;background:var(--gpoint-background-elevated);color:var(--gpoint-accent-primary);font-size:14px;font-weight:600}
+.creator-message-avatar img{width:100%;height:100%;object-fit:cover}
+.creator-message-copy{min-width:0;flex:1;display:grid;gap:5px}
+.creator-message-copy strong{overflow:hidden;color:var(--gpoint-text-primary);font-size:13px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.creator-message-copy>span{overflow:hidden;color:var(--gpoint-text-secondary);font-size:11px;line-height:1.4;text-overflow:ellipsis;white-space:nowrap}
+.creator-message-row time{align-self:flex-start;padding-top:5px;color:var(--gpoint-text-muted);font-size:9px;white-space:nowrap}
+.creator-message-more{min-height:40px;margin:8px auto;padding:0 16px;border:1px solid var(--gpoint-border-subtle);border-radius:999px;background:var(--gpoint-background-elevated);color:var(--gpoint-text-secondary);font:inherit;font-size:11px;cursor:pointer}
+.creator-message-more:disabled{opacity:.6}
+.creator-messages-state{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:180px;padding:22px;text-align:center;color:var(--gpoint-text-secondary);font-size:12px;line-height:1.5}
+.creator-messages-state h3{margin:0 0 6px;color:var(--gpoint-text-primary);font:500 21px 'Cormorant Garamond',Georgia,serif}
+.creator-messages-state p{max-width:290px;margin:0 0 12px}
+.creator-conversation{height:min(680px,calc(var(--gpoint-viewport-height) - 300px));min-height:360px;margin:0 -4px;border:1px solid var(--gpoint-border-subtle);border-radius:18px;background:var(--gpoint-background-primary)}
+.creator-conversation-heading{min-height:66px;display:flex;align-items:center;gap:11px;padding:8px 13px;border-bottom:1px solid var(--gpoint-border-subtle);background:var(--gpoint-background-elevated)}
+.creator-conversation-heading>button{width:38px;height:38px;display:grid;place-items:center;flex:none;border:0;border-radius:50%;background:transparent;color:var(--gpoint-text-primary);cursor:pointer}
+.creator-conversation-heading .creator-message-avatar{width:38px;height:38px}
+.creator-conversation-heading h2{font:600 13px Inter,system-ui,sans-serif}
+.creator-conversation-heading p{font-size:10px}
+.creator-assistant-thread{flex:1;min-height:0;display:flex;flex-direction:column}
+.creator-assistant-viewport{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto;padding:16px 13px}
+.creator-chat-message{max-width:88%;display:flex;flex-direction:column;gap:5px;align-self:flex-start}
+.creator-chat-message.from-subscriber{align-self:flex-end}
+.creator-chat-message>span{padding:0 3px;color:var(--gpoint-text-muted);font-size:9px;letter-spacing:.02em}
+.creator-chat-message.from-subscriber>span{text-align:right}
+.creator-message-bubble{padding:10px 12px;border:1px solid var(--gpoint-border-subtle);border-radius:15px 15px 15px 4px;background:var(--gpoint-background-elevated);color:var(--gpoint-text-primary);font-size:12px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.creator-chat-message.from-subscriber .creator-message-bubble{border-color:rgba(227,178,166,.3);border-radius:15px 15px 4px 15px;background:rgba(227,178,166,.1)}
+.creator-chat-message time{align-self:flex-end;color:var(--gpoint-text-muted);font-size:9px}
+.creator-history-loading{align-self:center;color:var(--gpoint-text-muted);font-size:10px}
+@media(max-width:560px){.creator-assistant-viewport{padding:13px 10px}}
