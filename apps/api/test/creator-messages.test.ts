@@ -65,6 +65,40 @@ test('synthetic creator inbox lists only the mapped text instance and requests a
   assert.equal(calls[0].limit, 1);
 });
 
+test('system error contents are never disclosed in creator inbox or conversation history', async () => {
+  const instanceId = 'c569243a-9c15-46c1-8f29-c2b63bb7e164';
+  const sessionId = 'd66a9fe2-8038-4dcf-90c6-e9c4c6c11f23';
+  const eros = {
+    async sessions() { return [{ sessionId, instanceId, lastActiveAt: '2026-12-06T12:00:00Z', channel: 'text' as const }]; },
+    async history() { return { messages: [{ id: 'm-error', role: 'system_error', content: 'internal stack trace', sent_at: '2026-12-06T12:00:00Z' }], total: 1 }; },
+  };
+  const rows = [{ userId: 'subscriber_1', instanceId, user: { firstName: 'Synthetic', lastName: 'User', telegramUsername: null } }];
+  const inbox = await buildCreatorInboxItems(rows, 'creator_1', eros);
+  const page = await loadCreatorConversationPage(eros, { subscriberId: 'subscriber_1', creatorId: 'creator_1', instanceId, sessionId });
+  assert.equal(inbox[0]?.lastMessagePreview, 'Message could not be processed.');
+  assert.equal(page.items[0]?.text, 'Message could not be processed. Please try again.');
+  assert.doesNotMatch(JSON.stringify({ inbox, page }), /internal stack trace/);
+});
+
+test('creator inbox EROS fan-out stays within four concurrent subscribers per page', async () => {
+  const instanceId = 'c569243a-9c15-46c1-8f29-c2b63bb7e164';
+  let active = 0;
+  let peak = 0;
+  const tracked = async <T>(work: () => Promise<T>) => {
+    active++;
+    peak = Math.max(peak, active);
+    try { await new Promise((resolve) => setTimeout(resolve, 3)); return await work(); }
+    finally { active--; }
+  };
+  const eros = {
+    async sessions() { return tracked(async () => [{ sessionId: 'd66a9fe2-8038-4dcf-90c6-e9c4c6c11f23', instanceId, lastActiveAt: '2026-12-06T12:00:00Z', channel: 'text' as const }]); },
+    async history() { return tracked(async () => ({ messages: [], total: 0 })); },
+  };
+  const rows = Array.from({ length: 10 }, (_, index) => ({ userId: `subscriber_${index}`, instanceId, user: { firstName: 'Synthetic', lastName: String(index), telegramUsername: null } }));
+  await buildCreatorInboxItems(rows, 'creator_1', eros);
+  assert.ok(peak <= 4, `observed ${peak} active EROS session calls`);
+});
+
 test('synthetic creator history pages are read from EROS and reject session IDs outside the mapped instance', async () => {
   const instanceId = 'c569243a-9c15-46c1-8f29-c2b63bb7e164';
   const sessionId = 'd66a9fe2-8038-4dcf-90c6-e9c4c6c11f23';

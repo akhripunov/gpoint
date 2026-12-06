@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Search } from "lucide-react";
 import {
   AssistantRuntimeProvider,
@@ -11,6 +11,7 @@ import {
 import {
   creatorConversationHistory,
   creatorMessagesInbox,
+  type CreatorConversationPage,
   type CreatorInboxMessageDTO,
 } from "./api/client";
 import { AvatarImage, Button } from "./ui";
@@ -50,18 +51,27 @@ function ConversationList({ onOpen }: { onOpen: (item: CreatorInboxMessageDTO) =
 }
 
 function Conversation({ item, onBack }: { item: CreatorInboxMessageDTO; onBack: () => void }) {
+  const latest = useQuery({
+    queryKey: ["creator-conversation-latest", item.subscriberId, item.id],
+    queryFn: () => creatorConversationHistory(item.subscriberId, item.id),
+    retry: false,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+  });
   const history = useInfiniteQuery({
     queryKey: ["creator-conversation", item.subscriberId, item.id],
     queryFn: ({ pageParam }) => creatorConversationHistory(item.subscriberId, item.id, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     retry: false,
-    refetchInterval: 15_000,
-    refetchIntervalInBackground: false,
   });
-  const messages = useMemo(() => (history.data?.pages.flatMap((page) => page.items) ?? [])
+  const messages = useMemo(() => {
+    const unique = new Map<string, CreatorConversationPage["items"][number]>();
+    for (const message of [...(history.data?.pages.flatMap((page) => page.items) ?? []), ...(latest.data?.items ?? [])]) unique.set(message.id, message);
+    return [...unique.values()]
     .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt))
-    .map((item): ThreadMessageLike => ({ id: item.id, role: item.role, content: item.text, createdAt: new Date(item.occurredAt) })), [history.data]);
+    .map((item): ThreadMessageLike => ({ id: item.id, role: item.role, content: item.text, createdAt: new Date(item.occurredAt) }));
+  }, [history.data, latest.data]);
   const runtime = useExternalStoreRuntime({
     messages,
     convertMessage: (message) => message,
@@ -77,10 +87,10 @@ function Conversation({ item, onBack }: { item: CreatorInboxMessageDTO; onBack: 
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root className="creator-assistant-thread">
         <ThreadPrimitive.Viewport className="creator-assistant-viewport gpoint-chat-scroll" turnAnchor="bottom">
-          {history.isLoading ? <div className="creator-messages-state" role="status">Loading conversation…</div>
-            : history.isError ? <div className="creator-messages-state" role="alert"><h3>Couldn't load conversation</h3><p>The history remains in EROS.</p><Button variant="secondary" onClick={() => void history.refetch()}>Retry</Button></div>
+          {history.isLoading && latest.isLoading ? <div className="creator-messages-state" role="status">Loading conversation…</div>
+            : history.isError && latest.isError ? <div className="creator-messages-state" role="alert"><h3>Couldn't load conversation</h3><p>The history remains in EROS.</p><Button variant="secondary" onClick={() => void Promise.all([history.refetch(), latest.refetch()])}>Retry</Button></div>
               : <>
-                <ThreadPrimitive.LoadEarlier className="creator-message-more">Load earlier messages</ThreadPrimitive.LoadEarlier>
+                {history.hasNextPage && <ThreadPrimitive.LoadEarlier className="creator-message-more">Load earlier messages</ThreadPrimitive.LoadEarlier>}
                 {history.isFetchingNextPage && <p className="creator-history-loading" role="status">Loading earlier messages…</p>}
                 <ThreadPrimitive.Messages>{({ message }) => <article className={`creator-chat-message ${message.role === "user" ? "from-subscriber" : "from-character"}`}>
                   <span>{message.role === "user" ? "Subscriber" : "AI character"}</span>

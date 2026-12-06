@@ -69,22 +69,32 @@ export async function buildCreatorInboxItems(
   creatorId: string,
   eros: Pick<ErosEngineClient, 'sessions' | 'history'>,
 ) {
-  return Promise.all(rows.map(async (row) => {
-    const identity = erosIdentityFor({ userId: row.userId, creatorId });
-    const session = sessionFor(await eros.sessions(identity.userId), row.instanceId);
-    if (!session) return null;
-    // Fetch one latest message per visible row; bodies remain EROS-owned.
-    const preview = await eros.history(identity.userId, session.sessionId, 1);
-    const message = preview.messages.at(-1);
-    return {
-      id: session.sessionId,
-      subscriberId: row.userId,
-      subscriberName: [row.user.firstName, row.user.lastName].filter(Boolean).join(' ').trim() || (row.user.telegramUsername ? `@${row.user.telegramUsername}` : 'Subscriber'),
-      lastMessagePreview: message?.content ?? '',
-      lastMessageRole: message?.role === 'user' ? 'subscriber' as const : 'character' as const,
-      lastMessageAt: session.lastActiveAt,
-    };
-  }));
+  const result: Array<Awaited<ReturnType<typeof buildOneCreatorInboxItem>>> = [];
+  for (let offset = 0; offset < rows.length; offset += 4) {
+    result.push(...await Promise.all(rows.slice(offset, offset + 4).map((row) => buildOneCreatorInboxItem(row, creatorId, eros))));
+  }
+  return result;
+}
+
+async function buildOneCreatorInboxItem(
+  row: { userId: string; instanceId: string; user: { firstName: string | null; lastName: string | null; telegramUsername: string | null } },
+  creatorId: string,
+  eros: Pick<ErosEngineClient, 'sessions' | 'history'>,
+) {
+  const identity = erosIdentityFor({ userId: row.userId, creatorId });
+  const session = sessionFor(await eros.sessions(identity.userId), row.instanceId);
+  if (!session) return null;
+  // Stock EROS exposes one user's sessions/history at a time; fetch one latest message per page row.
+  const preview = await eros.history(identity.userId, session.sessionId, 1);
+  const message = preview.messages.at(-1);
+  return {
+    id: session.sessionId,
+    subscriberId: row.userId,
+    subscriberName: [row.user.firstName, row.user.lastName].filter(Boolean).join(' ').trim() || (row.user.telegramUsername ? `@${row.user.telegramUsername}` : 'Subscriber'),
+    lastMessagePreview: message?.role === 'system_error' ? 'Message could not be processed.' : (message?.content ?? ''),
+    lastMessageRole: message?.role === 'user' ? 'subscriber' as const : 'character' as const,
+    lastMessageAt: session.lastActiveAt,
+  };
 }
 
 export async function loadCreatorConversationPage(
@@ -98,7 +108,7 @@ export async function loadCreatorConversationPage(
   if (input.before && !/^[A-Za-z0-9_-]{1,64}$/.test(parsedBefore ?? '')) throw new BadRequestException({ code: 'invalid_cursor' });
   const page = await eros.history(identity.userId, input.sessionId, 50, parsedBefore);
   return {
-    items: page.messages.map((item) => ({ id: item.id, role: item.role === 'user' ? 'user' as const : 'assistant' as const, text: item.content, occurredAt: item.sent_at })),
+    items: page.messages.map((item) => ({ id: item.id, role: item.role === 'user' ? 'user' as const : 'assistant' as const, text: item.role === 'system_error' ? 'Message could not be processed. Please try again.' : item.content, occurredAt: item.sent_at })),
     nextCursor: page.messages.length === 50 ? `eros-before:${page.messages[0].id}` : null,
   };
 }

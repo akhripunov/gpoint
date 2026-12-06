@@ -37,5 +37,6 @@ test('subscriber is disclosed to before creator visibility consent is recorded',
   const ui = await readFile(join(root, 'src', 'messages-ui.tsx'), 'utf8');
   assert.match(ui, /AI character/);
   assert.match(ui, /creator may review/i);
+  assert.match(ui, /AI character · your creator may review this chat with your permission/);
   assert.match(ui, /creatorVisibilityConsent/);
 });

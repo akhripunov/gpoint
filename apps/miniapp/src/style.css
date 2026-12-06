@@ -599,6 +599,7 @@ body:has(.creator-workspace) { background: #050b16; }
 .chat-header-name{display:grid;gap:3px;min-width:0}
 .chat-header-name strong{overflow:hidden;color:var(--gpoint-text-primary);font-size:14px;text-overflow:ellipsis;white-space:nowrap}
 .chat-header-name span{color:var(--gpoint-text-muted);font-size:11px}
+.chat-header-name small{max-width:230px;color:var(--gpoint-text-secondary);font-size:9px;line-height:1.25}
 .chat-history{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 14px 10px;scrollbar-width:thin}
 .chat-message-row{display:flex;margin:8px 0}
 .chat-message-row.mine{justify-content:flex-end}
