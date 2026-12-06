@@ -633,11 +633,6 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 .post-card[tabindex="0"]{cursor:pointer}
 .age-assurance-gate{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px;background:#080d18;color:#f7f2ef}.age-assurance-gate h1{font-family:var(--font-display,Georgia,serif);font-size:36px;line-height:1.08;margin:0}.age-assurance-gate p:not(.eyebrow){max-width:34rem;color:#b7becd;font-size:16px;line-height:1.55}.age-assurance-gate button{align-self:flex-start;min-height:50px;padding:0 28px;border:0;border-radius:16px;background:#e9b1a6;color:#201614;font-family:inherit;font-size:16px;font-weight:700}
 .chat-provider-unavailable{margin:12px 16px;padding:12px 14px;border:1px solid rgba(233,178,165,.35);border-radius:14px;background:rgba(233,178,165,.08);color:var(--text-secondary,#b7bac7);font-size:13px;line-height:1.45}
-.creator-visibility-disclosure{display:grid;gap:7px;margin:0 12px 8px;padding:12px 14px;border:1px solid rgba(227,178,166,.35);border-radius:14px;background:rgba(227,178,166,.07);color:var(--gpoint-text-secondary);font-size:11px;line-height:1.5}
-.creator-visibility-disclosure strong{color:var(--gpoint-text-primary);font-size:12px}
-.creator-visibility-disclosure button{justify-self:start;min-height:38px;margin-top:3px;padding:0 14px;border:0;border-radius:999px;background:var(--gpoint-accent-primary);color:var(--gpoint-background-primary);font:inherit;font-weight:600;cursor:pointer}
-.creator-visibility-disclosure button:disabled{opacity:.6}
-.creator-visibility-disclosure small{color:#e49b9b}
 
 /* Unread accounting extends the existing Messages layout and GPoint tokens. */
 .messages-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:var(--gpoint-radius-pill);background:var(--gpoint-accent-primary);color:var(--gpoint-background-primary);font-size:10px;font-weight:700;line-height:18px;white-space:nowrap}
@@ -672,8 +667,11 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 .creator-conversation-heading .creator-message-avatar{width:38px;height:38px}
 .creator-conversation-heading h2{font:600 13px Inter,system-ui,sans-serif}
 .creator-conversation-heading p{font-size:10px}
+.creator-session-select{margin-left:auto;max-width:48%}
+.creator-session-select select{max-width:100%;min-height:38px;padding:0 10px;border:1px solid var(--gpoint-border-subtle);border-radius:12px;background:var(--gpoint-background-primary);color:var(--gpoint-text-secondary);font:inherit;font-size:10px}
 .creator-assistant-thread{flex:1;min-height:0;display:flex;flex-direction:column}
 .creator-assistant-viewport{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto;padding:16px 13px}
+@media(max-width:390px){.creator-conversation-heading{gap:7px;padding:7px 8px}.creator-conversation-heading>button{width:34px}.creator-session-select{max-width:43%}.creator-session-select select{font-size:9px;padding:0 6px}}
 .creator-chat-message{max-width:88%;display:flex;flex-direction:column;gap:5px;align-self:flex-start}
 .creator-chat-message.from-subscriber{align-self:flex-end}
 .creator-chat-message>span{padding:0 3px;color:var(--gpoint-text-muted);font-size:9px;letter-spacing:.02em}

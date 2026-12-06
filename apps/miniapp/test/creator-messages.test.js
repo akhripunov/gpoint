@@ -26,17 +26,29 @@ test('Creator Dashboard Messages tab renders the real creator inbox instead of a
   assert.doesNotMatch(platform, /Creator inbox is not connected yet/);
 });
 
-test('creator inbox and selected history refresh at bounded foreground intervals', async () => {
+test('creator inbox polls only the first bounded page; older pages load only on demand', async () => {
   const ui = await readFile(join(root, 'src', 'creator-messages-ui.tsx'), 'utf8');
+  assert.match(ui, /creator-messages-inbox-first/);
+  assert.match(ui, /creator-messages-inbox-older/);
+  assert.match(ui, /enabled: false/);
   assert.match(ui, /refetchInterval: 30_000/);
   assert.match(ui, /refetchInterval: 15_000/);
-  assert.equal((ui.match(/refetchIntervalInBackground: false/g) ?? []).length, 2);
+  assert.match(ui, /creatorConversationSessions/);
+  assert.match(ui, /Choose text session/);
+  assert.equal((ui.match(/refetchIntervalInBackground: false/g) ?? []).length, 3);
 });
 
-test('subscriber is disclosed to before creator visibility consent is recorded', async () => {
+test('ordinary Messages informs subscribers about the AI character and creator review without a separate consent step', async () => {
   const ui = await readFile(join(root, 'src', 'messages-ui.tsx'), 'utf8');
   assert.match(ui, /AI character/);
-  assert.match(ui, /creator may review/i);
-  assert.match(ui, /AI character · your creator may review this chat with your permission/);
-  assert.match(ui, /creatorVisibilityConsent/);
+  assert.match(ui, /creator may read/i);
+  assert.doesNotMatch(ui.match(/const canSend = ([^;]+);/)?.[1] ?? '', /visibility|consent/i);
+  assert.doesNotMatch(ui, /visibility-consent|CreatorVisibilityConsent|creator_chat_visibility/);
+});
+
+test('revoked or unauthorized creator history is hidden even when an older page remains cached', async () => {
+  const ui = await readFile(join(root, 'src', 'creator-messages-ui.tsx'), 'utf8');
+  assert.match(ui, /const accessClosed = accessRevoked \|\| isAccessClosed\(sessions.error\)/);
+  assert.match(ui, /if \(accessClosed\) return \[\]/);
+  assert.match(ui, /setAccessRevoked\(true\)/);
 });

@@ -99,12 +99,10 @@ export const creatorPersonaGenomeUpdate=(creatorId:string,card:any)=>request<any
 
 export const messagesUnread=(signal?:AbortSignal)=>request<MessagesUnreadDTO>('/messages/unread',{signal});
 export const markCreatorMessagesRead=(creatorId:string,messageIds:string[])=>request<{acknowledgedMessageIds:string[]}>(`/messages/creator/${encodeURIComponent(creatorId)}/read`,{method:'POST',body:JSON.stringify({messageIds})});
-export type CreatorInboxMessageDTO={id:string;subscriberId:string;subscriberName:string;lastMessagePreview:string;lastMessageRole:'subscriber'|'character';lastMessageAt:string};
+export type CreatorInboxMessageDTO={id:string;subscriberId:string;subscriberName:string;lastMessagePreview:string;lastMessageRole:'subscriber'|'character';lastMessageAt:string;sessionCount:number};
 export type CreatorInboxDTO={creator:{id:string;displayName:string};items:CreatorInboxMessageDTO[];nextCursor:string|null};
 export const creatorMessagesInbox=(cursor?:string,query?:string)=>request<CreatorInboxDTO>(`/creator/me/messages?limit=20${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}${query?`&q=${encodeURIComponent(query)}`:''}`);
 export type CreatorConversationPage={items:Array<{id:string;role:'user'|'assistant';text:string;occurredAt:string}>;nextCursor:string|null};
 export const creatorConversationHistory=(subscriberId:string,sessionId:string,before?:string)=>request<CreatorConversationPage>(`/creator/me/messages/${encodeURIComponent(subscriberId)}/${encodeURIComponent(sessionId)}${before?`?before=${encodeURIComponent(before)}`:''}`);
-export type CreatorVisibilityConsent={enabled:boolean;version:string;accepted:boolean};
-export const creatorVisibilityConsent=()=>request<CreatorVisibilityConsent>('/creator/me/messages/visibility-consent');
-export const acceptCreatorVisibilityConsent=(version:string)=>request<CreatorVisibilityConsent>('/creator/me/messages/visibility-consent',{method:'POST',body:JSON.stringify({accepted:true,version})});
-export const revokeCreatorVisibilityConsent=()=>request<CreatorVisibilityConsent>('/creator/me/messages/visibility-consent/revoke',{method:'POST',body:'{}'});
+export type CreatorSessionDTO={id:string;lastActiveAt:string};
+export const creatorConversationSessions=(subscriberId:string)=>request<{items:CreatorSessionDTO[]}>(`/creator/me/messages/${encodeURIComponent(subscriberId)}/sessions`);

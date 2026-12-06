@@ -45,17 +45,20 @@ test("Codex connection controls never appear in the Mini App", async ({ page }) 
   await expect(page.getByRole("button", { name: /Codex/i })).toHaveCount(0);
 });
 
-test("Messages opens directly without displaying or recording consent", async ({ page }) => {
+test("Messages discloses AI and creator access without a per-chat permission prompt", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (request) => requests.push(`${request.method()} ${new URL(request.url()).pathname}`));
   await page.goto("/messages/models_hub", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".chat-welcome")).toBeVisible();
+  await expect(page.locator(".chat-header-name small")).toHaveText("AI character · the creator may read this conversation");
   await expect(page.getByText("BEFORE YOUR FIRST MESSAGE")).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /allow creator to view/i })).toHaveCount(0);
   await expect(page.getByText("Previously saved message", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Message" })).toBeEnabled();
   await expect.poll(() => requests.some((entry) => entry === "POST /messages/consent")).toBe(false);
   await expect.poll(() => requests.some((entry) => entry.startsWith("GET /messages/creator/"))).toBe(true);
+  expect(requests.some((entry) => entry.includes("visibility-consent"))).toBe(false);
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator(".chat-welcome")).toBeVisible();

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 
 test("Creator Dashboard Overview removes AI Assistant card and retains existing controls", async ({ page }) => {
   const { errors } = await installMiniAppBrowserMocks(page);
@@ -40,14 +42,17 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
 test("Creator Messages renders synthetic history, follows shared viewport and hides revoked access", async ({ page }) => {
   test.setTimeout(45_000);
   await installMiniAppBrowserMocks(page);
+  const screenshotDir = process.env.CREATOR_MESSAGES_SCREENSHOT_DIR ?? "test-results/browser-smoke";
+  await mkdir(screenshotDir, { recursive: true });
   const creator = { id: "fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" };
   const subscriberId = "synthetic-subscriber";
   const sessionId = "d66a9fe2-8038-4dcf-90c6-e9c4c6c11f23";
+  const olderSessionId = "e64d8760-cd41-47b2-94d0-f402d160f3d9";
   let denied = false;
   let closed = true;
   let historyRequests = 0;
   let olderRequests = 0;
-  const entry = { id: sessionId, subscriberId, subscriberName: "Synthetic subscriber", lastMessagePreview: "Synthetic response", lastMessageRole: "character", lastMessageAt: "2026-12-06T12:00:00Z" };
+  const entry = { id: sessionId, subscriberId, subscriberName: "Synthetic subscriber", lastMessagePreview: "Synthetic response", lastMessageRole: "character", lastMessageAt: "2026-12-06T12:00:00Z", sessionCount: 2 };
   await page.route("http://127.0.0.1:5199/creator/**", async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -59,15 +64,20 @@ test("Creator Messages renders synthetic history, follows shared viewport and hi
     else if (path === "/creator/me/analytics") data = { followers: 0, profileViews: 0, activeChats: 0 };
     else if (path === "/creator/me/messages") {
       if (closed) { status = 404; data = {code:"CREATOR_MESSAGES_NOT_AVAILABLE"}; }
-      else data = { creator, items: url.searchParams.get("q") && !entry.subscriberName.toLowerCase().includes(url.searchParams.get("q")!.toLowerCase()) ? [] : [entry], nextCursor:null };
+      else if (url.searchParams.get("q")) data = { creator, items: entry.subscriberName.toLowerCase().includes(url.searchParams.get("q")!.toLowerCase()) ? [entry] : [], nextCursor:null };
+      else if (url.searchParams.get("cursor") === "older") data = { creator, items: [{ ...entry, id: "older-subscriber-session", subscriberId: "older-synthetic-subscriber", subscriberName: "Older synthetic subscriber", sessionCount: 1 }], nextCursor:null };
+      else data = { creator, items:[entry], nextCursor:"older" };
     }
-    else if (path === `/creator/me/messages/${subscriberId}/${sessionId}`) {
+    else if (path === `/creator/me/messages/${subscriberId}/sessions`) data = { items:[{id:sessionId,lastActiveAt:"2026-12-06T12:00:00Z"},{id:olderSessionId,lastActiveAt:"2026-12-05T12:00:00Z"}] };
+    else if (path.startsWith(`/creator/me/messages/${subscriberId}/`)) {
+      const requestedSessionId = path.split("/").at(-1)!;
       historyRequests++;
       if (denied) { status = 404; data = {code:"CONVERSATION_NOT_FOUND"}; }
       else if (url.searchParams.get("before")) {
         olderRequests++;
         data = {items:[{id:"old",role:"user",text:"Older synthetic history",occurredAt:"2026-12-06T11:00:00Z"}],nextCursor:null};
-      } else data = {items:[{id:"m1",role:"user",text:"Synthetic question",occurredAt:"2026-12-06T11:59:00Z"},{id:"m2",role:"assistant",text:"Synthetic response",occurredAt:"2026-12-06T12:00:00Z"}],nextCursor:"eros-before:m1"};
+      } else if (requestedSessionId === olderSessionId) data = {items:[{id:"old-session-m1",role:"user",text:"Older session synthetic question",occurredAt:"2026-12-05T11:59:00Z"},{id:"old-session-m2",role:"assistant",text:"Older session synthetic response",occurredAt:"2026-12-05T12:00:00Z"}],nextCursor:null};
+      else data = {items:[{id:"m1",role:"user",text:"Synthetic question",occurredAt:"2026-12-06T11:59:00Z"},{id:"m2",role:"assistant",text:"Synthetic response",occurredAt:"2026-12-06T12:00:00Z"}],nextCursor:"eros-before:m1"};
     } else { await route.fallback(); return; }
     await route.fulfill({ status, headers:{"access-control-allow-origin":"http://127.0.0.1:5189","access-control-allow-credentials":"true"}, json:data });
   });
@@ -81,6 +91,8 @@ test("Creator Messages renders synthetic history, follows shared viewport and hi
   await dashboard.getByRole("tab",{name:"Messages",exact:true}).click();
   await expect(page.getByRole("button",{name:/Synthetic subscriber/})).toBeVisible();
   expect(historyRequests).toBe(0);
+  await page.getByRole("button",{name:"Load more conversations"}).click();
+  await expect(page.getByRole("button",{name:/Older synthetic subscriber/})).toBeVisible();
   const search = page.getByRole("searchbox",{name:"Search subscribers"});
   await search.fill("nobody");
   await expect(page.getByText("No conversations yet")).toBeVisible();
@@ -101,17 +113,24 @@ test("Creator Messages renders synthetic history, follows shared viewport and hi
   }
   for(const [w,h] of [[360,800],[390,844],[393,852],[430,932],[390,450]]) await checkLayout(w,h);
   await checkLayout(390,844);
-  await page.screenshot({path:"test-results/browser-smoke/creator-messages-synthetic-390.png"});
+  await page.screenshot({path:join(screenshotDir,"creator-messages-synthetic-390.png")});
   await page.getByRole("button",{name:/Synthetic subscriber/}).click();
+  const sessions = page.getByRole("combobox",{name:"Choose text session"});
+  await expect(sessions).toBeVisible();
   await expect(page.getByText("Synthetic question",{exact:true})).toBeVisible();
   await expect(page.getByText("Synthetic response",{exact:true})).toBeVisible();
+  await sessions.selectOption(olderSessionId);
+  await expect(page.getByText("Older session synthetic question",{exact:true})).toBeVisible();
+  await sessions.selectOption(sessionId);
+  await expect(page.getByText("Synthetic question",{exact:true})).toBeVisible();
   await expect(page.getByRole("textbox",{name:"Message"})).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Send message"})).toHaveCount(0);
   await page.getByRole("button",{name:"Load earlier messages"}).click();
   await expect(page.getByText("Older synthetic history",{exact:true})).toBeVisible();
   expect(olderRequests).toBe(1);
+  for(const [w,h] of [[360,800],[390,844],[393,852],[430,932],[390,450]]) await checkLayout(w,h);
   await checkLayout(390,844);
-  await page.screenshot({path:"test-results/browser-smoke/creator-conversation-synthetic-390.png"});
+  await page.screenshot({path:join(screenshotDir,"creator-conversation-synthetic-390.png")});
   denied=true;
   await expect(page.getByText("Conversation is no longer available")).toBeVisible({timeout:22_000});
   await expect(page.getByText("Synthetic question",{exact:true})).toHaveCount(0);

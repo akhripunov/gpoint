@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Search } from "lucide-react";
 import {
@@ -11,6 +11,7 @@ import {
 import {
   ApiError,
   creatorConversationHistory,
+  creatorConversationSessions,
   creatorMessagesInbox,
   type CreatorConversationPage,
   type CreatorInboxMessageDTO,
@@ -28,53 +29,86 @@ function isAccessClosed(error: unknown): boolean {
 
 function ConversationList({ onOpen }: { onOpen: (item: CreatorInboxMessageDTO) => void }) {
   const [query, setQuery] = useState("");
-  const inbox = useInfiniteQuery({
-    queryKey: ["creator-messages-inbox", query],
-    queryFn: ({ pageParam }) => creatorMessagesInbox(pageParam, query),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  const inbox = useQuery({
+    queryKey: ["creator-messages-inbox-first", query],
+    queryFn: () => creatorMessagesInbox(undefined, query),
     retry: false,
     gcTime: 0,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
-  const items = useMemo(() => inbox.data?.pages.flatMap((page) => page.items).sort((a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt)) ?? [], [inbox.data]);
+  const older = useInfiniteQuery({
+    queryKey: ["creator-messages-inbox-older", query, inbox.data?.nextCursor],
+    queryFn: ({ pageParam }) => creatorMessagesInbox(pageParam, query),
+    initialPageParam: inbox.data?.nextCursor ?? undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    retry: false,
+    gcTime: 0,
+    enabled: false,
+  });
+  const items = useMemo(() => {
+    const unique = new Map<string, CreatorInboxMessageDTO>();
+    for (const item of [...(inbox.data?.items ?? []), ...(older.data?.pages.flatMap((page) => page.items) ?? [])]) unique.set(item.id, item);
+    return [...unique.values()].sort((a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt));
+  }, [inbox.data, older.data]);
+  const canLoadMore = Boolean(inbox.data?.nextCursor || older.hasNextPage);
 
   return <section className="creator-messages gpoint-chat-layout" aria-label="Creator messages">
     <header className="creator-messages-heading"><div><p className="eyebrow">CREATOR INBOX</p><h2>Messages</h2><p>Read-only conversations with your audience</p></div></header>
     <label className="creator-messages-search"><Search size={18} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search subscribers…" aria-label="Search subscribers" /></label>
     {inbox.isLoading ? <div className="creator-messages-state" role="status">Loading conversations…</div>
-      : isAccessClosed(inbox.error) ? <div className="creator-messages-state" role="status"><h3>Creator messages are not available yet</h3><p>Access to conversations requires an approved privacy policy and subscriber permission.</p></div>
+      : isAccessClosed(inbox.error) ? <div className="creator-messages-state" role="status"><h3>Creator messages are not available yet</h3><p>Access will open after the service privacy policy is approved.</p></div>
       : inbox.isError ? <div className="creator-messages-state" role="alert"><h3>Messages are unavailable</h3><p>Your conversations remain in EROS. Try again in a moment.</p><Button variant="secondary" onClick={() => void inbox.refetch()}>Retry</Button></div>
-        : items.length || inbox.hasNextPage ? <div className="creator-message-list gpoint-chat-scroll">
+        : items.length || canLoadMore ? <div className="creator-message-list gpoint-chat-scroll">
           {items.map((item) => <button key={item.id} type="button" className="creator-message-row" onClick={() => onOpen(item)}>
             <span className="creator-message-avatar"><AvatarImage src={null} name={item.subscriberName} /></span>
             <span className="creator-message-copy"><strong>{item.subscriberName}</strong><span>{item.lastMessageRole === "subscriber" ? "Subscriber: " : "Character: "}{item.lastMessagePreview}</span></span>
             <time dateTime={item.lastMessageAt}>{displayTime(item.lastMessageAt)}</time>
           </button>)}
-          {inbox.hasNextPage && <button className="creator-message-more" type="button" disabled={inbox.isFetchingNextPage} onClick={() => void inbox.fetchNextPage()}>{inbox.isFetchingNextPage ? "Loading…" : "Load more conversations"}</button>}
-        </div> : <div className="creator-messages-state"><h3>No conversations yet</h3><p>Chats become available here after a subscriber agrees that you may view the conversation.</p></div>}
+          {canLoadMore && <button className="creator-message-more" type="button" disabled={older.isFetchingNextPage} onClick={() => void older.fetchNextPage()}>{older.isFetchingNextPage ? "Loading…" : "Load more conversations"}</button>}
+        </div> : <div className="creator-messages-state"><h3>No conversations yet</h3><p>Text conversations with your AI character will appear here.</p></div>}
   </section>;
 }
 
 function Conversation({ item, onBack }: { item: CreatorInboxMessageDTO; onBack: () => void }) {
+  const [selectedSessionId, setSelectedSessionId] = useState(item.id);
+  const [accessRevoked, setAccessRevoked] = useState(false);
+  const sessions = useQuery({
+    queryKey: ["creator-conversation-sessions", item.subscriberId],
+    queryFn: () => creatorConversationSessions(item.subscriberId),
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+  useEffect(() => {
+    const available = sessions.data?.items ?? [];
+    if (available.length && !available.some((session) => session.id === selectedSessionId)) setSelectedSessionId(available[0].id);
+  }, [sessions.data, selectedSessionId]);
   const latest = useQuery({
-    queryKey: ["creator-conversation-latest", item.subscriberId, item.id],
-    queryFn: () => creatorConversationHistory(item.subscriberId, item.id),
+    queryKey: ["creator-conversation-latest", item.subscriberId, selectedSessionId],
+    queryFn: () => creatorConversationHistory(item.subscriberId, selectedSessionId),
+    enabled: Boolean(selectedSessionId),
     retry: false,
     gcTime: 0,
     refetchInterval: 15_000,
     refetchIntervalInBackground: false,
   });
   const history = useInfiniteQuery({
-    queryKey: ["creator-conversation", item.subscriberId, item.id],
-    queryFn: ({ pageParam }) => creatorConversationHistory(item.subscriberId, item.id, pageParam),
-    initialPageParam: undefined as string | undefined,
+    queryKey: ["creator-conversation", item.subscriberId, selectedSessionId],
+    queryFn: ({ pageParam }) => creatorConversationHistory(item.subscriberId, selectedSessionId, pageParam),
+    initialPageParam: latest.data?.nextCursor ?? undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     retry: false,
     gcTime: 0,
+    enabled: false,
   });
-  const accessClosed = isAccessClosed(latest.error) || isAccessClosed(history.error);
+  const accessClosed = accessRevoked || isAccessClosed(sessions.error) || isAccessClosed(latest.error) || isAccessClosed(history.error);
+  useEffect(() => {
+    if (!accessClosed) return;
+    setAccessRevoked(true);
+  }, [accessClosed]);
+  useEffect(() => { setAccessRevoked(false); }, [item.subscriberId, selectedSessionId]);
   const messages = useMemo(() => {
     if (accessClosed) return [];
     const unique = new Map<string, CreatorConversationPage["items"][number]>();
@@ -87,22 +121,22 @@ function Conversation({ item, onBack }: { item: CreatorInboxMessageDTO; onBack: 
     messages,
     convertMessage: (message) => message,
     isDisabled: true,
-    hasEarlier: !accessClosed && history.hasNextPage,
-    onLoadEarlier: async () => { await history.fetchNextPage(); },
+    hasEarlier: !accessClosed && (history.hasNextPage || Boolean(latest.data?.nextCursor)),
+    onLoadEarlier: async () => { if (!history.hasNextPage && latest.data?.nextCursor) await history.fetchNextPage(); else await history.fetchNextPage(); },
     // No composer is mounted. This handler is a defensive no-op if a future view adds one by mistake.
     onNew: async () => undefined,
   });
 
   return <section className="creator-conversation gpoint-chat-layout" aria-label={`Conversation with ${item.subscriberName}`}>
-    <header className="creator-conversation-heading"><button type="button" onClick={onBack} aria-label="Back to messages"><ArrowLeft size={20} /></button><span className="creator-message-avatar"><AvatarImage src={null} name={item.subscriberName} /></span><div><h2>{item.subscriberName}</h2><p>Conversation history · Read only</p></div></header>
+    <header className="creator-conversation-heading"><button type="button" onClick={onBack} aria-label="Back to messages"><ArrowLeft size={20} /></button><span className="creator-message-avatar"><AvatarImage src={null} name={item.subscriberName} /></span><div><h2>{item.subscriberName}</h2><p>Conversation history · Read only</p></div>{(sessions.data?.items.length ?? 0) > 1 && <label className="creator-session-select"><span className="sr-only">Choose text session</span><select aria-label="Choose text session" value={selectedSessionId} onChange={(event) => { setAccessRevoked(false); setSelectedSessionId(event.target.value); }}><option value="" disabled>Choose session</option>{sessions.data!.items.map((session, index) => <option key={session.id} value={session.id}>Conversation {sessions.data!.items.length - index} · {displayTime(session.lastActiveAt)}</option>)}</select></label>}</header>
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root className="creator-assistant-thread">
         <ThreadPrimitive.Viewport className="creator-assistant-viewport gpoint-chat-scroll" turnAnchor="bottom">
           {accessClosed ? <div className="creator-messages-state" role="status"><h3>Conversation is no longer available</h3><p>Access to this conversation is not permitted.</p><Button variant="secondary" onClick={onBack}>Back to messages</Button></div>
-            : history.isLoading && latest.isLoading ? <div className="creator-messages-state" role="status">Loading conversation…</div>
+            : latest.isLoading ? <div className="creator-messages-state" role="status">Loading conversation…</div>
             : history.isError && latest.isError ? <div className="creator-messages-state" role="alert"><h3>Couldn't load conversation</h3><p>The history remains in EROS.</p><Button variant="secondary" onClick={() => void Promise.all([history.refetch(), latest.refetch()])}>Retry</Button></div>
               : <>
-                {history.hasNextPage && <ThreadPrimitive.LoadEarlier className="creator-message-more">Load earlier messages</ThreadPrimitive.LoadEarlier>}
+                {(history.hasNextPage || latest.data?.nextCursor) && <ThreadPrimitive.LoadEarlier className="creator-message-more">Load earlier messages</ThreadPrimitive.LoadEarlier>}
                 {history.isFetchingNextPage && <p className="creator-history-loading" role="status">Loading earlier messages…</p>}
                 <ThreadPrimitive.Messages>{({ message }) => <article className={`creator-chat-message ${message.role === "user" ? "from-subscriber" : "from-character"}`}>
                   <span>{message.role === "user" ? "Subscriber" : "AI character"}</span>
