@@ -41,7 +41,6 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
-  Bot,
   BarChart3,
   Eye,
   FileText,
@@ -1043,11 +1042,6 @@ function CreatorWorkspaceDashboardContent() {
         </section>
         <CreatorDashboardSummary data={dashboard.data?.stats} analytics={analytics.data} isLoading={dashboard.isLoading || analytics.isLoading} isError={dashboard.isError || analytics.isError} />
         <CreatorImportToggle />
-        <section className="creator-dashboard-control-card creator-dashboard-ai-card" aria-label="AI Assistant status">
-          <span className="creator-dashboard-control-icon"><Bot size={24} aria-hidden="true" /></span>
-          <div className="creator-dashboard-control-copy"><strong>AI Assistant</strong><span>AI status unavailable</span></div>
-          <GPointSwitch label="AI Assistant status unavailable" labelVisible={false} checked={false} disabled onCheckedChange={() => undefined} />
-        </section>
       </>}
       {tab === 'Messages' && (
         <div className="dashboard-section creator-dashboard-unavailable" role="status">

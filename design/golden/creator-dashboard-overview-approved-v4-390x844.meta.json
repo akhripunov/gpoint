@@ -1,0 +1,30 @@
+{
+  "schema": "gpoint.visual-golden.pen-approved.v1",
+  "source": "design/gpoint-design-system.pen",
+  "source_sha256_at_approval": "fb79800a4197c978dad97d2db57adef6fa52a810a45d4b06f2de05a237d80fc3",
+  "screen": "Creator Dashboard V2 / Overview",
+  "version": "v4",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "approval": "OWNER_VISUAL_APPROVAL=APPROVED_OWNER",
+  "approval_source": "OWNER request on 2026-12-06: remove the AI Assistant card and switch from Overview; preserve the remaining design.",
+  "approved_at": "2026-12-06",
+  "role": "owner-approved Overview with the AI Assistant card removed",
+  "sha256": "8420ae1cb05b895500cf777f1db14e231cdea35b2949748140dc45d6685412b2",
+  "pen_nodes": [
+    "s9uO1"
+  ],
+  "dynamic_regions": [
+    "creator identity and connection state",
+    "earnings and analytics values",
+    "Messages unread state",
+    "Telegram import state"
+  ],
+  "fixture_data": true,
+  "known_pen_limitations": [
+    "Pen render is a static design reference; values and states are fixtures, not runtime truth.",
+    "Global Bottom Navigation is the canonical shared GPoint component."
+  ]
+}

@@ -66,6 +66,8 @@ def test_local_mcp_and_response_policy_tests_do_not_select_runtime(tmp_path, pat
 @pytest.mark.parametrize("path", [
     "design/golden/creator-dashboard-overview-approved-v3-390x844.png",
     "design/golden/creator-dashboard-overview-approved-v3-390x844.meta.json",
+    "design/golden/creator-dashboard-overview-approved-v4-390x844.png",
+    "design/golden/creator-dashboard-overview-approved-v4-390x844.meta.json",
     "design/golden/future-screen-approved-v99-430x932.png",
     "design/golden/future-screen-approved-v99-430x932.meta.json",
     "scripts/gpoint-vps-runner.sh",

@@ -573,9 +573,6 @@ main.page:has(.creator-dashboard){padding-bottom:calc(118px + var(--safe-bottom)
 .creator-dashboard-import-card .gpoint-switch-field{min-height:44px;flex:none}
 .creator-dashboard-import-card .gpoint-switch{width:48px;height:28px;border-color:rgba(117,211,149,.55);background:#25342c}
 .creator-dashboard-import-card .gpoint-switch[data-checked]{border-color:#42c771;background:#2eb960}
-.creator-dashboard-ai-card .creator-dashboard-control-icon{border:0;background:transparent;color:#ffc77f}
-.creator-dashboard-ai-card .creator-dashboard-ai-unavailable{min-height:28px;display:flex;align-items:center;gap:5px;margin:0;padding:5px 7px;border:1px solid rgba(232,178,166,.2);border-radius:999px;background:rgba(242,185,170,.05);font:500 9px/12px Inter,system-ui,sans-serif;white-space:nowrap}
-.creator-dashboard-ai-card .creator-dashboard-ai-unavailable svg{width:12px;height:12px}
 .app-shell:has(.creator-dashboard){background:radial-gradient(ellipse 180px 230px at 96% 21%,rgba(109,62,47,.23),transparent 75%),#050607!important}
 .app-shell:has(.creator-dashboard) .page{background:transparent!important}
 body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1px solid rgba(255,192,132,.72);border-radius:22px;background:linear-gradient(145deg,rgba(108,69,42,.6),rgba(28,25,26,.96));box-shadow:0 0 17px rgba(245,165,94,.2);color:#ffd493}
@@ -640,13 +637,9 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 .creator-dashboard-control-copy>strong{font-size:16px;line-height:20px}
 .creator-dashboard-control-copy>span{font-size:12px;line-height:16px}
 .creator-dashboard-import-card .creator-dashboard-control-icon{border-radius:13px}
-.creator-dashboard-import-card .gpoint-switch-field,.creator-dashboard-ai-card .gpoint-switch-field{min-height:44px;flex:none}
-.creator-dashboard-import-card .gpoint-switch,.creator-dashboard-ai-card .gpoint-switch{width:48px;height:28px}
+.creator-dashboard-import-card .gpoint-switch-field{min-height:44px;flex:none}
+.creator-dashboard-import-card .gpoint-switch{width:48px;height:28px}
 .creator-dashboard-import-card .gpoint-switch[data-checked]{border-color:#42c771;background:#2eb960}
-.creator-dashboard-ai-card{min-height:88px}
-.creator-dashboard-ai-card .creator-dashboard-control-icon{width:42px;height:42px}
-.creator-dashboard-ai-card .gpoint-switch{border-color:rgba(196,174,157,.42);background:rgba(60,55,53,.64)}
-.creator-dashboard-ai-card .gpoint-switch[data-disabled]{opacity:.66}
 @media(max-width:380px){
   .creator-dashboard .dashboard-heading h1{font-size:31px}
   .creator-dashboard-profile-copy strong{font-size:24px!important}

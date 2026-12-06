@@ -143,7 +143,7 @@ test('production creator overview uses real dashboard data instead of the local-
 
   assert.match(overview, /<CreatorDashboardSummary[^>]*data=\{dashboard\.data\?\.stats\}[^>]*analytics=\{analytics\.data\}/);
   assert.match(overview, /<CreatorImportToggle/);
-  assert.match(overview, /creator-dashboard-ai-card/);
+  assert.doesNotMatch(overview, /creator-dashboard-ai-card|AI Assistant status|AI status unavailable/);
   assert.doesNotMatch(overview, /<WorkspaceStatusCard/);
   assert.match(dashboard, /queryFn: creatorDashboard/);
   assert.match(dashboard, /queryFn: creatorAnalytics, enabled: tab === "Overview"/);

@@ -38,9 +38,11 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByText('Followers', { exact: true })).toBeVisible();
   await expect(page.getByText('Profile views', { exact: true })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Telegram import' })).toBeChecked();
+  await expect(page.locator('.creator-dashboard-ai-card')).toHaveCount(0);
+  await expect(page.getByText('AI Assistant', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'View profile' })).toHaveAttribute('href', /\/model\/e2e-creator-/);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-final-overview-390.png', scale: 'css' });
+  await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-overview-without-ai-assistant-390.png', scale: 'css' });
   const importSwitch = page.getByRole('switch', { name: 'Telegram import' });
   await importSwitch.click();
   await expect(importSwitch).not.toBeChecked();
@@ -101,11 +103,5 @@ test('default creator dashboard route renders live metrics and never exposes pre
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `horizontal overflow at ${width}px`).toBe(true);
   }
   await dashboard.getByRole('tab', { name: 'Overview', exact: true }).click();
-  await page.locator('.creator-dashboard-ai-card').scrollIntoViewIfNeeded();
-  const contentAndNav = await page.evaluate(() => {
-    const aiCard = document.querySelector('.creator-dashboard-ai-card')?.getBoundingClientRect();
-    const nav = document.querySelector('.gpoint-bottom-nav')?.getBoundingClientRect();
-    return { cardBottom: aiCard?.bottom ?? 0, navTop: nav?.top ?? 0 };
-  });
-  expect(contentAndNav.cardBottom).toBeLessThanOrEqual(contentAndNav.navTop);
+  await expect(page.locator('.creator-dashboard-ai-card')).toHaveCount(0);
 });
