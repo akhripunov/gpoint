@@ -646,7 +646,7 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 .messages-thread-meta{display:grid;justify-items:end;gap:6px;align-self:flex-start;padding-top:2px;flex-shrink:0}
 .messages-thread-meta time{color:var(--gpoint-text-muted);font-size:10px;white-space:nowrap}
 .messages-thread.unread .messages-thread-copy>span{color:var(--gpoint-text-primary);font-weight:500}
-.creator-messages{height:min(680px,calc(var(--gpoint-viewport-height) - 300px));min-height:360px;gap:14px;padding:4px 0 16px;color:var(--gpoint-text-primary)}
+.creator-messages{flex:1;min-height:0;gap:14px;padding:4px 0 16px;color:var(--gpoint-text-primary)}
 .creator-messages-heading h2,.creator-conversation-heading h2{margin:0;font:500 27px/1.1 'Cormorant Garamond',Georgia,serif;color:var(--gpoint-text-primary)}
 .creator-messages-heading p:not(.eyebrow),.creator-conversation-heading p{margin:5px 0 0;color:var(--gpoint-text-muted);font-size:12px;line-height:1.4}
 .creator-messages-heading .eyebrow{margin:0 0 7px;color:var(--gpoint-accent-primary);font-size:10px;font-weight:600;letter-spacing:1.8px}
@@ -666,7 +666,7 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 .creator-messages-state{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:180px;padding:22px;text-align:center;color:var(--gpoint-text-secondary);font-size:12px;line-height:1.5}
 .creator-messages-state h3{margin:0 0 6px;color:var(--gpoint-text-primary);font:500 21px 'Cormorant Garamond',Georgia,serif}
 .creator-messages-state p{max-width:290px;margin:0 0 12px}
-.creator-conversation{height:min(680px,calc(var(--gpoint-viewport-height) - 300px));min-height:360px;margin:0 -4px;border:1px solid var(--gpoint-border-subtle);border-radius:18px;background:var(--gpoint-background-primary)}
+.creator-conversation{flex:1;min-height:0;margin:0 -4px;border:1px solid var(--gpoint-border-subtle);border-radius:18px;background:var(--gpoint-background-primary)}
 .creator-conversation-heading{min-height:66px;display:flex;align-items:center;gap:11px;padding:8px 13px;border-bottom:1px solid var(--gpoint-border-subtle);background:var(--gpoint-background-elevated)}
 .creator-conversation-heading>button{width:38px;height:38px;display:grid;place-items:center;flex:none;border:0;border-radius:50%;background:transparent;color:var(--gpoint-text-primary);cursor:pointer}
 .creator-conversation-heading .creator-message-avatar{width:38px;height:38px}

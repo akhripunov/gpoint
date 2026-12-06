@@ -36,3 +36,86 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
   await page.screenshot({ path: "test-results/browser-smoke/creator-dashboard-overview-without-ai-assistant-390.png" });
   expect(errors).toEqual([]);
 });
+
+test("Creator Messages renders synthetic history, follows shared viewport and hides revoked access", async ({ page }) => {
+  test.setTimeout(45_000);
+  await installMiniAppBrowserMocks(page);
+  const creator = { id: "fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" };
+  const subscriberId = "synthetic-subscriber";
+  const sessionId = "d66a9fe2-8038-4dcf-90c6-e9c4c6c11f23";
+  let denied = false;
+  let closed = true;
+  let historyRequests = 0;
+  let olderRequests = 0;
+  const entry = { id: sessionId, subscriberId, subscriberName: "Synthetic subscriber", lastMessagePreview: "Synthetic response", lastMessageRole: "character", lastMessageAt: "2026-12-06T12:00:00Z" };
+  await page.route("http://127.0.0.1:5199/creator/**", async route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    let data: unknown;
+    let status = 200;
+    if (path === "/creator/me") data = { creator, vip: null };
+    else if (path === "/creator/me/dashboard") data = { creator, channel: null, stats: null, importedPosts: [] };
+    else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false };
+    else if (path === "/creator/me/analytics") data = { followers: 0, profileViews: 0, activeChats: 0 };
+    else if (path === "/creator/me/messages") {
+      if (closed) { status = 404; data = {code:"CREATOR_MESSAGES_NOT_AVAILABLE"}; }
+      else data = { creator, items: url.searchParams.get("q") && !entry.subscriberName.toLowerCase().includes(url.searchParams.get("q")!.toLowerCase()) ? [] : [entry], nextCursor:null };
+    }
+    else if (path === `/creator/me/messages/${subscriberId}/${sessionId}`) {
+      historyRequests++;
+      if (denied) { status = 404; data = {code:"CONVERSATION_NOT_FOUND"}; }
+      else if (url.searchParams.get("before")) {
+        olderRequests++;
+        data = {items:[{id:"old",role:"user",text:"Older synthetic history",occurredAt:"2026-12-06T11:00:00Z"}],nextCursor:null};
+      } else data = {items:[{id:"m1",role:"user",text:"Synthetic question",occurredAt:"2026-12-06T11:59:00Z"},{id:"m2",role:"assistant",text:"Synthetic response",occurredAt:"2026-12-06T12:00:00Z"}],nextCursor:"eros-before:m1"};
+    } else { await route.fallback(); return; }
+    await route.fulfill({ status, headers:{"access-control-allow-origin":"http://127.0.0.1:5189","access-control-allow-credentials":"true"}, json:data });
+  });
+  await page.goto("/creator/dashboard");
+  const dashboard = page.getByRole("region", {name:"Creator tools"});
+  await dashboard.getByRole("tab",{name:"Messages",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Creator messages are not available yet"})).toBeVisible();
+  expect(historyRequests).toBe(0);
+  closed = false;
+  await dashboard.getByRole("tab",{name:"Overview",exact:true}).click();
+  await dashboard.getByRole("tab",{name:"Messages",exact:true}).click();
+  await expect(page.getByRole("button",{name:/Synthetic subscriber/})).toBeVisible();
+  expect(historyRequests).toBe(0);
+  const search = page.getByRole("searchbox",{name:"Search subscribers"});
+  await search.fill("nobody");
+  await expect(page.getByText("No conversations yet")).toBeVisible();
+  await search.fill("Synthetic");
+  await expect(page.getByRole("button",{name:/Synthetic subscriber/})).toBeVisible();
+  async function checkLayout(width:number,height:number) {
+    await page.setViewportSize({width,height});
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--gpoint-viewport-height").trim())).toBe(`${height}px`);
+    const bounds = await page.evaluate(() => {
+      const panel = document.querySelector(".creator-messages,.creator-conversation")!.getBoundingClientRect();
+      const nav = document.querySelector(".gpoint-bottom-nav")!.getBoundingClientRect();
+      return { panelTop:panel.top,panelBottom:panel.bottom,panelHeight:panel.height,navTop:nav.top,navBottom:nav.bottom,scrollWidth:document.documentElement.scrollWidth };
+    });
+    expect(bounds.panelHeight).toBeGreaterThan(0);
+    expect(bounds.panelBottom).toBeLessThanOrEqual(bounds.navTop+1);
+    expect(bounds.navBottom).toBeLessThanOrEqual(height+1);
+    expect(bounds.scrollWidth).toBeLessThanOrEqual(width);
+  }
+  for(const [w,h] of [[360,800],[390,844],[393,852],[430,932],[390,450]]) await checkLayout(w,h);
+  await checkLayout(390,844);
+  await page.screenshot({path:"test-results/browser-smoke/creator-messages-synthetic-390.png"});
+  await page.getByRole("button",{name:/Synthetic subscriber/}).click();
+  await expect(page.getByText("Synthetic question",{exact:true})).toBeVisible();
+  await expect(page.getByText("Synthetic response",{exact:true})).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"Message"})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Send message"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Load earlier messages"}).click();
+  await expect(page.getByText("Older synthetic history",{exact:true})).toBeVisible();
+  expect(olderRequests).toBe(1);
+  await checkLayout(390,844);
+  await page.screenshot({path:"test-results/browser-smoke/creator-conversation-synthetic-390.png"});
+  denied=true;
+  await expect(page.getByText("Conversation is no longer available")).toBeVisible({timeout:22_000});
+  await expect(page.getByText("Synthetic question",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("Older synthetic history",{exact:true})).toHaveCount(0);
+  await dashboard.getByRole("tab",{name:"Overview",exact:true}).click();
+  expect(await page.evaluate(()=>getComputedStyle(document.body).overflowY)).not.toBe("hidden");
+});

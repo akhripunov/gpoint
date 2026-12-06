@@ -1032,7 +1032,7 @@ function CreatorWorkspaceDashboardContent() {
   const creator = q.data?.creator;
   if (!creator) return <div className="empty">Creator workspace unavailable.</div>;
   return (
-    <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}`} aria-label="Creator tools">
+    <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}${tab === "Messages" ? " creator-messages-active" : ""}`} aria-label="Creator tools">
       <div className="dashboard-heading"><SectionEyebrow>CREATOR TOOLS</SectionEyebrow><h1>Creator Dashboard</h1><p>Manage your audience, earnings, AI and content.</p></div>
       <Tabs items={['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']} active={tab} onChange={setTab} className="content-tabs creator-dashboard-tabs">
       {tab === 'Overview' && <>

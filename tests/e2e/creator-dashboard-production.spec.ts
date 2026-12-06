@@ -66,8 +66,8 @@ test('default creator dashboard route renders live metrics and never exposes pre
 
   await dashboard.getByRole('tab', { name: 'Messages', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Creator inbox is not connected yet' })).toBeVisible();
-  await page.getByRole('heading', { name: 'Creator inbox is not connected yet' }).click();
+  await expect(page.getByRole('heading', { name: 'Creator messages are not available yet' })).toBeVisible();
+  await page.getByRole('heading', { name: 'Creator messages are not available yet' }).click();
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-messages-390.png', scale: 'css' });
   await dashboard.getByRole('tab', { name: 'Earnings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Earnings data is not available' })).toBeVisible();

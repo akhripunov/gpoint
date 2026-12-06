@@ -70,3 +70,17 @@ body:has(.chat-screen) {
   bottom: calc(60px + var(--gpoint-chat-safe-bottom));
   right: calc(68px + var(--gpoint-chat-safe-right));
 }
+
+/* Creator messages use the common Telegram viewport; actual flex siblings
+ * (header, dashboard tabs, navigation) reserve space, not guessed pixel offsets. */
+html:has(.creator-messages-active),body:has(.creator-messages-active){overflow:hidden;overscroll-behavior:none}
+.app-shell:has(.creator-messages-active){position:fixed;top:var(--gpoint-visual-top);left:0;right:0;margin:0 auto;height:var(--gpoint-viewport-height);min-height:0;max-height:var(--gpoint-viewport-height);padding:var(--gpoint-chat-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);display:flex;flex-direction:column;overflow:hidden}
+.app-shell:has(.creator-messages-active)>.topbar{flex:none}
+.app-shell:has(.creator-messages-active)>main.page{flex:1;min-height:0;width:100%;padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}
+.creator-workspace.creator-dashboard.creator-messages-active{flex:1;min-height:0;padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}
+.creator-messages-active .dashboard-heading,.creator-messages-active .gpoint-tabs-list,.creator-messages-active .gpoint-tabs{flex:none}
+.creator-messages-active .gpoint-tabs-root,.creator-messages-active .gpoint-tabs-panel{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.creator-messages-active .creator-messages-heading,.creator-messages-active .creator-messages-search,.creator-messages-active .creator-conversation-heading,.creator-messages-active .creator-message-row,.creator-messages-active .creator-chat-message,.creator-messages-active .creator-message-more{flex:none}
+.creator-messages-active .creator-messages-state{min-height:0;overflow:auto}
+body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-bottom-nav{position:relative;flex:none;left:auto;bottom:auto;margin:8px auto 12px;width:calc(100% - 24px);height:76px;padding:6px 10px;transform:none}
+body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-bottom-nav::after{display:none}
