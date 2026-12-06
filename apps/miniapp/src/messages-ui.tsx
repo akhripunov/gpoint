@@ -169,10 +169,10 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
     }
   };
 
-  return <section className="messages-chat" aria-label="Chat">
+  return <section className="messages-chat gpoint-chat-layout" aria-label="Chat">
     <header className="chat-header"><button type="button" onClick={back} aria-label="Back to messages"><ArrowLeft size={22} /></button>{model.data && <><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} /><div className="chat-header-name"><strong>{model.data.displayName}</strong><span>@{model.data.slug}</span></div></>}</header>
     {model.isLoading || state.isLoading ? <div className="messages-state"><span className="messages-spinner" /><p>Opening conversation…</p></div> : model.isError || !model.data ? <div className="messages-state"><h2>Model unavailable</h2><p>This model profile can't be opened right now.</p><Button variant="secondary" onClick={back}>Back to messages</Button></div> : state.isError || !state.data?.enabled ? <div className="messages-state"><h2>Messages unavailable</h2><p>Conversations are temporarily unavailable.</p></div> : ageBlocked ? <div className="messages-gate" role="alert"><ShieldAlert size={25} /><h2>Messages are unavailable</h2><p>Age assurance is required before you can send messages. Messages cannot collect or change your age status.</p></div> : <>
-        <div className="chat-history" ref={historyRoot} aria-live="polite">
+        <div className="chat-history gpoint-chat-scroll" ref={historyRoot} aria-live="polite">
         {aiUnavailable && <div className="chat-provider-unavailable" role="status">Eros Engine is temporarily unavailable. Please try again later.</div>}
       {history.isError && <div className="chat-load-error" role="alert">Couldn't load chat history. <button type="button" onClick={() => void history.refetch()}>Retry</button></div>}
         {history.hasNextPage && <button className="chat-older" disabled={history.isFetchingNextPage} type="button" onClick={() => void history.fetchNextPage()}>{history.isFetchingNextPage ? "Loading…" : "Load earlier messages"}</button>}

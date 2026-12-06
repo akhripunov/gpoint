@@ -1,10 +1,22 @@
 /* Shared environment contract. Scoped layouts choose when to consume it.
- * Native content and device insets remain separate until device validation.
+ * Native content and device measurements remain individually available.
  * CSS env is the fallback for older Telegram versions and ordinary browsers. */
 :root {
-  --gpoint-viewport-height: 100dvh;
-  --gpoint-viewport-stable-height: 100dvh;
+  --gpoint-viewport-height: 100vh;
+  --gpoint-viewport-stable-height: 100vh;
   --gpoint-visual-top: 0px;
+  /* Device inset and CSS env describe the same system boundary.
+   * Telegram chrome is a separate inset; consume it once at the chat shell. */
+  --gpoint-chat-safe-top: calc(max(env(safe-area-inset-top, 0px), var(--gpoint-device-inset-top, 0px)) + var(--gpoint-content-inset-top, 0px));
+  --gpoint-chat-safe-right: calc(max(env(safe-area-inset-right, 0px), var(--gpoint-device-inset-right, 0px)) + var(--gpoint-content-inset-right, 0px));
+  --gpoint-chat-safe-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--gpoint-device-inset-bottom, 0px)) + var(--gpoint-content-inset-bottom, 0px));
+  --gpoint-chat-safe-left: calc(max(env(safe-area-inset-left, 0px), var(--gpoint-device-inset-left, 0px)) + var(--gpoint-content-inset-left, 0px));
+}
+@supports (height: 100dvh) {
+  :root {
+    --gpoint-viewport-height: 100dvh;
+    --gpoint-viewport-stable-height: 100dvh;
+  }
 }
 .gpoint-chat-layout {
   min-height: 0;
@@ -20,4 +32,41 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
+}
+
+
+/* Full-screen subscriber conversation: the root bridge supplies geometry,
+ * the shell consumes the safe-area padding once, and the history alone scrolls.
+ * Nested creator conversations must instead fit their parent content area. */
+html:has(.chat-screen),
+body:has(.chat-screen) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.app-shell.chat-screen {
+  position: fixed;
+  top: var(--gpoint-visual-top);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  height: var(--gpoint-viewport-height);
+  min-height: 0;
+  max-height: var(--gpoint-viewport-height);
+  padding: var(--gpoint-chat-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);
+  overflow: hidden;
+}
+.chat-screen .messages-page {
+  padding: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.chat-screen .messages-chat {
+  height: 100%;
+}
+.chat-screen .chat-composer {
+  padding-bottom: 10px;
+}
+.chat-screen .chat-composer-meta {
+  bottom: calc(60px + var(--gpoint-chat-safe-bottom));
+  right: calc(68px + var(--gpoint-chat-safe-right));
 }

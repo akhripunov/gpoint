@@ -1,6 +1,5 @@
 import "./boot-diagnostics";
 import { installTelegramViewport } from "./telegram-viewport.js";
-import "./ui/telegram-viewport.css";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -83,6 +82,7 @@ import {
 } from "./model-routing";
 import "./style.css";
 import "./ui/tokens.css";
+import "./ui/telegram-viewport.css";
 import { BootErrorBoundary, markBootStage } from "./boot-diagnostics";
 const disposeTelegramViewport = installTelegramViewport();
 if (import.meta.hot) import.meta.hot.dispose(disposeTelegramViewport);
