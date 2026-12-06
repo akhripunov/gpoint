@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "amendment_id": "creator-dashboard-base-ui-path-scope-20261206-001",
+  "project": "gpoint",
+  "authorization_id": "gpoint-creator-dashboard-v2-20261206-001",
+  "source_instruction_identifier": "OWNER_CREATOR_DASHBOARD_BASE_UI_AUTHORIZATION_EXTENSION_20261206",
+  "owner_decision": "OWNER authorizes only the following seven exact additional paths for the existing Creator Dashboard V2 task: apps/miniapp/package.json and pnpm-lock.yaml for the pinned Base UI dependency; apps/miniapp/src/main.tsx and apps/miniapp/src/ui/brand.tsx for Creator Dashboard header composition and shared GPoint monogram; apps/miniapp/src/ui/components.tsx for shared GPoint wrappers around Base UI primitives; apps/miniapp/test/telegram-sdk.test.js for regression assertions of the Dashboard tabs, real-data behavior, and existing Genome separation; docs/product/DESIGN_SYSTEM.md to document Base UI as the preferred primitive source in the existing GPoint Design Factory. No EROS, monetization, unrelated infrastructure, production database, Pen, or other paths are authorized by this addendum.",
+  "original_authorization_record_blob_sha": "80c26b475999d7a7075eb86f96bf20f54b4cf3b0",
+  "scope_additions": [
+    {
+      "path": "apps/miniapp/package.json",
+      "source_commit_sha": "4db0aff26d1c66819d70d2a6d9b0d48ba9ba94b4",
+      "patch_sha256": "99d31fd165f7034e074081a50b92d5cd1d1a72d7ada8d5b382ab8713bc6135c6",
+      "result_file_sha256": "a52504f44b0aa14735bfb06923c9f6d82cb9ef0e25b1a0048f7540003468bef8",
+      "result_blob_sha": "a1f8002a38276b5ebaf44c079e7531d167e2a554"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "source_commit_sha": "4db0aff26d1c66819d70d2a6d9b0d48ba9ba94b4",
+      "patch_sha256": "cd4ade4df9fa05af3df843f67d933698e713bf807422faa2bd9dbeb3c2d77de0",
+      "result_file_sha256": "0140e965aa963880a586e80cc2be33b03bcc083a00d9140daa01268c13080c68",
+      "result_blob_sha": "128746896a82cf4c606420b39177f2f703778c61"
+    },
+    {
+      "path": "apps/miniapp/src/main.tsx",
+      "source_commit_sha": "4db0aff26d1c66819d70d2a6d9b0d48ba9ba94b4",
+      "patch_sha256": "d930599818dfc812abf08f66117c6cf0c7c03848efa51a023bd1e8bec03c4789",
+      "result_file_sha256": "7a19f429d9de1bb99d58e7eaf313c078f581e57d7292372d22e768afd974dde6",
+      "result_blob_sha": "85962caa1c18125cad0657d9890894f21975584f"
+    },
+    {
+      "path": "apps/miniapp/src/ui/brand.tsx",
+      "source_commit_sha": "4db0aff26d1c66819d70d2a6d9b0d48ba9ba94b4",
+      "patch_sha256": "432795ded2b39d5322bfedbefeffcf365e3ad62a649d284ab4daa144cb6b7a5f",
+      "result_file_sha256": "d5486d1ac0f09ddc86f1c6fb35f9eafcdedcf19dd7f6d84c7c37a9892fcafe22",
+      "result_blob_sha": "b4512e872f7728cbe888b0c7907ddf5e16cb4f79"
+    },
+    {
+      "path": "apps/miniapp/src/ui/components.tsx",
+      "source_commit_sha": "4db0aff26d1c66819d70d2a6d9b0d48ba9ba94b4",
+      "patch_sha256": "43525c0a483ff8abbfee7adc4d74ec254368368858f2499496b45903e354c8f7",
+      "result_file_sha256": "0244e7a48b709a68f365dc561a01a40d48e69bae57035fdd5a58ac6c976ddeb8",
+      "result_blob_sha": "ea4e8597e5acf931133fc2dbaaaece4cde32c0df"
+    },
+    {
+      "path": "apps/miniapp/test/telegram-sdk.test.js",
+      "source_commit_sha": "4db0aff26d1c66819d70d2a6d9b0d48ba9ba94b4",
+      "patch_sha256": "90c9df4792bd1df544018394c9cbf4866b3c2c1d5a2e14c28ae7c593d7a510dd",
+      "result_file_sha256": "9641112a9cc64c80710e096946039af395ec2957d99191a12dfbf6fab3af64fa",
+      "result_blob_sha": "258128790a2edcea408f5103c8aa967f9de74cbc"
+    },
+    {
+      "path": "docs/product/DESIGN_SYSTEM.md",
+      "source_commit_sha": "4db0aff26d1c66819d70d2a6d9b0d48ba9ba94b4",
+      "patch_sha256": "fe879f14eeb2741d513a0cd525c70a2c3ba0413f92a5cede1d8c105cf7f8b335",
+      "result_file_sha256": "0aedda1cd52b909891d2811d65d3d72da21d769dd9ad4fb782dd21139ebb970d",
+      "result_blob_sha": "0a33a6436a1c3ebb30ca3577dc2cbc9228c1555d"
+    }
+  ],
+  "amendment_commitment_sha256": "06e124634486eb0b48a2574a3774b6b4cbadaa1b47e9ede80982fc83905aff37"
+}
