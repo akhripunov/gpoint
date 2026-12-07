@@ -80,8 +80,10 @@ test("REG-085 — failed self-attestation stays blocked and offers retry", async
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Продолжить в GPoint" })).toBeVisible();
   await page.getByRole("button", { name: "Мне 18+" }).click();
-  await expect(page.getByRole("heading", { name: "Не удалось проверить возраст" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Повторить" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Продолжить в GPoint" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Не удалось сохранить условия. Повторите попытку.");
+  await expect(page.getByRole("button", { name: "Мне 18+" })).toBeEnabled();
+  await expect(page.locator(".age-assurance-gate")).toBeVisible();
   await expect(page.locator(".bottom-nav")).toHaveCount(0);
   expect(errors).toEqual([
     "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
