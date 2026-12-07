@@ -610,6 +610,7 @@ body:has(.creator-workspace) { background: #050b16; }
 .chat-bubble.theirs{border-bottom-left-radius:5px}
 .chat-bubble.system{max-width:min(92%,520px);background:transparent;border-style:dashed;color:var(--gpoint-text-muted);box-shadow:none;text-align:center}
 .chat-bubble p{margin:0;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-reaction{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:24px;margin-top:5px;padding:2px 6px;border:1px solid var(--gpoint-border-subtle);border-radius:999px;background:var(--gpoint-background-elevated);font-size:14px;line-height:1.2}
 .chat-bubble time{display:block;margin-top:5px;color:var(--gpoint-text-muted);font-size:9px;text-align:right}
 .chat-bubble>small{display:block;margin-top:5px;color:var(--gpoint-text-muted);font-size:10px;text-align:right}
 .chat-bubble>small.failed{color:var(--gpoint-danger,#e49b9b)}

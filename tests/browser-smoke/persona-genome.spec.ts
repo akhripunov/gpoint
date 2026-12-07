@@ -54,26 +54,35 @@ async function installCreatorGenomeMocks(page: Page) {
   return () => submittedRequest;
 }
 
-test('Persona Genome editor round-trips native Eros v1.1 fields and edits the current character canon', async ({ page }) => {
+test('Persona Genome editor upgrades legacy v1.1 to v1.4 and round-trips native preferences', async ({ page }) => {
   const { errors } = await installMiniAppBrowserMocks(page);
   const submitted = await installCreatorGenomeMocks(page);
   await page.goto('/creator/dashboard');
   await expect(page.getByRole('heading', { name: 'Creator Dashboard' })).toBeVisible();
-  await page.getByRole('button', { name: 'Persona Genome' }).click();
-  await expect(page.getByRole('heading', { name: 'Author the character' })).toBeVisible();
+  await page.getByRole('tab', { name: 'My AI', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Persona Genome', exact: true })).toBeVisible();
   await expect(page.getByLabel('Character age')).toHaveValue('32');
-  await expect(page.getByLabel('Timezone')).toHaveValue('Europe/London');
+  await expect(page.getByLabel('Character timezone')).toHaveValue('Europe/London');
   await expect(page.getByLabel('Character habits')).toHaveValue('Keeps a planner');
   await expect(page.getByLabel('Character gender')).toHaveValue('female');
   await expect(page.getByLabel('Character hometown')).toHaveValue('Bristol');
-  await expect(page.getByLabel('Character employment level')).toHaveValue('full_time');
-  await expect(page.getByLabel('Character outdoor preference')).toHaveValue('neutral');
+  await expect(page.getByLabel('Employment level', { exact: true })).toContainText('Full time');
+  await expect(page.getByLabel('Outdoor preference', { exact: true })).toContainText('No strong preference');
   await page.getByLabel('Character and temperament').fill('Patient, curious, and gently playful.');
+  await page.getByLabel('Lucky colour').fill('Blue');
+  await page.getByLabel('Clothing preferences').fill('Simple linen');
+  await page.getByLabel('Likes hot pot', { exact: true }).click();
+  await page.getByRole('option', { name: 'Yes', exact: true }).click();
   await page.getByRole('button', { name: 'Save character details' }).click();
   await expect.poll(() => submitted()).toBeTruthy();
   const request = submitted();
   const card = request.card;
   expect(request.creatorId).toBe('fixture-maya');
+  expect(card.spec_version).toBe('1.4');
+  expect(card.data.art_metadata.lucky_color).toBe('Blue');
+  expect(card.data.art_metadata.clothing).toBe('Simple linen');
+  expect(card.data.art_metadata.hotpot).toBe(true);
+  expect(card.data.art_metadata).not.toHaveProperty('ice');
   expect(card.data.tip_personality).toBe('A short existing tip close.');
   expect(card.data.system_prompt).toContain('An authored opening that should remain intact.');
   expect(card.data.system_prompt).toContain('Patient, curious, and gently playful.');
@@ -83,8 +92,11 @@ test('Persona Genome editor round-trips native Eros v1.1 fields and edits the cu
   expect(card.data.art_metadata.topics).toEqual(['ceramics', 'old libraries']);
   expect(card.data.art_metadata.extension).toEqual({ preserve: true });
   await page.reload();
-  await page.getByRole('button', { name: 'Persona Genome' }).click();
+  await page.getByRole('tab', { name: 'My AI', exact: true }).click();
   await expect(page.getByLabel('Character and temperament')).toHaveValue('Patient, curious, and gently playful.');
   await expect(page.getByLabel('Character age')).toHaveValue('32');
+  await expect(page.getByLabel('Lucky colour')).toHaveValue('Blue');
+  await expect(page.getByLabel('Clothing preferences')).toHaveValue('Simple linen');
+  await expect(page.getByLabel('Likes hot pot', { exact: true })).toContainText('Yes');
   expect(errors).toEqual([]);
 });

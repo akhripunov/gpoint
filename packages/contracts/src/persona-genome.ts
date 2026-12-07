@@ -1,6 +1,7 @@
-export interface ErosCharacterV1_1 {
+export type ErosCharacterVersion = '1' | '1.1' | '1.2' | '1.3' | '1.4';
+export interface ErosCharacterCard {
   spec: 'eros-character';
-  spec_version: '1.1';
+  spec_version: ErosCharacterVersion;
   data: {
     name: string;
     system_prompt: string;
@@ -8,6 +9,10 @@ export interface ErosCharacterV1_1 {
     art_metadata: Record<string, unknown>;
   };
 }
+
+/** Historical type kept for existing callers. */
+export type ErosCharacterV1_1 = ErosCharacterCard & { spec_version: '1.1' };
+export type ErosCharacterV1_4 = ErosCharacterCard & { spec_version: '1.4' };
 
 export interface PersonaGenomeAuthoring {
   name?: string;
@@ -24,7 +29,16 @@ export interface PersonaGenomeAuthoring {
   hometown?: string;
   employed?: string;
   outdoorsy?: string;
+  luckyColor?: string;
+  clothing?: string;
+  sugar?: string;
+  salty?: string;
+  spicy?: string;
+  hotpot?: string;
+  ice?: string;
 }
+
+const NATIVE_PREFERENCE_KEYS = ['sugar', 'salty', 'spicy', 'hotpot', 'ice'] as const;
 
 const BACKSTORY_FIELDS: Array<[keyof PersonaGenomeAuthoring, string]> = [
   ['biography', 'Biography'],
@@ -110,7 +124,7 @@ function formatCanon(input: PersonaGenomeAuthoring): string {
   return `Current canon for this character. If an earlier identity, biography, occupation, schedule, or personality statement above differs, use this section:\n${details.join('\n')}`;
 }
 
-export function personaGenomeAuthoringFromCard(card: ErosCharacterV1_1 | null | undefined): Required<PersonaGenomeAuthoring> {
+export function personaGenomeAuthoringFromCard(card: ErosCharacterCard | null | undefined): Required<PersonaGenomeAuthoring> {
   const data = card?.data;
   const metadata = data?.art_metadata ?? {};
   const backstory = parseBackstory(metadata.backstory);
@@ -134,13 +148,20 @@ export function personaGenomeAuthoringFromCard(card: ErosCharacterV1_1 | null | 
     hometown: typeof metadata.hometown === 'string' ? metadata.hometown : canonValue('Hometown'),
     employed: typeof metadata.employed === 'string' ? metadata.employed : canonValue('Employment level'),
     outdoorsy: typeof metadata.outdoorsy === 'string' ? metadata.outdoorsy : canonValue('Outdoor preference'),
+    luckyColor: typeof metadata.lucky_color === 'string' ? metadata.lucky_color : '',
+    clothing: typeof metadata.clothing === 'string' ? metadata.clothing : '',
+    sugar: typeof metadata.sugar === 'boolean' ? String(metadata.sugar) : '',
+    salty: typeof metadata.salty === 'boolean' ? String(metadata.salty) : '',
+    spicy: typeof metadata.spicy === 'boolean' ? String(metadata.spicy) : '',
+    hotpot: typeof metadata.hotpot === 'boolean' ? String(metadata.hotpot) : '',
+    ice: typeof metadata.ice === 'boolean' ? String(metadata.ice) : '',
   };
 }
 
 export function createErosCharacterFromAuthoring(
   input: PersonaGenomeAuthoring,
-  existing?: ErosCharacterV1_1 | null,
-): ErosCharacterV1_1 {
+  existing?: ErosCharacterCard | null,
+): ErosCharacterV1_4 {
   const name = clean(input.name) || clean(existing?.data.name);
   if (!name) throw new Error('persona_genome_name_required');
   const previous = personaGenomeAuthoringFromCard(existing);
@@ -197,12 +218,28 @@ export function createErosCharacterFromAuthoring(
     else if (value !== previous[field]) throw new Error(field === 'employed' ? 'persona_genome_employed_invalid' : 'persona_genome_outdoorsy_invalid');
   }
 
+  // The new native metadata remains optional: absent is not false.
+  for (const [field, key] of [['luckyColor', 'lucky_color'], ['clothing', 'clothing']] as const) {
+    if (!Object.hasOwn(input, field)) continue;
+    const value = clean(input[field]);
+    if (value) metadata[key] = value;
+    else if (typeof metadata[key] === 'string') delete metadata[key];
+  }
+  for (const key of NATIVE_PREFERENCE_KEYS) {
+    if (!Object.hasOwn(input, key)) continue;
+    const value = input[key];
+    if (value === 'true' || value === 'false') metadata[key] = value === 'true';
+    else if (value === '' || value === undefined) {
+      if (typeof metadata[key] === 'boolean') delete metadata[key];
+    } else throw new Error('persona_genome_preference_invalid');
+  }
+
   const shouldUpdateCanon = CANON_AUTHORING_KEYS.some((key) => Object.hasOwn(input, key));
   const oldPrompt = existing?.data.system_prompt ?? 'Use the native Eros Character fields as canon. Do not infer missing personal facts.';
   const systemPrompt = shouldUpdateCanon ? replacePromptCanon(oldPrompt, formatCanon(effective)) : oldPrompt;
   return {
     spec: 'eros-character',
-    spec_version: '1.1',
+    spec_version: '1.4',
     data: {
       name,
       system_prompt: systemPrompt,

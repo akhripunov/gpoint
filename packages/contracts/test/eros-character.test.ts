@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard } from '../src/index.js';
 
-test('authoring fields map to the official Eros Character v1.1 fields without adding facts', () => {
+test('authoring fields map to the official Eros Character v1.4 fields without adding facts', () => {
   const card = createErosCharacterFromAuthoring({
     name: 'Maya', age: '31', biography: 'Grew up near the coast.', character: 'Patient and observant.',
     communicationStyle: 'Warm, concise, and dryly funny.', interests: 'ceramics\nold libraries',
@@ -10,7 +10,7 @@ test('authoring fields map to the official Eros Character v1.1 fields without ad
   });
 
   assert.deepEqual(card, {
-    spec: 'eros-character', spec_version: '1.1',
+    spec: 'eros-character', spec_version: '1.4',
     data: {
       name: 'Maya',
       system_prompt: 'Use the native Eros Character fields as canon. Do not infer missing personal facts.\n\n[[GPOINT_PERSONA_CANON_V1]]\nCurrent canon for this character. If an earlier identity, biography, occupation, schedule, or personality statement above differs, use this section:\nName: Maya\nAge: 31\nProfession: Librarian\nDaily schedule: Works weekday mornings\nTimezone: Europe/London\nBiography: Grew up near the coast.\nCharacter: Patient and observant.\n[[/GPOINT_PERSONA_CANON_V1]]',
@@ -41,6 +41,7 @@ test('optional details can be omitted and existing native fields remain intact w
   assert.deepEqual(personaGenomeAuthoringFromCard(card), {
     name: 'Maya', age: '', biography: 'A new confirmed fact.', character: '',
     communicationStyle: '', interests: '', habits: '', profession: '', dailySchedule: '', timezone: '', gender: '', hometown: '', employed: '', outdoorsy: '',
+    luckyColor: '', clothing: '', sugar: '', salty: '', spicy: '', hotpot: '', ice: '',
   });
 });
 
@@ -67,7 +68,7 @@ test('legacy Genome backstory is retained as authored biography when optional fi
 });
 
 
-test('maps every authoring field to native Eros v1.1 locations and preserves a user tip', () => {
+test('maps existing authoring fields to native Eros locations and preserves a user tip', () => {
   const base = {
     spec: 'eros-character', spec_version: '1.1',
     data: { name: 'Maya', system_prompt: 'You are Maya.', tip_personality: 'Keep replies warm.', art_metadata: { custom_extension: { keep: true }, setting: 'modern' } },
@@ -152,4 +153,22 @@ test('does not rewrite legacy unsupported native values when another field is ed
   assert.equal(unchanged.data.art_metadata.outdoorsy, 'sometimes');
   assert.throws(() => createErosCharacterFromAuthoring({ age: 'about thirty-three' }, base), /persona_genome_age_invalid/);
   assert.throws(() => createErosCharacterFromAuthoring({ employed: 'seasonal' }, base), /persona_genome_employed_invalid/);
+});
+
+test('v1.4 upgrades on save and round-trips native preferences without inventing facts', () => {
+  const legacy = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Maya', system_prompt: 'Keep my voice.', tip_personality: 'Tip.', art_metadata: { custom: { keep: true }, hotpot: false } } } as const;
+  const card = createErosCharacterFromAuthoring({ luckyColor: 'blue', clothing: 'Simple linen', sugar: 'true', salty: 'false', spicy: 'true', ice: 'false' }, legacy);
+  assert.equal(card.spec_version, '1.4');
+  assert.deepEqual(card.data.art_metadata, { custom: { keep: true }, hotpot: false, lucky_color: 'blue', clothing: 'Simple linen', sugar: true, salty: false, spicy: true, ice: false });
+  assert.equal(card.data.system_prompt, legacy.data.system_prompt);
+  assert.equal(card.data.tip_personality, 'Tip.');
+  const form = personaGenomeAuthoringFromCard(card);
+  assert.equal(form.hotpot, 'false');
+  assert.equal(form.luckyColor, 'blue');
+  assert.deepEqual(createErosCharacterFromAuthoring({ ...form, hotpot: '', luckyColor: '' }, card).data.art_metadata.custom, { keep: true });
+  const cleared = createErosCharacterFromAuthoring({ hotpot: '', luckyColor: '' }, card);
+  assert.equal('hotpot' in cleared.data.art_metadata, false);
+  assert.equal('lucky_color' in cleared.data.art_metadata, false);
+  assert.equal(cleared.data.art_metadata.ice, false);
+  assert.throws(() => createErosCharacterFromAuthoring({ name: 'Maya', ice: 'maybe' }), /persona_genome_preference_invalid/);
 });

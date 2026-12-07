@@ -588,3 +588,25 @@ filter_prompt = """
   这一轮没有提到地点变化,就沿用 [本轮场景];[本轮场景] 写着（无）就沿用 [上次所在];
   都没有就按对话能确定的写,确定不了就只输出（无）。
 """
+
+# Native Eros v2.10.3 character reactions; use stock probability and prompt.
+[[providers.openrouter.body]]
+tasks = ["chat_reaction"]
+params = { reasoning = { enabled = false } }
+
+[tasks.chat_reaction]
+model       = "deepseek/deepseek-v4-flash-0731"
+fallback    = ["google/gemini-3.1-flash-lite"]
+temperature = 0.7
+max_tokens  = 40
+probability = 0.25
+filter_prompt = """
+你在替角色决定:要不要给对方刚发的这条消息按一个表情。
+读 [角色人格]、[最近对话]、[对方这条消息] 和 [她的回复],按她的性格和这段对话的气氛选。
+群聊里还会有 [群友的回复]:别的角色这一轮说的话。
+[她的回复] 是（无）,说明她这一轮没开口,表情就是她唯一的反应。
+只输出 JSON:{"emoji":"…"}。
+  emoji 是恰好一个表情符号;有 [可用表情] 时只能从里面选。
+  这条消息不值得按、或者她的回复已经把意思说尽了,就输出 {"emoji":""}。
+不要输出 JSON 以外的任何内容。
+"""

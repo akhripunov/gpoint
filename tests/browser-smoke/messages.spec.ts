@@ -149,3 +149,24 @@ test('unread badge persists across refresh and reading one dialogue keeps the ot
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:'test-results/browser-smoke/unread-inbox-390.png'});
 });
+
+test("late native character reaction appears on the same persisted user bubble", async ({ page }) => {
+  let historyRequests = 0;
+  await page.route('http://127.0.0.1:5199/messages/creator/browser-smoke-model-id*', async route => {
+    if (route.request().method() !== 'GET' || new URL(route.request().url()).pathname !== '/messages/creator/browser-smoke-model-id') {
+      await route.fallback(); return;
+    }
+    historyRequests++;
+    const occurredAt = '2026-12-07T10:00:00Z';
+    await route.fulfill({ json: { creator: { id: 'browser-smoke-model-id', slug: 'models_hub', displayName: 'Models Hub' },
+      items: [{ id: 'reaction-fixture-1', role: 'user', text: 'Good news!', occurredAt,
+        ...(historyRequests > 1 ? { reaction: { emoji: '❤️', reactedAt: '2026-12-07T10:00:01Z' } } : {}) }], nextCursor: null } });
+  });
+  await page.goto('/messages/models_hub');
+  const bubble = page.locator('.chat-bubble.mine').filter({ hasText: 'Good news!' });
+  await expect(bubble).toHaveCount(1);
+  await expect(bubble.getByRole('img', { name: 'Character reaction: ❤️' })).toBeVisible({ timeout: 12_000 });
+  await expect(bubble).toHaveCount(1);
+  await page.reload();
+  await expect(bubble.getByRole('img', { name: 'Character reaction: ❤️' })).toBeVisible();
+});

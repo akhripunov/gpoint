@@ -16,7 +16,7 @@ test('Creator genomes use a stable identity namespace and a non-invented stock c
   assert.notEqual(genomeId, erosIdentityFor({ userId: 'user_cuid_1', creatorId: 'creator_cuid_2' }).relationshipId);
   assert.deepEqual(erosGenomeCardFor('  Creator Name  '), {
     spec: 'eros-character',
-    spec_version: '1.1',
+    spec_version: '1.4',
     data: {
       name: 'Creator Name',
       system_prompt: 'You are a creator on GPoint. Speak naturally and respectfully. Do not invent personal facts; ask when information is missing. Respect applicable safety and privacy rules.',
@@ -41,6 +41,11 @@ test('GPoint response traits keep English and privacy guarantees without suppres
 test('native Eros Character v1.1 genome round trips supported authored fields and rejects invalid envelopes', () => {
   const card = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Mira', system_prompt: 'A thoughtful person.', tip_personality: 'Patient, curious, and observant.', art_metadata: { backstory: 'A librarian.', speech_style: 'Dry, warm humor.', quirks: ['Collects ticket stubs'], topics: ['architecture'], employed: 'full_time', setting: 'modern' } } };
   assert.deepEqual(parseErosGenomeCard(card), card);
+  for (const spec_version of ['1', '1.1', '1.2', '1.3', '1.4']) {
+    const versioned = { ...card, spec_version, data: { ...card.data, art_metadata: { ...card.data.art_metadata, lucky_color: 'blue', ice: false, hotpot: true, custom: 7 } } };
+    assert.deepEqual(parseErosGenomeCard(versioned), versioned);
+  }
+  assert.throws(() => parseErosGenomeCard({ ...card, spec_version: '1.5' }), /eros_genome_card_invalid/);
   assert.throws(() => parseErosGenomeCard({ ...card, unsupported: true }), /eros_genome_card_invalid/);
   assert.throws(() => parseErosGenomeCard({ ...card, data: { ...card.data, shadow_personality_engine: 'x' } }), /eros_genome_card_invalid/);
 });
@@ -854,4 +859,18 @@ test('test-only memory scope is forwarded while ordinary Eros chat payloads stay
   await client.sendMessage(userId, sessionId, messageId, 'A regular message.', bridgeTestIdentity);
   assert.equal('memory_scope' in body!, false, 'ordinary callers preserve Eros default memory scope');
   await assert.rejects(client.sendMessage(userId, sessionId, messageId, 'Invalid scope.', bridgeTestIdentity, { memoryScope: 'unsafe' as never }), /eros_memory_scope_invalid/);
+});
+
+test('history reads the character reaction, tolerates absent and malformed metadata, and hides private fields', async () => {
+  const userId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
+  const sessionId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
+  const reaction = { emoji: '❤️', reacted_at: '2026-12-07T10:00:00Z' };
+  const rows = [reaction, { emoji: '<script>', reacted_at: reaction.reacted_at }, { emoji: '👍', reacted_at: 'bad' }, undefined].map((value, i) => ({
+    id: 'msg-' + i, role: 'user', content: 'hello', sent_at: reaction.reacted_at, reaction: value, private: true
+  }));
+  const client = new ErosEngineClient({ baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes', fetchImpl: async () => Response.json({ total: rows.length, messages: rows }) });
+  const page = await client.history(userId, sessionId, 20);
+  assert.deepEqual(page.messages[0].reaction, reaction);
+  assert.ok(page.messages.slice(1).every(row => !('reaction' in row)));
+  assert.ok(page.messages.every(row => !('private' in row)));
 });

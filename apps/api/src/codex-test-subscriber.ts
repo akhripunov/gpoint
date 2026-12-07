@@ -135,6 +135,6 @@ export async function readCodexTestSubscriberHistory(
     erosUserId: identity.userId,
     instanceId: subscriber.instanceId,
     sessionId: current.sessionId,
-    items: history.messages.map((message) => ({ id: message.id, role: message.role, text: message.content, occurredAt: message.sent_at })),
+    items: history.messages.map((message) => ({ id: message.id, role: message.role, text: message.content, occurredAt: message.sent_at, ...(message.reaction ? { reaction: { emoji: message.reaction.emoji, reactedAt: message.reaction.reacted_at } } : {}) })),
   };
 }

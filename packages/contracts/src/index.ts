@@ -1,6 +1,6 @@
 export type CreatorBotStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 export { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard } from './persona-genome.js';
-export type { ErosCharacterV1_1, PersonaGenomeAuthoring } from './persona-genome.js';
+export type { ErosCharacterCard, ErosCharacterVersion, ErosCharacterV1_1, ErosCharacterV1_4, PersonaGenomeAuthoring } from './persona-genome.js';
 export type AffiliateProgramStatus = 'UNKNOWN' | 'ACTIVE' | 'ENDED' | 'REVOKED';
 export type AffiliateClickPlacement = 'EXPLORE_CARD' | 'CREATOR_PROFILE' | 'FREE_POST' | 'REEL' | 'VIP_CTA';
 
@@ -18,7 +18,8 @@ export interface PaginatedResponse<T> { items: T[]; nextCursor: string | null; }
 export interface ExploreResponseDTO extends PaginatedResponse<CreatorSummaryDTO> { tab: ExploreTab; }
 
 export type MessageRole = 'user' | 'assistant' | 'system';
-export interface ChatMessageDTO { id: string; clientMessageId?: string; role: MessageRole; text: string; occurredAt: string; incomingReadAt?: string | null; }
+export interface ChatReactionDTO { emoji: string; reactedAt: string; }
+export interface ChatMessageDTO { id: string; clientMessageId?: string; role: MessageRole; text: string; occurredAt: string; incomingReadAt?: string | null; reaction?: ChatReactionDTO; }
 export interface MessageThreadDTO {
   creator: Pick<CreatorSummaryDTO, 'id' | 'slug' | 'displayName' | 'avatarUrl' | 'verified'>;
   lastMessagePreview: string | null;

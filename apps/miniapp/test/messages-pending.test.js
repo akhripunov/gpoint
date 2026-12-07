@@ -33,3 +33,12 @@ test("accepted pending sends are polled from history, never automatically POSTed
   assert.match(source, /refetchInterval:\s*3000/);
   assert.doesNotMatch(source, /setTimeout\s*\(\s*\(\)\s*=>\s*send\.mutate/);
 });
+
+test("late character reaction survives pending reconciliation without duplicating the message", () => {
+  const pending = [{ id: "client-1", text: "hello", status: "waiting", createdAt: 1000 }];
+  const item = { id: "server-1", clientMessageId: "client-1", role: "user", text: "hello", occurredAt: "1970-01-01T00:00:02.000Z", reaction: { emoji: "❤️", reactedAt: "1970-01-01T00:00:03.000Z" } };
+  const merged = mergePendingMessages([item], pending);
+  assert.equal(merged.length, 1);
+  assert.deepEqual(merged[0].reaction, item.reaction);
+  assert.equal(merged[0].status, "accepted");
+});

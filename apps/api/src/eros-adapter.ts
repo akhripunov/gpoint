@@ -57,7 +57,7 @@ export function erosGenomeIdentityFor(creatorId: string): string {
 
 export interface ErosGenomeCard {
   spec: 'eros-character';
-  spec_version: '1.1';
+  spec_version: '1' | '1.1' | '1.2' | '1.3' | '1.4';
   data: {
     name: string;
     system_prompt: string;
@@ -66,17 +66,18 @@ export interface ErosGenomeCard {
   };
 }
 
+const CHARACTER_VERSIONS = new Set(['1', '1.1', '1.2', '1.3', '1.4']);
 const CHARACTER_TOP_KEYS = new Set(['spec', 'spec_version', 'data']);
 const CHARACTER_DATA_KEYS = new Set(['name', 'system_prompt', 'tip_personality', 'art_metadata']);
 
-/** Validate and normalize the official Eros Character v1.1 document without interpreting personality semantics. */
+/** Validate and normalize the official Eros Character v1–v1.4 document without interpreting personality semantics. */
 export function parseErosGenomeCard(value: unknown): ErosGenomeCard {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ErosAdapterError('eros_genome_card_invalid', 400);
   const card = value as Record<string, any>;
-  if (Object.keys(card).some((key) => !CHARACTER_TOP_KEYS.has(key)) || card.spec !== 'eros-character' || card.spec_version !== '1.1' || !card.data || typeof card.data !== 'object' || Array.isArray(card.data)) throw new ErosAdapterError('eros_genome_card_invalid', 400);
+  if (Object.keys(card).some((key) => !CHARACTER_TOP_KEYS.has(key)) || card.spec !== 'eros-character' || !CHARACTER_VERSIONS.has(card.spec_version) || !card.data || typeof card.data !== 'object' || Array.isArray(card.data)) throw new ErosAdapterError('eros_genome_card_invalid', 400);
   const data = card.data as Record<string, any>;
   if (Object.keys(data).some((key) => !CHARACTER_DATA_KEYS.has(key)) || typeof data.name !== 'string' || !data.name.trim() || typeof data.system_prompt !== 'string' || !data.system_prompt.trim() || (data.tip_personality != null && typeof data.tip_personality !== 'string') || (data.art_metadata != null && (typeof data.art_metadata !== 'object' || Array.isArray(data.art_metadata)))) throw new ErosAdapterError('eros_genome_card_invalid', 400);
-  const normalized = { spec: 'eros-character' as const, spec_version: '1.1' as const, data: { name: data.name.trim(), system_prompt: data.system_prompt.trim(), tip_personality: data.tip_personality ?? null, art_metadata: data.art_metadata ?? {} } };
+  const normalized = { spec: 'eros-character' as const, spec_version: card.spec_version as ErosGenomeCard['spec_version'], data: { name: data.name.trim(), system_prompt: data.system_prompt.trim(), tip_personality: data.tip_personality ?? null, art_metadata: data.art_metadata ?? {} } };
   if (new TextEncoder().encode(JSON.stringify(normalized)).byteLength > 64 * 1024) throw new ErosAdapterError('eros_genome_card_too_large', 413);
   return normalized;
 }
@@ -86,7 +87,7 @@ export function erosGenomeCardFor(displayName: string): ErosGenomeCard {
   if (!name) throw new ErosAdapterError('eros_genome_card_invalid', 400);
   return {
     spec: 'eros-character',
-    spec_version: '1.1',
+    spec_version: '1.4',
     data: {
       name,
       system_prompt: 'You are a creator on GPoint. Speak naturally and respectfully. Do not invent personal facts; ask when information is missing. Respect applicable safety and privacy rules.',
@@ -230,6 +231,19 @@ interface ErosStartResponse {
   persona_name?: unknown;
 }
 
+export interface ErosHistoryReaction { emoji: string; reacted_at: string; }
+
+/** Reactions are optional, untrusted history metadata; malformed data must not break chat. */
+export function parseErosHistoryReaction(value: unknown): ErosHistoryReaction | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const { emoji, reacted_at } = value as Record<string, unknown>;
+  if (typeof emoji !== 'string' || emoji.length > 64 || typeof reacted_at !== 'string' ||
+      !Number.isFinite(Date.parse(reacted_at))) return;
+  // A single emoji grapheme: pictograph (including ZWJ/modifiers), flag or keycap.
+  if (!/^(?:\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?)*|\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3)$/u.test(emoji)) return;
+  return { emoji, reacted_at };
+}
+
 export interface ErosHistoryMessage {
   id: string;
   role: string;
@@ -237,6 +251,7 @@ export interface ErosHistoryMessage {
   sent_at: string;
   read_at?: string;
   client_msg_id?: string;
+  reaction?: ErosHistoryReaction;
 }
 
 export interface ErosHistoryPage {
@@ -704,12 +719,14 @@ export class ErosEngineClient {
           typeof message.content !== 'string' || typeof message.sent_at !== 'string' || !Number.isFinite(Date.parse(message.sent_at))) {
         throw new ErosAdapterError('eros_response_invalid');
       }
+      const reaction = message.role === 'user' || message.role === 'assistant' ? parseErosHistoryReaction(message.reaction) : undefined;
       return {
         id: message.id,
         role: message.role as string,
         content: message.content,
         sent_at: message.sent_at,
         ...(typeof message.read_at === 'string' ? { read_at: message.read_at } : {}),
+        ...(reaction ? { reaction } : {}),
         ...(typeof message.client_msg_id === 'string' && UUID_PATTERN.test(message.client_msg_id) ? { client_msg_id: message.client_msg_id } : {}),
       };
     });

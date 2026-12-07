@@ -487,6 +487,7 @@ def test_openrouter_uses_upstream_chat_and_group_reasoning_rules():
         {"tasks": ["insight_extraction", "character_insight_extraction", "character_insight_structuring", "affinity_summary", "world_comment", "world_reply"], "params": {"reasoning": {"enabled": False}}},
         {"tasks": ["affinity_evaluation", "activity_judge", "profile_rebuild", "dreaming_scan", "arc_rewrite", "pde_decision"], "params": {"reasoning": {"enabled": False}}},
         {"tasks": ["pde_scene", "scene_extraction"], "params": {"reasoning": {"enabled": False}}},
+        {"tasks": ["chat_reaction"], "params": {"reasoning": {"enabled": False}}},
     ]
     assert config["tasks"]["chat_companion"] == {
         "model": "deepseek/deepseek-v4.1-flash-1017",
@@ -535,6 +536,7 @@ def test_stock_eros_text_task_parity():
         "pde_decision": (0.3, 400),
         "pde_scene": (0.3, 200),
         "scene_extraction": (0.2, 120),
+        "chat_reaction": (0.7, 40),
     }
     tasks = config["tasks"]
     assert set(tasks) == set(expected) | {"embedding"}
@@ -549,12 +551,13 @@ def test_stock_eros_text_task_parity():
         elif name in {"pde_scene", "scene_extraction"}:
             # Native v2.10.3 scene examples omit an explicit fallback chain.
             assert "fallback" not in task, name
-        elif name == "group_director":
+        elif name in {"group_director", "chat_reaction"}:
             assert task["fallback"] == ["google/gemini-3.1-flash-lite"], name
         elif name != "chat_companion":
             assert task["fallback"] == ["google/gemini-3.1-flash-lite", "x-ai/grok-4.20"], name
     # Stock source: Eros v2.8.1 c7d63d77, examples/model_config.d.
-    # Scene tasks: Eros v2.10.3 4f24a7f8, decision.toml and affinity.toml.
+    # Scene and reaction tasks: Eros v2.10.3 4f24a7f8, decision.toml and affinity.toml.
+    assert tasks["chat_reaction"]["probability"] == 0.25
     # Hash parsed prompts, not TOML formatting. Only the two explicitly
     # enumerated Dialogue Lab V8 extraction candidates differ from stock.
     # The original stock digests are retained here for the rollback contract.
@@ -569,6 +572,7 @@ def test_stock_eros_text_task_parity():
         "world_reply": "058ef651120346e085a3b931e45f094847f2108677b6280a2bf975b3822a4a4c",
         "pde_scene": "4008f9f2d2bd262a9fe07852f91934f7fa2494363aca19d5e7e400c85edf3614",
         "scene_extraction": "5573136b4d9a7e3405885fef22d9fa3dfdd20f6394f48d9733c11237af74e074",
+        "chat_reaction": "3a702a8fa345dabbf37c062c4c1330ec9e548d79e256f3b7487cc4fdaa135881",
     }
     # Intentional prompt-only overrides; V10.5 adds the tested you/your attribution rule.
     # Every other task retains stock parity.

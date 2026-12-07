@@ -361,6 +361,7 @@ export class MessagesController {
           text: item.role === 'system_error' ? 'Сообщение не удалось обработать. Попробуйте ещё раз.' : item.content,
           ...(item.role === 'user' && item.client_msg_id ? { clientMessageId: item.client_msg_id } : {}),
           occurredAt: item.sent_at,
+          ...(item.reaction && item.role !== 'system_error' ? { reaction: { emoji: item.reaction.emoji, reactedAt: item.reaction.reacted_at } } : {}),
           incomingReadAt: item.role === 'assistant' ? readAtById.get(item.id) ?? null : null,
         })),
         nextCursor: history.messages.length === pageSize ? encodeErosCursor(history.messages[0].id) : null,
