@@ -9,6 +9,7 @@ import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserI
 import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
 import { decodeErosCursor, encodeErosCursor, ErosAdapterError, createErosEngineClient, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isGpointOwnedErosMode, isGpointOwnedChatIdentity, isSyntheticErosPair, prepareErosRelationship, markErosAssistantMessagesRead, erosInboxLastMessageSummary, unreadErosAssistantCounts, resolveErosRelationshipInstanceId, recordErosAssistantMessage, syncErosAssistantMessageStates, erosAssistantReadAtById } from './eros-adapter.js';
 import { creatorServiceNotice, acceptCreatorServiceNotice } from './creator-messages.js';
+import { withOptionalCreatorPolicyNotice } from './creator-policy-notice.js';
 import { isGpointMessageAgeEligible, loadGpointAgeAssurance, loadGpointChatState, recordGpointChatConsent, recordGpointSelfAttestation, revokeGpointChatConsent } from './gpoint-chat-store.js';
 
 const prisma = new PrismaClient();
@@ -16,6 +17,7 @@ const sendLimiter = new FixedWindowRateLimiter(30, 60_000);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EROS_MESSAGE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const CREATOR_INCLUDE = { profile: true, telegramChannel: { select: { status: true, title: true, username: true, description: true } }, vipOffers: { where: { status: 'ACTIVE' }, take: 1 } } as const;
+
 const erosRelationshipStore = {
   async getInstanceId(userId: string, creatorId: string): Promise<string | null> {
     const row = await prisma.erosRelationshipMapping.findUnique({
@@ -403,7 +405,8 @@ export class AgeAssuranceController {
   @Get('state')
   async state(@Headers() headers: Record<string, string | undefined>) {
     const userId = authenticatedUser(headers);
-    return { ...await loadGpointAgeAssurance(prisma, userId), creatorPolicyNotice: await creatorServiceNotice(userId) };
+    const ageAssurance = await loadGpointAgeAssurance(prisma, userId);
+    return withOptionalCreatorPolicyNotice(userId, ageAssurance, creatorServiceNotice);
   }
 
   @Post('policy-acceptance')
@@ -418,6 +421,7 @@ export class AgeAssuranceController {
   ) {
     const userId = authenticatedUser(headers);
     if (body?.confirmed18Plus !== true) throw new BadRequestException({ code: 'explicit_age_confirmation_required' });
-    return { ...await recordGpointSelfAttestation(prisma, userId, body.confirmed18Plus), creatorPolicyNotice: await creatorServiceNotice(userId) };
+    const ageAssurance = await recordGpointSelfAttestation(prisma, userId, body.confirmed18Plus);
+    return withOptionalCreatorPolicyNotice(userId, ageAssurance, creatorServiceNotice);
   }
 }

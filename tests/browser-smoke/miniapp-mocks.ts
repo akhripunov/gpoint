@@ -33,7 +33,7 @@ const modelPost = (index: number) => ({
 
 export async function installMiniAppBrowserMocks(
   page: Page,
-  options: { telegramStartParam?: string; ageAssuranceRequired?: boolean; ageAttestationWriteStatus?: number; aiAvailable?: boolean; pendingReply?: boolean; chatHistoryAccepted?: boolean; memoryOptIn?: boolean; existingHistory?: boolean; browserAuthDelayMs?: number; ageAssuranceDelayMs?: number } = {},
+  options: { telegramStartParam?: string; ageAssuranceRequired?: boolean; ageAttestationWriteStatus?: number; creatorPolicyNotice?: { accepted: boolean; termsAccepted: boolean; privacyAccepted: boolean; disclosureAccepted: boolean; termsVersion: string; privacyVersion: string; disclosureVersion: number; termsUrl: string; privacyUrl: string }; aiAvailable?: boolean; pendingReply?: boolean; chatHistoryAccepted?: boolean; memoryOptIn?: boolean; existingHistory?: boolean; browserAuthDelayMs?: number; ageAssuranceDelayMs?: number } = {},
 ) {
   const errors: string[] = [];
   let chatHistoryAccepted = options.chatHistoryAccepted ?? false;
@@ -84,7 +84,7 @@ export async function installMiniAppBrowserMocks(
     else if (apiPath === "/creators/browser-smoke-model-id/posts") data = { items, nextCursor: null };
     else if (apiPath === "/age-assurance/state") {
       if (options.ageAssuranceDelayMs) await new Promise((resolve) => setTimeout(resolve, options.ageAssuranceDelayMs));
-      data = { required: ageAssuranceRequired, eligible: !ageAssuranceRequired, status: ageAssuranceRequired ? "pending" : "self_attested", method: ageAssuranceRequired ? "unknown" : "self_attested", assertedAt: ageAssuranceRequired ? null : "2026-09-27T10:00:00.000Z", expiresAt: null, selfAttestationAllowed: true };
+      data = { required: ageAssuranceRequired, eligible: !ageAssuranceRequired, status: ageAssuranceRequired ? "pending" : "self_attested", method: ageAssuranceRequired ? "unknown" : "self_attested", assertedAt: ageAssuranceRequired ? null : "2026-09-27T10:00:00.000Z", expiresAt: null, selfAttestationAllowed: true, ...(options.creatorPolicyNotice ? { creatorPolicyNotice: options.creatorPolicyNotice } : {}) };
     }
     else if (apiPath === "/age-assurance/self-attest" && route.request().method() === "POST") {
       if (options.ageAttestationWriteStatus) {
@@ -92,8 +92,11 @@ export async function installMiniAppBrowserMocks(
         data = { code: "AGE_ASSURANCE_UNAVAILABLE" };
       } else {
         ageAssuranceRequired = false;
-        data = { required: false, eligible: true, status: "self_attested", method: "self_attested", assertedAt: "2026-09-27T10:00:00.000Z", expiresAt: null, selfAttestationAllowed: true };
+        data = { required: false, eligible: true, status: "self_attested", method: "self_attested", assertedAt: "2026-09-27T10:00:00.000Z", expiresAt: null, selfAttestationAllowed: true, ...(options.creatorPolicyNotice ? { creatorPolicyNotice: options.creatorPolicyNotice } : {}) };
       }
+    }
+    else if (apiPath === "/age-assurance/policy-acceptance" && route.request().method() === "POST" && options.creatorPolicyNotice) {
+      data = { ...options.creatorPolicyNotice, accepted: true, termsAccepted: true, privacyAccepted: true, disclosureAccepted: true };
     }
     else if (apiPath === "/messages/state") data = { enabled: true, chatHistory: chatHistoryAccepted, longTermMemory: memoryOptIn, memoryConsentRequired: false, termsAccepted: chatHistoryAccepted, privacyAccepted: chatHistoryAccepted, disclosureRequired: !chatHistoryAccepted, onboardingCompleted: chatHistoryAccepted, disclosureVersion: 1, onboardingCompletedAt, memoryOptIn, memoryOptInAt: onboardingCompletedAt, ageAssuranceRequired, aiAvailable: options.aiAvailable ?? true };
     else if (apiPath === "/messages/consent" && route.request().method() === "POST") {

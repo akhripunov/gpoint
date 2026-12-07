@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
 import type { PrismaClient } from '@prisma/client';
 import { loadGpointAgeAssurance, recordGpointSelfAttestation } from '../src/gpoint-chat-store.js';
+import { creatorPolicyUrls, withOptionalCreatorPolicyNotice } from '../src/creator-policy-notice.js';
 
 const tenantId = '30000000-0000-4000-8000-000000000003';
 const userId = '10000000-0000-4000-8000-000000000001';
@@ -54,4 +55,51 @@ test('age assurance rejects missing explicit confirmation without accessing pers
   const db = new Proxy({}, { get: () => { throw new Error('database should not be reached'); } }) as never;
   await assert.rejects(recordGpointSelfAttestation(db, userId, false), BadRequestException);
   await assert.rejects(recordGpointSelfAttestation(db, userId, undefined), BadRequestException);
+});
+
+test('production without published Creator Messages Terms or Privacy preserves existing and new age state', async () => {
+  const productionLikeEnv = {
+    GPOINT_CREATOR_MESSAGES_ENABLED: 'false',
+    GPOINT_CHAT_POLICY_TENANT_ID: tenantId,
+  } as NodeJS.ProcessEnv;
+  assert.equal(creatorPolicyUrls(productionLikeEnv), null);
+  const noPublishedPolicy = async () => {
+    if (!creatorPolicyUrls(productionLikeEnv)) throw new HttpException({ code: 'GPOINT_TERMS_PRIVACY_UNAVAILABLE' }, 503);
+    throw new Error('unreachable');
+  };
+
+  const existingUserAge = {
+    required: false, eligible: true, status: 'verified', method: 'document',
+    assertedAt: null, expiresAt: null, selfAttestationAllowed: true,
+  };
+  const newUserAge = {
+    required: true, eligible: false, status: 'pending', method: 'unknown',
+    assertedAt: null, expiresAt: null, selfAttestationAllowed: true,
+  };
+  assert.deepEqual(await withOptionalCreatorPolicyNotice('existing-user', existingUserAge, noPublishedPolicy), {
+    ...existingUserAge, creatorPolicyNotice: null,
+  });
+  assert.deepEqual(await withOptionalCreatorPolicyNotice('new-user', newUserAge, noPublishedPolicy), {
+    ...newUserAge, creatorPolicyNotice: null,
+  });
+  assert.equal(newUserAge.required, true, 'the missing Creator policy does not bypass 18+ confirmation');
+});
+
+test('published policy remains attached and unrelated policy failures remain fail-closed', async () => {
+  const age = {
+    required: false, eligible: true, status: 'verified', method: 'document',
+    assertedAt: null, expiresAt: null, selfAttestationAllowed: true,
+  };
+  const notice = {
+    accepted: false, termsAccepted: false, privacyAccepted: false, disclosureAccepted: false,
+    termsVersion: 'terms-v1', privacyVersion: 'privacy-v1', disclosureVersion: 1,
+    termsUrl: 'https://gpoint.example/terms', privacyUrl: 'https://gpoint.example/privacy',
+  };
+  assert.deepEqual(await withOptionalCreatorPolicyNotice('user', age, async () => notice), {
+    ...age, creatorPolicyNotice: notice,
+  });
+  await assert.rejects(withOptionalCreatorPolicyNotice('user', age, async () => {
+    throw new HttpException({ code: 'CHAT_POLICY_DATABASE_UNAVAILABLE' }, 503);
+  }), (error: unknown) => error instanceof HttpException &&
+    (error.getResponse() as { code?: string }).code === 'CHAT_POLICY_DATABASE_UNAVAILABLE');
 });

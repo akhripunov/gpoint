@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { loadGpointAgeAssurance } from './gpoint-chat-store.js';
 import { erosIdentityFor, createErosEngineClient, type ErosEngineClient, type ErosSession } from './eros-adapter.js';
 import { resolveSession } from './session.js';
+import { creatorPolicyUrls } from './creator-policy-notice.js';
 
 const prisma = new PrismaClient();
 const DEFAULT_PAGE_SIZE = 20;
@@ -33,19 +34,11 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-function publishedUrl(value: string | undefined) {
-  try {
-    const url = new URL(value ?? '');
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
-  } catch { return null; }
-}
-
 async function publishedGpointPolicy(db: PolicyDb, now = new Date()): Promise<PublishedGpointPolicy | null> {
   const tenantId = process.env.GPOINT_CHAT_POLICY_TENANT_ID ?? '';
   if (!UUID.test(tenantId)) return null;
-  const termsUrl = publishedUrl(process.env.GPOINT_TERMS_URL ?? process.env.GPOINT_CREATOR_MESSAGES_TERMS_URL);
-  const privacyUrl = publishedUrl(process.env.GPOINT_PRIVACY_URL ?? process.env.GPOINT_CREATOR_MESSAGES_PRIVACY_URL);
-  if (!termsUrl || !privacyUrl) return null;
+  const urls = creatorPolicyUrls();
+  if (!urls) return null;
   const profiles = await db.gpointChatPolicyProfile.findMany({ where: {
     sourceTenantId: tenantId, status: 'active', effectiveFrom: { lte: now },
     OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
@@ -57,7 +50,7 @@ async function publishedGpointPolicy(db: PolicyDb, now = new Date()): Promise<Pu
   if (profiles.filter((row) => row.version === profile.version).some((row) =>
     row.termsVersion !== profile.termsVersion || row.privacyVersion !== profile.privacyVersion || stableJson(row.rules) !== stableJson(profile.rules))) return null;
   return { tenantId, profileId: profile.id, disclosureVersion: profile.version,
-    termsVersion: profile.termsVersion, privacyVersion: profile.privacyVersion, termsUrl, privacyUrl };
+    termsVersion: profile.termsVersion, privacyVersion: profile.privacyVersion, ...urls };
 }
 
 async function hasAcceptedGpointPolicy(db: PolicyDb, policy: PublishedGpointPolicy, userId: string) {

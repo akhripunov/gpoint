@@ -300,3 +300,59 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     globalThis.fetch = previousFetch; delete process.env.TELEGRAM_BOT_TOKEN; delete process.env.TELEGRAM_WEBHOOK_SECRET;
   }
 });
+
+test('age assurance HTTP routes work without published Creator Messages Terms or Privacy', async () => {
+  const tenantId = randomUUID();
+  const profileId = randomUUID();
+  const existingUser = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 901n, firstName: 'Synthetic Existing Adult' } });
+  const newUser = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 902n, firstName: 'Synthetic New Adult' } });
+  const deniedUser = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 903n, firstName: 'Synthetic Age Denied' } });
+  const users = [existingUser, newUser, deniedUser];
+  const envNames = ['EROS_ENABLED', 'GPOINT_CHAT_POLICY_TENANT_ID', 'GPOINT_CREATOR_MESSAGES_ENABLED', 'GPOINT_CREATOR_MESSAGES_POLICY_VERSION', 'GPOINT_TERMS_URL', 'GPOINT_PRIVACY_URL', 'GPOINT_CREATOR_MESSAGES_TERMS_URL', 'GPOINT_CREATOR_MESSAGES_PRIVACY_URL'];
+  const previousEnv = new Map(envNames.map((name) => [name, process.env[name]]));
+  try {
+    process.env.EROS_ENABLED = 'true';
+    process.env.GPOINT_CHAT_POLICY_TENANT_ID = tenantId;
+    process.env.GPOINT_CREATOR_MESSAGES_ENABLED = 'false';
+    for (const name of envNames.slice(3)) delete process.env[name];
+
+    await prisma.gpointChatPolicyProfile.create({ data: {
+      id: profileId, sourceTenantId: tenantId, version: 1, termsVersion: 'existing-terms-v1',
+      privacyVersion: 'existing-privacy-v1', status: 'active', effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+      rules: { minimum_age: 18, ai_disclosure_required: true, self_attestation_allowed: true },
+    } });
+    await prisma.gpointAgeAssurance.create({ data: {
+      id: randomUUID(), sourceTenantId: tenantId, userId: existingUser.id, ageBand: 'adult', status: 'verified',
+      method: 'document', verifiedAt: new Date(), version: 1,
+    } });
+
+    const existingState = await call('/age-assurance/state', createSession(existingUser.id));
+    assert.equal(existingState.response.status, 200, JSON.stringify(existingState.data));
+    assert.equal(existingState.data.required, false);
+    assert.equal(existingState.data.creatorPolicyNotice, null);
+
+    const newToken = createSession(newUser.id);
+    const pending = await call('/age-assurance/state', newToken);
+    assert.equal(pending.response.status, 200, JSON.stringify(pending.data));
+    assert.equal(pending.data.required, true);
+    assert.equal(pending.data.creatorPolicyNotice, null);
+    const attested = await call('/age-assurance/self-attest', newToken, 'POST', { confirmed18Plus: true });
+    assert.equal(attested.response.status, 201, JSON.stringify(attested.data));
+    assert.equal(attested.data.required, false);
+    assert.equal(attested.data.creatorPolicyNotice, null);
+    assert.equal(await prisma.gpointChatConsent.count({ where: { userId: newUser.id } }), 0);
+    assert.equal(await prisma.gpointAiDisclosureReceipt.count({ where: { userId: newUser.id } }), 0);
+
+    await prisma.gpointChatPolicyProfile.update({ where: { id: profileId }, data: { rules: { minimum_age: 18, ai_disclosure_required: true, self_attestation_allowed: false } } });
+    const denied = await call('/age-assurance/self-attest', createSession(deniedUser.id), 'POST', { confirmed18Plus: true });
+    assert.equal(denied.response.status, 403);
+    assert.equal(denied.data.code, 'AGE_ASSURANCE_REQUIRED');
+  } finally {
+    for (const [name, value] of previousEnv) value === undefined ? delete process.env[name] : process.env[name] = value;
+    await prisma.gpointAiDisclosureReceipt.deleteMany({ where: { userId: { in: users.map(({ id }) => id) } } });
+    await prisma.gpointChatConsent.deleteMany({ where: { userId: { in: users.map(({ id }) => id) } } });
+    await prisma.gpointAgeAssurance.deleteMany({ where: { userId: { in: users.map(({ id }) => id) }, sourceTenantId: tenantId } });
+    await prisma.gpointChatPolicyProfile.deleteMany({ where: { id: profileId } });
+    await prisma.user.deleteMany({ where: { id: { in: users.map(({ id }) => id) } } });
+  }
+});
