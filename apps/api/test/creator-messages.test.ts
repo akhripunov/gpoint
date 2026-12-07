@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BadRequestException, HttpException } from '@nestjs/common';
 import { createSession } from '../src/session.js';
-import { acceptCreatorServiceNotice, buildCreatorInboxItems, buildCreatorSessionSummaries, CreatorMessagesController, creatorMessagesPolicy, creatorServiceNotice, decodeCreatorMessagesCursor, encodeCreatorMessagesCursor, loadCreatorConversationPage } from '../src/creator-messages.js';
+import { acceptCreatorServiceNotice, buildCreatorInboxItems, buildCreatorSessionSummaries, CreatorMessagesController, creatorMessagesPolicy, creatorMessagesTestAccount, creatorServiceNotice, decodeCreatorMessagesCursor, encodeCreatorMessagesCursor, loadCreatorConversationPage } from '../src/creator-messages.js';
 
 const tenantId = 'c569243a-9c15-46c1-8f29-c2b63bb7e164';
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
@@ -16,6 +16,25 @@ test('creator inbox remains fail-closed until its privacy version and feature ga
   assert.equal(creatorMessagesPolicy({ ...config, GPOINT_CREATOR_MESSAGES_POLICY_VERSION: undefined }), null);
   assert.equal(creatorMessagesPolicy({ ...config, GPOINT_CHAT_POLICY_TENANT_ID: undefined }), null);
   assert.deepEqual(creatorMessagesPolicy({ ...config, GPOINT_CREATOR_MESSAGES_HISTORY_FROM: undefined }), { tenantId, version: 'v1' });
+});
+
+test('creator test mode requires exactly three explicit valid database IDs and never includes other users', () => {
+  const ids = [
+    'c123456789012345678901234',
+    'c123456789012345678901235',
+    'c123456789012345678901236',
+  ];
+  const env = {
+    GPOINT_CREATOR_MESSAGES_TEST_MODE: 'true',
+    GPOINT_CREATOR_MESSAGES_TEST_USER_IDS: ids.join(', '),
+  } as NodeJS.ProcessEnv;
+
+  for (const id of ids) assert.equal(creatorMessagesTestAccount(id, env), true);
+  assert.equal(creatorMessagesTestAccount('c123456789012345678901237', env), false);
+  assert.equal(creatorMessagesTestAccount(ids[0], { ...env, GPOINT_CREATOR_MESSAGES_TEST_MODE: 'false' }), false);
+  assert.equal(creatorMessagesTestAccount(ids[0], { ...env, GPOINT_CREATOR_MESSAGES_TEST_USER_IDS: ids.slice(0, 2).join(',') }), false);
+  assert.equal(creatorMessagesTestAccount(ids[0], { ...env, GPOINT_CREATOR_MESSAGES_TEST_USER_IDS: [...ids, ids[0]].join(',') }), false);
+  assert.equal(creatorMessagesTestAccount(ids[0], { ...env, GPOINT_CREATOR_MESSAGES_TEST_USER_IDS: `${ids[0]},broken,${ids[2]}` }), false);
 });
 
 test('one versioned onboarding acceptance records Terms, Privacy and AI notice without chat or memory consent', async () => {

@@ -10,6 +10,20 @@ const prisma = new PrismaClient();
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CREATOR_MESSAGES_TEST_ACCOUNT_COUNT = 3;
+const CREATOR_MESSAGES_TEST_USER_ID = /^c[a-z0-9]{24}$/;
+
+/** Temporary closed-test access. Malformed or incomplete allowlists fail closed. */
+export function creatorMessagesTestAccount(userId: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.GPOINT_CREATOR_MESSAGES_TEST_MODE !== 'true' || !CREATOR_MESSAGES_TEST_USER_ID.test(userId)) return false;
+  const configured = env.GPOINT_CREATOR_MESSAGES_TEST_USER_IDS;
+  if (!configured) return false;
+  const ids = configured.split(',').map((id) => id.trim());
+  if (ids.length !== CREATOR_MESSAGES_TEST_ACCOUNT_COUNT || ids.some((id) => !CREATOR_MESSAGES_TEST_USER_ID.test(id))) return false;
+  const normalized = ids.map((id) => id.toLowerCase());
+  if (new Set(normalized).size !== CREATOR_MESSAGES_TEST_ACCOUNT_COUNT) return false;
+  return normalized.includes(userId.toLowerCase());
+}
 
 export type CreatorMessagesPolicy = { tenantId: string; version: string };
 export function creatorMessagesPolicy(env: NodeJS.ProcessEnv = process.env): CreatorMessagesPolicy | null {
@@ -212,13 +226,17 @@ export class CreatorMessagesController {
     return id;
   }
 
-  private async policy(userId: string): Promise<PublishedCreatorPolicy> {
+  private async policy(userId: string): Promise<void> {
+    if (creatorMessagesTestAccount(userId)) {
+      const age = await loadGpointAgeAssurance(prisma, userId);
+      if (!age.eligible) throw new HttpException({ code: 'AGE_ASSURANCE_REQUIRED' }, 403);
+      return;
+    }
     const policy = await publishedCreatorPolicy(prisma);
     if (!policy) throw new HttpException({ code: 'CREATOR_MESSAGES_NOT_AVAILABLE' }, 404);
     const age = await loadGpointAgeAssurance(prisma, userId);
     if (!age.eligible) throw new HttpException({ code: 'AGE_ASSURANCE_REQUIRED' }, 403);
     if (!(await creatorServiceNotice(userId)).accepted) throw new HttpException({ code: 'CHAT_DISCLOSURE_UPDATE_REQUIRED' }, 403);
-    return policy;
   }
 
   private async ownedCreator(userId: string) {

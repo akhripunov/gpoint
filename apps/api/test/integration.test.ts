@@ -79,6 +79,7 @@ test('Creator Messages reads complete EROS text history for the mapped owned per
   const ownerB = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 702n, firstName: 'Synthetic Owner B' } });
   const subscriber = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 703n, firstName: 'Synthetic Subscriber' } });
   const onboardingUser = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 704n, firstName: 'Synthetic Policy User' } });
+  const newSubscriber = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 705n, firstName: 'Synthetic New Subscriber' } });
   const creatorA = await prisma.creator.create({ data: { displayName: 'Synthetic Persona A', slug: `cm-a-${suffix}` } });
   const creatorB = await prisma.creator.create({ data: { displayName: 'Synthetic Persona B', slug: `cm-b-${suffix}` } });
   await prisma.creatorProfile.createMany({ data: [
@@ -87,6 +88,7 @@ test('Creator Messages reads complete EROS text history for the mapped owned per
   ] });
   await prisma.creatorOwner.createMany({ data: [
     { creatorId: creatorA.id, userId: ownerA.id, role: 'OWNER' },
+    { creatorId: creatorA.id, userId: onboardingUser.id, role: 'OWNER' },
     { creatorId: creatorB.id, userId: ownerB.id, role: 'OWNER' },
   ] });
   const instanceA = randomUUID();
@@ -99,18 +101,21 @@ test('Creator Messages reads complete EROS text history for the mapped owned per
   const tokenB = createSession(ownerB.id);
   const identityA = erosIdentityFor({ userId: subscriber.id, creatorId: creatorA.id }).userId;
   const identityB = erosIdentityFor({ userId: subscriber.id, creatorId: creatorB.id }).userId;
+  const identityNew = erosIdentityFor({ userId: newSubscriber.id, creatorId: creatorA.id }).userId;
   const sessionA1 = randomUUID();
   const sessionA2 = randomUUID();
   const sessionAOld = randomUUID();
   const sessionAVoice = randomUUID();
   const sessionAForeign = randomUUID();
   const sessionB = randomUUID();
+  const sessionNew = randomUUID();
+  const instanceNew = randomUUID();
   const oldMessageId = 'synthetic-old-boundary-message';
   const policyTenantId = randomUUID();
   const policyProfileId = randomUUID();
   const erosCalls: Array<{ method: string; path: string }> = [];
   const previousFetch = globalThis.fetch;
-  const envNames = ['EROS_ENABLED', 'EROS_SERVICE_URL', 'EROS_JWT_SECRET', 'GPOINT_CHAT_POLICY_TENANT_ID', 'GPOINT_CREATOR_MESSAGES_ENABLED', 'GPOINT_CREATOR_MESSAGES_POLICY_VERSION', 'GPOINT_CREATOR_MESSAGES_HISTORY_FROM', 'GPOINT_TERMS_URL', 'GPOINT_PRIVACY_URL'];
+  const envNames = ['EROS_ENABLED', 'EROS_SERVICE_URL', 'EROS_JWT_SECRET', 'GPOINT_CHAT_POLICY_TENANT_ID', 'GPOINT_CREATOR_MESSAGES_ENABLED', 'GPOINT_CREATOR_MESSAGES_POLICY_VERSION', 'GPOINT_CREATOR_MESSAGES_HISTORY_FROM', 'GPOINT_TERMS_URL', 'GPOINT_PRIVACY_URL', 'GPOINT_CREATOR_MESSAGES_TEST_MODE', 'GPOINT_CREATOR_MESSAGES_TEST_USER_IDS'];
   const previousEnv = new Map(envNames.map((name) => [name, process.env[name]]));
   process.env.EROS_ENABLED = 'true';
   process.env.EROS_SERVICE_URL = 'http://127.0.0.1:3013';
@@ -174,6 +179,9 @@ test('Creator Messages reads complete EROS text history for the mapped owned per
       if (requestedIdentity === identityB) return Response.json({ sessions: [
         { session_id: sessionB, instance_id: instanceB, channel: 'text', last_active_at: '2026-12-05T12:00:00.000Z' },
       ] });
+      if (requestedIdentity === identityNew) return Response.json({ sessions: [
+        { session_id: sessionNew, instance_id: instanceNew, channel: 'text', last_active_at: '2026-12-06T12:00:00.000Z' },
+      ] });
       return Response.json({ sessions: [] });
     }
     const historyMatch = /^\/bff\/v1\/comp\/chat\/([^/]+)\/history$/.exec(url.pathname);
@@ -191,6 +199,10 @@ test('Creator Messages reads complete EROS text history for the mapped owned per
       }
       if (sessionId === sessionA2 || sessionId === sessionB) {
         const messages = [{ id: 'synthetic-second-session-message', role: 'user', content: 'Synthetic second session', sent_at: '2026-12-04T12:00:00.000Z' }];
+        return Response.json({ messages, total: messages.length });
+      }
+      if (sessionId === sessionNew) {
+        const messages = [{ id: 'synthetic-new-message', role: 'assistant', content: 'Synthetic new conversation', sent_at: '2026-12-06T12:00:00.000Z' }];
         return Response.json({ messages, total: messages.length });
       }
       return Response.json({ messages: [], total: 0 });
@@ -225,6 +237,61 @@ test('Creator Messages reads complete EROS text history for the mapped owned per
     assert.ok(erosCalls.every((item) => item.method === 'GET'));
     assert.ok(erosCalls.every((item) => item.path.includes('/sessions') || item.path.includes('/history')));
     assert.equal(erosCalls.some((item) => item.path.includes('/memory') || item.path.includes('/message/stream') || item.path === '/comp/chat/start'), false);
+
+    await prisma.erosRelationshipMapping.create({ data: { userId: newSubscriber.id, creatorId: creatorA.id, instanceId: instanceNew } });
+    const allowlistedIds = [ownerA.id, ownerB.id, newSubscriber.id];
+    await prisma.gpointChatConsent.deleteMany({ where: { userId: ownerA.id, sourceTenantId: policyTenantId } });
+    await prisma.gpointAiDisclosureReceipt.deleteMany({ where: { userId: ownerA.id, sourceTenantId: policyTenantId } });
+    const consentCountBeforeTestMode = await prisma.gpointChatConsent.count({ where: { userId: { in: allowlistedIds }, sourceTenantId: policyTenantId } });
+    const receiptCountBeforeTestMode = await prisma.gpointAiDisclosureReceipt.count({ where: { userId: { in: allowlistedIds }, sourceTenantId: policyTenantId } });
+    process.env.GPOINT_CREATOR_MESSAGES_TEST_MODE = 'true';
+    process.env.GPOINT_CREATOR_MESSAGES_TEST_USER_IDS = allowlistedIds.join(',');
+    delete process.env.GPOINT_CREATOR_MESSAGES_ENABLED;
+    delete process.env.GPOINT_CREATOR_MESSAGES_POLICY_VERSION;
+    delete process.env.GPOINT_TERMS_URL;
+    delete process.env.GPOINT_PRIVACY_URL;
+    const callsBeforeTestMode = erosCalls.length;
+
+    const noPolicyInbox = await call('/creator/me/messages', tokenA);
+    assert.equal(noPolicyInbox.response.status, 200, JSON.stringify(noPolicyInbox.data));
+    assert.equal(noPolicyInbox.data.items.length, 2);
+    assert.equal(noPolicyInbox.data.items.find((item: { subscriberId: string }) => item.subscriberId === subscriber.id)?.sessionCount, 3);
+    assert.equal(noPolicyInbox.data.items.find((item: { subscriberId: string }) => item.subscriberId === newSubscriber.id)?.lastMessagePreview, 'Synthetic new conversation');
+
+    const noPolicySessions = await call(`/creator/me/messages/${subscriber.id}/sessions`, tokenA);
+    assert.equal(noPolicySessions.response.status, 200, JSON.stringify(noPolicySessions.data));
+    assert.deepEqual(noPolicySessions.data.items.map((item: { id: string }) => item.id), [sessionA1, sessionA2, sessionAOld]);
+    const noPolicyHistory = await call(`/creator/me/messages/${subscriber.id}/${sessionA1}`, tokenA);
+    assert.equal(noPolicyHistory.response.status, 200, JSON.stringify(noPolicyHistory.data));
+    assert.equal(noPolicyHistory.data.items.at(-1)?.id, oldMessageId, 'test mode includes history before the ordinary policy date');
+
+    const nonTestUser = await call('/creator/me/messages', createSession(subscriber.id));
+    assert.equal(nonTestUser.response.status, 404);
+    assert.equal(nonTestUser.data.code, 'CREATOR_MESSAGES_NOT_AVAILABLE');
+    const nonTestOwner = await call('/creator/me/messages', onboardingToken);
+    assert.equal(nonTestOwner.response.status, 404);
+    assert.equal(nonTestOwner.data.code, 'CREATOR_MESSAGES_NOT_AVAILABLE');
+    const crossCreator = await call(`/creator/me/messages/${subscriber.id}/${sessionAForeign}`, tokenA);
+    assert.equal(crossCreator.response.status, 404);
+    const crossOwner = await call(`/creator/me/messages/${subscriber.id}/${sessionA1}`, tokenB);
+    assert.equal(crossOwner.response.status, 404);
+
+    process.env.GPOINT_CREATOR_MESSAGES_TEST_MODE = 'false';
+    const disabledTestMode = await call('/creator/me/messages', tokenA);
+    assert.equal(disabledTestMode.response.status, 404);
+    assert.equal(disabledTestMode.data.code, 'CREATOR_MESSAGES_NOT_AVAILABLE');
+
+    process.env.GPOINT_CREATOR_MESSAGES_TEST_MODE = 'true';
+    await prisma.gpointAgeAssurance.deleteMany({ where: { userId: ownerA.id, sourceTenantId: policyTenantId } });
+    const unverifiedTestUser = await call('/creator/me/messages', tokenA);
+    assert.equal(unverifiedTestUser.response.status, 403);
+    assert.equal(unverifiedTestUser.data.code, 'AGE_ASSURANCE_REQUIRED');
+    assert.equal(await prisma.gpointChatConsent.count({ where: { userId: { in: allowlistedIds }, sourceTenantId: policyTenantId } }), consentCountBeforeTestMode);
+    assert.equal(await prisma.gpointAiDisclosureReceipt.count({ where: { userId: { in: allowlistedIds }, sourceTenantId: policyTenantId } }), receiptCountBeforeTestMode);
+    const testModeCalls = erosCalls.slice(callsBeforeTestMode);
+    assert.ok(testModeCalls.every((item) => item.method === 'GET'));
+    assert.ok(testModeCalls.every((item) => item.path.includes('/sessions') || item.path.includes('/history')));
+    assert.equal(testModeCalls.some((item) => item.path.includes('/memory') || item.path.includes('/message/stream') || item.path === '/comp/chat/start'), false);
   } finally {
     globalThis.fetch = previousFetch;
     for (const [name, value] of previousEnv) value === undefined ? delete process.env[name] : process.env[name] = value;
@@ -232,11 +299,11 @@ test('Creator Messages reads complete EROS text history for the mapped owned per
     await prisma.gpointChatConsent.deleteMany({ where: { userId: { in: [ownerA.id, ownerB.id, onboardingUser.id] }, sourceTenantId: policyTenantId } });
     await prisma.gpointAgeAssurance.deleteMany({ where: { userId: { in: [ownerA.id, ownerB.id, onboardingUser.id] }, sourceTenantId: policyTenantId } });
     await prisma.gpointChatPolicyProfile.deleteMany({ where: { id: policyProfileId } });
-    await prisma.erosRelationshipMapping.deleteMany({ where: { userId: subscriber.id, creatorId: { in: [creatorA.id, creatorB.id] } } });
-    await prisma.creatorOwner.deleteMany({ where: { userId: { in: [ownerA.id, ownerB.id] }, creatorId: { in: [creatorA.id, creatorB.id] } } });
+    await prisma.erosRelationshipMapping.deleteMany({ where: { userId: { in: [subscriber.id, newSubscriber.id] }, creatorId: { in: [creatorA.id, creatorB.id] } } });
+    await prisma.creatorOwner.deleteMany({ where: { userId: { in: [ownerA.id, ownerB.id, onboardingUser.id] }, creatorId: { in: [creatorA.id, creatorB.id] } } });
     await prisma.creatorProfile.deleteMany({ where: { creatorId: { in: [creatorA.id, creatorB.id] } } });
     await prisma.creator.deleteMany({ where: { id: { in: [creatorA.id, creatorB.id] } } });
-    await prisma.user.deleteMany({ where: { id: { in: [ownerA.id, ownerB.id, subscriber.id, onboardingUser.id] } } });
+    await prisma.user.deleteMany({ where: { id: { in: [ownerA.id, ownerB.id, subscriber.id, onboardingUser.id, newSubscriber.id] } } });
   }
 });
 
