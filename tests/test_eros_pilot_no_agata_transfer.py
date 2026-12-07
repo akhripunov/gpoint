@@ -109,10 +109,17 @@ def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
     self_attest = source.split("@Post('self-attest')", 1)[1]
     assert "const userId = authenticatedUser(headers);" in self_attest
     assert "if (body?.confirmed18Plus !== true)" in self_attest
+    # Age persistence must complete before the optional notice is loaded.
     assert re.search(
-        r"return\s*\{\s*\.\.\.await recordGpointSelfAttestation\(prisma, userId, body\.confirmed18Plus\),\s*"
-        r"creatorPolicyNotice:\s*await creatorServiceNotice\(userId\)\s*\};",
+        r"const ageAssurance = await recordGpointSelfAttestation\(prisma, userId, body\.confirmed18Plus\);\s*"
+        r"return withOptionalCreatorPolicyNotice\(userId, ageAssurance, creatorServiceNotice\);",
         self_attest,
+    )
+    state = source.split("@Get('state')", 1)[1].split("@Post('policy-acceptance')", 1)[0]
+    assert re.search(
+        r"const ageAssurance = await loadGpointAgeAssurance\(prisma, userId\);\s*"
+        r"return withOptionalCreatorPolicyNotice\(userId, ageAssurance, creatorServiceNotice\);",
+        state,
     )
     assert "sourceTenantId: tenantId" in store
     assert "GPOINT_CHAT_POLICY_TENANT_ID" in store
