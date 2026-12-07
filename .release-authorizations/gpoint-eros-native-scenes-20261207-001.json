@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-native-scenes-20261207-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-07_NATIVE_SCENES_RELEASE",
+  "owner_task_reference": "Owner asked to enable pde_scene and scene_extraction, was told a configuration release is required, then directed: «Я не понял, в чем проблема? Сделайте их, всё делать». Owner subsequently explicitly requested the established GitHub route without Mac. Scope is limited to these two native tasks and their configuration release.",
+  "task": "Enable native Eros Scene Director and Scene Secretary using official v2.10.3 configuration.",
+  "production_baseline_sha": "fc1c1c3def32e23406fdc05b64a16f7f8cc6e09c",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-eros-native-scenes-20261207-001.json",
+    "services/eros-engine/eros-production-model-config.toml"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact previously verified Eros baseline and fresh main; only authorization record and production model configuration change.",
+    "Enable the two native v2.10.3 scene tasks with unmodified upstream filter prompts and sampling, OpenRouter reasoning disabled.",
+    "Preserve upstream pin, active English patch, all existing task blocks and token budgets; no new migrations, providers, test-persona writes or changes to Creator Messages.",
+    "FULL prepush, canonical hosted Tests, immutable Build, protected Eros E2E, existing backup/restore and SQLx gates, and Kamal Runtime Verify. Scene behavior acceptance remains separate."
+  ],
+  "exclusions": [
+    "No upstream, patch, migration, credentials, Genome, memory task, history, Creator Messages, release workflow, branch rule or other component changes. No manual deployment; no test writes to existing A/B conversations."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-native-scenes-20261207-001.json",
+        "services/eros-engine/eros-production-model-config.toml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "fc1c1c3def32e23406fdc05b64a16f7f8cc6e09c",
+      "risk_description": "Configuration-only Eros rollout using native tasks. Existing canonical component routing and gates unchanged; additional per-turn inference and possible latency; no new DDL.",
+      "required_gates": [
+        "Exact previously verified Eros baseline and fresh main; only authorization record and production model configuration change.",
+        "Enable the two native v2.10.3 scene tasks with unmodified upstream filter prompts and sampling, OpenRouter reasoning disabled.",
+        "Preserve upstream pin, active English patch, all existing task blocks and token budgets; no new migrations, providers, test-persona writes or changes to Creator Messages.",
+        "FULL prepush, canonical hosted Tests, immutable Build, protected Eros E2E, existing backup/restore and SQLx gates, and Kamal Runtime Verify. Scene behavior acceptance remains separate."
+      ],
+      "backup_plan": "Existing canonical protected encrypted backup and isolated restore checks; no new migration.",
+      "rollback_plan": "Retain previous immutable image/config; only canonical compatible rollback/recovery if separately authorized.",
+      "stop_conditions": [
+        "Scope or baseline drift",
+        "Required prepush, provider, CI, backup, E2E or runtime verification failure",
+        "Ambiguous Apply"
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "1ec59952b95fdfcbb0a1911b93acafcc63644c96c243b43ada36c6caf77d0407"
+}
