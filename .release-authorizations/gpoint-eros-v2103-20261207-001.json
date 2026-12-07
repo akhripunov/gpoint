@@ -1,0 +1,181 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-v2103-20261207-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-07_EROS2103_RELEASE",
+  "owner_task_reference": "Owner requested latest EROS and upstream replacement of Haiku; after being informed of the five migrations 0092–0096 and required backup/restore and built-engine checks, directed: «выкатывай и не забывай что у нас свои патчи ангийского еще есть». This record binds that release instruction to the prepared candidate scope; no separate express statement of migration checksums by owner is claimed.",
+  "task": "Upgrade Eros v2.10.3, upstream DeepSeek analysis, unchanged English history patch; canonical guarded release.",
+  "production_baseline_sha": "ca886c388f6cbf6a0ae5d4fff59b67a609d09a7f",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".github/workflows/gpoint-release.yml",
+    ".release-authorizations/gpoint-eros-v2103-20261207-001.json",
+    "scripts/eros-native-database.py",
+    "scripts/eros-production-secrets.py",
+    "services/eros-engine/MIGRATION_AUDIT.md",
+    "services/eros-engine/README.md",
+    "services/eros-engine/eros-production-model-config.toml",
+    "services/eros-engine/patches/README.md",
+    "services/eros-engine/upstream.sha",
+    "tests/test_eros_native_database.py",
+    "tests/test_eros_native_database_workflow.py",
+    "tests/test_eros_production_secrets_bootstrap.py",
+    "tests/test_eros_secret_provision.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact current main, verified live Core and MiniApp ca886c3, Eros source 3580a920; EROS-only production component selection.",
+    "Hosted Python/workspace tests, exact upstream patch regression cargo test, immutable Build, patched Eros SQLx and synthetic conversation E2E on exact image.",
+    "Authenticated OpenRouter preflight for both primary models and Voyage embeddings; preserve existing credential values.",
+    "Encrypted protected Eros backup and isolated restore/rehearsal; prove exact successful SQLx history 0,78–91 and apply only upstream 0092–0096 with exact SHA-384.",
+    "Canonical Kamal and Runtime Verify; preserve patch 0005 SHA256 c4f0708c3f802efd3cb361f9d6149cc58181fa1745a060316af8b8e008f76b93, model config, existing Genome cards, histories, A/B checkpoint data, and other component identities."
+  ],
+  "exclusions": [
+    "No changes to Creator Messages, GPoint Prisma, test dialogues, existing Eros patch bytes, memory data, Genome cards, credentials or other components. No new services or manual deploy. No activation of optional new tasks."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".github/workflows/gpoint-release.yml",
+        ".release-authorizations/gpoint-eros-v2103-20261207-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-production-secrets.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/README.md",
+        "services/eros-engine/eros-production-model-config.toml",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/upstream.sha",
+        "tests/test_eros_native_database.py",
+        "tests/test_eros_native_database_workflow.py",
+        "tests/test_eros_production_secrets_bootstrap.py",
+        "tests/test_eros_secret_provision.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "ca886c388f6cbf6a0ae5d4fff59b67a609d09a7f",
+      "risk_description": "Official v2.9.2 to v2.10.3: four new tables, index and constraint removal; FK/index locks and Eros restart may interrupt live chat. Model changes can alter memory extraction quality. No new application schema or deletion DML. Old migrator cannot run against head 96.",
+      "required_gates": [
+        "Exact current main, verified live Core and MiniApp ca886c3, Eros source 3580a920; EROS-only production component selection.",
+        "Hosted Python/workspace tests, exact upstream patch regression cargo test, immutable Build, patched Eros SQLx and synthetic conversation E2E on exact image.",
+        "Authenticated OpenRouter preflight for both primary models and Voyage embeddings; preserve existing credential values.",
+        "Encrypted protected Eros backup and isolated restore/rehearsal; prove exact successful SQLx history 0,78–91 and apply only upstream 0092–0096 with exact SHA-384.",
+        "Canonical Kamal and Runtime Verify; preserve patch 0005 SHA256 c4f0708c3f802efd3cb361f9d6149cc58181fa1745a060316af8b8e008f76b93, model config, existing Genome cards, histories, A/B checkpoint data, and other component identities."
+      ],
+      "backup_plan": "Existing protected run-scoped encrypted Eros backup, restore verification and exact-image rehearsal before Apply.",
+      "rollback_plan": "Stop on any failed gate. Reconcile live state; no old migrator against ledger 96, no automatic downgrade or deletion. Retain prior image/config and use protected separately authorized compatible rollback/recovery.",
+      "stop_conditions": [
+        "baseline or scope drift",
+        "unknown or failed ledger/checksum",
+        "failed provider, Rust, CI, backup, restore or rehearsal gate",
+        "ambiguous Apply",
+        "unverified runtime health or identity"
+      ]
+    },
+    "database_migration": {
+      "allowed_paths": [
+        ".github/workflows/gpoint-release.yml",
+        ".release-authorizations/gpoint-eros-v2103-20261207-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-production-secrets.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/README.md",
+        "services/eros-engine/eros-production-model-config.toml",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/upstream.sha",
+        "tests/test_eros_native_database.py",
+        "tests/test_eros_native_database_workflow.py",
+        "tests/test_eros_production_secrets_bootstrap.py",
+        "tests/test_eros_secret_provision.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "ca886c388f6cbf6a0ae5d4fff59b67a609d09a7f",
+      "risk_description": "Official v2.9.2 to v2.10.3: four new tables, index and constraint removal; FK/index locks and Eros restart may interrupt live chat. Model changes can alter memory extraction quality. No new application schema or deletion DML. Old migrator cannot run against head 96.",
+      "required_gates": [
+        "Exact current main, verified live Core and MiniApp ca886c3, Eros source 3580a920; EROS-only production component selection.",
+        "Hosted Python/workspace tests, exact upstream patch regression cargo test, immutable Build, patched Eros SQLx and synthetic conversation E2E on exact image.",
+        "Authenticated OpenRouter preflight for both primary models and Voyage embeddings; preserve existing credential values.",
+        "Encrypted protected Eros backup and isolated restore/rehearsal; prove exact successful SQLx history 0,78–91 and apply only upstream 0092–0096 with exact SHA-384.",
+        "Canonical Kamal and Runtime Verify; preserve patch 0005 SHA256 c4f0708c3f802efd3cb361f9d6149cc58181fa1745a060316af8b8e008f76b93, model config, existing Genome cards, histories, A/B checkpoint data, and other component identities."
+      ],
+      "backup_plan": "Existing protected run-scoped encrypted Eros backup, restore verification and exact-image rehearsal before Apply.",
+      "rollback_plan": "Stop on any failed gate. Reconcile live state; no old migrator against ledger 96, no automatic downgrade or deletion. Retain prior image/config and use protected separately authorized compatible rollback/recovery.",
+      "stop_conditions": [
+        "baseline or scope drift",
+        "unknown or failed ledger/checksum",
+        "failed provider, Rust, CI, backup, restore or rehearsal gate",
+        "ambiguous Apply",
+        "unverified runtime health or identity"
+      ],
+      "production_database_baselines": [
+        {
+          "database": "eros",
+          "upstream_sha": "3b43f1ad51707876087cea5314b6ae037a0d1772",
+          "sqlx_versions": [
+            0,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91
+          ],
+          "head": 91,
+          "successful": 15,
+          "failed": 0
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "Eros SQLx",
+          "upstream_version": "2.10.3",
+          "upstream_sha": "4f24a7f870a2c452ddf0b35d8968f1756943671d",
+          "head": 96,
+          "migrations_sha384": {
+            "0092_chat_scene_events.sql": "8a28b0809e24bcb2e79253899e451f4c731ae6f45d07d42ce0a205f422e2b0e24805211a2005ea8a4443b554d8f1b7df",
+            "0093_chat_scene_state.sql": "8c07331ec29692227d6325638dde08012704a96a3e0ce85325bc86cfef7784ca6801756302d2675df97a8a0fbd7e615b",
+            "0094_chat_messages_reaction_any_role.sql": "8ffc6bff5d9286511249f964ce9e6433189e77728e074e78db25f8c55662d41210115536f5962a947eb84a1a7078ded9",
+            "0095_chat_video_events.sql": "63230d0e30afe918c7ba725d4cb1246a48740be2ac3af33a83437dc019734538927094c6eb281f70d0e1c2fe4878bdbc",
+            "0096_chat_message_reactions.sql": "ee3f61672cc4aeb8af2dec54bb2f250774b1fb2aed4e64922ae0f2873ae0f8ecc57e39e7a8dc6b27a8228c409be8a5a1"
+          }
+        }
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "eaeac8fd2b03bda36289edd0182dddb495fd063e8090fd0133415aec3a2cb17f"
+}
