@@ -613,3 +613,14 @@ def test_runtime_patch_guard_accepts_retained_stock_and_exact_patched_identity()
         result = subprocess.run(["bash", "-c", 'expected_eros_patch_set="$1"; ' + guard,
                                  "guard", value], check=False)
         assert (result.returncode == 0) is accepted, value
+
+def test_english_history_regressions_are_pinned_and_gate_changed_upstream_before_build():
+    steps = steps_for("build")
+    step = next(s for s in steps if s.get("id") == "eros_english_regression")
+    assert steps.index(step) < next(i for i, s in enumerate(steps) if s.get("id") == "eros")
+    body = step["run"]
+    assert 'git diff --quiet "$EVENT_BEFORE" HEAD -- services/eros-engine/upstream.sha services/eros-engine/patches/0005-english-noise-cancellation.patch' in body
+    assert 'git -C "$source_dir" fetch --depth 1 origin "$EROS_UPSTREAM_SHA"' in body
+    assert 'sh services/eros-engine/apply-patches.sh "$source_dir"' in body
+    assert "cargo test --locked -p eros-engine-server repetition::tests::" in body
+    assert "EROS_ENGLISH_REGRESSION=PASS" in body

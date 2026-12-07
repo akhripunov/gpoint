@@ -380,6 +380,34 @@ jobs:
           [[ "$patch_sha" =~ ^[0-9a-f]{64}$ ]]
           echo "patch_set_sha256=sha256:$patch_sha" >> "$GITHUB_OUTPUT"
           echo "EROS_PATCH_SET=sha256:$patch_sha" >> "$GITHUB_ENV"
+      - name: Run Eros English-history Rust regressions when upstream or patch changes
+        id: eros_english_regression
+        shell: bash
+        env:
+          EVENT_BEFORE: ${{ github.event.before || '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
+             git cat-file -e "$EVENT_BEFORE^{commit}" 2>/dev/null &&
+             git diff --quiet "$EVENT_BEFORE" HEAD -- services/eros-engine/upstream.sha services/eros-engine/patches/0005-english-noise-cancellation.patch; then
+            echo "EROS_ENGLISH_REGRESSION=SKIPPED unchanged upstream and patch"
+            exit 0
+          fi
+          source_dir="$(mktemp -d "$RUNNER_TEMP/eros-english-regression.XXXXXX")"
+          trap 'rm -rf -- "$source_dir"' EXIT
+          git -C "$source_dir" init -q
+          git -C "$source_dir" remote add origin https://github.com/etherfunlab/eros-engine.git
+          git -C "$source_dir" fetch --depth 1 origin "$EROS_UPSTREAM_SHA"
+          git -C "$source_dir" checkout --detach FETCH_HEAD
+          test "$(git -C "$source_dir" rev-parse HEAD)" = "$EROS_UPSTREAM_SHA"
+          sh services/eros-engine/apply-patches.sh "$source_dir"
+          test "sha256:$(sha256sum services/eros-engine/patches/0005-english-noise-cancellation.patch | awk '{print $1}')" = "$EROS_PATCH_SET"
+          (
+            cd "$source_dir"
+            export CARGO_INCREMENTAL=0 CARGO_PROFILE_TEST_DEBUG=0
+            cargo test --locked -p eros-engine-server repetition::tests::
+          )
+          echo "EROS_ENGLISH_REGRESSION=PASS UPSTREAM=$EROS_UPSTREAM_SHA PATCH=$EROS_PATCH_SET" >> "$GITHUB_STEP_SUMMARY"
       - name: Select exact immutable image version
         id: image_version
         env:
