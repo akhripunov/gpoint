@@ -21,3 +21,65 @@ test('an age-gate scenario can override the default E2E adult state', async ({ p
   await expect(page.getByRole('button', { name: 'Мне 18+' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Profile', exact: true })).toHaveCount(0);
 });
+
+test('one entry screen records age, current Terms and Privacy, and AI disclosure together', async ({ page }, testInfo) => {
+  const notice = {
+    accepted: false,
+    termsAccepted: false,
+    privacyAccepted: false,
+    disclosureAccepted: false,
+    termsVersion: 'gpoint-terms-v3',
+    privacyVersion: 'gpoint-privacy-v3',
+    disclosureVersion: 3,
+    termsUrl: 'https://gpoint.example/terms',
+    privacyUrl: 'https://gpoint.example/privacy',
+  };
+  let ageWrites = 0;
+  let policyWrites = 0;
+  await page.route('**/age-assurance/state', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ required: true, eligible: false, status: 'pending', method: 'unknown', assertedAt: null, expiresAt: null, selfAttestationAllowed: true, creatorPolicyNotice: notice }),
+  }));
+  await page.route('**/age-assurance/self-attest', async (route) => {
+    ageWrites++;
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ required: false, eligible: true, status: 'self_attested', method: 'self_attested', assertedAt: '2026-12-07T00:00:00.000Z', expiresAt: null, selfAttestationAllowed: true, creatorPolicyNotice: notice }) });
+  });
+  await page.route('**/age-assurance/policy-acceptance', async (route) => {
+    policyWrites++;
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...notice, accepted: true, termsAccepted: true, privacyAccepted: true, disclosureAccepted: true }) });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?e2eUserId=991234569');
+  await expect(page.getByRole('heading', { name: 'Продолжить в GPoint' })).toBeVisible();
+  await expect(page.getByText('Подтвердите, что вам исполнилось 18 лет.')).toBeVisible();
+  await expect(page.getByText(/ИИ-персонажем, который действует от имени создателя/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('href', notice.termsUrl);
+  await expect(page.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', notice.privacyUrl);
+  await expect(page.locator('.age-assurance-gate button')).toHaveCount(1);
+  for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 393, height: 852 }, { width: 430, height: 932 }]) {
+    await page.setViewportSize(viewport);
+    await expect(page.getByRole('button', { name: 'Мне 18+, принимаю условия' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath('unified-onboarding.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Мне 18+, принимаю условия' }).click();
+  await expect(page.locator('.age-assurance-gate')).toHaveCount(0);
+  await expect(page.locator('.bottom-nav')).toBeVisible();
+  expect(ageWrites).toBe(1);
+  expect(policyWrites).toBe(1);
+});
+
+test('current age and policy acceptance do not prompt again on the next entry', async ({ page }) => {
+  await page.route('**/age-assurance/state', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ required: false, eligible: true, status: 'verified', method: 'document', assertedAt: null, expiresAt: null, selfAttestationAllowed: true,
+      creatorPolicyNotice: { accepted: true, termsAccepted: true, privacyAccepted: true, disclosureAccepted: true, termsVersion: 'gpoint-terms-v3', privacyVersion: 'gpoint-privacy-v3', disclosureVersion: 3, termsUrl: 'https://gpoint.example/terms', privacyUrl: 'https://gpoint.example/privacy' } }),
+  }));
+  await page.goto('/?e2eUserId=991234570');
+  await expect(page.locator('.age-assurance-gate')).toHaveCount(0);
+  await expect(page.locator('.bottom-nav')).toBeVisible();
+});

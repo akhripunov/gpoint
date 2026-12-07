@@ -73,11 +73,12 @@ test('unsupported and oversized media are rejected by the real API', async () =>
   assert.equal(badMime.response.status, 400); assert.equal(hugeImage.response.status, 400); assert.equal(hugeVideo.response.status, 400);
 });
 
-test('Creator Messages reads only owned EROS text sessions and enforces the UTC history boundary', async () => {
+test('Creator Messages reads complete EROS text history for the mapped owned persona without subscriber-date filtering', async () => {
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
   const ownerA = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 701n, firstName: 'Synthetic Owner A' } });
   const ownerB = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 702n, firstName: 'Synthetic Owner B' } });
   const subscriber = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 703n, firstName: 'Synthetic Subscriber' } });
+  const onboardingUser = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 704n, firstName: 'Synthetic Policy User' } });
   const creatorA = await prisma.creator.create({ data: { displayName: 'Synthetic Persona A', slug: `cm-a-${suffix}` } });
   const creatorB = await prisma.creator.create({ data: { displayName: 'Synthetic Persona B', slug: `cm-b-${suffix}` } });
   await prisma.creatorProfile.createMany({ data: [
@@ -104,19 +105,57 @@ test('Creator Messages reads only owned EROS text sessions and enforces the UTC 
   const sessionAVoice = randomUUID();
   const sessionAForeign = randomUUID();
   const sessionB = randomUUID();
-  const cutoff = '2026-12-01T00:00:00Z';
   const oldMessageId = 'synthetic-old-boundary-message';
+  const policyTenantId = randomUUID();
+  const policyProfileId = randomUUID();
   const erosCalls: Array<{ method: string; path: string }> = [];
   const previousFetch = globalThis.fetch;
-  const envNames = ['EROS_ENABLED', 'EROS_SERVICE_URL', 'EROS_JWT_SECRET', 'GPOINT_CHAT_POLICY_TENANT_ID', 'GPOINT_CREATOR_MESSAGES_ENABLED', 'GPOINT_CREATOR_MESSAGES_POLICY_VERSION', 'GPOINT_CREATOR_MESSAGES_HISTORY_FROM'];
+  const envNames = ['EROS_ENABLED', 'EROS_SERVICE_URL', 'EROS_JWT_SECRET', 'GPOINT_CHAT_POLICY_TENANT_ID', 'GPOINT_CREATOR_MESSAGES_ENABLED', 'GPOINT_CREATOR_MESSAGES_POLICY_VERSION', 'GPOINT_CREATOR_MESSAGES_HISTORY_FROM', 'GPOINT_TERMS_URL', 'GPOINT_PRIVACY_URL'];
   const previousEnv = new Map(envNames.map((name) => [name, process.env[name]]));
   process.env.EROS_ENABLED = 'true';
   process.env.EROS_SERVICE_URL = 'http://127.0.0.1:3013';
   process.env.EROS_JWT_SECRET = 'synthetic-creator-messages-test-secret-32-bytes-minimum';
-  process.env.GPOINT_CHAT_POLICY_TENANT_ID = '123e4567-e89b-42d3-a456-426614174000';
+  process.env.GPOINT_CHAT_POLICY_TENANT_ID = policyTenantId;
   process.env.GPOINT_CREATOR_MESSAGES_ENABLED = 'true';
   process.env.GPOINT_CREATOR_MESSAGES_POLICY_VERSION = 'synthetic-test-v1';
-  process.env.GPOINT_CREATOR_MESSAGES_HISTORY_FROM = cutoff;
+  delete process.env.GPOINT_CREATOR_MESSAGES_HISTORY_FROM;
+  process.env.GPOINT_TERMS_URL = 'https://gpoint.example/terms';
+  process.env.GPOINT_PRIVACY_URL = 'https://gpoint.example/privacy';
+  await prisma.gpointChatPolicyProfile.create({ data: {
+    id: policyProfileId, sourceTenantId: policyTenantId, version: 1, termsVersion: 'synthetic-terms-v1',
+    privacyVersion: 'synthetic-test-v1', status: 'active', effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+    rules: { minimum_age: 18, ai_disclosure_required: true, self_attestation_allowed: true },
+  } });
+  const policyAcceptedAt = new Date();
+  await prisma.gpointAgeAssurance.createMany({ data: [ownerA.id, ownerB.id, onboardingUser.id].map((userId) => ({
+    id: randomUUID(), sourceTenantId: policyTenantId, userId, ageBand: 'adult', status: 'verified', method: 'document',
+    verifiedAt: policyAcceptedAt, version: 1,
+  })) });
+  await prisma.gpointChatConsent.createMany({ data: [ownerA.id, ownerB.id].flatMap((userId) => [
+    { id: randomUUID(), sourceTenantId: policyTenantId, userId, purpose: 'terms_of_use', grantedAt: policyAcceptedAt, policyVersion: 'synthetic-terms-v1' },
+    { id: randomUUID(), sourceTenantId: policyTenantId, userId, purpose: 'privacy_policy', grantedAt: policyAcceptedAt, policyVersion: 'synthetic-test-v1' },
+  ]) });
+  await prisma.gpointAiDisclosureReceipt.createMany({ data: [ownerA.id, ownerB.id].map((userId) => ({
+    id: randomUUID(), sourceTenantId: policyTenantId, userId, policyProfileId, policyVersion: 1,
+    channel: 'gpoint_creator_policy_notice', receiptKey: randomUUID(), displayedAt: policyAcceptedAt,
+    memoryOptIn: false, memoryOptInAt: null,
+  })) });
+  const onboardingToken = createSession(onboardingUser.id);
+  const currentPolicy = await call('/age-assurance/state', onboardingToken);
+  assert.equal(currentPolicy.response.status, 200);
+  assert.equal(currentPolicy.data.creatorPolicyNotice.accepted, false);
+  const acceptance = { termsAccepted: true, privacyAccepted: true, termsVersion: 'synthetic-terms-v1', privacyVersion: 'synthetic-test-v1', disclosureVersion: 1 };
+  const acceptedPolicy = await call('/age-assurance/policy-acceptance', onboardingToken, 'POST', acceptance);
+  assert.equal(acceptedPolicy.response.status, 201);
+  assert.equal(acceptedPolicy.data.accepted, true);
+  const repeatedAcceptance = await call('/age-assurance/policy-acceptance', onboardingToken, 'POST', acceptance);
+  assert.equal(repeatedAcceptance.response.status, 201);
+  assert.equal(repeatedAcceptance.data.accepted, true);
+  assert.equal(await prisma.gpointChatConsent.count({ where: { userId: onboardingUser.id, sourceTenantId: policyTenantId } }), 2);
+  assert.equal(await prisma.gpointChatConsent.count({ where: { userId: onboardingUser.id, purpose: { in: ['chat_history', 'long_term_memory'] } } }), 0);
+  const onboardingReceipt = await prisma.gpointAiDisclosureReceipt.findFirst({ where: { userId: onboardingUser.id, policyProfileId } });
+  assert.equal(onboardingReceipt?.memoryOptIn, false);
+  assert.equal(onboardingReceipt?.memoryOptInAt, null);
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.origin !== 'http://127.0.0.1:3013') return previousFetch(input, init);
@@ -164,17 +203,17 @@ test('Creator Messages reads only owned EROS text sessions and enforces the UTC 
     assert.equal(inbox.response.status, 200, JSON.stringify(inbox.data));
     assert.equal(inbox.data.items.length, 1);
     assert.equal(inbox.data.items[0].id, sessionA1);
-    assert.equal(inbox.data.items[0].sessionCount, 2);
+    assert.equal(inbox.data.items[0].sessionCount, 3);
     assert.equal(inbox.data.items[0].lastMessagePreview, 'Synthetic preview');
 
     const sessions = await call(`/creator/me/messages/${subscriber.id}/sessions`, tokenA);
     assert.equal(sessions.response.status, 200, JSON.stringify(sessions.data));
-    assert.deepEqual(sessions.data.items.map((item: { id: string }) => item.id), [sessionA1, sessionA2]);
+    assert.deepEqual(sessions.data.items.map((item: { id: string }) => item.id), [sessionA1, sessionA2, sessionAOld]);
 
     const history = await call(`/creator/me/messages/${subscriber.id}/${sessionA1}`, tokenA);
     assert.equal(history.response.status, 200, JSON.stringify(history.data));
-    assert.deepEqual(history.data.items.map((item: { id: string }) => item.id), ['synthetic-recent-user', 'synthetic-recent-assistant']);
-    assert.equal(JSON.stringify(history.data).includes(oldMessageId), false);
+    assert.deepEqual(history.data.items.map((item: { id: string }) => item.id), ['synthetic-recent-user', 'synthetic-recent-assistant', oldMessageId]);
+    assert.equal(JSON.stringify(history.data).includes(oldMessageId), true);
     assert.equal(history.data.nextCursor, null);
 
     const foreignSession = await call(`/creator/me/messages/${subscriber.id}/${sessionAForeign}`, tokenA);
@@ -189,11 +228,15 @@ test('Creator Messages reads only owned EROS text sessions and enforces the UTC 
   } finally {
     globalThis.fetch = previousFetch;
     for (const [name, value] of previousEnv) value === undefined ? delete process.env[name] : process.env[name] = value;
+    await prisma.gpointAiDisclosureReceipt.deleteMany({ where: { userId: { in: [ownerA.id, ownerB.id, onboardingUser.id] }, policyProfileId } });
+    await prisma.gpointChatConsent.deleteMany({ where: { userId: { in: [ownerA.id, ownerB.id, onboardingUser.id] }, sourceTenantId: policyTenantId } });
+    await prisma.gpointAgeAssurance.deleteMany({ where: { userId: { in: [ownerA.id, ownerB.id, onboardingUser.id] }, sourceTenantId: policyTenantId } });
+    await prisma.gpointChatPolicyProfile.deleteMany({ where: { id: policyProfileId } });
     await prisma.erosRelationshipMapping.deleteMany({ where: { userId: subscriber.id, creatorId: { in: [creatorA.id, creatorB.id] } } });
     await prisma.creatorOwner.deleteMany({ where: { userId: { in: [ownerA.id, ownerB.id] }, creatorId: { in: [creatorA.id, creatorB.id] } } });
     await prisma.creatorProfile.deleteMany({ where: { creatorId: { in: [creatorA.id, creatorB.id] } } });
     await prisma.creator.deleteMany({ where: { id: { in: [creatorA.id, creatorB.id] } } });
-    await prisma.user.deleteMany({ where: { id: { in: [ownerA.id, ownerB.id, subscriber.id] } } });
+    await prisma.user.deleteMany({ where: { id: { in: [ownerA.id, ownerB.id, subscriber.id, onboardingUser.id] } } });
   }
 });
 

@@ -8,6 +8,7 @@ import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.j
 import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserIds, parseCodexTestCreatorIds, resolveCodexMessageSession, resolveCodexTestPersonaManagementSession } from './codex-chat-auth.js';
 import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
 import { decodeErosCursor, encodeErosCursor, ErosAdapterError, createErosEngineClient, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isGpointOwnedErosMode, isGpointOwnedChatIdentity, isSyntheticErosPair, prepareErosRelationship, markErosAssistantMessagesRead, erosInboxLastMessageSummary, unreadErosAssistantCounts, resolveErosRelationshipInstanceId, recordErosAssistantMessage, syncErosAssistantMessageStates, erosAssistantReadAtById } from './eros-adapter.js';
+import { creatorServiceNotice, acceptCreatorServiceNotice } from './creator-messages.js';
 import { isGpointMessageAgeEligible, loadGpointAgeAssurance, loadGpointChatState, recordGpointChatConsent, recordGpointSelfAttestation, revokeGpointChatConsent } from './gpoint-chat-store.js';
 
 const prisma = new PrismaClient();
@@ -402,7 +403,12 @@ export class AgeAssuranceController {
   @Get('state')
   async state(@Headers() headers: Record<string, string | undefined>) {
     const userId = authenticatedUser(headers);
-    return loadGpointAgeAssurance(prisma, userId);
+    return { ...await loadGpointAgeAssurance(prisma, userId), creatorPolicyNotice: await creatorServiceNotice(userId) };
+  }
+
+  @Post('policy-acceptance')
+  async policyAcceptance(@Headers() headers: Record<string, string | undefined>, @Body() body: Parameters<typeof acceptCreatorServiceNotice>[1]) {
+    return acceptCreatorServiceNotice(authenticatedUser(headers), body);
   }
 
   @Post('self-attest')
@@ -412,6 +418,6 @@ export class AgeAssuranceController {
   ) {
     const userId = authenticatedUser(headers);
     if (body?.confirmed18Plus !== true) throw new BadRequestException({ code: 'explicit_age_confirmation_required' });
-    return recordGpointSelfAttestation(prisma, userId, body.confirmed18Plus);
+    return { ...await recordGpointSelfAttestation(prisma, userId, body.confirmed18Plus), creatorPolicyNotice: await creatorServiceNotice(userId) };
   }
 }

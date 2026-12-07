@@ -13,6 +13,9 @@ import {
 import {
   auth,
   ageAssuranceState,
+  acceptCreatorPolicy,
+  type AgeAssuranceDTO,
+  type CreatorPolicyNoticeDTO,
   creator,
   creatorMe,
   creatorOnboarding,
@@ -1616,6 +1619,12 @@ function AuthenticatedApp() {
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [ageState, setAgeState] = useState<"loading" | "required" | "ready" | "failed">("loading");
   const [ageSubmitting, setAgeSubmitting] = useState(false);
+  const [policyNotice, setPolicyNotice] = useState<CreatorPolicyNoticeDTO | null>(null);
+  const [policyError, setPolicyError] = useState(false);
+  const applyAgeState = (age: AgeAssuranceDTO) => {
+    setPolicyNotice(age.creatorPolicyNotice ?? null);
+    setAgeState(age.required ? "required" : "ready");
+  };
   useEffect(() => {
     const requireAgeAssurance = () => setAgeState("required");
     window.addEventListener("gpoint:age-assurance-required", requireAgeAssurance);
@@ -1629,7 +1638,7 @@ function AuthenticatedApp() {
         setUser(authenticatedUser);
         setState("ready");
         ageAssuranceState()
-          .then((age) => setAgeState(age.required ? "required" : "ready"))
+          .then(applyAgeState)
           .catch(() => setAgeState("failed"));
       })
       .catch(() => {
@@ -1644,11 +1653,38 @@ function AuthenticatedApp() {
         <span>Открываем GPoint…</span>
       </main>
     );
-  if (state === "ready" && ageState === "required") {
-    return <main className="age-assurance-gate" role="main"><p className="eyebrow">AGE ASSURANCE</p><h1>Продолжить в GPoint</h1><p>Подтвердите, что вам исполнилось 18 лет. Это самостоятельное подтверждение возраста, не проверка документов.</p><button type="button" disabled={ageSubmitting} onClick={() => { setAgeSubmitting(true); selfAttest18Plus().then((age) => setAgeState(age.required ? "required" : "ready")).catch(() => setAgeState("failed")).finally(() => setAgeSubmitting(false)); }}>{ageSubmitting ? "Проверяем…" : "Мне 18+"}</button></main>;
+  if (state === "ready" && (ageState === "required" || (ageState === "ready" && policyNotice && !policyNotice.accepted))) {
+    const requiresAge = ageState === "required";
+    const notice = policyNotice && !policyNotice.accepted ? policyNotice : null;
+    return <main className="age-assurance-gate" role="main">
+      <p className="eyebrow">{notice ? "GPOINT · TERMS & PRIVACY" : "AGE ASSURANCE"}</p><h1>Продолжить в GPoint</h1>
+      {requiresAge && <p>Подтвердите, что вам исполнилось 18 лет. Это самостоятельное подтверждение возраста, не проверка документов.</p>}
+      {notice && <><p>Вы общаетесь с ИИ-персонажем, который действует от имени создателя. Создатель может читать переписки своих персонажей. История хранится в EROS; подробности — в политике конфиденциальности.</p>
+        <p><a href={notice.termsUrl} target="_blank" rel="noopener noreferrer">Terms of Use</a> · <a href={notice.privacyUrl} target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
+        {!notice.termsAccepted && <p>Продолжая, вы принимаете актуальную версию Terms of Use.</p>}
+        {!notice.privacyAccepted && <p>Продолжая, вы подтверждаете ознакомление с актуальной Privacy Policy.</p>}
+        {notice.termsAccepted && notice.privacyAccepted && !notice.disclosureAccepted && <p>Продолжая, вы подтверждаете ознакомление с уведомлением об ИИ и чтении переписки создателем.</p>}</>}
+      {policyError && <p role="alert">Не удалось сохранить условия. Повторите попытку.</p>}
+      <button type="button" disabled={ageSubmitting} onClick={async () => {
+        setAgeSubmitting(true); setPolicyError(false);
+        try {
+          if (requiresAge) {
+            const age = await selfAttest18Plus(); applyAgeState(age);
+            if (age.required) return;
+            if (notice && (age.creatorPolicyNotice?.termsVersion !== notice.termsVersion || age.creatorPolicyNotice?.privacyVersion !== notice.privacyVersion || age.creatorPolicyNotice?.disclosureVersion !== notice.disclosureVersion)) return;
+          }
+          if (notice) {
+            const accepted = await acceptCreatorPolicy(notice);
+            if (!accepted?.accepted) throw new Error("Policy not accepted");
+            setPolicyNotice(accepted);
+          }
+        } catch { setPolicyError(true); }
+        finally { setAgeSubmitting(false); }
+      }}>{ageSubmitting ? "Проверяем…" : notice ? ((!notice.termsAccepted || !notice.privacyAccepted) ? (requiresAge ? "Мне 18+, принимаю условия" : "Принимаю условия") : (requiresAge ? "Мне 18+, продолжить" : "Продолжить")) : "Мне 18+"}</button>
+    </main>;
   }
   if (state === "ready" && ageState === "failed") {
-    return <main className="age-assurance-gate" role="main"><p className="eyebrow">AGE ASSURANCE</p><h1>Не удалось проверить возраст</h1><p>Доступ закрыт, пока сервер не подтвердит состояние. Попробуйте снова.</p><button type="button" onClick={() => { setAgeState("loading"); ageAssuranceState().then((age) => setAgeState(age.required ? "required" : "ready")).catch(() => setAgeState("failed")); }}>Повторить</button></main>;
+    return <main className="age-assurance-gate" role="main"><p className="eyebrow">AGE ASSURANCE</p><h1>Не удалось проверить возраст</h1><p>Доступ закрыт, пока сервер не подтвердит состояние. Попробуйте снова.</p><button type="button" onClick={() => { setAgeState("loading"); ageAssuranceState().then(applyAgeState).catch(() => setAgeState("failed")); }}>Повторить</button></main>;
   }
   if (state === "failed")
     return (

@@ -46,6 +46,32 @@ test('ordinary Messages informs subscribers about the AI character and creator r
   assert.doesNotMatch(ui, /visibility-consent|CreatorVisibilityConsent|creator_chat_visibility/);
 });
 
+test('login uses one age and versioned Terms/Privacy gate, with no per-chat date cutoff', async () => {
+  const app = await readFile(join(root, 'src', 'main.tsx'), 'utf8');
+  const start = app.indexOf('if (state === "ready" && (ageState === "required"');
+  const end = app.indexOf('if (state === "ready" && ageState === "failed")', start);
+  const gate = app.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(gate, /Подтвердите, что вам исполнилось 18 лет/);
+  assert.match(gate, /общаетесь с ИИ-персонажем/);
+  assert.match(gate, /Создатель может читать переписки своих персонажей/i);
+  assert.match(gate, /Terms of Use/);
+  assert.match(gate, /Privacy Policy/);
+  assert.match(gate, /acceptCreatorPolicy\(notice\)/);
+  assert.match(gate, /Мне 18\+, принимаю условия/);
+  assert.equal((gate.match(/<button\b/g) ?? []).length, 1);
+  assert.doesNotMatch(gate, /effectiveFrom|chat_history|long_term_memory|memoryOptIn/);
+});
+
+test('onboarding policy notice is versioned and does not depend on Creator Messages being enabled', async () => {
+  const api = await readFile(join(root, '..', 'api', 'src', 'creator-messages.ts'), 'utf8');
+  const notice = api.slice(api.indexOf('async function publishedGpointPolicy'), api.indexOf('async function hasAcceptedGpointPolicy'));
+  assert.doesNotMatch(notice, /creatorMessagesPolicy\(|GPOINT_CREATOR_MESSAGES_ENABLED|HISTORY_FROM/);
+  assert.match(notice, /GPOINT_CHAT_POLICY_TENANT_ID/);
+  assert.match(notice, /gpointChatPolicyProfile\.findMany/);
+  assert.match(notice, /status: 'active'/);
+});
+
 test('revoked or unauthorized creator history is hidden even when an older page remains cached', async () => {
   const ui = await readFile(join(root, 'src', 'creator-messages-ui.tsx'), 'utf8');
   assert.match(ui, /const accessClosed = accessRevoked \|\| isAccessClosed\(sessions.error\)/);

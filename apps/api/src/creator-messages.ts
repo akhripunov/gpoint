@@ -1,5 +1,7 @@
 import { BadRequestException, Controller, Get, Headers, HttpException, NotFoundException, Param, Query, UnauthorizedException } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { loadGpointAgeAssurance } from './gpoint-chat-store.js';
 import { erosIdentityFor, createErosEngineClient, type ErosEngineClient, type ErosSession } from './eros-adapter.js';
 import { resolveSession } from './session.js';
 
@@ -8,15 +10,119 @@ const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export type CreatorMessagesPolicy = { tenantId: string; version: string; historyFrom: Date };
+export type CreatorMessagesPolicy = { tenantId: string; version: string };
 export function creatorMessagesPolicy(env: NodeJS.ProcessEnv = process.env): CreatorMessagesPolicy | null {
   const tenantId = env.GPOINT_CHAT_POLICY_TENANT_ID ?? '';
   const version = env.GPOINT_CREATOR_MESSAGES_POLICY_VERSION ?? '';
-  const historyFrom = env.GPOINT_CREATOR_MESSAGES_HISTORY_FROM ?? '';
-  if (env.GPOINT_CREATOR_MESSAGES_ENABLED !== 'true' || !UUID.test(tenantId) || !/^[A-Za-z0-9._-]{1,64}$/.test(version) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(historyFrom) || !Number.isFinite(Date.parse(historyFrom))) return null;
-  const parsedHistoryFrom = new Date(historyFrom);
-  if (parsedHistoryFrom.toISOString().replace(/\.000Z$/, 'Z') !== historyFrom) return null;
-  return { tenantId, version, historyFrom: parsedHistoryFrom };
+  if (env.GPOINT_CREATOR_MESSAGES_ENABLED !== 'true' || !UUID.test(tenantId) || !/^[A-Za-z0-9._-]{1,64}$/.test(version)) return null;
+  return { tenantId, version };
+}
+
+// One versioned GPoint onboarding acceptance; independent of Creator Messages activation.
+type PublishedGpointPolicy = { tenantId: string; profileId: string; disclosureVersion: number; termsVersion: string; privacyVersion: string; termsUrl: string; privacyUrl: string };
+type PublishedCreatorPolicy = CreatorMessagesPolicy & PublishedGpointPolicy;
+type PolicyDb = Pick<Prisma.TransactionClient, 'gpointChatPolicyProfile' | 'gpointChatConsent' | 'gpointAiDisclosureReceipt'>;
+const NOTICE_CHANNEL = 'gpoint_creator_policy_notice';
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+function publishedUrl(value: string | undefined) {
+  try {
+    const url = new URL(value ?? '');
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
+
+async function publishedGpointPolicy(db: PolicyDb, now = new Date()): Promise<PublishedGpointPolicy | null> {
+  const tenantId = process.env.GPOINT_CHAT_POLICY_TENANT_ID ?? '';
+  if (!UUID.test(tenantId)) return null;
+  const termsUrl = publishedUrl(process.env.GPOINT_TERMS_URL ?? process.env.GPOINT_CREATOR_MESSAGES_TERMS_URL);
+  const privacyUrl = publishedUrl(process.env.GPOINT_PRIVACY_URL ?? process.env.GPOINT_CREATOR_MESSAGES_PRIVACY_URL);
+  if (!termsUrl || !privacyUrl) return null;
+  const profiles = await db.gpointChatPolicyProfile.findMany({ where: {
+    sourceTenantId: tenantId, status: 'active', effectiveFrom: { lte: now },
+    OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+  }, orderBy: [{ version: 'desc' }, { effectiveFrom: 'desc' }, { id: 'asc' }] });
+  const profile = profiles[0];
+  if (!profile || !profile.termsVersion || !profile.privacyVersion ||
+      (profile.rules as Record<string, unknown>)?.minimum_age !== 18 ||
+      !(profile.rules as Record<string, unknown>)?.ai_disclosure_required) return null;
+  if (profiles.filter((row) => row.version === profile.version).some((row) =>
+    row.termsVersion !== profile.termsVersion || row.privacyVersion !== profile.privacyVersion || stableJson(row.rules) !== stableJson(profile.rules))) return null;
+  return { tenantId, profileId: profile.id, disclosureVersion: profile.version,
+    termsVersion: profile.termsVersion, privacyVersion: profile.privacyVersion, termsUrl, privacyUrl };
+}
+
+async function hasAcceptedGpointPolicy(db: PolicyDb, policy: PublishedGpointPolicy, userId: string) {
+  const [consents, receipts] = await Promise.all([
+    db.gpointChatConsent.findMany({ where: {
+      sourceTenantId: policy.tenantId, userId, revokedAt: null,
+      purpose: { in: ['terms_of_use', 'privacy_policy'] },
+    } }),
+    db.gpointAiDisclosureReceipt.findMany({ where: {
+      sourceTenantId: policy.tenantId, userId, policyProfileId: policy.profileId,
+      policyVersion: policy.disclosureVersion, channel: NOTICE_CHANNEL,
+    } }),
+  ]);
+  const terms = consents.filter(row => row.purpose === 'terms_of_use');
+  const privacy = consents.filter(row => row.purpose === 'privacy_policy');
+  const termsAccepted = terms.length === 1 && terms[0].policyVersion === policy.termsVersion;
+  const privacyAccepted = privacy.length === 1 && privacy[0].policyVersion === policy.privacyVersion;
+  const disclosureAccepted = receipts.length > 0;
+  return { termsAccepted, privacyAccepted, disclosureAccepted,
+    accepted: termsAccepted && privacyAccepted && disclosureAccepted };
+}
+
+async function publishedCreatorPolicy(db: PolicyDb, now = new Date()): Promise<PublishedCreatorPolicy | null> {
+  const gate = creatorMessagesPolicy();
+  const policy = await publishedGpointPolicy(db, now);
+  if (!gate || !policy || gate.tenantId !== policy.tenantId || gate.version !== policy.privacyVersion) return null;
+  return { ...policy, ...gate };
+}
+
+export async function creatorServiceNotice(userId: string, db = prisma) {
+  const policy = await publishedGpointPolicy(db);
+  if (!policy) throw new HttpException({ code: 'GPOINT_TERMS_PRIVACY_UNAVAILABLE' }, 503);
+  const acceptance = await hasAcceptedGpointPolicy(db, policy, userId);
+  return { ...acceptance, termsVersion: policy.termsVersion, privacyVersion: policy.privacyVersion,
+    disclosureVersion: policy.disclosureVersion,
+    termsUrl: policy.termsUrl, privacyUrl: policy.privacyUrl };
+}
+
+export async function acceptCreatorServiceNotice(userId: string, body: { termsAccepted?: unknown; privacyAccepted?: unknown; termsVersion?: unknown; privacyVersion?: unknown; disclosureVersion?: unknown }, db = prisma) {
+  if (body?.termsAccepted !== true || body?.privacyAccepted !== true) throw new BadRequestException({ code: 'explicit_policy_acceptance_required' });
+  const age = await loadGpointAgeAssurance(db, userId);
+  if (!age.eligible) throw new HttpException({ code: 'AGE_ASSURANCE_REQUIRED' }, 403);
+  await db.$transaction(async tx => {
+    const policy = await publishedGpointPolicy(tx);
+    if (!policy || body.termsVersion !== policy.termsVersion || body.privacyVersion !== policy.privacyVersion ||
+        body.disclosureVersion !== policy.disclosureVersion) throw new HttpException({ code: 'CHAT_DISCLOSURE_UPDATE_REQUIRED' }, 409);
+    const acceptance = await hasAcceptedGpointPolicy(tx, policy, userId);
+    if (acceptance.accepted) return;
+    const now = new Date();
+    const changedPurposes: Array<{ purpose: 'terms_of_use' | 'privacy_policy'; policyVersion: string }> = [];
+    if (!acceptance.termsAccepted) changedPurposes.push({ purpose: 'terms_of_use', policyVersion: policy.termsVersion });
+    if (!acceptance.privacyAccepted) changedPurposes.push({ purpose: 'privacy_policy', policyVersion: policy.privacyVersion });
+    for (const { purpose } of changedPurposes) {
+      await tx.gpointChatConsent.updateMany({ where: { userId, sourceTenantId: policy.tenantId, purpose, revokedAt: null }, data: { revokedAt: now } });
+    }
+    if (changedPurposes.length) await tx.gpointChatConsent.createMany({ data: changedPurposes.map(({ purpose, policyVersion }) => ({
+      id: randomUUID(), userId, sourceTenantId: policy.tenantId, purpose, policyVersion, grantedAt: now,
+    })) });
+    if (!acceptance.disclosureAccepted) await tx.gpointAiDisclosureReceipt.create({ data: {
+      id: randomUUID(), userId, sourceTenantId: policy.tenantId, policyProfileId: policy.profileId,
+      policyVersion: policy.disclosureVersion, channel: NOTICE_CHANNEL, receiptKey: randomUUID(),
+      displayedAt: now, memoryOptIn: false, memoryOptInAt: null,
+    } });
+  }, { isolationLevel: 'Serializable' });
+  return creatorServiceNotice(userId, db);
 }
 
 type MappingCursor = { updatedAt: string; userId: string };
@@ -50,11 +156,9 @@ export async function buildCreatorSessionSummaries(
   subscriberId: string,
   creatorId: string,
   instanceId: string,
-  historyFrom?: Date,
 ) {
   const identity = erosIdentityFor({ userId: subscriberId, creatorId });
   return creatorTextSessions(await eros.sessions(identity.userId), instanceId)
-    .filter((session) => !historyFrom || Date.parse(session.lastActiveAt) >= historyFrom.getTime())
     .map((session) => ({ id: session.sessionId, lastActiveAt: session.lastActiveAt }));
 }
 
@@ -62,11 +166,10 @@ export async function buildCreatorInboxItems(
   rows: Array<{ userId: string; instanceId: string; user: { firstName: string | null; lastName: string | null; telegramUsername: string | null } }>,
   creatorId: string,
   eros: Pick<ErosEngineClient, 'sessions' | 'history'>,
-  historyFrom?: Date,
 ) {
   const result: Array<Awaited<ReturnType<typeof buildOneCreatorInboxItem>>> = [];
   for (let offset = 0; offset < rows.length; offset += 4) {
-    result.push(...await Promise.all(rows.slice(offset, offset + 4).map((row) => buildOneCreatorInboxItem(row, creatorId, eros, historyFrom))));
+    result.push(...await Promise.all(rows.slice(offset, offset + 4).map((row) => buildOneCreatorInboxItem(row, creatorId, eros))));
   }
   return result;
 }
@@ -75,23 +178,19 @@ async function buildOneCreatorInboxItem(
   row: { userId: string; instanceId: string; user: { firstName: string | null; lastName: string | null; telegramUsername: string | null } },
   creatorId: string,
   eros: Pick<ErosEngineClient, 'sessions' | 'history'>,
-  historyFrom?: Date,
 ) {
   const identity = erosIdentityFor({ userId: row.userId, creatorId });
   const sessions = creatorTextSessions(await eros.sessions(identity.userId), row.instanceId);
-  const visibleSessions = sessions.filter((candidate) => !historyFrom || Date.parse(candidate.lastActiveAt) >= historyFrom.getTime());
-  const session = visibleSessions[0];
+  const session = sessions[0];
   if (!session) return null;
   // Stock EROS exposes one user's sessions/history at a time; fetch one latest message per page row.
   const preview = await eros.history(identity.userId, session.sessionId, 1);
   const message = preview.messages.at(-1);
-  const messageTime = message ? Date.parse(message.sent_at) : Number.NaN;
-  if (historyFrom && (!message || !Number.isFinite(messageTime) || messageTime < historyFrom.getTime())) return null;
   return {
     id: session.sessionId,
     subscriberId: row.userId,
     subscriberName: [row.user.firstName, row.user.lastName].filter(Boolean).join(' ').trim() || (row.user.telegramUsername ? `@${row.user.telegramUsername}` : 'Subscriber'),
-    sessionCount: visibleSessions.length,
+    sessionCount: sessions.length,
     lastMessagePreview: message?.role === 'system_error' ? 'Message could not be processed.' : (message?.content ?? ''),
     lastMessageRole: message?.role === 'user' ? 'subscriber' as const : 'character' as const,
     lastMessageAt: message?.sent_at ?? session.lastActiveAt,
@@ -100,7 +199,7 @@ async function buildOneCreatorInboxItem(
 
 export async function loadCreatorConversationPage(
   eros: Pick<ErosEngineClient, 'sessions' | 'history'>,
-  input: { subscriberId: string; creatorId: string; instanceId: string; sessionId: string; before?: string; historyFrom?: Date },
+  input: { subscriberId: string; creatorId: string; instanceId: string; sessionId: string; before?: string },
 ) {
   const identity = erosIdentityFor({ userId: input.subscriberId, creatorId: input.creatorId });
   const session = creatorTextSessions(await eros.sessions(identity.userId), input.instanceId).find((candidate) => candidate.sessionId === input.sessionId);
@@ -108,13 +207,8 @@ export async function loadCreatorConversationPage(
   const parsedBefore = input.before?.startsWith('eros-before:') ? input.before.slice('eros-before:'.length) : undefined;
   if (input.before && !/^[A-Za-z0-9_-]{1,64}$/.test(parsedBefore ?? '')) throw new BadRequestException({ code: 'invalid_cursor' });
   const page = await eros.history(identity.userId, input.sessionId, 50, parsedBefore);
-  const items = page.messages.filter((item) => !input.historyFrom || Date.parse(item.sent_at) >= input.historyFrom.getTime())
-    .map((item) => ({ id: item.id, role: item.role === 'user' ? 'user' as const : 'assistant' as const, text: item.role === 'system_error' ? 'Message could not be processed. Please try again.' : item.content, occurredAt: item.sent_at }));
-  const crossesHistoryBoundary = Boolean(input.historyFrom && page.messages.some((item) => {
-    const sentAt = Date.parse(item.sent_at);
-    return !Number.isFinite(sentAt) || sentAt < input.historyFrom!.getTime();
-  }));
-  return { items, nextCursor: page.messages.length === 50 && !crossesHistoryBoundary ? `eros-before:${page.messages[0].id}` : null };
+  const items = page.messages.map((item) => ({ id: item.id, role: item.role === 'user' ? 'user' as const : 'assistant' as const, text: item.role === 'system_error' ? 'Message could not be processed. Please try again.' : item.content, occurredAt: item.sent_at }));
+  return { items, nextCursor: page.messages.length === 50 ? `eros-before:${page.messages[0].id}` : null };
 }
 
 @Controller('creator')
@@ -125,9 +219,12 @@ export class CreatorMessagesController {
     return id;
   }
 
-  private policy(): CreatorMessagesPolicy {
-    const policy = creatorMessagesPolicy();
+  private async policy(userId: string): Promise<PublishedCreatorPolicy> {
+    const policy = await publishedCreatorPolicy(prisma);
     if (!policy) throw new HttpException({ code: 'CREATOR_MESSAGES_NOT_AVAILABLE' }, 404);
+    const age = await loadGpointAgeAssurance(prisma, userId);
+    if (!age.eligible) throw new HttpException({ code: 'AGE_ASSURANCE_REQUIRED' }, 403);
+    if (!(await creatorServiceNotice(userId)).accepted) throw new HttpException({ code: 'CHAT_DISCLOSURE_UPDATE_REQUIRED' }, 403);
     return policy;
   }
 
@@ -150,7 +247,7 @@ export class CreatorMessagesController {
     @Query('q') queryValue?: string,
   ) {
     const ownerId = this.userId(headers);
-    const policy = this.policy();
+    await this.policy(ownerId);
     const creator = await this.ownedCreator(ownerId);
     const cursor = decodeCreatorMessagesCursor(cursorValue);
     const limit = limitValue === undefined ? DEFAULT_PAGE_SIZE : Number(limitValue);
@@ -176,7 +273,7 @@ export class CreatorMessagesController {
     const eros = createErosEngineClient();
     if (!eros && pageRows.length) throw new HttpException({ code: 'CREATOR_MESSAGES_UNAVAILABLE' }, 503);
     let items: Awaited<ReturnType<typeof buildCreatorInboxItems>>;
-    try { items = eros ? await buildCreatorInboxItems(pageRows, creator.id, eros, policy.historyFrom) : []; }
+    try { items = eros ? await buildCreatorInboxItems(pageRows, creator.id, eros) : []; }
     catch (error) { safeErosError(error); }
     await this.ownedCreator(ownerId);
     const nextCursor = rows.length > limit && pageRows.length
@@ -188,7 +285,7 @@ export class CreatorMessagesController {
   @Get('me/messages/:subscriberId/sessions')
   async sessions(@Headers() headers: Record<string, string | undefined>, @Param('subscriberId') subscriberId: string) {
     const ownerId = this.userId(headers);
-    const policy = this.policy();
+    await this.policy(ownerId);
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(subscriberId)) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND' });
     const creator = await this.ownedCreator(ownerId);
     const mapping = await prisma.erosRelationshipMapping.findUnique({
@@ -199,7 +296,7 @@ export class CreatorMessagesController {
     const eros = createErosEngineClient();
     if (!eros) throw new HttpException({ code: 'CREATOR_MESSAGES_UNAVAILABLE' }, 503);
     try {
-      const items = await buildCreatorSessionSummaries(eros, subscriberId, creator.id, mapping.instanceId, policy.historyFrom);
+      const items = await buildCreatorSessionSummaries(eros, subscriberId, creator.id, mapping.instanceId);
       await this.ownedCreator(ownerId);
       return { items };
     }
@@ -214,7 +311,7 @@ export class CreatorMessagesController {
     @Query('before') before?: string,
   ) {
     const ownerId = this.userId(headers);
-    const policy = this.policy();
+    await this.policy(ownerId);
     if (!UUID.test(sessionId)) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND' });
     const creator = await this.ownedCreator(ownerId);
     const mapping = await prisma.erosRelationshipMapping.findUnique({
@@ -225,7 +322,7 @@ export class CreatorMessagesController {
     const eros = createErosEngineClient();
     if (!eros) throw new HttpException({ code: 'CREATOR_MESSAGES_UNAVAILABLE' }, 503);
     try {
-      const page = await loadCreatorConversationPage(eros, { subscriberId, creatorId: creator.id, instanceId: mapping.instanceId, sessionId, before, historyFrom: policy.historyFrom });
+      const page = await loadCreatorConversationPage(eros, { subscriberId, creatorId: creator.id, instanceId: mapping.instanceId, sessionId, before });
       await this.ownedCreator(ownerId);
       return page;
     } catch (error) {

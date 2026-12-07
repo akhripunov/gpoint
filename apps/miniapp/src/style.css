@@ -682,3 +682,5 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 .creator-chat-message time{align-self:flex-end;color:var(--gpoint-text-muted);font-size:9px}
 .creator-history-loading{align-self:center;color:var(--gpoint-text-muted);font-size:10px}
 @media(max-width:560px){.creator-assistant-viewport{padding:13px 10px}}
+
+.age-assurance-gate a{color:#e9b1a6;text-decoration:underline;text-underline-offset:3px}
