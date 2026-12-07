@@ -668,5 +668,60 @@ class ErosNativeDatabaseTests(unittest.TestCase):
                 DB.lifecycle("verify-unchanged", "a" * 40, plan["image"], "123-1")
 
 
+class ErosWorldWriterHistoryTests(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("eros_world_writer", ROOT / "scripts/eros-world-writer.py")
+        self.writer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.writer)
+        self.image = "ghcr.io/akhripunov/gpoint-eros@sha256:" + "b" * 64
+
+    def rows(self, history):
+        return [ledger(version, *reversed(history[version]))[0] for version in history]
+
+    def test_writer_accepts_only_exact_history_for_known_candidate(self):
+        db = self.writer.DB
+        for upstream, history in (
+            (db.EROS_V281_SHA, db.EROS_V281_HISTORY),
+            (db.EROS_V284_SHA, db.EROS_V284_HISTORY),
+            (db.EROS_V292_SHA, db.EROS_V292_HISTORY),
+            (db.EROS_V2103_SHA, db.EROS_V2103_HISTORY),
+        ):
+            with self.subTest(upstream=upstream), \
+                 patch.object(db, "_image_upstream_sha", return_value=upstream) as inspect, \
+                 patch.object(db, "_ledger", return_value=self.rows(history)) as live:
+                self.writer.verify_candidate_history(self.image)
+                inspect.assert_called_once_with(self.image)
+                live.assert_called_once_with("eros")
+
+    def test_writer_blocks_unknown_old_and_corrupt_history_before_credentials(self):
+        db = self.writer.DB
+        good = self.rows(db.EROS_V2103_HISTORY)
+        corrupted = [dict(row) for row in good]
+        corrupted[-1]["checksum"] = "0" * 96
+        with patch.object(db, "_image_upstream_sha", return_value="f" * 40), \
+             patch.object(db, "_ledger") as live:
+            with self.assertRaisesRegex(RuntimeError, "unsupported Eros upstream"):
+                self.writer.verify_candidate_history(self.image)
+            live.assert_not_called()
+        for bad in (self.rows(db.EROS_V281_HISTORY), corrupted, good[:-1]):
+            with patch.object(db, "_image_upstream_sha", return_value=db.EROS_V2103_SHA), \
+                 patch.object(db, "_ledger", return_value=bad):
+                with self.assertRaisesRegex(RuntimeError, "exact upstream migration history"):
+                    self.writer.verify_candidate_history(self.image)
+
+    def test_provision_checks_exact_candidate_before_reading_writer_credentials(self):
+        writer = self.writer
+        with patch.object(writer.os, "geteuid", return_value=0), \
+             patch.object(writer.DB, "lifecycle") as lifecycle, \
+             patch.object(writer, "verify_candidate_history", side_effect=RuntimeError("history mismatch")) as verify, \
+             patch.object(writer.SEC, "read_world_writer_env") as read_secret:
+            acl_sha = hashlib.sha256((ROOT / "services/eros-engine/world-enrollment/writer-acl.sql").read_bytes()).hexdigest()
+            with self.assertRaisesRegex(RuntimeError, "history mismatch"):
+                writer.provision("a" * 40, self.image, "123-1", acl_sha, "ghcr.io/akhripunov/gpoint-runtime@sha256:" + "c" * 64)
+            lifecycle.assert_called_once_with("verify-applied", "a" * 40, self.image, "123-1")
+            verify.assert_called_once_with(self.image)
+            read_secret.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

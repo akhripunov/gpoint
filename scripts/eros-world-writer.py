@@ -41,6 +41,20 @@ def assert_acl(login):
             "'world writer ACL contract failed'; END IF; END $world_acl$;\n")
 
 
+def verify_candidate_history(image):
+    """Match the entire live SQLx ledger to the exact candidate's known upstream."""
+    histories = {
+        DB.EROS_V281_SHA: DB.EROS_V281_HISTORY,
+        DB.EROS_V284_SHA: DB.EROS_V284_HISTORY,
+        DB.EROS_V292_SHA: DB.EROS_V292_HISTORY,
+        DB.EROS_V2103_SHA: DB.EROS_V2103_HISTORY,
+    }
+    history = histories.get(DB._image_upstream_sha(image))
+    if history is None:
+        raise RuntimeError("unsupported Eros upstream for world writer")
+    DB._validate_exact_history(DB._ledger("eros"), history)
+
+
 def provision(candidate, image, run_id, acl_sha, app_image):
     if os.geteuid() != 0:
         raise RuntimeError("trusted production root context required")
@@ -55,7 +69,7 @@ def provision(candidate, image, run_id, acl_sha, app_image):
     if not acl.endswith("COMMIT;"):
         raise RuntimeError("writer ACL must be transactional")
     DB.lifecycle("verify-applied", candidate, image, run_id)
-    DB._validate_v281_history(DB._ledger("eros"))
+    verify_candidate_history(image)
     facts = DB._database_facts(DB._read_env()["EROS_DATABASE_IDENTITY"])
     role_exists = facts.get("worldWriterExists") is True
     path = SEC.WORLD_WRITER_ENV_PATH
