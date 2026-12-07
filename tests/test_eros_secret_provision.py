@@ -65,7 +65,7 @@ class ErosProductionSecretTests(unittest.TestCase):
                 response.__enter__.return_value = response
                 return response
             models = MODULE.verify_openrouter_models(credential_path=key_path, requester=fake)
-            self.assertEqual(models, ('deepseek/deepseek-v4.1-flash-1017', 'anthropic/claude-haiku-5.5'))
+            self.assertEqual(models, ('deepseek/deepseek-v4.1-flash-1017', 'deepseek/deepseek-v4-flash-0731'))
             self.assertEqual([x['model'] for x in calls], list(models))
             self.assertTrue(all(x['max_tokens'] == 32 for x in calls))
             self.assertTrue(all(x['reasoning'] == {'enabled': False} for x in calls))

@@ -144,3 +144,9 @@ card format, patch 0005 and all other service behavior/configuration under
 GPoint control remain unchanged. OWNER authorized migration 0091 and canonical
 release on 2026-12-02. This is source-level candidate evidence, not a claim
 that hosted tests, rehearsal, production migration or runtime verification passed.
+
+## v2.10.3 candidate review (2026-12-07)
+
+Official upstream `4f24a7f870a2c452ddf0b35d8968f1756943671d`. Reviewed the complete five-file 0092–0096 delta; all prior pinned SQL SHA-384 hashes match. New tables: scene events, scene state, video events, group message reactions; 0093 drops the superseded scene notes index and 0094 drops an assistant-only reaction constraint. No transcript or memory deletion DML. FKs and indexes require bounded locks. Exact SHA-384 values are pinned in EROS_V2103_HISTORY. Only exact v2.9.2 history, already-migrated v2.10.3, or empty synthetic DB admitted. Existing protected backup, isolated restore/rehearsal, rollback and runtime gates required; no production migration performed. Rollback must not run the old migrator against the newer ledger. See upstream docs/migrating/v2-10-3-groups-of-seven-and-group-reactions.md.
+
+Local candidate evidence: 164 targeted Python tests passed (Python 3.9 with the installed tomli compatibility module); 20 upstream SQL files through 0096 executed in a disposable pgvector PostgreSQL 16 database with a SQLx-shaped ledger table; all four new tables have RLS enabled. Initial raw SQL harness omitted the ledger table; the corrected harness passed and was removed. This is DDL rehearsal only, not stock SQLx executable, live-backup restoration, or hosted E2E evidence. OpenAPI comparison 2.9.2 to 2.10.3 removed no paths or StreamSendRequest properties. Public OpenRouter catalog includes both primary models and the new analysis fallbacks; authenticated provider calls remain unverified. No production mutation.

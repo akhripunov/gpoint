@@ -80,3 +80,7 @@ For the official v2.9.2 pin (`3b43f1ad51707876087cea5314b6ae037a0d1772`), the up
 (`535f7c317e8293ab80bd0444c73a7ffdae4fe228`). The existing patch bytes are
 preserved unchanged for this version upgrade; V10.28 context preservation is
 separately scoped. Hosted build and synthetic E2E must still pass.
+
+## v2.10.3 candidate (2026-12-07)
+
+Exact upstream `4f24a7f870a2c452ddf0b35d8968f1756943671d`; repetition.rs blob `535f7c317e8293ab80bd0444c73a7ffdae4fe228` remains identical. Canonical unidiff-zero apply check passes; Rust regression and protected E2E must pass before production.

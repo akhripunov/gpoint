@@ -425,9 +425,9 @@ def test_kamal_roles_share_the_private_eros_network_with_stable_service_aliases(
     tasks = tomllib.loads(model)["tasks"]
     assert tasks["embedding"]["model"] == "voyage-4-lite"
     assert tasks["chat_companion"]["model"] == "deepseek/deepseek-v4.1-flash-1017"
-    assert all(task["model"] == "anthropic/claude-haiku-5.5"
+    assert all(task["model"] == "deepseek/deepseek-v4-flash-0731"
                for name, task in tasks.items() if name not in {"embedding", "chat_companion", "pde_decision"})
-    assert tasks["pde_decision"]["model"] == "anthropic/claude-haiku-4.5"
+    assert tasks["pde_decision"]["model"] == "deepseek/deepseek-v4-flash-0731"
 
 
 def test_hosted_patched_eros_e2e_uses_exact_build_digest_and_approved_local_alias():
@@ -457,7 +457,7 @@ def test_normal_kamal_apply_and_runtime_verify_have_no_ollama_dependency():
 def test_openrouter_runtime_verification_and_rollback_provider_guard():
     deploy = steps_for("deploy")
     verify = next(step for step in deploy if step.get("id") == "verify")["run"]
-    assert 'EROS_PROVIDER_CONFIG=PASS provider=openrouter chat=deepseek/deepseek-v4.1-flash-1017 analysis=anthropic/claude-haiku-5.5' in verify
+    assert 'EROS_PROVIDER_CONFIG=PASS provider=openrouter chat=deepseek/deepseek-v4.1-flash-1017 analysis=deepseek/deepseek-v4-flash-0731' in verify
     assert 'test -n "$OPENROUTER_API_KEY"' in verify
     assert 'sha256sum /opt/gpoint/env/eros-production-model-config.toml' in verify
     retained = next(step for step in deploy if step.get("name") == "Verify retained Eros rollback containers")["run"]
@@ -481,10 +481,11 @@ def test_openrouter_uses_upstream_chat_and_group_reasoning_rules():
     assert set(config["providers"]) == {"openrouter"}
     assert config["providers"]["openrouter"]["body"] == [
         {"tasks": ["chat_companion"], "params": {"reasoning": {"enabled": False}}},
-        {"tasks": ["group_director", "world_director"], "params": {"reasoning": {"enabled": False}, "response_format": {"type": "json_object"}}},
+        {"tasks": ["group_director"], "params": {"reasoning": {"effort": "low"}, "response_format": {"type": "json_object"}}},
+        {"tasks": ["world_director"], "params": {"reasoning": {"enabled": False}, "response_format": {"type": "json_object"}}},
         {"tasks": ["world_stories_director"], "params": {"reasoning": {"enabled": False}, "response_format": {"type": "json_object"}}},
         {"tasks": ["insight_extraction", "character_insight_extraction", "character_insight_structuring", "affinity_summary", "world_comment", "world_reply"], "params": {"reasoning": {"enabled": False}}},
-        {"tasks": ["affinity_evaluation", "activity_judge", "profile_rebuild", "dreaming_scan", "arc_rewrite"], "params": {"reasoning": {"effort": "low"}}},
+        {"tasks": ["affinity_evaluation", "activity_judge", "profile_rebuild", "dreaming_scan", "arc_rewrite", "pde_decision"], "params": {"reasoning": {"enabled": False}}},
     ]
     assert config["tasks"]["chat_companion"] == {
         "model": "deepseek/deepseek-v4.1-flash-1017",
@@ -494,20 +495,20 @@ def test_openrouter_uses_upstream_chat_and_group_reasoning_rules():
     }
 
 
-def test_native_character_insights_use_upstream_haiku():
+def test_native_character_insights_use_upstream_analysis_chain():
     config = tomllib.loads((ROOT / "services/eros-engine/eros-production-model-config.toml").read_text())
     extraction = dict(config["tasks"]["character_insight_extraction"])
     prompt = extraction.pop("filter_prompt")
     assert extraction == {
-        "model": "anthropic/claude-haiku-5.5",
-        "fallback": ["deepseek/deepseek-v4.1-flash-1017", "google/gemini-3.1-flash-lite"],
+        "model": "deepseek/deepseek-v4-flash-0731",
+        "fallback": ["google/gemini-3.1-flash-lite", "x-ai/grok-4.20"],
         "temperature": 0.2, "max_tokens": 800,
     }
     assert '"facts"' in prompt and '"details"' in prompt
     assert "current_situation" in prompt and "location" in prompt
     assert config["tasks"]["character_insight_structuring"] == {
-        "model": "anthropic/claude-haiku-5.5",
-        "fallback": ["deepseek/deepseek-v4.1-flash-1017", "google/gemini-3.1-flash-lite"],
+        "model": "deepseek/deepseek-v4-flash-0731",
+        "fallback": ["google/gemini-3.1-flash-lite", "x-ai/grok-4.20"],
         "temperature": 0.2, "max_tokens": 2400,
     }
 
@@ -538,14 +539,14 @@ def test_stock_eros_text_task_parity():
     for name, (temperature, max_tokens) in expected.items():
         task = tasks[name]
         assert (task["temperature"], task["max_tokens"]) == (temperature, max_tokens), name
-        assert task["model"] == ("deepseek/deepseek-v4.1-flash-1017" if name == "chat_companion" else "anthropic/claude-haiku-4.5" if name == "pde_decision" else "anthropic/claude-haiku-5.5"), name
+        assert task["model"] == ("deepseek/deepseek-v4.1-flash-1017" if name == "chat_companion" else "deepseek/deepseek-v4-flash-0731" if name == "pde_decision" else "deepseek/deepseek-v4-flash-0731"), name
         assert "retry_depth" not in task, name
         if name in {"pde_decision", "world_director", "world_stories_director", "world_comment", "world_reply"}:
             assert task["fallback"] == [], name
         elif name == "group_director":
-            assert task["fallback"] == ["deepseek/deepseek-v4.1-flash-1017"], name
+            assert task["fallback"] == ["google/gemini-3.1-flash-lite"], name
         elif name != "chat_companion":
-            assert task["fallback"] == ["deepseek/deepseek-v4.1-flash-1017", "google/gemini-3.1-flash-lite"], name
+            assert task["fallback"] == ["google/gemini-3.1-flash-lite", "x-ai/grok-4.20"], name
     # Stock source: Eros v2.8.1 c7d63d77, examples/model_config.d.
     # Hash parsed prompts, not TOML formatting. Only the two explicitly
     # enumerated Dialogue Lab V8 extraction candidates differ from stock.
@@ -554,7 +555,7 @@ def test_stock_eros_text_task_parity():
         "dreaming_scan": "289513d33da87001b9ffe4a237ed313a358d4be69b1f2094cb5f708ee61451f9",
         "character_insight_extraction": "db2f06cd32f92b27cfefa0ecf81027ec3fa7c3570680362471bb83313f12c2ba",
         "insight_extraction": "9ba059b3c325c4c0d4326ad696b4e6ecc7a9757b3f66fede692a28f913d0a177",
-        "group_director": "6eeee1664c42106d2fc6045a2ec583298b931971dea1e3e6258e95423a3966a3",
+        "group_director": "bc8532fbe88e594068da8bf51068ee4cd03d416ceedc6f094459d910b282890f",
         "world_director": "532a4cd219c80d559ede860c4f9fa63d6bf9bdd6a3478cd66f56dcf3d1c83a08",
         "world_stories_director": "086491d63fe8f21b162b0a87e61bae56e3ad875d4ef26e63f3d7b45d61291145",
         "world_comment": "98940c36c87eccf0d9887aa91d9c09bd53411c18e0befc6ce522287a01be34cb",

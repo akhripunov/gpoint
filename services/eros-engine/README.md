@@ -2,8 +2,8 @@
 
 ## Upstream and patch policy
 
-Use the official `etherfunlab/eros-engine` v2.9.2 source at
-`3b43f1ad51707876087cea5314b6ae037a0d1772` as the immutable base. Keep that
+Use the official `etherfunlab/eros-engine` v2.10.3 source at
+`4f24a7f870a2c452ddf0b35d8968f1756943671d` as the immutable base. Keep that
 upstream repository unchanged and do not create a fork. For V10.10 only, the
 existing GPoint Native Release Build applies
 [`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)
@@ -23,11 +23,7 @@ Mac.
 The patch and removal criteria are documented in [`patches/README.md`](patches/README.md).
 The retired patches 0001–0004 have been removed from the working tree; their history is retained in Git. Patch 0005 is the only active patch.
 
-The v2.9.2 upgrade preserves the exact reviewed `0005` patch because the upstream
-`repetition.rs` blob is identical to v2.8.4. V10.28 remains a separate task.
-The existing model config and card versions are unchanged; the optional
-wardrobe steward is not enabled. The official SQLx 0091 transition requires
-the protected backup/restore and exact ledger gates described in
+The v2.10.3 candidate preserves patch 0005: repetition.rs is byte-identical to v2.9.2. The official SQLx 0092–0096 transition requires the protected backup/restore and exact ledger gates described in
 [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
 
 ## Existing Worker adapter
@@ -75,16 +71,18 @@ alter its installed configuration.
   deployment configs, and production fallbacks have been removed. The
   production model configuration routes chat through native OpenRouter
   (`deepseek/deepseek-v4.1-flash-1017`) and analysis through
-  `anthropic/claude-haiku-5.5` on 16 active analysis tasks, retaining upstream fallback roles and
-  native Voyage embeddings. The direct DeepSeek credential is retained
+  `deepseek/deepseek-v4-flash-0731` on the existing analysis tasks, using v2.10.3 example model chains and native Voyage embeddings.
+  The existing GPoint chat model, tested token budgets, and attribution
+  prompts remain unchanged. The direct DeepSeek credential is retained
   separately for recovery; there is no new runtime service.
-  For Haiku 5.5, task-scoped OpenRouter body rules use JSON object for group,
+  Task-scoped OpenRouter body rules retain JSON object for group,
   world and world stories directors. World stories uses an explicit complete
-  output contract and 8192 output tokens. Synthetic provider checks passed
-  for this candidate; stock Eros does not enforce complete-field preservation
-  before persistence. OWNER accepted that residual risk for test-only data;
-  no database reset is part of this release. Other prompts, fallbacks and
-  stock engine version remain unchanged.
+  output contract and 8192 output tokens. The previous provider configuration passed synthetic checks; the new
+  analysis model has not yet been verified by real provider calls. Stock Eros
+  does not enforce complete-field preservation before persistence. The earlier
+  test-only risk acceptance does not prove quality on the new model. No database
+  reset is part of this upgrade. Only the group director prompt changes, using
+  the two upstream v2.10.3 seven-member compatibility lines.
   A successful story round must persist `last_run_at`; repeated parse failures
   leave it due again on the next sweeper tick and incur further provider cost.
 - Stock `classify_session` performs model/extraction and embedding before an
