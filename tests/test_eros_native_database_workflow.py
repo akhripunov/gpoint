@@ -486,6 +486,7 @@ def test_openrouter_uses_upstream_chat_and_group_reasoning_rules():
         {"tasks": ["world_stories_director"], "params": {"reasoning": {"enabled": False}, "response_format": {"type": "json_object"}}},
         {"tasks": ["insight_extraction", "character_insight_extraction", "character_insight_structuring", "affinity_summary", "world_comment", "world_reply"], "params": {"reasoning": {"enabled": False}}},
         {"tasks": ["affinity_evaluation", "activity_judge", "profile_rebuild", "dreaming_scan", "arc_rewrite", "pde_decision"], "params": {"reasoning": {"enabled": False}}},
+        {"tasks": ["pde_scene", "scene_extraction"], "params": {"reasoning": {"enabled": False}}},
     ]
     assert config["tasks"]["chat_companion"] == {
         "model": "deepseek/deepseek-v4.1-flash-1017",
@@ -532,6 +533,8 @@ def test_stock_eros_text_task_parity():
         "world_comment": (0.9, 2048),
         "world_reply": (0.9, 1024),
         "pde_decision": (0.3, 400),
+        "pde_scene": (0.3, 200),
+        "scene_extraction": (0.2, 120),
     }
     tasks = config["tasks"]
     assert set(tasks) == set(expected) | {"embedding"}
@@ -543,11 +546,15 @@ def test_stock_eros_text_task_parity():
         assert "retry_depth" not in task, name
         if name in {"pde_decision", "world_director", "world_stories_director", "world_comment", "world_reply"}:
             assert task["fallback"] == [], name
+        elif name in {"pde_scene", "scene_extraction"}:
+            # Native v2.10.3 scene examples omit an explicit fallback chain.
+            assert "fallback" not in task, name
         elif name == "group_director":
             assert task["fallback"] == ["google/gemini-3.1-flash-lite"], name
         elif name != "chat_companion":
             assert task["fallback"] == ["google/gemini-3.1-flash-lite", "x-ai/grok-4.20"], name
     # Stock source: Eros v2.8.1 c7d63d77, examples/model_config.d.
+    # Scene tasks: Eros v2.10.3 4f24a7f8, decision.toml and affinity.toml.
     # Hash parsed prompts, not TOML formatting. Only the two explicitly
     # enumerated Dialogue Lab V8 extraction candidates differ from stock.
     # The original stock digests are retained here for the rollback contract.
@@ -560,6 +567,8 @@ def test_stock_eros_text_task_parity():
         "world_stories_director": "086491d63fe8f21b162b0a87e61bae56e3ad875d4ef26e63f3d7b45d61291145",
         "world_comment": "98940c36c87eccf0d9887aa91d9c09bd53411c18e0befc6ce522287a01be34cb",
         "world_reply": "058ef651120346e085a3b931e45f094847f2108677b6280a2bf975b3822a4a4c",
+        "pde_scene": "4008f9f2d2bd262a9fe07852f91934f7fa2494363aca19d5e7e400c85edf3614",
+        "scene_extraction": "5573136b4d9a7e3405885fef22d9fa3dfdd20f6394f48d9733c11237af74e074",
     }
     # Intentional prompt-only overrides; V10.5 adds the tested you/your attribution rule.
     # Every other task retains stock parity.
