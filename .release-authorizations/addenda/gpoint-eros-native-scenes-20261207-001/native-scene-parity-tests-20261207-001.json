@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "amendment_id": "native-scene-parity-tests-20261207-001",
+  "project": "gpoint",
+  "authorization_id": "gpoint-eros-native-scenes-20261207-001",
+  "source_instruction_identifier": "OWNER_2026-12-07_NATIVE_SCENES_CI_FIX_CONTINUE",
+  "owner_decision": "In the ongoing production release task for the two native Eros scene functions, OWNER instructed to fix the blocking CI error and continue. The scope addition is limited to the exact regression test file below. Retain all existing release, runtime, backup, rollback and security gates; no workflow, production configuration, migration, credentials, or other application changes are authorized by this addendum.",
+  "original_authorization_record_blob_sha": "d92d13e30a886ce8e81ece9ec2e0289026845638",
+  "scope_additions": [
+    {
+      "path": "tests/test_eros_native_database_workflow.py",
+      "source_commit_sha": "8d471d4200e831784354bf0265b5c158a51fad94",
+      "patch_sha256": "23fb39b041b39c91ee737058039168b82e81b3f7af7230b75eda2586eb4cc121",
+      "result_file_sha256": "a59ded0d31495704d036c0e476b0f48ff396b5cb26074286f87d0681afb65605",
+      "result_blob_sha": "fcaabcc0ad7ecea115224b15594d7ce5ec2b193b"
+    }
+  ],
+  "amendment_commitment_sha256": "0a398eda80978334615e33a6d85e9ac250b7b76cc50f1af3a403d526e1867f67"
+}
