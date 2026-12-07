@@ -1,0 +1,87 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-reactions-genome14-20261207-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-07_EROS_REACTIONS_GENOME14_CONTINUE_WITHOUT_MAC",
+  "owner_task_reference": "OWNER requested «Давай внедрим реакции и геном новый». After the assistant explicitly described the same GitHub Actions testing/build and Kamal VPS deployment sequence as release 190, OWNER directed «Продолжай без мак». Scope is limited to these two features and their tests; no new release mechanism.",
+  "task": "Integrate native Eros chat reactions and backward-compatible Genome 1.4 authoring in GPoint.",
+  "production_baseline_sha": "f7309afac099fdaacb11ddf549b62ff2ac61aa76",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-eros-reactions-genome14-20261207-001.json",
+    "apps/api/src/codex-test-subscriber.ts",
+    "apps/api/src/eros-adapter.ts",
+    "apps/api/src/messages.ts",
+    "apps/api/test/eros-adapter.test.ts",
+    "apps/miniapp/src/messages-ui.tsx",
+    "apps/miniapp/src/platform-ui.tsx",
+    "apps/miniapp/src/style.css",
+    "apps/miniapp/test/messages-pending.test.js",
+    "packages/contracts/src/index.ts",
+    "packages/contracts/src/persona-genome.ts",
+    "packages/contracts/test/eros-character.test.ts",
+    "services/eros-engine/eros-production-model-config.toml",
+    "tests/browser-smoke/messages.spec.ts",
+    "tests/browser-smoke/persona-genome.spec.ts",
+    "tests/test_eros_native_database_workflow.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact previously verified production baseline and current main; exact reviewed 15-file application, config and test scope plus this authorization record.",
+    "Native Eros v2.10.3 reaction prompt, stock probability 0.25, stock model/fallback and sampling, task-scoped reasoning disabled. Preserve all prior Eros tasks and pin.",
+    "Read native history reactions through the existing authenticated adapter and subscriber DTO, render on the correct persisted row; malformed optional data must not break history; no new write routes or group UI.",
+    "Accept official card versions 1 to 1.4; new authored cards use 1.4; preserve unknown metadata, stable identity, existing prompts and old-card compatibility; no bulk rewrite of stored cards.",
+    "Use canonical pre-push checks, hosted Tests, immutable Build, protected Eros E2E, backup/restore, SQLx and Kamal Runtime Verify. Real reaction behavior and visual/browser acceptance remain distinct."
+  ],
+  "exclusions": [
+    "No new SQL migration, production data rewrite, changes to Eros pin or patches, unrelated prompts or memory, Creator Messages, group UI, photo/video generation, Wardrobe Steward activation, credentials, permissions, workflow or branch rules. No manual VPS edits, no test writes to existing A/B conversations."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-reactions-genome14-20261207-001.json",
+        "services/eros-engine/eros-production-model-config.toml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "f7309afac099fdaacb11ddf549b62ff2ac61aa76",
+      "risk_description": "Native opt-in reaction config adds a bounded model call and enables existing upstream persistence. No release mechanism, credentials, migrations or gates change. Existing previously applied SQLx 0094–0096 required; adapter and UI support old and new card versions.",
+      "required_gates": [
+        "Exact previously verified production baseline and current main; exact reviewed 15-file application, config and test scope plus this authorization record.",
+        "Native Eros v2.10.3 reaction prompt, stock probability 0.25, stock model/fallback and sampling, task-scoped reasoning disabled. Preserve all prior Eros tasks and pin.",
+        "Read native history reactions through the existing authenticated adapter and subscriber DTO, render on the correct persisted row; malformed optional data must not break history; no new write routes or group UI.",
+        "Accept official card versions 1 to 1.4; new authored cards use 1.4; preserve unknown metadata, stable identity, existing prompts and old-card compatibility; no bulk rewrite of stored cards.",
+        "Use canonical pre-push checks, hosted Tests, immutable Build, protected Eros E2E, backup/restore, SQLx and Kamal Runtime Verify. Real reaction behavior and visual/browser acceptance remain distinct."
+      ],
+      "backup_plan": "Use existing canonical protected encrypted backup and isolated restore checks; no new DDL.",
+      "rollback_plan": "Retain prior immutable images and config; canonical compatible rollback only if separately authorized. No destructive data rewrite.",
+      "stop_conditions": [
+        "Scope or production baseline drift",
+        "Required CI, provider, backup, E2E, migration compatibility or runtime verification failure",
+        "Ambiguous Apply"
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "0e1891573143c5d44b2e9ac5efa6cdee93342ba816accbe7bd18375320094c75"
+}
