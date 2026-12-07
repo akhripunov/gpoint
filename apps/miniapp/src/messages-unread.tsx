@@ -88,8 +88,23 @@ export function useVisibleMessageReads(creatorId: string | undefined, root: RefO
         if (id) current.view(id, entry.isIntersecting && entry.intersectionRatio > 0 && active.current);
       }
     }, { root: element, threshold: 0.01 });
-    element.querySelectorAll<HTMLElement>('[data-incoming-message-id]').forEach(row => { if (eligible.has(row.dataset.incomingMessageId!)) observer.observe(row); });
+    const observeRows = (node: Node) => {
+      if (!(node instanceof HTMLElement)) return;
+      const candidates = [node, ...Array.from(node.querySelectorAll<HTMLElement>('[data-incoming-message-id]'))];
+      for (const row of candidates) {
+        const id = row.dataset.incomingMessageId;
+        if (id && eligible.has(id)) observer.observe(row);
+      }
+    };
+    element.querySelectorAll<HTMLElement>('[data-incoming-message-id]').forEach(row => observeRows(row));
+    // assistant-ui can publish its external-store rows after this hook's first
+    // effect. Observe late mounts too so their visible incoming messages are
+    // acknowledged without relying on another query-data change.
+    const mutations = new MutationObserver(records => {
+      for (const record of records) record.addedNodes.forEach(observeRows);
+    });
+    mutations.observe(element, { childList: true, subtree: true });
     current.wake();
-    return () => { observer.disconnect(); for (const id of eligible) current.view(id, false); };
+    return () => { mutations.disconnect(); observer.disconnect(); for (const id of eligible) current.view(id, false); };
   }, [creatorId, signature, visible, enabled, acknowledge, root]);
 }

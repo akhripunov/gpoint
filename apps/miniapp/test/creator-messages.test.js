@@ -10,6 +10,8 @@ test('Creator Messages uses the assistant-ui external runtime with read-only his
   const ui = await readFile(join(root, 'src', 'creator-messages-ui.tsx'), 'utf8');
   assert.match(ui, /useExternalStoreRuntime/);
   assert.match(ui, /ThreadPrimitive\.Viewport/);
+  assert.match(ui, /AuiIf condition=\{\(state\) => state\.thread\.isEmpty/);
+  assert.match(ui, /AuiIf condition=\{\(state\) => !state\.thread\.isEmpty/);
   assert.match(ui, /ThreadPrimitive\.LoadEarlier/);
   assert.match(ui, /className="creator-conversation gpoint-chat-layout"/);
   assert.match(ui, /className="creator-assistant-viewport gpoint-chat-scroll"/);

@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Search } from "lucide-react";
 import {
   AssistantRuntimeProvider,
+  AuiIf,
   MessagePrimitive,
   ThreadPrimitive,
   type ThreadMessageLike,
@@ -131,6 +132,10 @@ function Conversation({ item, onBack }: { item: CreatorInboxMessageDTO; onBack: 
     <header className="creator-conversation-heading"><button type="button" onClick={onBack} aria-label="Back to messages"><ArrowLeft size={20} /></button><span className="creator-message-avatar"><AvatarImage src={null} name={item.subscriberName} /></span><div><h2>{item.subscriberName}</h2><p>Conversation history · Read only</p></div>{(sessions.data?.items.length ?? 0) > 1 && <label className="creator-session-select"><span className="sr-only">Choose text session</span><select aria-label="Choose text session" value={selectedSessionId} onChange={(event) => { setAccessRevoked(false); setSelectedSessionId(event.target.value); }}><option value="" disabled>Choose session</option>{sessions.data!.items.map((session, index) => <option key={session.id} value={session.id}>Conversation {sessions.data!.items.length - index} · {displayTime(session.lastActiveAt)}</option>)}</select></label>}</header>
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root className="creator-assistant-thread">
+        <AuiIf condition={(state) => state.thread.isEmpty && !latest.isLoading && !history.isLoading && !history.isError && !latest.isError && !accessClosed}>
+          <div className="creator-messages-state creator-conversation-empty"><h3>No messages in this conversation yet</h3></div>
+        </AuiIf>
+        <AuiIf condition={(state) => !state.thread.isEmpty || latest.isLoading || history.isLoading || history.isError || latest.isError || accessClosed}>
         <ThreadPrimitive.Viewport className="creator-assistant-viewport gpoint-chat-scroll" turnAnchor="bottom">
           {accessClosed ? <div className="creator-messages-state" role="status"><h3>Conversation is no longer available</h3><p>Access to this conversation is not permitted.</p><Button variant="secondary" onClick={onBack}>Back to messages</Button></div>
             : latest.isLoading ? <div className="creator-messages-state" role="status">Loading conversation…</div>
@@ -145,6 +150,7 @@ function Conversation({ item, onBack }: { item: CreatorInboxMessageDTO; onBack: 
                 </article>}</ThreadPrimitive.Messages>
               </>}
         </ThreadPrimitive.Viewport>
+        </AuiIf>
       </ThreadPrimitive.Root>
     </AssistantRuntimeProvider>
   </section>;

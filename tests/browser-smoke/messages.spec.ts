@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 
 test.beforeEach(async ({ page }, testInfo) => {
   await installMiniAppBrowserMocks(page, {
@@ -21,6 +23,8 @@ test("Messages nav replaces Following while feed tabs retain it", async ({ page 
 });
 
 test("creator profile opens its chat immediately and sends without Messages consent records", async ({ page }) => {
+  const screenshotDir = process.env.CREATOR_MESSAGES_SCREENSHOT_DIR ?? "test-results/browser-smoke";
+  await mkdir(screenshotDir, { recursive: true });
   await page.goto("/model/models_hub", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Models Hub" })).toBeVisible();
   await page.getByRole("button", { name: "Message Models Hub" }).click();
@@ -29,13 +33,25 @@ test("creator profile opens its chat immediately and sends without Messages cons
   const composer = page.getByRole("textbox", { name: "Message" });
   await expect(composer).toBeVisible();
   await expect(composer).toBeEnabled();
-  await page.screenshot({ path: "test-results/browser-smoke/messages-direct-chat-390.png", fullPage: true });
+  for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 393, height: 852 }, { width: 430, height: 932 }]) {
+    await page.setViewportSize(viewport);
+    await expect(composer).toBeVisible();
+    const layout = await page.evaluate(() => {
+      const shell = document.querySelector(".app-shell.chat-screen")!.getBoundingClientRect();
+      const input = document.querySelector(".chat-composer")!.getBoundingClientRect();
+      return { shellBottom: shell.bottom, composerBottom: input.bottom, width: document.documentElement.scrollWidth };
+    });
+    expect(layout.composerBottom).toBeLessThanOrEqual(layout.shellBottom + 1);
+    expect(layout.width).toBeLessThanOrEqual(viewport.width);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: join(screenshotDir, "subscriber-messages-grok-synthetic-390.png"), fullPage: true });
   await composer.fill("Hello!");
   await composer.press("Enter");
   await expect(page.getByText("Hello!", { exact: true })).toBeVisible();
   await expect(page.getByText("Thanks for your message.", { exact: true })).toBeVisible();
   await expect(page.locator(".bottom-nav")).toHaveCount(0);
-  await page.screenshot({ path: "test-results/browser-smoke/messages-direct-390.png", fullPage: true });
+  await page.screenshot({ path: join(screenshotDir, "subscriber-messages-grok-sent-390.png"), fullPage: true });
 });
 
 test("Codex connection controls never appear in the Mini App", async ({ page }) => {

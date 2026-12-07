@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUp, MessageCircle, Plus, Search, ShieldAlert } from "lucide-react";
+import { AuiIf, AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, type ThreadMessageLike, useAuiState, useExternalStoreRuntime } from "@assistant-ui/react";
 import { ApiError, creator, creatorMessages, messages, messagesState, sendCreatorMessage } from "./api/client";
 import type { ChatMessageDTO, MessageThreadDTO } from "../../../packages/contracts/src/index.js";
 import { mergePendingMessages } from "./messages-pending.js";
@@ -12,6 +13,15 @@ import { chatMessagePresentation } from "./messages-unread-policy.js";
 
 function Avatar({ src, name, className = "" }: { src: string | null; name: string; className?: string }) {
   return <span className={`messages-avatar ${className}`}><AvatarImage src={src} name={name} /></span>;
+}
+
+function SubscriberComposer() {
+  const isEmpty = useAuiState((state) => state.composer.isEmpty);
+  const isRunning = useAuiState((state) => state.thread.isRunning);
+  return <ComposerPrimitive.Root className="chat-composer" data-empty={isEmpty} data-running={isRunning}>
+    <ComposerPrimitive.Input placeholder="Message…" aria-label="Message" rows={1} maxLength={4000} />
+    <ComposerPrimitive.Send aria-label="Send message"><ArrowUp size={19} /></ComposerPrimitive.Send>
+  </ComposerPrimitive.Root>;
 }
 
 function activityTime(value: string) {
@@ -68,14 +78,11 @@ type DisplayMessage = ChatMessageDTO & { status?: PendingMessage["status"] | "ac
 
 export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [ageRequired, setAgeRequired] = useState(false);
   const [providerUnavailable, setProviderUnavailable] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const historyRoot = useRef<HTMLDivElement>(null);
   const { visible } = useMessagesUnread();
-  const fieldRef = useRef<HTMLTextAreaElement>(null);
   const model = useQuery({ queryKey: ["creator", slug], queryFn: () => creator(slug), retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2 });
   const state = useQuery({ queryKey: ["messages-state"], queryFn: messagesState });
   const creatorId = model.data?.id;
@@ -140,20 +147,17 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
   useVisibleMessageReads(creatorId, historyRoot, displayItems, Boolean(state.data?.enabled && !ageBlocked && !history.isLoading && !history.isError));
   const canSend = Boolean(creatorId && state.data?.enabled && !ageBlocked && !aiUnavailable && !send.isPending);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [displayItems.length]);
   useEffect(() => {
     const persistedClientIds = new Set(historyItems.flatMap((item) => item.clientMessageId ? [item.clientMessageId] : []));
     if (!persistedClientIds.size) return;
     setPending((all) => all.filter((item) => !persistedClientIds.has(item.id)));
   }, [history.data, creatorId]);
-  const submit = (event?: FormEvent) => {
-    event?.preventDefault();
-    const text = draft.trim();
+  const submitText = (value: string) => {
+    const text = value.trim();
     if (!text || text.length > 4000 || !canSend) return;
     const id = crypto.randomUUID();
     setPending((all) => [...all, { id, text, status: "sending", createdAt: Date.now() }]);
     setProviderUnavailable(false);
-    setDraft("");
     send.mutate({ id, text });
   };
   const retry = (item: PendingMessage) => {
@@ -162,27 +166,48 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
       send.mutate({ id: item.id, text: item.text });
     }
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      submit();
-    }
-  };
+  const runtimeMessages = displayItems.map((item): ThreadMessageLike => ({
+    id: item.id,
+    role: item.role,
+    content: item.text,
+    createdAt: new Date(item.occurredAt),
+  }));
+  const runtime = useExternalStoreRuntime({
+    messages: runtimeMessages,
+    convertMessage: (message) => message,
+    isDisabled: !canSend,
+    isRunning: send.isPending,
+    hasEarlier: history.hasNextPage,
+    onLoadEarlier: async () => { await history.fetchNextPage(); },
+    onNew: async (message) => {
+      const text = message.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("");
+      submitText(text);
+    },
+  });
+  const displayById = new Map(displayItems.map((item) => [item.id, item]));
 
   return <section className="messages-chat gpoint-chat-layout" aria-label="Chat">
     <header className="chat-header"><button type="button" onClick={back} aria-label="Back to messages"><ArrowLeft size={22} /></button>{model.data && <><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} /><div className="chat-header-name"><strong>{model.data.displayName}</strong><span>@{model.data.slug}</span><small>AI character · the creator may read this conversation</small></div></>}</header>
     {model.isLoading || state.isLoading ? <div className="messages-state"><span className="messages-spinner" /><p>Opening conversation…</p></div> : model.isError || !model.data ? <div className="messages-state"><h2>Model unavailable</h2><p>This model profile can't be opened right now.</p><Button variant="secondary" onClick={back}>Back to messages</Button></div> : state.isError || !state.data?.enabled ? <div className="messages-state"><h2>Messages unavailable</h2><p>Conversations are temporarily unavailable.</p></div> : ageBlocked ? <div className="messages-gate" role="alert"><ShieldAlert size={25} /><h2>Messages are unavailable</h2><p>Age assurance is required before you can send messages. Messages cannot collect or change your age status.</p></div> : <>
-        <div className="chat-history gpoint-chat-scroll" ref={historyRoot} aria-live="polite">
+        <AssistantRuntimeProvider runtime={runtime}>
+        <ThreadPrimitive.Root className="subscriber-assistant-thread">
+        <AuiIf condition={(state) => state.thread.isEmpty && !history.isLoading && !history.isError && !aiUnavailable}>
+          <div className="chat-welcome subscriber-grok-empty-state"><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} className="large" /><h2>{model.data.displayName}</h2><p>Start a conversation with this creator’s AI character. The creator may read the conversation.</p></div>
+        </AuiIf>
+        <ThreadPrimitive.Viewport className="chat-history gpoint-chat-scroll" ref={historyRoot} aria-live="polite" turnAnchor="bottom" style={{ display: !displayItems.length && !history.isLoading && !history.isError && !aiUnavailable ? "none" : undefined }}>
+        <AuiIf condition={(state) => !state.thread.isEmpty || history.isLoading || history.isError || aiUnavailable}>
         {aiUnavailable && <div className="chat-provider-unavailable" role="status">Eros Engine is temporarily unavailable. Please try again later.</div>}
       {history.isError && <div className="chat-load-error" role="alert">Couldn't load chat history. <button type="button" onClick={() => void history.refetch()}>Retry</button></div>}
-        {history.hasNextPage && <button className="chat-older" disabled={history.isFetchingNextPage} type="button" onClick={() => void history.fetchNextPage()}>{history.isFetchingNextPage ? "Loading…" : "Load earlier messages"}</button>}
+        {history.hasNextPage && <ThreadPrimitive.LoadEarlier className="chat-older">Load earlier messages</ThreadPrimitive.LoadEarlier>}
+        {history.isFetchingNextPage && <p className="chat-load-error" role="status">Loading earlier messages…</p>}
         {history.isLoading && <div className="messages-state"><span className="messages-spinner" /><p>Loading conversation…</p></div>}
-        {!history.isLoading && displayItems.map((item) => { const presentation = chatMessagePresentation(item.role); return <div className={`chat-message-row ${presentation.side}`} data-incoming-message-id={presentation.incoming ? item.id : undefined} key={item.id}><article className={`chat-bubble ${presentation.side}`}><p>{item.text}</p>{item.reaction && <span className="chat-reaction" role="img" aria-label={`${item.role === "user" ? "Character reaction" : "Your reaction"}: ${item.reaction.emoji}`}>{item.reaction.emoji}</span>}{item.status && <small className={item.status}>{item.status === "sending" ? "Sending…" : item.status === "waiting" ? "Агата отвечает…" : item.status === "accepted" ? "Sent" : <>Couldn't confirm · <button type="button" onClick={() => retry({ id: item.clientMessageId ?? item.id, text: item.text, status: "failed", createdAt: Date.now() })}>Retry</button></>}</small>}<time>{activityTime(item.occurredAt)}</time></article></div>; })}
-        {!history.isLoading && !displayItems.length && <div className="chat-welcome"><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} className="large" /><h2>{model.data.displayName}</h2><p>Start a conversation with this creator’s AI character. The creator may read the conversation.</p></div>}
-        <div ref={bottomRef} />
-      </div>
+        {!history.isLoading && <ThreadPrimitive.Messages>{({ message }) => { const item = displayById.get(message.id) as DisplayMessage | undefined; const presentation = chatMessagePresentation(message.role); return <div className={`chat-message-row ${presentation.side}`} data-incoming-message-id={presentation.incoming ? message.id : undefined}><article className={`chat-bubble ${presentation.side}`}><MessagePrimitive.Root><MessagePrimitive.Content /></MessagePrimitive.Root>{item?.reaction && <span className="chat-reaction" role="img" aria-label={`${item.role === "user" ? "Character reaction" : "Your reaction"}: ${item.reaction.emoji}`}>{item.reaction.emoji}</span>}{item?.status && <small className={item.status}>{item.status === "sending" ? "Sending…" : item.status === "waiting" ? "Агата отвечает…" : item.status === "accepted" ? "Sent" : <>Couldn't confirm · <button type="button" onClick={() => retry({ id: item.clientMessageId ?? item.id, text: item.text, status: "failed", createdAt: Date.now() })}>Retry</button></>}</small>}{message.createdAt && <time>{activityTime(message.createdAt.toISOString())}</time>}</article></div>; }}</ThreadPrimitive.Messages>}
+        </AuiIf>
+        </ThreadPrimitive.Viewport>
+        <SubscriberComposer />
+        </ThreadPrimitive.Root>
+        </AssistantRuntimeProvider>
       {displayItems.some((item) => item.status === "failed") && <p className="chat-send-error" role="alert">Delivery couldn't be confirmed. Retrying uses the same message ID.</p>}
-      <form className="chat-composer" onSubmit={submit}><textarea ref={fieldRef} value={draft} onChange={(event) => setDraft(event.target.value.slice(0, 4000))} onKeyDown={onKeyDown} placeholder="Message…" aria-label="Message" rows={1} maxLength={4000} disabled={!canSend} /><span className="chat-composer-meta">{draft.length > 3600 ? `${draft.length}/4000` : ""}</span><button type="submit" disabled={!draft.trim() || !canSend} aria-label="Send message"><ArrowUp size={19} /></button></form>
     </>}
   </section>;
 }
