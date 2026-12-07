@@ -104,7 +104,16 @@ def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
     assert "agata-integration" not in source
     assert not re.search(r"\bagata\s*\.", source, re.IGNORECASE)
     assert "return recordGpointChatConsent(prisma, userId," in source
-    assert "return recordGpointSelfAttestation(prisma, userId," in source
+    # Unified onboarding returns the same tenant-pinned age record plus the
+    # creator policy notice. Scope the assertion to the authenticated endpoint.
+    self_attest = source.split("@Post('self-attest')", 1)[1]
+    assert "const userId = authenticatedUser(headers);" in self_attest
+    assert "if (body?.confirmed18Plus !== true)" in self_attest
+    assert re.search(
+        r"return\s*\{\s*\.\.\.await recordGpointSelfAttestation\(prisma, userId, body\.confirmed18Plus\),\s*"
+        r"creatorPolicyNotice:\s*await creatorServiceNotice\(userId\)\s*\};",
+        self_attest,
+    )
     assert "sourceTenantId: tenantId" in store
     assert "GPOINT_CHAT_POLICY_TENANT_ID" in store
     assert "await requireMessageAgeAssurance(userId);" in source
