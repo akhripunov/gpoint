@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "amendment_id": "world-writer-history-fix-20261207-001",
+  "project": "gpoint",
+  "authorization_id": "gpoint-eros-reactions-genome14-20261207-001",
+  "source_instruction_identifier": "OWNER_2026-12-07_FIX_RELEASE_191_AND_REDEPLOY",
+  "owner_decision": "OWNER explicitly instructed: «Исправляй релиз 191 и выкатывай заново.» Scope addition limited to this exact file correcting stale v2.8.1 SQLx history validation in World Writer or its regression test. Require exact pinned upstream history, reject unknown/missing/corrupted migrations, retain same-run backup verification, exact ACL, credential protection, and all existing deployment gates; no schema, privileges, secrets, workflow, data or unrelated changes.",
+  "original_authorization_record_blob_sha": "b33dee564d9622f5520738ece6c53770742c1ebb",
+  "scope_additions": [
+    {
+      "path": "scripts/eros-world-writer.py",
+      "source_commit_sha": "edf232f44fb920c7821e87683e534eae0fead897",
+      "patch_sha256": "9405bd3b3cf235b750c77bb8463f66759a0d494c0d56e487df04924dacad156b",
+      "result_file_sha256": "dd382ba1298d661d4df44b593b4631ff03a689c074396e0934a4b6f984c3a72c",
+      "result_blob_sha": "2db1e0d5941fb75b5b9f19dcc5215a99fad241db"
+    }
+  ],
+  "amendment_commitment_sha256": "c5e7d81f3ee35d0be5671a9a731cff42c04fd4c5c68a4bb1615accaf84bedb3f"
+}
