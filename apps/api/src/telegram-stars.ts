@@ -16,6 +16,10 @@ export function telegramStarsTestMode(env: NodeJS.ProcessEnv = process.env) {
   } catch { return false; }
 }
 
+export function telegramStarsCreatorEarningsAvailability() {
+  return { paymentsEnabled: false as const, creatorAccountingAvailable: false as const, unit: 'XTR' as const };
+}
+
 export function telegramStarsTestUserAllowed(telegramUserId: string, env: NodeJS.ProcessEnv = process.env) {
   const allowed = new Set((env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS ?? '').split(',').map(value => value.trim()).filter(value => /^\d+$/.test(value) && BigInt(value) > 0n));
   return allowed.has(telegramUserId);

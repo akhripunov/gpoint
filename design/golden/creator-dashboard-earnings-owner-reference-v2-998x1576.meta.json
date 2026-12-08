@@ -1,0 +1,25 @@
+{
+  "schema": "gpoint.visual-golden.owner-reference.v1",
+  "source": "OWNER attachment: Экран доходов Creator Dashboard GPoint.png",
+  "source_sha256": "3039f3913cde48ac97eedc4e48c154f796e2f9e6c273ea6adf4147fbc0c66ee9",
+  "screen": "Creator Dashboard / Earnings",
+  "version": "v2",
+  "viewport": {
+    "width": 998,
+    "height": 1576
+  },
+  "approval": "OWNER_REFERENCE_PROVIDED_IN_CHAT",
+  "approved_at": "2026-12-08",
+  "role": "immutable owner-provided visual reference; runtime screenshots are separate",
+  "pen_source": "design/gpoint-design-system.pen",
+  "pen_nodes": [
+    "kwjHd"
+  ],
+  "runtime_screenshots": "See local handoff artifacts outside the repository",
+  "financial_display_rule": "The attached example shows zeros; UI uses em dashes while creator accounting is unavailable.",
+  "fixture_data": true,
+  "known_pen_limitations": [
+    "Reference includes Telegram host chrome and a tall mobile viewport; responsive acceptance uses CSS viewport widths 360, 390, 393, and 430.",
+    "No payout or transaction data is displayed by the implementation until an accounting ledger exists."
+  ]
+}

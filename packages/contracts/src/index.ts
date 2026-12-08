@@ -17,6 +17,22 @@ export interface VipClickResponseDTO { redirectUrl: string; clickRecorded: true;
 export interface PaginatedResponse<T> { items: T[]; nextCursor: string | null; }
 export interface ExploreResponseDTO extends PaginatedResponse<CreatorSummaryDTO> { tab: ExploreTab; }
 
+export type CreatorEarningsSourceStatus = 'coming_soon';
+export interface CreatorEarningsSummaryDTO {
+  creatorId: string;
+  screenStatus: 'ready';
+  accounting: {
+    status: 'unavailable';
+    unit: 'XTR';
+    thisMonthStars: null;
+    lifetimeStars: null;
+    withdrawableStars: null;
+    historyStatus: 'not_active';
+  };
+  payments: { status: 'disabled'; unit: 'XTR' };
+  sources: { conversations: CreatorEarningsSourceStatus; paidContent: CreatorEarningsSourceStatus; tips: CreatorEarningsSourceStatus; referrals: CreatorEarningsSourceStatus };
+}
+
 export type MessageRole = 'user' | 'assistant' | 'system';
 export interface ChatReactionDTO { emoji: string; reactedAt: string; }
 export interface ChatMessageDTO { id: string; clientMessageId?: string; role: MessageRole; text: string; occurredAt: string; incomingReadAt?: string | null; reaction?: ChatReactionDTO; }

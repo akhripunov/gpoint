@@ -9,6 +9,7 @@ import {
   adminVip,
   apiBase,
   creatorAnalytics,
+  creatorEarnings,
   creatorDashboard,
   creatorMedia,
   creatorMediaFinalize,
@@ -45,8 +46,12 @@ import {
   Eye,
   FileText,
   Heart,
+  Image as ImageIcon,
   Import,
   MessageCircle,
+  Gift,
+  Info,
+  ReceiptText,
   Save,
   Send,
   Settings,
@@ -55,6 +60,7 @@ import {
   Video,
   Unplug,
   UserRound,
+  Users,
   WalletCards,
 } from "lucide-react";
 import { modelProfilePath } from "./model-routing.js";
@@ -995,6 +1001,44 @@ function CreatorContentManager() {
   </div>;
 }
 
+function CreatorEarningsPanel() {
+  const query = useQuery({ queryKey: ["creator-earnings"], queryFn: creatorEarnings, staleTime: 30_000 });
+  if (query.isLoading) return <div className="creator-earnings-state" role="status">Loading earnings…</div>;
+  if (query.isError) {
+    const status = (query.error as { status?: number } | null)?.status;
+    const denied = status === 401 || status === 403 || status === 404;
+    return <section className="dashboard-section creator-dashboard-unavailable" role="alert"><SectionEyebrow>EARNINGS</SectionEyebrow><h2>{denied ? "Earnings are not available for this account" : "Earnings are temporarily unavailable"}</h2>{!denied && <><p className="dashboard-copy">Your earnings information could not be loaded.</p><button className="creator-earnings-retry" onClick={() => void query.refetch()}>Try again</button></>}</section>;
+  }
+  const summary = query.data;
+  if (!summary || summary.screenStatus !== 'ready') return <div className="creator-earnings-state" role="alert">Earnings are temporarily unavailable.</div>;
+  const sources = [
+    [MessageCircle, "Conversations", "Paid chats and AI interactions", summary.sources.conversations],
+    [ImageIcon, "Paid content", "Photos, videos and exclusive posts", summary.sources.paidContent],
+    [Gift, "Tips", "Direct support from your audience", summary.sources.tips],
+    [Users, "Referrals", "Earnings from invited creators and users", summary.sources.referrals],
+  ] as const;
+  return <section className="creator-earnings" aria-label="Creator earnings">
+    <section className="creator-earnings-hero" aria-label="Earnings summary">
+      <div className="creator-earnings-hero-content">
+        <p className="creator-earnings-title">TOTAL EARNINGS <Info size={15} aria-label="Earnings information" /></p>
+        <strong className="creator-earnings-total" aria-label="Total earnings unavailable">— <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
+        <div className="creator-earnings-divider" />
+        <div className="creator-earnings-available"><span>Available for withdrawal <Info size={14} aria-hidden="true" /></span><strong aria-label="Available for withdrawal unavailable">— <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
+      </div>
+      <div className="creator-earnings-orb" aria-hidden="true"><span>★</span></div>
+    </section>
+    <section className="creator-earnings-section" aria-labelledby="creator-earnings-sources">
+      <SectionEyebrow>REVENUE SOURCES</SectionEyebrow><h3 id="creator-earnings-sources" className="sr-only">Revenue sources</h3>
+      <div className="creator-earnings-source-list">{sources.map(([Icon, label, description]) => <div className="creator-earnings-source" key={label}><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{label}</strong><small>{description}</small></span><strong className="creator-earnings-source-total" aria-label={`${label} amount unavailable`}>— <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></div>)}</div>
+    </section>
+    <section className="creator-earnings-section" aria-labelledby="creator-earnings-activity">
+      <div className="creator-earnings-activity-heading"><SectionEyebrow>RECENT TRANSACTIONS</SectionEyebrow><h3 id="creator-earnings-activity" className="sr-only">Recent transactions</h3></div>
+      <div className="creator-earnings-empty"><ReceiptText size={31} aria-hidden="true" /><strong>No transactions yet</strong><p>Your earnings and transaction history will appear here<br className="creator-earnings-desktop-break" /> once monetization is activated.</p></div>
+    </section>
+    <div className="creator-earnings-withdraw"><button type="button" disabled aria-disabled="true"><WalletCards size={22} aria-hidden="true" />Withdraw funds</button></div>
+  </section>;
+}
+
 export function CreatorWorkspaceDashboard() {
   return <GPointToastProvider><CreatorWorkspaceDashboardContent /></GPointToastProvider>;
 }
@@ -1045,12 +1089,7 @@ function CreatorWorkspaceDashboardContent() {
         <CreatorImportToggle />
       </>}
       {tab === 'Messages' && <Suspense fallback={<div className="creator-messages-state" role="status">Loading messages…</div>}><CreatorMessagesPanel /></Suspense>}
-      {tab === 'Earnings' && (
-        <div className="dashboard-section creator-dashboard-unavailable" role="status">
-          <SectionEyebrow>EARNINGS</SectionEyebrow><h2>Earnings data is not available</h2>
-          <p className="dashboard-copy">GPoint does not yet expose a creator earnings ledger, available balance, transaction history, or payout API. No estimated amounts are shown here.</p>
-        </div>
-      )}
+      {tab === 'Earnings' && <CreatorEarningsPanel />}
       {tab === 'Settings' && (
         <div className="dashboard-section profile-settings-panel">
           <SectionEyebrow>SETTINGS</SectionEyebrow><h2>Profile and channel settings</h2><p className="dashboard-copy">Update your public profile and manage the connected Telegram channel.</p>

@@ -8,6 +8,7 @@ import { ExploreController } from './explore.js';
 import { AuthController, CreatorController, MeController, VipController } from './core-v2.js';
 import { PersonalizedReelsController } from './reels-discovery.js';
 import { CreatorPlatformController, AdminPlatformController } from './creator-platform.js';
+import { CreatorEarningsController } from './creator-earnings.js';
 import { MediaReadController } from './media-read.js';
 import { DiscoveryHealthController, EngagementController, FollowingController } from './discovery.js';
 import { PreferencesController } from './preferences.js';
@@ -23,7 +24,7 @@ import { ErosWorkerGatewayController } from './eros-worker-gateway.js';
 import { GpointWorkerGatewayController } from './gpoint-worker-gateway.js';
 import { startErosGenomeProvisioning } from './eros-genome-provisioning.js';
 import { TelegramStarsController } from './telegram-stars.js';
-@Module({ controllers: [HealthController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorMessagesController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, MessagesController, AgeAssuranceController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
+@Module({ controllers: [HealthController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorEarningsController, CreatorMessagesController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, MessagesController, AgeAssuranceController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
 export async function bootstrap() { const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter()); app.enableCors({ origin: process.env.MINIAPP_ORIGIN?.split(',') ?? true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] }); await app.listen({ port: Number(process.env.API_PORT ?? 3000), host: process.env.API_HOST ?? '0.0.0.0' }); startErosGenomeProvisioning(); startTelegramChannelMetadataSync(); return app; }
 if (process.env.NODE_ENV !== 'test') bootstrap();
 
