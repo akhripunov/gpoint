@@ -2,9 +2,11 @@ import { Bot, InlineKeyboard } from 'grammy';
 import { forwardCodexStart } from './codex-start.js';
 import { startBotReadinessServer } from './bot-readiness.js';
 import { telegramInternalUrl } from './telegram-api-url.js';
+import { allowedTelegramUpdates, answerTelegramStarsPreCheckout, forwardTelegramStarsPayment } from './telegram-stars.js';
 
-const token = process.env.TELEGRAM_BOT_TOKEN;
 const production = process.env.NODE_ENV === 'production';
+const starsTestMode = !production && process.env.GPOINT_TELEGRAM_STARS_TEST_MODE === 'true';
+const token = starsTestMode ? process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN : process.env.TELEGRAM_BOT_TOKEN;
 const ingestUrl = telegramInternalUrl('update', { baseUrl: process.env.GPOINT_INGEST_URL, production });
 const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
 const publicAppUrl = process.env.PUBLIC_APP_URL;
@@ -17,7 +19,7 @@ function miniAppLaunchUrl(url: string) {
 }
 
 if (!token) {
-  console.error('TELEGRAM_BOT_TOKEN is required');
+  console.error(starsTestMode ? 'GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN is required' : 'TELEGRAM_BOT_TOKEN is required');
   process.exitCode = 1;
 } else if (!ingestUrl) {
   console.error('GPOINT_INGEST_URL must be HTTPS in production and point to /api/internal/telegram/update');
@@ -26,7 +28,7 @@ if (!token) {
   console.error('PUBLIC_APP_URL is required for the Open GPoint button');
   process.exitCode = 1;
 } else {
-  const bot = new Bot(token);
+  const bot = new Bot(token, { client: { environment: starsTestMode ? 'test' : 'prod' } });
   let pollingStarted = false;
   startBotReadinessServer(() => pollingStarted && bot.isRunning());
   const launchUrl = miniAppLaunchUrl(publicAppUrl);
@@ -96,6 +98,24 @@ if (!token) {
       body: JSON.stringify({ from: ctx.from, chat_shared: ctx.msg.chat_shared }),
     }).catch(() => undefined);
   });
+  if (starsTestMode) {
+    bot.command('paysupport', ctx => ctx.reply('GPoint Telegram Stars is in closed test mode. No real payment was taken. For test assistance, contact the person who provided your test access.'));
+    bot.on('pre_checkout_query', ctx => answerTelegramStarsPreCheckout({
+      updateId: ctx.update.update_id,
+      query: ctx.preCheckoutQuery,
+      url: telegramInternalUrl('stars/pre-checkout', { baseUrl: process.env.GPOINT_INGEST_URL, production })?.toString(),
+      secret: webhookSecret,
+      answer: (ok, errorMessage) => ctx.answerPreCheckoutQuery(ok, errorMessage),
+    }));
+    bot.on('message:successful_payment', async ctx => {
+      await forwardTelegramStarsPayment({
+        updateId: ctx.update.update_id,
+        message: ctx.message,
+        url: telegramInternalUrl('stars/successful-payment', { baseUrl: process.env.GPOINT_INGEST_URL, production })?.toString(),
+        secret: webhookSecret,
+      });
+    });
+  }
   bot.on('my_chat_member', async ctx => {
     if (!webhookSecret) return;
     const update = ctx.update.my_chat_member;
@@ -114,7 +134,7 @@ if (!token) {
     console.info('[GPoint] my_chat_member forwarded', { updateId: ctx.update.update_id, apiStatus: response?.status ?? 'NETWORK_ERROR' });
   });
   bot.start({
-    allowed_updates: ['message', 'channel_post', 'edited_channel_post', 'my_chat_member'],
+    allowed_updates: allowedTelegramUpdates(),
     onStart: () => { pollingStarted = true; },
   });
 }

@@ -12,7 +12,11 @@ export function telegramInternalUrl(path, options = {}) {
     if (url.username || url.password || url.search || url.hash || url.pathname !== `${apiPrefix}/internal/telegram/update`) return null;
     url.pathname = path === 'codex-approve'
       ? `${apiPrefix}/auth/codex/telegram/codex-approve`
-      : `${apiPrefix}/internal/telegram/${path}`;
+      : path === 'stars/pre-checkout'
+        ? `${apiPrefix}/telegram-stars/internal/pre-checkout`
+        : path === 'stars/successful-payment'
+          ? `${apiPrefix}/telegram-stars/internal/successful-payment`
+          : `${apiPrefix}/internal/telegram/${path}`;
     return url;
   } catch {
     return null;

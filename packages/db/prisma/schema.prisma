@@ -35,6 +35,7 @@ model User {
   chatConsents GpointChatConsent[]
   ageAssurances GpointAgeAssurance[]
   aiDisclosureReceipts GpointAiDisclosureReceipt[]
+  telegramStarsPayments TelegramStarsPayment[]
 }
 model UserPreference {
   id String @id @default(cuid())
@@ -451,6 +452,23 @@ model VipOffer {
   updatedAt DateTime @updatedAt
   clicks AffiliateClick[]
   creator Creator @relation(fields: [creatorId], references: [id])
+}
+model TelegramStarsPayment {
+  id String @id @default(cuid())
+  invoicePayload String @unique
+  userId String
+  payerTelegramUserId BigInt
+  expectedAmountStars Int
+  currency String @default("XTR")
+  status String @default("PENDING")
+  telegramPaymentChargeId String? @unique
+  createdAt DateTime @default(now())
+  paidAt DateTime?
+  refundedAt DateTime?
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }
 model AffiliateClick {
   id String @id @default(cuid())
