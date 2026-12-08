@@ -17,6 +17,7 @@ const pending = {
   currency: 'XTR',
   status: 'PENDING',
   telegramPaymentChargeId: null,
+  telegramPreCheckoutQueryId: null,
 };
 
 test('Telegram Stars test mode is opt-in and impossible in production', () => {
@@ -46,7 +47,7 @@ test('Stars amount accepts only positive safe integer XTR amounts', () => {
 });
 
 test('pre-checkout accepts only a pending order matching payload, verified payer, XTR and exact amount', () => {
-  const valid = { invoicePayload: pending.invoicePayload, telegramUserId: '424242', currency: 'XTR', totalAmount: 7 };
+  const valid = { id: 'query-1', invoicePayload: pending.invoicePayload, telegramUserId: '424242', currency: 'XTR', totalAmount: 7 };
   assert.equal(validateTelegramStarsPreCheckout(pending, valid), true);
   assert.equal(validateTelegramStarsPreCheckout({ ...pending, status: 'PAID' }, valid), false);
   assert.equal(validateTelegramStarsPreCheckout(pending, { ...valid, invoicePayload: 'other' }), false);
@@ -65,14 +66,33 @@ test('successful_payment validates the same order contract and charge identity',
   assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'PAID', telegramPaymentChargeId: 'charge-2' }, valid), false);
 });
 
-test('Telegram transaction read-back distinguishes exact invoice payment and refund', () => {
-  const paid = { id: 'charge-1', amount: 7, currency: 'XTR', source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: pending.invoicePayload, user: { id: 424242 } } };
-  const refunded = { id: 'charge-1', amount: -7, receiver: { type: 'user', user: { id: 424242 } } };
+test('official StarTransaction shapes recover incoming Stars and read refunded Stars', () => {
+  const paid = { id: 'charge-1', date: 1_765_200_000, amount: 7, source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: pending.invoicePayload, user: { id: 424242 } } };
+  const refunded = { id: 'charge-1', date: 1_765_200_001, amount: 7, receiver: { type: 'user', transaction_type: 'invoice_payment', user: { id: 424242 } } };
+  const refundedOrder = { invoicePayload: pending.invoicePayload, payerTelegramUserId: pending.payerTelegramUserId, expectedAmountStars: pending.expectedAmountStars, telegramPaymentChargeId: 'charge-1' };
   assert.equal(classifyTelegramStarTransaction(pending, paid), 'PAID');
-  assert.equal(classifyTelegramStarTransaction({ invoicePayload: pending.invoicePayload, payerTelegramUserId: pending.payerTelegramUserId, expectedAmountStars: pending.expectedAmountStars, telegramPaymentChargeId: 'charge-1' }, { ...refunded, currency: 'XTR' }), 'REFUNDED');
-  assert.equal(classifyTelegramStarTransaction({ invoicePayload: pending.invoicePayload, payerTelegramUserId: pending.payerTelegramUserId, expectedAmountStars: pending.expectedAmountStars, telegramPaymentChargeId: 'charge-1' }, refunded), null);
+  assert.equal(classifyTelegramStarTransaction(refundedOrder, refunded), 'REFUNDED');
   assert.equal(classifyTelegramStarTransaction(pending, { ...paid, source: { ...paid.source, invoice_payload: 'other' } }), null);
   assert.equal(classifyTelegramStarTransaction(pending, { ...paid, source: { ...paid.source, user: { id: 8 } } }), null);
+  assert.equal(classifyTelegramStarTransaction({ ...pending, telegramPaymentChargeId: 'charge-1' }, { ...paid, id: 'different-charge' }), null);
+  assert.equal(classifyTelegramStarTransaction(pending, { ...paid, amount: 8 }), null);
+  assert.equal(classifyTelegramStarTransaction(pending, { ...paid, amount: 1.5 }), null);
+  assert.equal(classifyTelegramStarTransaction(pending, { ...paid, nanostar_amount: 1 }), null);
+  assert.equal(classifyTelegramStarTransaction(pending, { ...paid, nanostar_amount: 0 }), 'PAID');
+  assert.equal(classifyTelegramStarTransaction(pending, { ...paid, receiver: refunded.receiver }), null);
+  assert.equal(classifyTelegramStarTransaction(pending, { ...paid, source: undefined }), null);
+  assert.equal(classifyTelegramStarTransaction(pending, { ...paid, source: { ...paid.source, transaction_type: 'paid_media_payment' } }), null);
+  assert.equal(classifyTelegramStarTransaction(pending, { ...paid, amount: -7 }), null);
+});
+
+test('pre-checkout allows the same query ID replay but rejects a different checkout ID', () => {
+  const firstReservation = { ...pending, status: 'CHECKOUT_PENDING', telegramPreCheckoutQueryId: 'query-1' };
+  const first = { id: 'query-1', invoicePayload: pending.invoicePayload, telegramUserId: '424242', currency: 'XTR', totalAmount: 7 };
+  const replay = { ...first };
+  const distinct = { ...first, id: 'query-2' };
+  assert.equal(validateTelegramStarsPreCheckout(firstReservation, first), true);
+  assert.equal(validateTelegramStarsPreCheckout(firstReservation, replay), true);
+  assert.equal(validateTelegramStarsPreCheckout(firstReservation, distinct), false);
 });
 
 test('invoice request uses exactly one XTR price and the server payload', () => {
@@ -88,8 +108,8 @@ test('invoice request uses exactly one XTR price and the server payload', () => 
 });
 
 test('pre-checkout reservation is idempotent and only valid paid proofs can recover a cancelled order', () => {
-  const valid = { invoicePayload: pending.invoicePayload, telegramUserId: '424242', currency: 'XTR', totalAmount: 7, telegramPaymentChargeId: 'charge-1' };
-  assert.equal(validateTelegramStarsPreCheckout({ ...pending, status: 'CHECKOUT_PENDING' }, valid), true);
+  const valid = { id: 'query-1', invoicePayload: pending.invoicePayload, telegramUserId: '424242', currency: 'XTR', totalAmount: 7, telegramPaymentChargeId: 'charge-1' };
+  assert.equal(validateTelegramStarsPreCheckout({ ...pending, status: 'CHECKOUT_PENDING', telegramPreCheckoutQueryId: 'query-1' }, valid), true);
   assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'CANCELLED' }, valid), true);
   assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'REFUNDED', telegramPaymentChargeId: 'charge-1' }, valid), true);
   assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'REFUNDED', telegramPaymentChargeId: 'charge-other' }, valid), false);

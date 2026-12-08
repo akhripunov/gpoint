@@ -7,6 +7,7 @@ CREATE TABLE "TelegramStarsPayment" (
     "currency" TEXT NOT NULL DEFAULT 'XTR',
     "status" TEXT NOT NULL DEFAULT 'PENDING',
     "telegramPaymentChargeId" TEXT,
+    "telegramPreCheckoutQueryId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "paidAt" TIMESTAMP(3),
     "refundedAt" TIMESTAMP(3),
@@ -18,3 +19,4 @@ CREATE UNIQUE INDEX "TelegramStarsPayment_invoicePayload_key" ON "TelegramStarsP
 CREATE UNIQUE INDEX "TelegramStarsPayment_telegramPaymentChargeId_key" ON "TelegramStarsPayment"("telegramPaymentChargeId");
 CREATE INDEX "TelegramStarsPayment_userId_createdAt_idx" ON "TelegramStarsPayment"("userId", "createdAt");
 CREATE INDEX "TelegramStarsPayment_status_createdAt_idx" ON "TelegramStarsPayment"("status", "createdAt");
+CREATE UNIQUE INDEX "TelegramStarsPayment_telegramPreCheckoutQueryId_key" ON "TelegramStarsPayment"("telegramPreCheckoutQueryId");

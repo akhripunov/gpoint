@@ -49,12 +49,16 @@ export async function forwardTelegramStarsPayment({ updateId, message, url, secr
 
 export async function submitTelegramStarsTransaction({ transaction, url, secret, fetchImpl = fetch, timeoutMs = PAYMENT_API_TIMEOUT_MS, retries = 3, retryDelayMs = 250 }) {
   if (transaction?.source?.type !== 'user' || transaction.source.transaction_type !== 'invoice_payment') return false;
-  return (await postProtectedJson({ url, secret, body: { transaction }, fetchImpl, timeoutMs, retries, retryDelayMs })) !== null;
+  const result = await postProtectedJson({ url, secret, body: { transaction }, fetchImpl, timeoutMs, retries, retryDelayMs });
+  if (result?.matched === true) return true;
+  if (result?.matched === false) return 'unmatched';
+  return false;
 }
 
 export async function reconcileTelegramStarsTransactions({ getTransactions, submitTransaction, offset = 0, limit = RECOVERY_PAGE_SIZE, maxPages = MAX_RECOVERY_PAGES }) {
   let scanned = 0;
   let submitted = 0;
+  let unmatched = 0;
   let failed = 0;
   for (let page = 0; page < maxPages; page += 1) {
     const pageOffset = offset;
@@ -64,15 +68,17 @@ export async function reconcileTelegramStarsTransactions({ getTransactions, subm
     let pageFailed = 0;
     for (const transaction of transactions) {
       if (transaction?.source?.type === 'user' && transaction.source.transaction_type === 'invoice_payment') {
-        if (await submitTransaction(transaction)) submitted += 1;
+        const result = await submitTransaction(transaction);
+        if (result === true) submitted += 1;
+        else if (result === 'unmatched') unmatched += 1;
         else { failed += 1; pageFailed += 1; }
       }
     }
-    if (pageFailed) return { scanned, submitted, failed, complete: false, nextOffset: pageOffset };
-    if (transactions.length < limit) return { scanned, submitted, failed, complete: true, nextOffset: 0 };
+    if (pageFailed) return { scanned, submitted, unmatched, failed, complete: false, nextOffset: pageOffset };
+    if (transactions.length < limit) return { scanned, submitted, unmatched, failed, complete: true, nextOffset: 0 };
     offset += transactions.length;
   }
-  return { scanned, submitted, failed, complete: false, nextOffset: offset };
+  return { scanned, submitted, unmatched, failed, complete: false, nextOffset: offset };
 }
 
 export async function createTelegramStarsTestInvoice({ chatType, telegramUserId, url, secret, fetchImpl = fetch, timeoutMs = PAYMENT_API_TIMEOUT_MS }) {

@@ -86,8 +86,8 @@ test('test bot recovery paginates Telegram transactions and submits only invoice
   const requests = [];
   const posted = [];
   const pages = [
-    { transactions: [{ id: 'charge-a', amount: 7, currency: 'XTR', source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: 'payload-a', user: { id: 42 } } }] },
-    { transactions: [{ id: 'outgoing', amount: -7, currency: 'XTR', receiver: { type: 'user', user: { id: 42 } } }] },
+    { transactions: [{ id: 'charge-a', date: 1_765_200_000, amount: 7, source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: 'payload-a', user: { id: 42 } } }] },
+    { transactions: [{ id: 'outgoing', date: 1_765_200_001, amount: 7, receiver: { type: 'user', user: { id: 42 } } }] },
     { transactions: [] },
   ];
   const result = await (await import('../src/telegram-stars.js')).reconcileTelegramStarsTransactions({
@@ -97,7 +97,7 @@ test('test bot recovery paginates Telegram transactions and submits only invoice
   });
   assert.deepEqual(requests, [{ limit: 1, offset: 0 }, { limit: 1, offset: 1 }, { limit: 1, offset: 2 }]);
   assert.deepEqual(posted, ['charge-a']);
-  assert.deepEqual(result, { scanned: 2, submitted: 1, failed: 0, complete: true, nextOffset: 0 });
+  assert.deepEqual(result, { scanned: 2, submitted: 1, unmatched: 0, failed: 0, complete: true, nextOffset: 0 });
 });
 
 test('test invoice command accepts only private-chat invoices from the protected Core API', async () => {
@@ -115,17 +115,17 @@ test('test invoice command accepts only private-chat invoices from the protected
 
 test('test Bot recovery reports transactions it could not durably submit', async () => {
   const result = await (await import('../src/telegram-stars.js')).reconcileTelegramStarsTransactions({
-    getTransactions: async () => ({ transactions: [{ id: 'charge-a', amount: 1, currency: 'XTR', source: { type: 'user', transaction_type: 'invoice_payment' } }] }),
+    getTransactions: async () => ({ transactions: [{ id: 'charge-a', date: 1_765_200_000, amount: 1, source: { type: 'user', transaction_type: 'invoice_payment' } }] }),
     submitTransaction: async () => false,
     limit: 10, maxPages: 1,
   });
-  assert.deepEqual(result, { scanned: 1, submitted: 0, failed: 1, complete: false, nextOffset: 0 });
+  assert.deepEqual(result, { scanned: 1, submitted: 0, unmatched: 0, failed: 1, complete: false, nextOffset: 0 });
 });
 
 test('bounded Telegram recovery resumes at the next page across cycles', async () => {
   const requests = [];
   const first = await (await import('../src/telegram-stars.js')).reconcileTelegramStarsTransactions({
-    getTransactions: async options => { requests.push(options); return { transactions: [{ id: 'charge-a', amount: 1, source: { type: 'user', transaction_type: 'invoice_payment' } }] }; },
+    getTransactions: async options => { requests.push(options); return { transactions: [{ id: 'charge-a', date: 1_765_200_000, amount: 1, source: { type: 'user', transaction_type: 'invoice_payment' } }] }; },
     submitTransaction: async () => true, offset: 0, limit: 1, maxPages: 1,
   });
   const second = await (await import('../src/telegram-stars.js')).reconcileTelegramStarsTransactions({
@@ -133,6 +133,24 @@ test('bounded Telegram recovery resumes at the next page across cycles', async (
     submitTransaction: async () => true, offset: first.nextOffset, limit: 1, maxPages: 1,
   });
   assert.deepEqual(requests, [{ limit: 1, offset: 0 }, { limit: 1, offset: 1 }]);
-  assert.deepEqual(first, { scanned: 1, submitted: 1, failed: 0, complete: false, nextOffset: 1 });
-  assert.deepEqual(second, { scanned: 0, submitted: 0, failed: 0, complete: true, nextOffset: 0 });
+  assert.deepEqual(first, { scanned: 1, submitted: 1, unmatched: 0, failed: 0, complete: false, nextOffset: 1 });
+  assert.deepEqual(second, { scanned: 0, submitted: 0, unmatched: 0, failed: 0, complete: true, nextOffset: 0 });
+});
+
+test('unmatched transaction response is not counted as recovered and does not pin the scan', async () => {
+  const result = await (await import('../src/telegram-stars.js')).reconcileTelegramStarsTransactions({
+    getTransactions: async () => ({ transactions: [{ id: 'other-invoice', date: 1_765_200_000, amount: 1, source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: 'not-ours', user: { id: 42 } } }] }),
+    submitTransaction: async () => 'unmatched',
+    limit: 10, maxPages: 1,
+  });
+  assert.deepEqual(result, { scanned: 1, submitted: 0, unmatched: 1, failed: 0, complete: true, nextOffset: 0 });
+});
+
+test('transaction submitter requires a durable matched response', async () => {
+  const submit = (await import('../src/telegram-stars.js')).submitTelegramStarsTransaction;
+  const transaction = { id: 'charge-1', date: 1_765_200_000, amount: 1, source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: 'payload', user: { id: 42 } } };
+  const options = { transaction, url: 'http://127.0.0.1:3000/api/telegram-stars/internal/reconcile-transaction', secret: 'test-secret', retries: 1 };
+  assert.equal(await submit({ ...options, fetchImpl: async () => Response.json({ matched: true, status: 'PAID' }) }), true);
+  assert.equal(await submit({ ...options, fetchImpl: async () => Response.json({ matched: false }) }), 'unmatched');
+  assert.equal(await submit({ ...options, fetchImpl: async () => Response.json({ status: 'PAID' }) }), false);
 });

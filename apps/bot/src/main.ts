@@ -164,7 +164,7 @@ if (!token) {
           }),
         });
         starsRecoveryOffset = result.nextOffset;
-        if (result.failed) console.error('[GPoint] Telegram Stars recovery could not submit some confirmed transactions', { failed: result.failed, retryOffset: result.nextOffset });
+        if (result.failed) console.error('[GPoint] Telegram Stars recovery could not submit some confirmed transactions', { failed: result.failed, unmatched: result.unmatched, retryOffset: result.nextOffset });
         if (!result.complete && !result.failed) console.error('[GPoint] Telegram Stars recovery scan will continue from its bounded page cursor', { pages: 100, nextOffset: result.nextOffset });
       } catch {
         console.error('[GPoint] Telegram Stars transaction recovery is temporarily unavailable', { retryOffset: starsRecoveryOffset });

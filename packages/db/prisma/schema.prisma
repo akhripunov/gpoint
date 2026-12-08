@@ -462,6 +462,7 @@ model TelegramStarsPayment {
   currency String @default("XTR")
   status String @default("PENDING")
   telegramPaymentChargeId String? @unique
+  telegramPreCheckoutQueryId String? @unique
   createdAt DateTime @default(now())
   paidAt DateTime?
   refundedAt DateTime?

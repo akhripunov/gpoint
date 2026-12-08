@@ -27,14 +27,31 @@ export function parseTelegramStarsAmount(value: unknown): number {
   return amount;
 }
 
-type PendingOrder = { invoicePayload: string; payerTelegramUserId: bigint; expectedAmountStars: number; currency: string; status: string; telegramPaymentChargeId: string | null };
-type Checkout = { invoicePayload: string; telegramUserId: string; currency: string; totalAmount: number };
-type Payment = Checkout & { telegramPaymentChargeId: string };
+type PendingOrder = { invoicePayload: string; payerTelegramUserId: bigint; expectedAmountStars: number; currency: string; status: string; telegramPaymentChargeId: string | null; telegramPreCheckoutQueryId?: string | null };
+type Checkout = { id: string; invoicePayload: string; telegramUserId: string; currency: string; totalAmount: number };
+type Payment = Omit<Checkout, 'id'> & { telegramPaymentChargeId: string };
+type TelegramTransactionUser = { id: number };
+type TelegramTransactionPartner = { type: string; transaction_type?: string; user?: TelegramTransactionUser; invoice_payload?: string };
+type TelegramStarTransaction = { id: string; date: number; amount: number; nanostar_amount?: number; source?: TelegramTransactionPartner; receiver?: TelegramTransactionPartner };
+
+function isTelegramStarTransaction(value: unknown): value is TelegramStarTransaction {
+  if (!value || typeof value !== 'object') return false;
+  const tx = value as Partial<TelegramStarTransaction>;
+  const hasSource = tx.source !== undefined && tx.source !== null;
+  const hasReceiver = tx.receiver !== undefined && tx.receiver !== null;
+  if (typeof tx.id !== 'string' || tx.id.length === 0 || !Number.isSafeInteger(tx.date) || tx.date! <= 0 ||
+      !Number.isSafeInteger(tx.amount) || tx.amount! <= 0 || hasSource === hasReceiver) return false;
+  if (tx.nanostar_amount !== undefined && (!Number.isInteger(tx.nanostar_amount) || tx.nanostar_amount !== 0)) return false;
+  const partner = (hasSource ? tx.source : tx.receiver) as TelegramTransactionPartner | undefined;
+  return !!partner && typeof partner.type === 'string' && (partner.type !== 'user' ||
+    (!!partner.user && Number.isSafeInteger(partner.user.id) && partner.user.id > 0));
+}
 
 export function validateTelegramStarsPreCheckout(order: PendingOrder | null | undefined, query: Checkout) {
-  return !!order && ['PENDING', 'CHECKOUT_PENDING'].includes(order.status) && query.invoicePayload === order.invoicePayload &&
-    query.telegramUserId === order.payerTelegramUserId.toString() && query.currency === 'XTR' &&
-    query.currency === order.currency && query.totalAmount === order.expectedAmountStars;
+  if (!order || !query.id || !['PENDING', 'CHECKOUT_PENDING'].includes(order.status) || query.invoicePayload !== order.invoicePayload ||
+      query.telegramUserId !== order.payerTelegramUserId.toString() || query.currency !== 'XTR' ||
+      query.currency !== order.currency || query.totalAmount !== order.expectedAmountStars) return false;
+  return order.status === 'PENDING' || order.telegramPreCheckoutQueryId === query.id;
 }
 
 export function validateTelegramStarsSuccessfulPayment(order: PendingOrder | null | undefined, payment: Payment) {
@@ -51,15 +68,15 @@ export function buildTelegramStarsInvoiceRequest(payload: string, amount: number
     provider_token: '', currency: 'XTR', prices: [{ label: 'Test purchase', amount: parseTelegramStarsAmount(amount) }] };
 }
 
-export function classifyTelegramStarTransaction(order: { invoicePayload: string; payerTelegramUserId: bigint; expectedAmountStars: number; telegramPaymentChargeId?: string | null }, tx: any): 'PAID' | 'REFUNDED' | null {
-  if (!tx) return null;
-  if (tx.currency === 'XTR' && tx.source?.type === 'user' && tx.source.transaction_type === 'invoice_payment' &&
+export function classifyTelegramStarTransaction(order: { invoicePayload: string; payerTelegramUserId: bigint; expectedAmountStars: number; telegramPaymentChargeId?: string | null }, tx: unknown): 'PAID' | 'REFUNDED' | null {
+  if (!isTelegramStarTransaction(tx)) return null;
+  if (tx.source?.type === 'user' && tx.source.transaction_type === 'invoice_payment' &&
       (!order.telegramPaymentChargeId || tx.id === order.telegramPaymentChargeId) &&
       tx.source.invoice_payload === order.invoicePayload && String(tx.source.user?.id) === order.payerTelegramUserId.toString() &&
       tx.amount === order.expectedAmountStars) return 'PAID';
-  if (tx.currency !== 'XTR' || !order.telegramPaymentChargeId || tx.id !== order.telegramPaymentChargeId) return null;
-  if (tx.receiver?.type === 'user' && String(tx.receiver.user?.id) === order.payerTelegramUserId.toString() &&
-      tx.amount === -order.expectedAmountStars) return 'REFUNDED';
+  if (!order.telegramPaymentChargeId || tx.id !== order.telegramPaymentChargeId) return null;
+  if (tx.receiver?.type === 'user' && tx.receiver.transaction_type === 'invoice_payment' &&
+      String(tx.receiver.user?.id) === order.payerTelegramUserId.toString() && tx.amount === order.expectedAmountStars) return 'REFUNDED';
   return null;
 }
 
@@ -84,7 +101,7 @@ async function telegramTestApi(method: string, body: Record<string, unknown>) {
 async function findTestRefund(order: { invoicePayload: string; payerTelegramUserId: bigint; expectedAmountStars: number; telegramPaymentChargeId?: string | null }) {
   let offset = 0;
   for (let page = 0; page < 5; page += 1) {
-    const result = await telegramTestApi('getStarTransactions', { limit: 100, offset }) as { transactions?: any[] };
+    const result = await telegramTestApi('getStarTransactions', { limit: 100, offset }) as { transactions?: TelegramStarTransaction[] };
     const transactions = result?.transactions ?? [];
     const match = transactions.find(item => classifyTelegramStarTransaction(order, item) === 'REFUNDED');
     if (match) return match;
@@ -146,15 +163,17 @@ async function createTestInvoiceForTelegramId(telegramUserId: string) {
   return createTestInvoiceForUser(user);
 }
 
-async function recordTelegramTransaction(transaction: any) {
-  const source = transaction?.source;
-  if (source?.type !== 'user' || source.transaction_type !== 'invoice_payment' || !source.invoice_payload || !source.user?.id || !Number.isSafeInteger(transaction.amount) || transaction.amount <= 0 || !transaction.id || transaction.currency !== 'XTR') return { matched: false };
+async function recordTelegramTransaction(transaction: unknown) {
+  if (!isTelegramStarTransaction(transaction)) return { matched: false };
+  const source = transaction.source;
+  if (source?.type !== 'user' || source.transaction_type !== 'invoice_payment' || !source.invoice_payload || !source.user?.id) return { matched: false };
   const telegramUserId = String(source.user.id);
   if (!telegramStarsTestUserAllowed(telegramUserId)) return { matched: false };
   const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: source.invoice_payload } });
   if (!order || classifyTelegramStarTransaction(order, transaction) !== 'PAID') return { matched: false };
+  // getStarTransactions is Telegram's Stars ledger and has no currency field; XTR is established by this authenticated route.
   const result = await recordSuccessfulPayment({ updateId: 0, telegramUserId, payment: {
-    invoicePayload: source.invoice_payload, currency: transaction.currency, totalAmount: transaction.amount, telegramPaymentChargeId: transaction.id,
+    invoicePayload: source.invoice_payload, currency: 'XTR', totalAmount: transaction.amount, telegramPaymentChargeId: transaction.id,
   } });
   return { matched: true, ...result };
 }
@@ -246,12 +265,12 @@ export class TelegramStarsController {
   async preCheckout(@Headers() headers: Record<string, string | undefined>, @Body() body: { updateId?: number; query?: { id?: string; telegramUserId?: string; currency?: string; totalAmount?: number; invoicePayload?: string } }) {
     if (!telegramStarsTestMode() || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
     const query = body?.query;
-    if (!query?.invoicePayload || !query.telegramUserId || !query.currency) return { ok: false };
-    const checkout = { invoicePayload: query.invoicePayload, telegramUserId: query.telegramUserId, currency: query.currency, totalAmount: query.totalAmount as number };
+    if (!query?.id || !query.invoicePayload || !query.telegramUserId || !query.currency) return { ok: false };
+    const checkout = { id: query.id, invoicePayload: query.invoicePayload, telegramUserId: query.telegramUserId, currency: query.currency, totalAmount: query.totalAmount as number };
     const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: query.invoicePayload } });
     if (!validateTelegramStarsPreCheckout(order, checkout)) return { ok: false };
-    if (order?.status === 'CHECKOUT_PENDING') return { ok: true };
-    const reserved = await prisma.telegramStarsPayment.updateMany({ where: { id: order!.id, status: 'PENDING' }, data: { status: 'CHECKOUT_PENDING', updatedAt: new Date() } });
+    if (order?.status === 'CHECKOUT_PENDING') return { ok: order.telegramPreCheckoutQueryId === checkout.id };
+    const reserved = await prisma.telegramStarsPayment.updateMany({ where: { id: order!.id, status: 'PENDING', telegramPreCheckoutQueryId: null }, data: { status: 'CHECKOUT_PENDING', telegramPreCheckoutQueryId: checkout.id, updatedAt: new Date() } });
     if (reserved.count) return { ok: true };
     const current = await prisma.telegramStarsPayment.findUnique({ where: { id: order!.id } });
     return { ok: validateTelegramStarsPreCheckout(current, checkout) && current?.status === 'CHECKOUT_PENDING' };
