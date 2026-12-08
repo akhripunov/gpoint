@@ -1,5 +1,6 @@
 import { test, expect } from './test';
-import { creatorPage } from './helpers';
+import { creatorPage, apiRead } from './helpers';
+import type { CreatorEarningsSummaryDTO } from '../../packages/contracts/src/index';
 
 test('default creator dashboard route renders live metrics and never exposes preview fixtures', async ({ page }) => {
   let serverImportMode = 'HASHTAG';
@@ -70,7 +71,21 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await page.getByRole('heading', { name: 'Creator messages are not available yet' }).click();
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-messages-390.png', scale: 'css' });
   await dashboard.getByRole('tab', { name: 'Earnings', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Earnings data is not available' })).toBeVisible();
+  const earnings = page.getByRole('region', { name: 'Creator earnings' });
+  await expect(earnings).toBeVisible();
+  const summary = await apiRead<CreatorEarningsSummaryDTO>(page, '/creator/me/earnings');
+  const own = await apiRead<{ creator: { id: string } }>(page, '/creator/me');
+  expect(summary.creatorId).toBe(own.creator.id);
+  expect(summary.accounting).toEqual({ status: 'unavailable', unit: 'XTR', thisMonthStars: null, lifetimeStars: null, withdrawableStars: null, historyStatus: 'not_active' });
+  expect(summary.payments).toEqual({ status: 'disabled', unit: 'XTR' });
+  expect(summary.sources).toEqual({ conversations: 'coming_soon', paidContent: 'coming_soon', tips: 'coming_soon', referrals: 'coming_soon' });
+  for (const name of ['Conversations', 'Paid content', 'Tips', 'Referrals']) await expect(earnings.getByText(name, { exact: true })).toBeVisible();
+  await expect(earnings.getByText('Earn from users you invite to GPoint', { exact: true })).toBeVisible();
+  await expect(earnings.getByLabel('Total earnings unavailable')).toHaveText('—');
+  await expect(earnings.getByLabel('Available for withdrawal unavailable')).toHaveText('—');
+  await expect(earnings.locator('.creator-earnings-source-total')).toHaveText(['—', '—', '—', '—']);
+  await expect(earnings.getByText('No transactions yet')).toBeVisible();
+  await expect(earnings.getByRole('button', { name: 'Withdraw funds' })).toBeDisabled();
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-earnings-390.png', scale: 'css' });
   await dashboard.getByRole('tab', { name: 'Content', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Create a post' })).toBeVisible();

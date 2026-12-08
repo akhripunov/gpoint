@@ -15,7 +15,11 @@ async function captureCreatorDashboard(page: Page, shot: (name: string) => Promi
   await expect(page.getByRole('heading', { name: 'Create a post' })).toBeVisible();
   await shot('creator-content');
   await dashboard.getByRole('tab', { name: 'Earnings', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Earnings data is not available' })).toBeVisible();
+  const earnings = page.getByRole('region', { name: 'Creator earnings' });
+  await expect(earnings).toBeVisible();
+  await expect(earnings.getByLabel('Total earnings unavailable')).toHaveText('—');
+  await expect(earnings.getByText('No transactions yet')).toBeVisible();
+  await expect(earnings.getByRole('button', { name: 'Withdraw funds' })).toBeDisabled();
   await shot('creator-earnings');
 }
 
