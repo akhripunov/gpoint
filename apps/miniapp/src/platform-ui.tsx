@@ -1015,7 +1015,7 @@ function CreatorEarningsPanel() {
     [MessageCircle, "Conversations", "Paid chats and AI interactions", summary.sources.conversations],
     [ImageIcon, "Paid content", "Photos, videos and exclusive posts", summary.sources.paidContent],
     [Gift, "Tips", "Direct support from your audience", summary.sources.tips],
-    [Users, "Referrals", "Earnings from invited creators and users", summary.sources.referrals],
+    [Users, "Referrals", "Earn from users you invite to GPoint", summary.sources.referrals],
   ] as const;
   return <section className="creator-earnings" aria-label="Creator earnings">
     <section className="creator-earnings-hero" aria-label="Earnings summary">
