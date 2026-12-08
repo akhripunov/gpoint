@@ -11,7 +11,8 @@ def test_creator_messages_test_mode_requires_exactly_three_unique_database_user_
     assert "GPOINT_CREATOR_MESSAGES_TEST_USER_IDS" in SOURCE
     assert re.search(r"CREATOR_MESSAGES_TEST_ACCOUNT_COUNT\s*=\s*3", SOURCE)
     assert re.search(r"function creatorMessagesTestAccount\(", SOURCE)
-    assert re.search(r"CREATOR_MESSAGES_TEST_USER_ID\.test\(userId\)", SOURCE)
+    assert "CREATOR_MESSAGES_TEST_USER_ID.test(id) || UUID.test(id)" in SOURCE
+    assert "validCreatorMessagesTestId(userId) && creatorMessagesTestUserIds(env).includes(userId)" in SOURCE
     assert "new Set" in SOURCE
 
 
@@ -20,7 +21,7 @@ def test_test_mode_bypasses_only_publication_and_keeps_age_owner_mapping_and_rea
     assert re.search(
         r"if\s*\(creatorMessagesTestAccount\(userId\)\)\s*\{\s*"
         r"const age = await loadGpointAgeAssurance\(prisma, userId\);\s*"
-        r"if\s*\(!age\.eligible\).*?AGE_ASSURANCE_REQUIRED.*?return;",
+        r"if\s*\(!age\.eligible\).*?AGE_ASSURANCE_REQUIRED.*?return creatorMessagesTestUserIds\(\);",
         policy,
         flags=re.DOTALL,
     )
@@ -36,3 +37,10 @@ def test_test_mode_bypasses_only_publication_and_keeps_age_owner_mapping_and_rea
     assert "@Get('me/messages')" in controller
     assert "@Get('me/messages/:subscriberId/sessions')" in controller
     assert "@Post(" not in controller
+
+
+def test_test_mode_scopes_subscriber_ids_before_eros_reads():
+    assert "if (testUserIds) where.userId = { in: testUserIds };" in SOURCE
+    for route in ["@Get('me/messages/:subscriberId/sessions')", "@Get('me/messages/:subscriberId/:sessionId')"]:
+        body = SOURCE.split(route, 1)[1]
+        assert body.index("!testUserIds.includes(subscriberId)") < body.index("prisma.erosRelationshipMapping.findUnique")

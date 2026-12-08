@@ -21,8 +21,8 @@ test('creator inbox remains fail-closed until its privacy version and feature ga
 test('creator test mode requires exactly three explicit valid database IDs and never includes other users', () => {
   const ids = [
     'c123456789012345678901234',
-    'c123456789012345678901235',
-    'c123456789012345678901236',
+    'd66a9fe2-8038-4dcf-90c6-e9c4c6c11f23',
+    'e64d8760-cd41-47b2-94d0-f402d160f3d9',
   ];
   const env = {
     GPOINT_CREATOR_MESSAGES_TEST_MODE: 'true',
