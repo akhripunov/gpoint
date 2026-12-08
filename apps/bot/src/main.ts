@@ -1,13 +1,13 @@
-import { Bot, InlineKeyboard } from 'grammy';
+import { Api, Bot, InlineKeyboard } from 'grammy';
 import { forwardCodexStart } from './codex-start.js';
 import { startBotReadinessServer } from './bot-readiness.js';
 import { telegramInternalUrl } from './telegram-api-url.js';
-import { allowedTelegramUpdates, answerTelegramStarsPreCheckout, forwardTelegramStarsPayment } from './telegram-stars.js';
+import { allowedTelegramUpdates, answerTelegramStarsPreCheckout, createTelegramStarsTestInvoice, forwardTelegramStarsPayment, reconcileTelegramStarsTransactions, submitTelegramStarsTransaction } from './telegram-stars.js';
 
 const production = process.env.NODE_ENV === 'production';
 const starsTestMode = !production && process.env.GPOINT_TELEGRAM_STARS_TEST_MODE === 'true';
 const token = starsTestMode ? process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN : process.env.TELEGRAM_BOT_TOKEN;
-const ingestUrl = telegramInternalUrl('update', { baseUrl: process.env.GPOINT_INGEST_URL, production });
+const ingestUrl = telegramInternalUrl('update', { baseUrl: process.env.GPOINT_INGEST_URL, production, testMode: starsTestMode });
 const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
 const publicAppUrl = process.env.PUBLIC_APP_URL;
 const releaseSha = process.env.RELEASE_SHA;
@@ -29,6 +29,8 @@ if (!token) {
   process.exitCode = 1;
 } else {
   const bot = new Bot(token, { client: { environment: starsTestMode ? 'test' : 'prod' } });
+  const starsRecoveryApi = starsTestMode ? new Api(token, { environment: 'test', timeoutSeconds: 10 }) : null;
+  const starsCheckoutApi = starsTestMode ? new Api(token, { environment: 'test', timeoutSeconds: 4 }) : null;
   let pollingStarted = false;
   startBotReadinessServer(() => pollingStarted && bot.isRunning());
   const launchUrl = miniAppLaunchUrl(publicAppUrl);
@@ -100,20 +102,32 @@ if (!token) {
   });
   if (starsTestMode) {
     bot.command('paysupport', ctx => ctx.reply('GPoint Telegram Stars is in closed test mode. No real payment was taken. For test assistance, contact the person who provided your test access.'));
+    bot.command('starstest', async ctx => {
+      if (!ctx.from) return ctx.reply('A test invoice is unavailable for this account.');
+      const invoiceUrl = await createTelegramStarsTestInvoice({
+        chatType: ctx.chat.type, telegramUserId: ctx.from.id,
+        url: telegramInternalUrl('stars/create-invoice', { baseUrl: process.env.GPOINT_INGEST_URL, production, testMode: starsTestMode })?.toString(),
+        secret: webhookSecret,
+      });
+      if (!invoiceUrl) return ctx.reply('A test invoice is unavailable for this account.');
+      return ctx.reply('Closed test purchase: 1 Telegram Star. No real payment is taken.', { reply_markup: new InlineKeyboard().url('Open test invoice', invoiceUrl) });
+    });
     bot.on('pre_checkout_query', ctx => answerTelegramStarsPreCheckout({
       updateId: ctx.update.update_id,
       query: ctx.preCheckoutQuery,
-      url: telegramInternalUrl('stars/pre-checkout', { baseUrl: process.env.GPOINT_INGEST_URL, production })?.toString(),
+      url: telegramInternalUrl('stars/pre-checkout', { baseUrl: process.env.GPOINT_INGEST_URL, production, testMode: starsTestMode })?.toString(),
       secret: webhookSecret,
-      answer: (ok, errorMessage) => ctx.answerPreCheckoutQuery(ok, errorMessage),
+      answer: (ok, errorMessage) => starsCheckoutApi!.answerPreCheckoutQuery(ctx.preCheckoutQuery.id, ok, errorMessage ? { error_message: errorMessage } : {}),
+      timeoutMs: 4000,
     }));
     bot.on('message:successful_payment', async ctx => {
-      await forwardTelegramStarsPayment({
+      const delivered = await forwardTelegramStarsPayment({
         updateId: ctx.update.update_id,
         message: ctx.message,
-        url: telegramInternalUrl('stars/successful-payment', { baseUrl: process.env.GPOINT_INGEST_URL, production })?.toString(),
+        url: telegramInternalUrl('stars/successful-payment', { baseUrl: process.env.GPOINT_INGEST_URL, production, testMode: starsTestMode })?.toString(),
         secret: webhookSecret,
       });
+      if (!delivered) console.error('[GPoint] Telegram Stars event pending transaction recovery', { updateId: ctx.update.update_id });
     });
   }
   bot.on('my_chat_member', async ctx => {
@@ -133,6 +147,33 @@ if (!token) {
     }).catch(() => undefined);
     console.info('[GPoint] my_chat_member forwarded', { updateId: ctx.update.update_id, apiStatus: response?.status ?? 'NETWORK_ERROR' });
   });
+  if (starsTestMode) {
+    let reconcilingStars = false;
+    let starsRecoveryOffset = 0;
+    const reconcileStars = async () => {
+      if (reconcilingStars || !webhookSecret) return;
+      reconcilingStars = true;
+      try {
+        const result = await reconcileTelegramStarsTransactions({
+          offset: starsRecoveryOffset,
+          getTransactions: options => starsRecoveryApi!.getStarTransactions(options),
+          submitTransaction: transaction => submitTelegramStarsTransaction({
+            transaction,
+            url: telegramInternalUrl('stars/transaction', { baseUrl: process.env.GPOINT_INGEST_URL, production, testMode: starsTestMode })?.toString(),
+            secret: webhookSecret,
+          }),
+        });
+        starsRecoveryOffset = result.nextOffset;
+        if (result.failed) console.error('[GPoint] Telegram Stars recovery could not submit some confirmed transactions', { failed: result.failed, retryOffset: result.nextOffset });
+        if (!result.complete && !result.failed) console.error('[GPoint] Telegram Stars recovery scan will continue from its bounded page cursor', { pages: 100, nextOffset: result.nextOffset });
+      } catch {
+        console.error('[GPoint] Telegram Stars transaction recovery is temporarily unavailable', { retryOffset: starsRecoveryOffset });
+      } finally { reconcilingStars = false; }
+    };
+    void reconcileStars();
+    const recoveryTimer = setInterval(() => { void reconcileStars(); }, 60_000);
+    recoveryTimer.unref();
+  }
   bot.start({
     allowed_updates: allowedTelegramUpdates(),
     onStart: () => { pollingStarted = true; },

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Body, Controller, Get, Headers, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
 
@@ -8,7 +8,12 @@ const TEST_AMOUNT_STARS = 1;
 const TEST_PRODUCT = 'GPoint test purchase';
 
 export function telegramStarsTestMode(env: NodeJS.ProcessEnv = process.env) {
-  return env.NODE_ENV !== 'production' && env.GPOINT_TELEGRAM_STARS_TEST_MODE === 'true';
+  if (env.NODE_ENV === 'production' || env.GPOINT_TELEGRAM_STARS_TEST_MODE !== 'true') return false;
+  try {
+    const database = new URL(env.DATABASE_URL ?? '');
+    const databaseName = decodeURIComponent(database.pathname.slice(1));
+    return ['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) && /(?:^|_)test$/i.test(databaseName);
+  } catch { return false; }
 }
 
 export function telegramStarsTestUserAllowed(telegramUserId: string, env: NodeJS.ProcessEnv = process.env) {
@@ -27,7 +32,7 @@ type Checkout = { invoicePayload: string; telegramUserId: string; currency: stri
 type Payment = Checkout & { telegramPaymentChargeId: string };
 
 export function validateTelegramStarsPreCheckout(order: PendingOrder | null | undefined, query: Checkout) {
-  return !!order && order.status === 'PENDING' && query.invoicePayload === order.invoicePayload &&
+  return !!order && ['PENDING', 'CHECKOUT_PENDING'].includes(order.status) && query.invoicePayload === order.invoicePayload &&
     query.telegramUserId === order.payerTelegramUserId.toString() && query.currency === 'XTR' &&
     query.currency === order.currency && query.totalAmount === order.expectedAmountStars;
 }
@@ -36,7 +41,8 @@ export function validateTelegramStarsSuccessfulPayment(order: PendingOrder | nul
   if (!order || !payment.telegramPaymentChargeId || payment.invoicePayload !== order.invoicePayload ||
       payment.telegramUserId !== order.payerTelegramUserId.toString() || payment.currency !== 'XTR' ||
       payment.currency !== order.currency || payment.totalAmount !== order.expectedAmountStars) return false;
-  return order.status === 'PENDING' || (order.status === 'PAID' && order.telegramPaymentChargeId === payment.telegramPaymentChargeId);
+  if (['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(order.status)) return order.telegramPaymentChargeId === payment.telegramPaymentChargeId;
+  return ['PENDING', 'CHECKOUT_PENDING', 'CANCELLED'].includes(order.status) && order.telegramPaymentChargeId === null;
 }
 
 export function buildTelegramStarsInvoiceRequest(payload: string, amount: number) {
@@ -47,11 +53,11 @@ export function buildTelegramStarsInvoiceRequest(payload: string, amount: number
 
 export function classifyTelegramStarTransaction(order: { invoicePayload: string; payerTelegramUserId: bigint; expectedAmountStars: number; telegramPaymentChargeId?: string | null }, tx: any): 'PAID' | 'REFUNDED' | null {
   if (!tx) return null;
-  if (tx.source?.type === 'user' && tx.source.transaction_type === 'invoice_payment' &&
+  if (tx.currency === 'XTR' && tx.source?.type === 'user' && tx.source.transaction_type === 'invoice_payment' &&
       (!order.telegramPaymentChargeId || tx.id === order.telegramPaymentChargeId) &&
       tx.source.invoice_payload === order.invoicePayload && String(tx.source.user?.id) === order.payerTelegramUserId.toString() &&
       tx.amount === order.expectedAmountStars) return 'PAID';
-  if (!order.telegramPaymentChargeId || tx.id !== order.telegramPaymentChargeId) return null;
+  if (tx.currency !== 'XTR' || !order.telegramPaymentChargeId || tx.id !== order.telegramPaymentChargeId) return null;
   if (tx.receiver?.type === 'user' && String(tx.receiver.user?.id) === order.payerTelegramUserId.toString() &&
       tx.amount === -order.expectedAmountStars) return 'REFUNDED';
   return null;
@@ -102,38 +108,76 @@ async function recordSuccessfulPayment(input: { updateId: number; telegramUserId
   const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: input.payment.invoicePayload } });
   if (!order || input.telegramUserId !== order.payerTelegramUserId.toString()) throw new BadRequestException('Telegram payer mismatch');
   const payment: Payment = { ...input.payment, telegramUserId: input.telegramUserId };
-  if (!validateTelegramStarsSuccessfulPayment(order, payment)) throw new BadRequestException('Payment does not match pending test order');
-  if (order.status === 'PAID') return { status: 'PAID', duplicate: true };
+  if (!validateTelegramStarsSuccessfulPayment(order, payment)) throw new BadRequestException('Payment does not match test order');
+  if (['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(order.status)) return { status: order.status, duplicate: true };
   const changed = await prisma.telegramStarsPayment.updateMany({
-    where: { id: order.id, status: 'PENDING', telegramPaymentChargeId: null },
+    where: { id: order.id, status: { in: ['PENDING', 'CHECKOUT_PENDING', 'CANCELLED'] }, telegramPaymentChargeId: null },
     data: { status: 'PAID', telegramPaymentChargeId: payment.telegramPaymentChargeId, paidAt: new Date() },
   });
   if (!changed.count) {
     const current = await prisma.telegramStarsPayment.findUnique({ where: { id: order.id } });
-    if (current?.status === 'PAID' && current.telegramPaymentChargeId === input.payment.telegramPaymentChargeId) return { status: 'PAID', duplicate: true };
-    throw new BadRequestException('Payment order changed');
+    if (current && ['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(current.status) && current.telegramPaymentChargeId === input.payment.telegramPaymentChargeId) return { status: current.status, duplicate: true };
+    throw new ConflictException('Payment order changed');
   }
   return { status: 'PAID', duplicate: false };
+}
+
+async function createTestInvoiceForUser(user: { id: string; telegramUserId: bigint }) {
+  const payload = randomUUID();
+  const order = await prisma.telegramStarsPayment.create({ data: {
+    invoicePayload: payload, userId: user.id, payerTelegramUserId: user.telegramUserId,
+    expectedAmountStars: TEST_AMOUNT_STARS, currency: 'XTR', status: 'PENDING',
+  } });
+  try {
+    const invoiceUrl = await telegramTestApi('createInvoiceLink', buildTelegramStarsInvoiceRequest(payload, order.expectedAmountStars)) as string;
+    return { invoiceUrl, paymentId: order.id, amountStars: order.expectedAmountStars, currency: order.currency };
+  } catch (error) {
+    await prisma.telegramStarsPayment.updateMany({ where: { id: order.id, status: 'PENDING' }, data: { status: 'CANCELLED' } });
+    throw error;
+  }
+}
+
+const TELEGRAM_ID_MAX = 9_223_372_036_854_775_807n;
+
+async function createTestInvoiceForTelegramId(telegramUserId: string) {
+  if (!/^\d+$/.test(telegramUserId) || BigInt(telegramUserId) <= 0n || BigInt(telegramUserId) > TELEGRAM_ID_MAX || !telegramStarsTestUserAllowed(telegramUserId)) throw new NotFoundException();
+  const user = await prisma.user.findUnique({ where: { telegramUserId: BigInt(telegramUserId) }, select: { id: true, telegramUserId: true } });
+  if (!user) throw new NotFoundException();
+  return createTestInvoiceForUser(user);
+}
+
+async function recordTelegramTransaction(transaction: any) {
+  const source = transaction?.source;
+  if (source?.type !== 'user' || source.transaction_type !== 'invoice_payment' || !source.invoice_payload || !source.user?.id || !Number.isSafeInteger(transaction.amount) || transaction.amount <= 0 || !transaction.id || transaction.currency !== 'XTR') return { matched: false };
+  const telegramUserId = String(source.user.id);
+  if (!telegramStarsTestUserAllowed(telegramUserId)) return { matched: false };
+  const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: source.invoice_payload } });
+  if (!order || classifyTelegramStarTransaction(order, transaction) !== 'PAID') return { matched: false };
+  const result = await recordSuccessfulPayment({ updateId: 0, telegramUserId, payment: {
+    invoicePayload: source.invoice_payload, currency: transaction.currency, totalAmount: transaction.amount, telegramPaymentChargeId: transaction.id,
+  } });
+  return { matched: true, ...result };
 }
 
 @Controller('telegram-stars')
 export class TelegramStarsController {
   @Post('test-invoice')
   async createTestInvoice(@Headers() headers: Record<string, string | undefined>) {
-    const user = await authenticatedUser(headers);
-    const userId = user.id;
-    const payload = randomUUID();
-    const order = await prisma.telegramStarsPayment.create({ data: {
-      invoicePayload: payload, userId, payerTelegramUserId: user.telegramUserId,
-      expectedAmountStars: TEST_AMOUNT_STARS, currency: 'XTR', status: 'PENDING',
-    } });
-    try {
-      const invoiceUrl = await telegramTestApi('createInvoiceLink', buildTelegramStarsInvoiceRequest(payload, order.expectedAmountStars)) as string;
-      return { invoiceUrl, paymentId: order.id, amountStars: order.expectedAmountStars, currency: order.currency };
-    } catch (error) {
-      await prisma.telegramStarsPayment.updateMany({ where: { id: order.id, status: 'PENDING' }, data: { status: 'CANCELLED' } });
-      throw error;
-    }
+    return createTestInvoiceForUser(await authenticatedUser(headers));
+  }
+
+  @Post('internal/test-invoice')
+  async createTestInvoiceFromBot(@Headers() headers: Record<string, string | undefined>, @Body() body: { telegramUserId?: string }) {
+    if (!telegramStarsTestMode() || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
+    if (!body?.telegramUserId) throw new BadRequestException('Telegram user ID required');
+    return createTestInvoiceForTelegramId(body.telegramUserId);
+  }
+
+  @Post('internal/reconcile-transaction')
+  async reconcileTestTransaction(@Headers() headers: Record<string, string | undefined>, @Body() body: { transaction?: unknown }) {
+    if (!telegramStarsTestMode() || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
+    if (!body?.transaction) throw new BadRequestException('Telegram transaction required');
+    return recordTelegramTransaction(body.transaction);
   }
 
   @Get('test-payment/:paymentId')
@@ -148,9 +192,17 @@ export class TelegramStarsController {
   async cancelTestPayment(@Headers() headers: Record<string, string | undefined>, @Body() body: { paymentId?: string }) {
     const { id: userId } = await authenticatedUser(headers);
     if (!body?.paymentId) throw new BadRequestException('paymentId required');
-    const changed = await prisma.telegramStarsPayment.updateMany({ where: { id: body.paymentId, userId, status: 'PENDING' }, data: { status: 'CANCELLED' } });
-    if (!changed.count) throw new NotFoundException('Pending test transaction not found');
-    return { status: 'CANCELLED' };
+    const expiredCheckout = new Date(Date.now() - 10 * 60_000);
+    const changed = await prisma.telegramStarsPayment.updateMany({ where: {
+      id: body.paymentId, userId,
+      OR: [{ status: 'PENDING' }, { status: 'CHECKOUT_PENDING', updatedAt: { lt: expiredCheckout } }],
+    }, data: { status: 'CANCELLED', updatedAt: new Date() } });
+    if (changed.count) return { status: 'CANCELLED' };
+    const current = await prisma.telegramStarsPayment.findFirst({ where: { id: body.paymentId, userId }, select: { status: true } });
+    if (!current) throw new NotFoundException('Test transaction not found');
+    if (current.status === 'CHECKOUT_PENDING') throw new ConflictException('Telegram checkout is in progress');
+    if (current.status === 'CANCELLED') return { status: 'CANCELLED', duplicate: true };
+    throw new ConflictException('Test transaction can no longer be cancelled');
   }
 
   @Post('test-refund')
@@ -176,8 +228,15 @@ export class TelegramStarsController {
       const current = await prisma.telegramStarsPayment.findUnique({ where: { id: order.id }, select: { status: true } });
       return { status: current?.status ?? 'REFUND_PENDING', reconciled: current?.status === 'REFUNDED' };
     }
-    await telegramTestApi('refundStarPayment', { user_id: order.payerTelegramUserId.toString(), telegram_payment_charge_id: order.telegramPaymentChargeId });
-    const refund = await findTestRefund(order);
+    let refund;
+    try {
+      await telegramTestApi('refundStarPayment', { user_id: order.payerTelegramUserId.toString(), telegram_payment_charge_id: order.telegramPaymentChargeId });
+      refund = await findTestRefund(order);
+    } catch {
+      // Telegram may have accepted the refund while the response was lost. Read back before reporting failure.
+      try { refund = await findTestRefund(order); } catch { refund = null; }
+      if (!refund) throw new BadRequestException('Telegram refund result is not yet confirmed; retry to reconcile');
+    }
     if (refund) await prisma.telegramStarsPayment.updateMany({ where: { id: order.id, status: 'REFUND_PENDING' }, data: { status: 'REFUNDED', refundedAt: new Date() } });
     const current = await prisma.telegramStarsPayment.findUnique({ where: { id: order.id }, select: { status: true } });
     return { status: current?.status ?? 'REFUND_PENDING', reconciled: current?.status === 'REFUNDED' };
@@ -188,8 +247,14 @@ export class TelegramStarsController {
     if (!telegramStarsTestMode() || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
     const query = body?.query;
     if (!query?.invoicePayload || !query.telegramUserId || !query.currency) return { ok: false };
+    const checkout = { invoicePayload: query.invoicePayload, telegramUserId: query.telegramUserId, currency: query.currency, totalAmount: query.totalAmount as number };
     const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: query.invoicePayload } });
-    return { ok: validateTelegramStarsPreCheckout(order, { invoicePayload: query.invoicePayload, telegramUserId: query.telegramUserId, currency: query.currency, totalAmount: query.totalAmount as number }) };
+    if (!validateTelegramStarsPreCheckout(order, checkout)) return { ok: false };
+    if (order?.status === 'CHECKOUT_PENDING') return { ok: true };
+    const reserved = await prisma.telegramStarsPayment.updateMany({ where: { id: order!.id, status: 'PENDING' }, data: { status: 'CHECKOUT_PENDING', updatedAt: new Date() } });
+    if (reserved.count) return { ok: true };
+    const current = await prisma.telegramStarsPayment.findUnique({ where: { id: order!.id } });
+    return { ok: validateTelegramStarsPreCheckout(current, checkout) && current?.status === 'CHECKOUT_PENDING' };
   }
 
   @Post('internal/successful-payment')

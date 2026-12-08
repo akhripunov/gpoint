@@ -441,7 +441,7 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
   const previousEnv = new Map(envNames.map(name => [name, process.env[name]]));
   const previousFetch = globalThis.fetch;
   const invoicePayloads: string[] = [];
-  let refundRequested = false;
+  let refundRequests = 0;
   process.env.GPOINT_TELEGRAM_STARS_TEST_MODE = 'true';
   process.env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS = telegramUserId;
   process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN = 'telegram-test-bot-token';
@@ -456,11 +456,14 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
       return Response.json({ ok: true, result: 'https://t.me/testbot?start=test-invoice' });
     }
     if (method === 'refundStarPayment') {
-      refundRequested = body.user_id === telegramUserId && body.telegram_payment_charge_id === 'charge-test-1';
-      return Response.json({ ok: true, result: true });
+      assert.equal(body.user_id, telegramUserId);
+      assert.equal(body.telegram_payment_charge_id, 'charge-test-1');
+      refundRequests += 1;
+      // Telegram accepted the refund, but the network lost the API response.
+      throw new Error('simulated lost refund response');
     }
     if (method === 'getStarTransactions') {
-      const transactions = refundRequested ? [{ id: 'charge-test-1', amount: -1, receiver: { type: 'user', user: { id: Number(telegramUserId) } } }] : [];
+      const transactions = refundRequests > 0 ? [{ id: 'charge-test-1', amount: -1, currency: 'XTR', receiver: { type: 'user', user: { id: Number(telegramUserId) } } }] : [];
       return Response.json({ ok: true, result: { transactions } });
     }
     return Response.json({ ok: false }, { status: 400 });
@@ -482,6 +485,8 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
     });
     assert.equal(precheckout.status, 201);
     assert.deepEqual(await precheckout.json(), { ok: true });
+    const reservationAfterCheckout = await prisma.telegramStarsPayment.findUniqueOrThrow({ where: { id: order.id } });
+    assert.equal(reservationAfterCheckout.status, 'CHECKOUT_PENDING');
     const invalidPrecheckout = await fetch(`${base}/telegram-stars/internal/pre-checkout`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'telegram-test-webhook-secret' },
       body: JSON.stringify({ updateId: 92, query: { id: 'query-test-2', telegramUserId, currency: 'XTR', totalAmount: 2, invoicePayload: order.invoicePayload } }),
@@ -504,23 +509,68 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
 
     const foreign = await call(`/telegram-stars/test-payment/${order.id}`, otherToken);
     assert.equal(foreign.response.status, 404);
-    const refund = await call('/telegram-stars/test-refund', creatorToken, 'POST', { paymentId: order.id });
-    assert.equal(refund.response.status, 201, JSON.stringify(refund.data));
-    assert.equal(refund.data.status, 'REFUNDED');
-    assert.equal(refund.data.reconciled, true);
-    assert.equal(refundRequested, true);
+    const concurrentRefunds = await Promise.all([
+      call('/telegram-stars/test-refund', creatorToken, 'POST', { paymentId: order.id }),
+      call('/telegram-stars/test-refund', creatorToken, 'POST', { paymentId: order.id }),
+    ]);
+    assert.ok(concurrentRefunds.every(refund => refund.response.status === 201), JSON.stringify(concurrentRefunds.map(refund => refund.data)));
+    assert.ok(concurrentRefunds.every(refund => ['REFUNDED', 'REFUND_PENDING'].includes(refund.data.status)));
+    assert.equal(refundRequests, 1);
     const repeatedRefund = await call('/telegram-stars/test-refund', creatorToken, 'POST', { paymentId: order.id });
-    assert.equal(repeatedRefund.data.duplicate, true);
+    assert.equal(repeatedRefund.data.status, 'REFUNDED');
+    assert.ok(repeatedRefund.data.duplicate === true || repeatedRefund.data.reconciled === true);
+    assert.equal(refundRequests, 1);
+    const lateDuplicate = await fetch(`${base}/telegram-stars/internal/successful-payment`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'telegram-test-webhook-secret' },
+      body: JSON.stringify({ updateId: 94, telegramUserId, payment: paymentProof }),
+    });
+    assert.deepEqual(await lateDuplicate.json(), { status: 'REFUNDED', duplicate: true });
+
+    const commandInvoice = await fetch(`${base}/telegram-stars/internal/test-invoice`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'telegram-test-webhook-secret' },
+      body: JSON.stringify({ telegramUserId }),
+    });
+    assert.equal(commandInvoice.status, 201);
+    const commandOrder = await prisma.telegramStarsPayment.findUniqueOrThrow({ where: { id: (await commandInvoice.json()).paymentId } });
+    const recoveredTransaction = { id: 'charge-recovered-1', amount: 1, currency: 'XTR', source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: commandOrder.invoicePayload, user: { id: Number(telegramUserId) } } };
+    const recovered = await fetch(`${base}/telegram-stars/internal/reconcile-transaction`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'telegram-test-webhook-secret' },
+      body: JSON.stringify({ transaction: recoveredTransaction }),
+    });
+    assert.deepEqual(await recovered.json(), { matched: true, status: 'PAID', duplicate: false });
+    const duplicateRecovery = await fetch(`${base}/telegram-stars/internal/reconcile-transaction`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'telegram-test-webhook-secret' },
+      body: JSON.stringify({ transaction: recoveredTransaction }),
+    });
+    assert.deepEqual(await duplicateRecovery.json(), { matched: true, status: 'PAID', duplicate: true });
+    assert.equal((await prisma.telegramStarsPayment.findUniqueOrThrow({ where: { id: commandOrder.id } })).status, 'PAID');
     const status = await call(`/telegram-stars/test-payment/${order.id}`, creatorToken);
     assert.equal(status.data.status, 'REFUNDED');
+
+    const raceInvoice = await call('/telegram-stars/test-invoice', creatorToken, 'POST');
+    assert.equal(raceInvoice.response.status, 201);
+    const raceOrder = await prisma.telegramStarsPayment.findUniqueOrThrow({ where: { id: raceInvoice.data.paymentId } });
+    const raceQuery = { id: 'query-race', telegramUserId, currency: 'XTR', totalAmount: 1, invoicePayload: raceOrder.invoicePayload };
+    const [raceCheckout, raceCancel] = await Promise.all([
+      fetch(`${base}/telegram-stars/internal/pre-checkout`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'telegram-test-webhook-secret' }, body: JSON.stringify({ updateId: 95, query: raceQuery }) }),
+      call('/telegram-stars/test-cancel', creatorToken, 'POST', { paymentId: raceOrder.id }),
+    ]);
+    const checkoutResult = await raceCheckout.json();
+    assert.equal(raceCheckout.status, 201);
+    assert.ok(checkoutResult.ok ? raceCancel.response.status === 409 : raceCancel.response.status === 201, JSON.stringify({ checkoutResult, cancelStatus: raceCancel.response.status }));
+    const racePayment = { invoicePayload: raceOrder.invoicePayload, currency: 'XTR', totalAmount: 1, telegramPaymentChargeId: 'charge-race' };
+    const recordedAfterRace = await fetch(`${base}/telegram-stars/internal/successful-payment`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'telegram-test-webhook-secret' }, body: JSON.stringify({ updateId: 96, telegramUserId, payment: racePayment }) });
+    assert.equal((await recordedAfterRace.json()).status, 'PAID');
+    const duplicateAfterRace = await fetch(`${base}/telegram-stars/internal/successful-payment`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'telegram-test-webhook-secret' }, body: JSON.stringify({ updateId: 97, telegramUserId, payment: racePayment }) });
+    assert.deepEqual(await duplicateAfterRace.json(), { status: 'PAID', duplicate: true });
 
     const cancelledInvoice = await call('/telegram-stars/test-invoice', creatorToken, 'POST');
     assert.equal(cancelledInvoice.response.status, 201);
     const cancelled = await call('/telegram-stars/test-cancel', creatorToken, 'POST', { paymentId: cancelledInvoice.data.paymentId });
     assert.equal(cancelled.data.status, 'CANCELLED');
     assert.equal((await prisma.telegramStarsPayment.findUniqueOrThrow({ where: { id: cancelledInvoice.data.paymentId } })).status, 'CANCELLED');
-    assert.equal(new Set(invoicePayloads).size, 2);
-    await prisma.telegramStarsPayment.deleteMany({ where: { id: { in: [order.id, cancelledInvoice.data.paymentId] } } });
+    assert.equal(new Set(invoicePayloads).size, 4);
+    await prisma.telegramStarsPayment.deleteMany({ where: { invoicePayload: { in: invoicePayloads } } });
   } finally {
     globalThis.fetch = previousFetch;
     for (const [name, value] of previousEnv) value === undefined ? delete process.env[name] : process.env[name] = value;

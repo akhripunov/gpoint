@@ -1,7 +1,12 @@
 const PAYMENT_API_TIMEOUT_MS = 7000;
+const PRE_CHECKOUT_API_TIMEOUT_MS = 4000;
+const MAX_RECOVERY_PAGES = 100;
+const RECOVERY_PAGE_SIZE = 100;
+
 export function allowedTelegramUpdates(current = ['message', 'channel_post', 'edited_channel_post', 'my_chat_member']) {
   return current.includes('pre_checkout_query') ? current : [...current, 'pre_checkout_query'];
 }
+
 export function telegramStarsPaymentPayload(updateId, message) {
   const payment = message?.successful_payment;
   if (!message?.from?.id || !payment) return null;
@@ -16,19 +21,71 @@ export function telegramStarsPaymentPayload(updateId, message) {
     },
   };
 }
-export async function forwardTelegramStarsPayment({ updateId, message, url, secret, fetchImpl = fetch }) {
-  const payload = telegramStarsPaymentPayload(updateId, message);
-  if (!payload || !secret || !url) return false;
-  try {
-    const response = await fetchImpl(url, {
-      method: 'POST', redirect: 'error',
-      headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': secret },
-      body: JSON.stringify(payload),
-    });
-    return response.ok;
-  } catch { return false; }
+
+async function postProtectedJson({ url, secret, body, fetchImpl, timeoutMs, retries = 1, retryDelayMs = 0 }) {
+  if (!secret || !url) return null;
+  for (let attempt = 0; attempt < retries; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchImpl(url, {
+        method: 'POST', redirect: 'error', signal: controller.signal,
+        headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': secret },
+        body: JSON.stringify(body),
+      });
+      if (response.ok) return await response.json();
+    } catch { /* Retry the same immutable proof; API writes are idempotent. */ }
+    finally { clearTimeout(timer); }
+    if (attempt + 1 < retries && retryDelayMs > 0) await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+  }
+  return null;
 }
-export async function answerTelegramStarsPreCheckout({ updateId, query, url, secret, fetchImpl = fetch, answer, timeoutMs = PAYMENT_API_TIMEOUT_MS }) {
+
+export async function forwardTelegramStarsPayment({ updateId, message, url, secret, fetchImpl = fetch, timeoutMs = PAYMENT_API_TIMEOUT_MS, retries = 3, retryDelayMs = 250 }) {
+  const payload = telegramStarsPaymentPayload(updateId, message);
+  if (!payload) return false;
+  return (await postProtectedJson({ url, secret, body: payload, fetchImpl, timeoutMs, retries, retryDelayMs })) !== null;
+}
+
+export async function submitTelegramStarsTransaction({ transaction, url, secret, fetchImpl = fetch, timeoutMs = PAYMENT_API_TIMEOUT_MS, retries = 3, retryDelayMs = 250 }) {
+  if (transaction?.source?.type !== 'user' || transaction.source.transaction_type !== 'invoice_payment') return false;
+  return (await postProtectedJson({ url, secret, body: { transaction }, fetchImpl, timeoutMs, retries, retryDelayMs })) !== null;
+}
+
+export async function reconcileTelegramStarsTransactions({ getTransactions, submitTransaction, offset = 0, limit = RECOVERY_PAGE_SIZE, maxPages = MAX_RECOVERY_PAGES }) {
+  let scanned = 0;
+  let submitted = 0;
+  let failed = 0;
+  for (let page = 0; page < maxPages; page += 1) {
+    const pageOffset = offset;
+    const response = await getTransactions({ limit, offset: pageOffset });
+    const transactions = Array.isArray(response?.transactions) ? response.transactions : [];
+    scanned += transactions.length;
+    let pageFailed = 0;
+    for (const transaction of transactions) {
+      if (transaction?.source?.type === 'user' && transaction.source.transaction_type === 'invoice_payment') {
+        if (await submitTransaction(transaction)) submitted += 1;
+        else { failed += 1; pageFailed += 1; }
+      }
+    }
+    if (pageFailed) return { scanned, submitted, failed, complete: false, nextOffset: pageOffset };
+    if (transactions.length < limit) return { scanned, submitted, failed, complete: true, nextOffset: 0 };
+    offset += transactions.length;
+  }
+  return { scanned, submitted, failed, complete: false, nextOffset: offset };
+}
+
+export async function createTelegramStarsTestInvoice({ chatType, telegramUserId, url, secret, fetchImpl = fetch, timeoutMs = PAYMENT_API_TIMEOUT_MS }) {
+  if (chatType !== 'private' || !Number.isSafeInteger(telegramUserId) || telegramUserId <= 0 || !secret || !url) return null;
+  const response = await postProtectedJson({ url, secret, body: { telegramUserId: String(telegramUserId) }, fetchImpl, timeoutMs });
+  if (typeof response?.invoiceUrl !== 'string') return null;
+  try {
+    const parsed = new URL(response.invoiceUrl);
+    return parsed.protocol === 'https:' && ['t.me', 'telegram.me'].includes(parsed.hostname) ? parsed.href : null;
+  } catch { return null; }
+}
+
+export async function answerTelegramStarsPreCheckout({ updateId, query, url, secret, fetchImpl = fetch, answer, timeoutMs = PRE_CHECKOUT_API_TIMEOUT_MS }) {
   let timer;
   let approved = false;
   try {

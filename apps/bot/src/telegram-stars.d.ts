@@ -1,5 +1,8 @@
-export type TelegramAllowedUpdate = 'message' | 'channel_post' | 'edited_channel_post' | 'my_chat_member' | 'pre_checkout_query';
-export function allowedTelegramUpdates(current?: TelegramAllowedUpdate[]): TelegramAllowedUpdate[];
+export type GpointBotUpdate = 'message' | 'channel_post' | 'edited_channel_post' | 'my_chat_member' | 'pre_checkout_query';
+export function allowedTelegramUpdates(current?: GpointBotUpdate[]): GpointBotUpdate[];
 export function telegramStarsPaymentPayload(updateId: number, message: any): { updateId: number; telegramUserId: string; payment: { invoicePayload: string; currency: string; totalAmount: number; telegramPaymentChargeId: string } } | null;
-export function forwardTelegramStarsPayment(options: { updateId: number; message: any; url?: string | null; secret?: string; fetchImpl?: typeof fetch }): Promise<boolean>;
-export function answerTelegramStarsPreCheckout(options: { updateId: number; query: any; url?: string | null; secret?: string; fetchImpl?: typeof fetch; answer: (ok: boolean, errorMessage?: string) => Promise<unknown>; timeoutMs?: number }): Promise<boolean>;
+export function forwardTelegramStarsPayment(options: { updateId: number; message: any; url?: string; secret?: string; fetchImpl?: typeof fetch; timeoutMs?: number; retries?: number; retryDelayMs?: number }): Promise<boolean>;
+export function submitTelegramStarsTransaction(options: { transaction: any; url?: string; secret?: string; fetchImpl?: typeof fetch; timeoutMs?: number; retries?: number; retryDelayMs?: number }): Promise<boolean>;
+export function reconcileTelegramStarsTransactions(options: { getTransactions: (args: { limit: number; offset: number }) => Promise<{ transactions?: any[] }>; submitTransaction: (transaction: any) => Promise<boolean>; offset?: number; limit?: number; maxPages?: number }): Promise<{ scanned: number; submitted: number; failed: number; complete: boolean; nextOffset: number }>;
+export function createTelegramStarsTestInvoice(options: { chatType: string; telegramUserId: number; url?: string; secret?: string; fetchImpl?: typeof fetch; timeoutMs?: number }): Promise<string | null>;
+export function answerTelegramStarsPreCheckout(options: { updateId: number; query: any; url?: string; secret?: string; fetchImpl?: typeof fetch; answer: (ok: boolean, errorMessage?: string) => Promise<unknown>; timeoutMs?: number }): Promise<boolean>;

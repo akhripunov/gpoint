@@ -20,9 +20,13 @@ const pending = {
 };
 
 test('Telegram Stars test mode is opt-in and impossible in production', () => {
-  assert.equal(telegramStarsTestMode({ NODE_ENV: 'test', GPOINT_TELEGRAM_STARS_TEST_MODE: 'true' }), true);
-  assert.equal(telegramStarsTestMode({ NODE_ENV: 'production', GPOINT_TELEGRAM_STARS_TEST_MODE: 'true' }), false);
-  assert.equal(telegramStarsTestMode({ NODE_ENV: 'development', GPOINT_TELEGRAM_STARS_TEST_MODE: 'false' }), false);
+  const isolated = { NODE_ENV: 'test', GPOINT_TELEGRAM_STARS_TEST_MODE: 'true', DATABASE_URL: 'postgresql://test:test@127.0.0.1:55476/gpoint_test' };
+  assert.equal(telegramStarsTestMode(isolated), true);
+  assert.equal(telegramStarsTestMode({ ...isolated, NODE_ENV: 'production' }), false);
+  assert.equal(telegramStarsTestMode({ NODE_ENV: 'development', GPOINT_TELEGRAM_STARS_TEST_MODE: 'true' }), false);
+  assert.equal(telegramStarsTestMode({ ...isolated, DATABASE_URL: 'postgresql://test:test@db.internal/gpoint_test' }), false);
+  assert.equal(telegramStarsTestMode({ ...isolated, DATABASE_URL: 'postgresql://test:test@127.0.0.1/gpoint' }), false);
+  assert.equal(telegramStarsTestMode({ ...isolated, GPOINT_TELEGRAM_STARS_TEST_MODE: 'false' }), false);
 });
 
 test('test mode accepts only explicitly allowlisted Telegram test accounts', () => {
@@ -62,10 +66,11 @@ test('successful_payment validates the same order contract and charge identity',
 });
 
 test('Telegram transaction read-back distinguishes exact invoice payment and refund', () => {
-  const paid = { id: 'charge-1', amount: 7, source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: pending.invoicePayload, user: { id: 424242 } } };
+  const paid = { id: 'charge-1', amount: 7, currency: 'XTR', source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: pending.invoicePayload, user: { id: 424242 } } };
   const refunded = { id: 'charge-1', amount: -7, receiver: { type: 'user', user: { id: 424242 } } };
   assert.equal(classifyTelegramStarTransaction(pending, paid), 'PAID');
-  assert.equal(classifyTelegramStarTransaction({ invoicePayload: pending.invoicePayload, payerTelegramUserId: pending.payerTelegramUserId, expectedAmountStars: pending.expectedAmountStars, telegramPaymentChargeId: 'charge-1' }, refunded), 'REFUNDED');
+  assert.equal(classifyTelegramStarTransaction({ invoicePayload: pending.invoicePayload, payerTelegramUserId: pending.payerTelegramUserId, expectedAmountStars: pending.expectedAmountStars, telegramPaymentChargeId: 'charge-1' }, { ...refunded, currency: 'XTR' }), 'REFUNDED');
+  assert.equal(classifyTelegramStarTransaction({ invoicePayload: pending.invoicePayload, payerTelegramUserId: pending.payerTelegramUserId, expectedAmountStars: pending.expectedAmountStars, telegramPaymentChargeId: 'charge-1' }, refunded), null);
   assert.equal(classifyTelegramStarTransaction(pending, { ...paid, source: { ...paid.source, invoice_payload: 'other' } }), null);
   assert.equal(classifyTelegramStarTransaction(pending, { ...paid, source: { ...paid.source, user: { id: 8 } } }), null);
 });
@@ -80,4 +85,13 @@ test('invoice request uses exactly one XTR price and the server payload', () => 
     prices: [{ label: 'Test purchase', amount: 7 }],
   });
   assert.throws(() => buildTelegramStarsInvoiceRequest('', 7));
+});
+
+test('pre-checkout reservation is idempotent and only valid paid proofs can recover a cancelled order', () => {
+  const valid = { invoicePayload: pending.invoicePayload, telegramUserId: '424242', currency: 'XTR', totalAmount: 7, telegramPaymentChargeId: 'charge-1' };
+  assert.equal(validateTelegramStarsPreCheckout({ ...pending, status: 'CHECKOUT_PENDING' }, valid), true);
+  assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'CANCELLED' }, valid), true);
+  assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'REFUNDED', telegramPaymentChargeId: 'charge-1' }, valid), true);
+  assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'REFUNDED', telegramPaymentChargeId: 'charge-other' }, valid), false);
+  assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'CANCELLED' }, { ...valid, totalAmount: 8 }), false);
 });

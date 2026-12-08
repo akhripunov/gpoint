@@ -21,3 +21,9 @@ test('local development permits loopback HTTP only; rejects credentials and URL 
   assert.equal(telegramInternalUrl('update', { baseUrl: 'https://api.example.test/internal/telegram/update?token=x' }), null);
   assert.equal(telegramInternalUrl('update', { production: true }), null);
 });
+
+test('Stars test routes cannot target a hosted or production Core API', () => {
+  assert.equal(telegramInternalUrl('update', { baseUrl: 'https://gpoint.one/internal/telegram/update', testMode: true }), null);
+  assert.equal(telegramInternalUrl('stars/transaction', { baseUrl: 'https://gpoint.one/internal/telegram/update', testMode: true }), null);
+  assert.equal(telegramInternalUrl('update', { baseUrl: 'http://127.0.0.1:3000/internal/telegram/update', testMode: true })?.href, 'http://127.0.0.1:3000/internal/telegram/update');
+});
