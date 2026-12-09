@@ -173,7 +173,7 @@ test('Persona Genome editor is separate from public profile settings and can tar
 
 test('authenticated app passes the single authenticated user into the app shell', async () => {
   const main = await readFile(join(root, 'src', 'main.tsx'), 'utf8');
-  const appStart = main.indexOf('function App({ initialUser }');
+  const appStart = main.indexOf('function App({ initialUser, onUserUpdate }');
   const authStart = main.indexOf('function AuthenticatedApp()');
   assert.notEqual(appStart, -1);
   assert.notEqual(authStart, -1);
@@ -181,5 +181,8 @@ test('authenticated app passes the single authenticated user into the app shell'
   const authenticatedApp = main.slice(authStart);
   assert.doesNotMatch(app, /\bauth\(\)/);
   assert.match(authenticatedApp, /\.then\(\(authenticatedUser\) =>/);
-  assert.match(authenticatedApp, /<App initialUser=\{user\} \/>/);
+  assert.match(authenticatedApp, /setUser\(authenticatedUser\)/);
+  assert.match(authenticatedApp, /<App initialUser=\{user\} onUserUpdate=\{setUser\} \/>/);
+  assert.match(app, /onUserUpdate=\{onUserUpdate\}/);
+  assert.match(main, /onUserUpdate\(\{ \.\.\.user, \.\.\.next \}\)/);
 });
