@@ -22,6 +22,18 @@ REVIEWED_CI_EXEMPTIONS = {
     "scripts/verify_native_rollback_evidence.py",
 }
 
+# Exempt only the two established JSON metadata layouts from product integration.
+# Infrastructure classification and fail-closed authorization checks are unchanged.
+AUTHORIZATION_METADATA_EXEMPTIONS = {
+    ".release-authorizations/*.json",
+    ".release-authorizations/addenda/*/*.json",
+}
+AUTHORIZATION_RECORD = ".release-authorizations/gpoint-playwright-prebuilt-20261209-001.json"
+AUTHORIZATION_ADDENDUM = (
+    ".release-authorizations/addenda/gpoint-prod-recovery-20261122-001/"
+    "gpoint-prod-recovery-ollama-preflight-20261122-001.json"
+)
+
 
 def _selected(paths):
     return (
@@ -38,7 +50,10 @@ def test_integration_filter_is_infrastructure_minus_only_reviewed_safe_paths():
     canonical = intent.NATIVE_RELEASE_FILTERS["infrastructure"]
     selected = intent.NATIVE_RELEASE_FILTERS["integration_infrastructure"]
     assert [p for p in selected if not p.startswith("!")] == canonical
-    assert {p[1:] for p in selected if p.startswith("!")} == REVIEWED_CI_EXEMPTIONS
+    assert {p[1:] for p in selected if p.startswith("!")} == (
+        REVIEWED_CI_EXEMPTIONS | AUTHORIZATION_METADATA_EXEMPTIONS
+    )
+    assert intent.NATIVE_RELEASE_FILTERS["authorization_metadata"] == [".release-authorizations/**"]
     assert all(intent._known_non_runtime_path(p) for p in REVIEWED_CI_EXEMPTIONS)
     assert all(intent.paths_match_filter({p}, "infrastructure")
                for p in REVIEWED_CI_EXEMPTIONS)
@@ -56,6 +71,16 @@ def test_integration_filter_is_infrastructure_minus_only_reviewed_safe_paths():
     ({"scripts/verify-eros-runtime-labels.py"}, (False, False, False)),
     ({"scripts/check-kamal-configs.sh"}, (False, False, False)),
     ({"README.md"}, (False, False, False)),
+    ({AUTHORIZATION_RECORD}, (False, False, False)),
+    ({AUTHORIZATION_ADDENDUM}, (False, False, False)),
+    ({AUTHORIZATION_RECORD, AUTHORIZATION_ADDENDUM}, (False, False, False)),
+    ({AUTHORIZATION_RECORD, "services/eros-engine/upstream.sha"}, (True, False, False)),
+    ({AUTHORIZATION_RECORD, "apps/miniapp/src/main.tsx"}, (False, True, False)),
+    ({AUTHORIZATION_RECORD, "packages/db/prisma/schema.prisma"}, (False, True, True)),
+    ({AUTHORIZATION_RECORD, ".github/workflows/gpoint-release.yml"}, (False, True, True)),
+    ({AUTHORIZATION_ADDENDUM, "scripts/unreviewed-new-helper.py"}, (False, True, True)),
+    ({".release-authorizations/unknown.py"}, (False, True, True)),
+    ({".release-authorizations/addenda/task/nested/unknown.json"}, (False, True, True)),
     ({"apps/miniapp/src/main.tsx"}, (False, True, False)),
     ({"services/eros-engine/upstream.sha"}, (True, False, False)),
     ({"packages/db/prisma/schema.prisma"}, (False, True, True)),
@@ -70,6 +95,18 @@ def test_integration_filter_is_infrastructure_minus_only_reviewed_safe_paths():
 ])
 def test_ci_integration_matrix(paths, expected):
     assert _selected(paths) == expected
+
+
+@pytest.mark.parametrize("path", [AUTHORIZATION_RECORD, AUTHORIZATION_ADDENDUM])
+def test_authorization_remains_infrastructure_and_non_runtime(path):
+    assert intent._known_non_runtime_path(path)
+    assert intent._path_kind(path) == "ops"
+    assert intent.is_infrastructure_change({path})
+    assert intent.paths_match_filter({path}, "authorization_metadata")
+    assert not intent.paths_match_filter({path}, "integration_infrastructure")
+    assert intent.classify_push(
+        event_name="push", ref="refs/heads/main", changed_paths={path},
+    ) == "DEPLOY"
 
 
 def test_expensive_steps_share_reviewed_scope_and_fail_closed_guards():
@@ -90,6 +127,9 @@ def test_expensive_steps_share_reviewed_scope_and_fail_closed_guards():
         condition = steps[name]["if"]
         assert "steps.filter.outputs.integration_infrastructure == 'true'" in condition
         assert "steps.filter.outputs.infrastructure" not in condition
+        assert ("steps.filter.outputs.authorization_metadata == 'true'" in condition) == (
+            name == "Detect pending schema dependencies before Build"
+        )
         assert "github.event_name == 'workflow_dispatch'" in condition
         assert "github.event.before == '0000000000000000000000000000000000000000'" in condition
     assert steps["Validate pinned Kamal configs and shared proxy routing"]["if"] == ("matrix.suite == 'workspace'")

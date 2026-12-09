@@ -77,6 +77,9 @@
     "scripts/**",
     "systemd/**"
   ],
+  "authorization_metadata": [
+    ".release-authorizations/**"
+  ],
   "integration_infrastructure": [
     ".github/**",
     ".kamal/**",
@@ -96,6 +99,8 @@
     "!scripts/check-kamal-configs.sh",
     "!scripts/verify-eros-runtime-labels.py",
     "!scripts/verify_native_eros_image.py",
-    "!scripts/verify_native_rollback_evidence.py"
+    "!scripts/verify_native_rollback_evidence.py",
+    "!.release-authorizations/*.json",
+    "!.release-authorizations/addenda/*/*.json"
   ]
 }
