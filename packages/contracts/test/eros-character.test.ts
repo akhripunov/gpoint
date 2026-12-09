@@ -42,7 +42,7 @@ test('optional details can be omitted and existing native fields remain intact w
     name: 'Maya', age: '', biography: 'A new confirmed fact.', character: '',
     communicationStyle: '', interests: '', habits: '', profession: '', dailySchedule: '', timezone: '', gender: '', hometown: '', employed: '', outdoorsy: '',
     luckyColor: '', clothing: '', sugar: '', salty: '', spicy: '', hotpot: '', ice: '',
-    milk_tea: '', traditional: '', loves_family: '', loves_money: '', fear_cold: '', fear_heat: '', narcissistic: '', cooking: '', empathy: '', carsick: '', avoidant: '', likes_butt: '', likes_chest: '', likes_legs: '', reading: '', bet: '', decorum: '', politics: '', gaming: '', love_animal: '', underwear: '', setting: '', music_taste: '', species: '',
+    milk_tea: '', traditional: '', loves_family: '', loves_money: '', fear_cold: '', fear_heat: '', narcissistic: '', cooking: '', empathy: '', carsick: '', avoidant: '', likes_butt: '', likes_chest: '', likes_legs: '', reading: '', bet: '', decorum: '', politics: '', gaming: '', love_animal: '', underwear: '', setting: 'modern', music_taste: '', species: '',
   });
 });
 
