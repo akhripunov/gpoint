@@ -1,0 +1,148 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-identity-v1-me78-20261209-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-09_ME78_IDENTITY_RELEASE",
+  "owner_task_reference": "OWNER supplied ME-78 exact DEV handoff including additive migration and explicitly requested necessary integration changes and production release: «Но внесение сделай необходимые изменения как бы и ну и сделай релиз. И выпусти релиз». Scope is ME-78 and necessary exact migration admission only; prior CI optimizations independently authorized and verified.",
+  "task": "ME-78: anonymous GPoint public user identity V1",
+  "production_baseline_sha": "4c61991cfe167ae75f28f871bada3627bbf5e3d7",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-identity-v1-me78-20261209-001.json",
+    "apps/api/package.json",
+    "apps/api/src/core-v2.ts",
+    "apps/api/src/creator-messages.ts",
+    "apps/api/src/user-identity.ts",
+    "apps/api/test/creator-messages.test.ts",
+    "apps/api/test/integration.test.ts",
+    "apps/api/test/user-identity.test.ts",
+    "apps/miniapp/src/api/client.ts",
+    "apps/miniapp/src/main.tsx",
+    "apps/miniapp/src/style.css",
+    "packages/contracts/src/index.ts",
+    "packages/db/prisma/migrations/20261209100000_public_user_identity/migration.sql",
+    "packages/db/prisma/production-approved-migrations.json",
+    "packages/db/prisma/schema.prisma",
+    "tests/e2e/my-profile.spec.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact reviewed ME-78 DEV handoff f52028ccd0b68df87bce38c906dba3ba196d844b, integrated on current main 3dc3a3ddf416d1bb916120242362384bb1c34a7d. Live read-only canonical Kamal verifier: all five roles on 4c61991cfe167ae75f28f871bada3627bbf5e3d7, no mixed roles; last successful production verification run 48297174240, prior runtime installation 48243313965. Previously approved two CI optimizations only in cumulative baseline diff.",
+    "Keep existing internal user IDs, Telegram auth mapping, Creator brand, all history and relationships; anonymous public user identity, case-insensitive handle uniqueness, validated edit API, no provider data on changed public DTOs. No bulk rewrite.",
+    "Apply only the exact additive Prisma migration 20261209100000_public_user_identity, SHA-256 f910d2710f5b3345c317f66b5d98b9d22a8d2bd1ac0f5824ce5e605c97a8e21b; live head 20261208110000_telegram_stars_test_journal, 31 successful, no unfinished migrations. Check full source/live checksums, backup and isolated restore, exact approved migration plan, compatibility, all required hosted Tests and protected Native First Deploy gates.",
+    "Keep all three immutable image builds, selective Kamal scope, Eros and CI unchanged. Verify runtime, schema and public routes; real-device user acceptance separate."
+  ],
+  "exclusions": [
+    "No unrelated product changes, Stars/Earnings/Wallet/subscription changes, Eros/Genome/memory changes, changes to release workflow or filters, branch protections, credentials, MAXIBOT or direct VPS mutations. No destructive DDL or data rewrite."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "4c61991cfe167ae75f28f871bada3627bbf5e3d7",
+      "required_gates": [
+        "Exact reviewed ME-78 DEV handoff f52028ccd0b68df87bce38c906dba3ba196d844b, integrated on current main 3dc3a3ddf416d1bb916120242362384bb1c34a7d. Live read-only canonical Kamal verifier: all five roles on 4c61991cfe167ae75f28f871bada3627bbf5e3d7, no mixed roles; last successful production verification run 48297174240, prior runtime installation 48243313965. Previously approved two CI optimizations only in cumulative baseline diff.",
+        "Keep existing internal user IDs, Telegram auth mapping, Creator brand, all history and relationships; anonymous public user identity, case-insensitive handle uniqueness, validated edit API, no provider data on changed public DTOs. No bulk rewrite.",
+        "Apply only the exact additive Prisma migration 20261209100000_public_user_identity, SHA-256 f910d2710f5b3345c317f66b5d98b9d22a8d2bd1ac0f5824ce5e605c97a8e21b; live head 20261208110000_telegram_stars_test_journal, 31 successful, no unfinished migrations. Check full source/live checksums, backup and isolated restore, exact approved migration plan, compatibility, all required hosted Tests and protected Native First Deploy gates.",
+        "Keep all three immutable image builds, selective Kamal scope, Eros and CI unchanged. Verify runtime, schema and public routes; real-device user acceptance separate."
+      ],
+      "backup_plan": "Canonical protected encrypted production backup and isolated restore/rehearsal before exact migration Apply; no backup exported to chat or Git.",
+      "rollback_plan": "Keep additive columns and index; no destructive down migration, no loss of generated identities. Prior images only through separately authorized compatible rollback; old API may expose legacy Telegram fields so privacy and UI compatibility must be assessed before rollback.",
+      "stop_conditions": [
+        "Any unknown or changed live/source baseline or cumulative scope",
+        "Any failed required test, checksum, schema compatibility, backup/restore, migration or runtime verification",
+        "Unapproved migration or ambiguous Apply"
+      ],
+      "allowed_paths": [
+        ".release-authorizations/gpoint-identity-v1-me78-20261209-001.json",
+        "packages/db/prisma/production-approved-migrations.json"
+      ],
+      "risk_description": "Add one exact migration checksum approval and scoped release record only. No workflow, release gates, host, credentials or runtime ownership changes."
+    },
+    "database_migration": {
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "4c61991cfe167ae75f28f871bada3627bbf5e3d7",
+      "required_gates": [
+        "Exact reviewed ME-78 DEV handoff f52028ccd0b68df87bce38c906dba3ba196d844b, integrated on current main 3dc3a3ddf416d1bb916120242362384bb1c34a7d. Live read-only canonical Kamal verifier: all five roles on 4c61991cfe167ae75f28f871bada3627bbf5e3d7, no mixed roles; last successful production verification run 48297174240, prior runtime installation 48243313965. Previously approved two CI optimizations only in cumulative baseline diff.",
+        "Keep existing internal user IDs, Telegram auth mapping, Creator brand, all history and relationships; anonymous public user identity, case-insensitive handle uniqueness, validated edit API, no provider data on changed public DTOs. No bulk rewrite.",
+        "Apply only the exact additive Prisma migration 20261209100000_public_user_identity, SHA-256 f910d2710f5b3345c317f66b5d98b9d22a8d2bd1ac0f5824ce5e605c97a8e21b; live head 20261208110000_telegram_stars_test_journal, 31 successful, no unfinished migrations. Check full source/live checksums, backup and isolated restore, exact approved migration plan, compatibility, all required hosted Tests and protected Native First Deploy gates.",
+        "Keep all three immutable image builds, selective Kamal scope, Eros and CI unchanged. Verify runtime, schema and public routes; real-device user acceptance separate."
+      ],
+      "backup_plan": "Canonical protected encrypted production backup and isolated restore/rehearsal before exact migration Apply; no backup exported to chat or Git.",
+      "rollback_plan": "Keep additive columns and index; no destructive down migration, no loss of generated identities. Prior images only through separately authorized compatible rollback; old API may expose legacy Telegram fields so privacy and UI compatibility must be assessed before rollback.",
+      "stop_conditions": [
+        "Any unknown or changed live/source baseline or cumulative scope",
+        "Any failed required test, checksum, schema compatibility, backup/restore, migration or runtime verification",
+        "Unapproved migration or ambiguous Apply"
+      ],
+      "allowed_paths": [
+        ".release-authorizations/gpoint-identity-v1-me78-20261209-001.json",
+        "packages/db/prisma/production-approved-migrations.json",
+        "packages/db/prisma/migrations/20261209100000_public_user_identity/migration.sql",
+        "packages/db/prisma/schema.prisma"
+      ],
+      "risk_description": "Add nullable publicDisplayName and publicUsername plus partial unique lower(publicUsername) index. DDL can lock User table; no row rewrite or bulk update. Protect existing provider fields and identity data. Exact checksum admission only.",
+      "production_database_baselines": [
+        {
+          "database": "gpoint",
+          "system": "Prisma",
+          "head": "20261208110000_telegram_stars_test_journal",
+          "successful": 31,
+          "failed": 0,
+          "head_sha256": "863444956ef1ad2bdec8b90e995c5491ee6ebbfa8cf4119d55fcbffa62ed0be5"
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "Prisma",
+          "head": "20261209100000_public_user_identity",
+          "migrations_sha256": {
+            "20261209100000_public_user_identity": "f910d2710f5b3345c317f66b5d98b9d22a8d2bd1ac0f5824ce5e605c97a8e21b"
+          },
+          "path": "packages/db/prisma/migrations/20261209100000_public_user_identity/migration.sql"
+        }
+      ]
+    }
+  },
+  "preauthorized_commits": [
+    "d98aef07dc8f6a2b855c9ca2e37b99c14b0eea9a",
+    "b3869f0a35247b751582cdeeda596577e2c54bc6",
+    "ef7530704b52d6e8168361ba2b0999ffe28d48d7",
+    "3dc3a3ddf416d1bb916120242362384bb1c34a7d"
+  ],
+  "preauthorized_paths": [
+    ".github/filters/native-release.json",
+    ".github/workflows/gpoint-release.yml",
+    ".release-authorizations/gpoint-ci-auth-metadata-scope-20261209-001.json",
+    ".release-authorizations/gpoint-playwright-prebuilt-20261209-001.json",
+    "tests/test_ci_integration_scope.py",
+    "tests/test_native_build_boundary.py"
+  ],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "5ff1692e3343af9593e7f08b55bf340e05423a5a2b37c3b115b7d5605fa0096a"
+}
