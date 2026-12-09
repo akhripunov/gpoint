@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "amendment_id": "identity-auth-shell-test-20261209-001",
+  "project": "gpoint",
+  "authorization_id": "gpoint-identity-v1-me78-20261209-001",
+  "source_instruction_identifier": "OWNER_2026-12-09_ME78_FIX_FAILED_TESTS_AND_REDEPLOY",
+  "owner_decision": "OWNER explicitly instructed: «Упали тести в релизе, проверяй, исправляй и запускай релиз снова.» Add only the exact existing Mini App authentication-shell regression test path: update its stale App signature to verify the new Identity profile callback while retaining the original single-authentication invariant. No application, database migration, release workflow, security or other changes.",
+  "original_authorization_record_blob_sha": "0205b1c505ffb2f858520b53e5d4cd6d4c4e9e24",
+  "scope_additions": [
+    {
+      "path": "apps/miniapp/test/telegram-sdk.test.js",
+      "source_commit_sha": "74a3d9ca51c4ac36c8c6eedbf9ef298affde82c9",
+      "patch_sha256": "24a35650856ddb9931adf33088cd9a754893be6c9a0352945eef5e4ba9c009a3",
+      "result_file_sha256": "fc01489a96c4ab6f942fca5f55038b7ad83d3bad78599375ea4f84c7d6c64114",
+      "result_blob_sha": "5c9798148fd16d531424cef306614dfa4097e568"
+    }
+  ],
+  "amendment_commitment_sha256": "640cc22cd73cca10e8f9f23e2c02313b63a9c8dbddec96c4e57aaf61f190a562"
+}
