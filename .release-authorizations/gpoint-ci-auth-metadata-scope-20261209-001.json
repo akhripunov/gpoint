@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-ci-auth-metadata-scope-20261209-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-09_ME62_AUTH_METADATA_SCOPE_PUBLISH_MAIN",
+  "owner_task_reference": "OWNER requested «Да, сделали первый пункт. Запусти потом тестовый релиз и проверь, ну в общем засеки время». After successful test-only run 48277691673, OWNER explicitly instructed «Переноси в Мейн». Publish only the verified authorization metadata integration scope optimization using the ordinary main-triggered release.",
+  "task": "ME-62: publish verified authorization-metadata CI scope optimization",
+  "production_baseline_sha": "b3869f0a35247b751582cdeeda596577e2c54bc6",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".github/filters/native-release.json",
+    ".github/workflows/gpoint-release.yml",
+    ".release-authorizations/gpoint-ci-auth-metadata-scope-20261209-001.json",
+    "tests/test_ci_integration_scope.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact three implementation blobs from successful test-only run 48277691673: Python and Workspace PASS, full browser and PostgreSQL integration PASS; workspace 222s, Python 67s.",
+    "Exclude only established authorization metadata JSON path layouts from integration_infrastructure. Retain infrastructure classification, authorization validation, pending schema dependency guard and mandatory Python/Workspace checks. Mixed runtime/schema/infrastructure changes still select applicable tests.",
+    "Build all three immutable images and selective Kamal Apply unchanged; preserve all production guards. No product, schema, Eros or runtime component changes.",
+    "One non-force owner publication to main; re-run canonical Tests, Build and protected Deploy/Runtime Verify on exact published SHA. Measure main CI; actual authorization-only acceleration remains unmeasured."
+  ],
+  "exclusions": [
+    "No changes to Build, Deploy, production component ownership or selection, branch rules, product code, database, Eros, other projects or unrelated tasks. No Mac or manual VPS changes. No further test-scope optimizations."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".github/filters/native-release.json",
+        ".github/workflows/gpoint-release.yml",
+        ".release-authorizations/gpoint-ci-auth-metadata-scope-20261209-001.json",
+        "tests/test_ci_integration_scope.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "b3869f0a35247b751582cdeeda596577e2c54bc6",
+      "risk_description": "CI integration test routing only. Metadata exemption must not suppress checks needed by concurrent product, schema or release infrastructure changes. Authorization and static pending schema gates retained.",
+      "required_gates": [
+        "Exact three implementation blobs from successful test-only run 48277691673: Python and Workspace PASS, full browser and PostgreSQL integration PASS; workspace 222s, Python 67s.",
+        "Exclude only established authorization metadata JSON path layouts from integration_infrastructure. Retain infrastructure classification, authorization validation, pending schema dependency guard and mandatory Python/Workspace checks. Mixed runtime/schema/infrastructure changes still select applicable tests.",
+        "Build all three immutable images and selective Kamal Apply unchanged; preserve all production guards. No product, schema, Eros or runtime component changes.",
+        "One non-force owner publication to main; re-run canonical Tests, Build and protected Deploy/Runtime Verify on exact published SHA. Measure main CI; actual authorization-only acceleration remains unmeasured."
+      ],
+      "backup_plan": "Existing canonical backup and database guards unchanged; no schema or data changes authorized.",
+      "rollback_plan": "If required CI or production guards fail, stop before Apply and retain prior runtime. Restore previous filter through separately authorized reviewed source revert if required; no force push or bypass.",
+      "stop_conditions": [
+        "Scope or baseline drift",
+        "Required test or immutable artifact verification failure",
+        "Unexpected runtime component change or ambiguous Apply"
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "fdbb7bf7e2dbddbb22fb9253e9ed33519e09e8ccc26704fcd434514f092543c4"
+}
