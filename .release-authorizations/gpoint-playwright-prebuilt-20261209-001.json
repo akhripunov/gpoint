@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-playwright-prebuilt-20261209-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-09_ME62_PLAYWRIGHT_PUBLISH_MAIN",
+  "owner_task_reference": "OWNER requested «Делай первый пункт потом запускай тестовый релиз и измеряй», then after successful benchmark explicitly «Перенести в Мейн». Publish only the already verified Playwright optimization via ordinary main-triggered release. Existing all-image Build and selective Kamal deployment are expressly preserved.",
+  "task": "ME-62: publish measured prebuilt Playwright Tests optimization",
+  "production_baseline_sha": "4c61991cfe167ae75f28f871bada3627bbf5e3d7",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".github/workflows/gpoint-release.yml",
+    ".release-authorizations/gpoint-playwright-prebuilt-20261209-001.json",
+    "tests/test_ci_integration_scope.py",
+    "tests/test_native_build_boundary.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact tested content from successful review run 48269399927: Python and Workspace PASS, all 38 browser tests PASS, Workspace 196 seconds; Playwright environment 14 seconds. Verify exact three implementation blobs against tested candidate.",
+    "Keep all existing selection predicates and test cases. Fixed Playwright 1.63.0 Noble version and verified digest, pinned host Node/pnpm launcher. No production secrets in test container.",
+    "All three immutable image builds remain mandatory, Build and Deploy workflow blocks byte-for-byte unchanged. Retain Native First V3, selective live Kamal Apply, all protected verification and rollback gates.",
+    "One non-force owner publication to main, hosted Tests again on exact published SHA, canonical Build and protected Deploy/Runtime Verify. No application, schema, data or Eros changes. Measure actual main-run Tests."
+  ],
+  "exclusions": [
+    "No changes to Build, Deploy, component selection, branch protections, product code, database, Eros, other projects or unrelated tasks. No Mac or direct VPS edits. No further test-scope optimization."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".github/workflows/gpoint-release.yml",
+        ".release-authorizations/gpoint-playwright-prebuilt-20261209-001.json",
+        "tests/test_ci_integration_scope.py",
+        "tests/test_native_build_boundary.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "4c61991cfe167ae75f28f871bada3627bbf5e3d7",
+      "risk_description": "CI test environment change only; preserve browser test behavior, test database isolation, matching browser/client version, all existing gates. Existing Build/Deploy logic unchanged.",
+      "required_gates": [
+        "Exact tested content from successful review run 48269399927: Python and Workspace PASS, all 38 browser tests PASS, Workspace 196 seconds; Playwright environment 14 seconds. Verify exact three implementation blobs against tested candidate.",
+        "Keep all existing selection predicates and test cases. Fixed Playwright 1.63.0 Noble version and verified digest, pinned host Node/pnpm launcher. No production secrets in test container.",
+        "All three immutable image builds remain mandatory, Build and Deploy workflow blocks byte-for-byte unchanged. Retain Native First V3, selective live Kamal Apply, all protected verification and rollback gates.",
+        "One non-force owner publication to main, hosted Tests again on exact published SHA, canonical Build and protected Deploy/Runtime Verify. No application, schema, data or Eros changes. Measure actual main-run Tests."
+      ],
+      "backup_plan": "Existing canonical backup and database guards unchanged; no schema or data changes authorized.",
+      "rollback_plan": "If CI fails, stop before Build/Apply; retain current production. Restore previous Playwright preparation through a reviewed authorized source revert if required; no force push, no bypass of tests.",
+      "stop_conditions": [
+        "Scope or main baseline drift",
+        "Required test or immutable artifact verification failure",
+        "Unexpected runtime component change or ambiguous Apply"
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "e7f0d7a9a8b7f8e546d24090dc702cb878b978d3bf45bd4ebbd5c0211d4a495f"
+}
