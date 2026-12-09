@@ -168,6 +168,24 @@ class NativeReleaseBoundaryTests(unittest.TestCase):
             self.assertNotIn("matrix.suite == 'release-tooling'", condition)
             self.assertNotIn("matrix.suite == 'eros'", condition)
 
+
+    def test_browser_tests_use_prebuilt_matching_playwright_environment(self):
+        steps = self.workflow["jobs"]["tests"]["steps"]
+        prepare = next(step for step in steps if step.get("id") == "playwright_image")
+        e2e = next(step for step in steps if step.get("name") == "Run Mini App end-to-end tests")
+        self.assertEqual(prepare["if"], e2e["if"])
+        self.assertIn("mcr.microsoft.com/playwright:v1.63.0-noble", prepare["run"])
+        self.assertIn("require('@playwright/test/package.json').version", prepare["run"])
+        self.assertIn("docker pull --platform linux/amd64", prepare["run"])
+        self.assertIn("RepoDigests", prepare["run"])
+        self.assertEqual(e2e["env"]["PLAYWRIGHT_IMAGE"], "${{ steps.playwright_image.outputs.image }}")
+        self.assertIn("--pull=never --network host", e2e["run"])
+        self.assertIn("PLAYWRIGHT_BROWSERS_PATH=/ms-playwright", e2e["run"])
+        self.assertIn("node node_modules/@playwright/test/cli.js test", e2e["run"])
+        self.assertNotIn("playwright install --with-deps", prepare["run"])
+        self.assertNotIn("GITHUB_TOKEN", e2e["run"])
+        self.assertNotIn("/var/run/docker.sock", e2e["run"])
+
     def test_release_builds_all_images_without_a_build_scope_planner(self):
         tests = self.workflow["jobs"]["tests"]
         self.assertNotIn("infrastructure_baseline", [step.get("id") for step in tests["steps"]])
