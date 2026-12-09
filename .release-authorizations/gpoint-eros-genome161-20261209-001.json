@@ -1,0 +1,95 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-genome161-20261209-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-09_ME80_GENOME161_AND_APPLICABLE_COMPATIBILITY",
+  "owner_task_reference": "OWNER requested «Теперь выкатывай геном обновленный» and asked to include any other necessary updates after Eros v2.11.2 deployment. Prior explicit instruction was GitHub-native without Mac. The scope is compatible downstream integration, not unrelated product features, credential/policy changes or new release infrastructure.",
+  "task": "ME-80: native Genome 1.6.1 authoring and all applicable Eros 2.11.2 downstream compatibility",
+  "production_baseline_sha": "56e9b1484719f49965fcf2afe84a6a84cabda4c0",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-eros-genome161-20261209-001.json",
+    "apps/api/src/eros-adapter.ts",
+    "apps/api/test/eros-adapter.test.ts",
+    "apps/api/test/eros-genome-provisioning.test.ts",
+    "apps/miniapp/src/api/client.ts",
+    "apps/miniapp/src/platform-ui.tsx",
+    "packages/contracts/src/index.ts",
+    "packages/contracts/src/persona-genome.ts",
+    "packages/contracts/test/eros-character.test.ts",
+    "packages/gpoint-codex-mcp/src/index.ts",
+    "services/eros-engine/README.md",
+    "services/eros-engine/local-test-e2e.mjs",
+    "tests/browser-smoke/persona-genome.spec.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact main and verified successful preceding release 48233765839, Eros v2.11.2 / SQLx 0097; scope review and no concurrent release.",
+    "Accept all 8 native Eros Character versions through 1.6.1 and emit 1.6.1 for newly authored/default cards. All 22 new fields plus native world/species round-trip, explicit false is not absent, secure default, unknown extension and existing identity preserved.",
+    "Use current authenticated Creator Genome API and stable-id provisioning queue. No bulk rewrite or production DB schema change; no changes to relationship/memory/consent behavior.",
+    "Hosted Python/workspace tests, API/provisioning unit tests and Mini App save/reload E2E; build immutable images, protected Native Deploy and Runtime Verify. Existing Eros-specific stock synthetic regression updated; run only if canonical component selection calls for it.",
+    "Review all upstream release changes since 2.10.3: current text-only adapter has no signed-score/structured action/event catalog, Eros handles internal behavior, image composer/wardrobe optional tasks not enabled. Keep pin, patch and model config unchanged. Document applicable compatibility vs new product features."
+  ],
+  "exclusions": [
+    "No new DB migrations, bulk rewrite, memory reset, new structured-action product UI, changes to Eros upstream pin, patches, model config, existing consent/permissions, payment or Identity ME-78, other project, workflow or branch rules. No manual VPS edits or Mac."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-genome161-20261209-001.json",
+        "apps/api/src/eros-adapter.ts",
+        "apps/api/test/eros-adapter.test.ts",
+        "apps/api/test/eros-genome-provisioning.test.ts",
+        "apps/miniapp/src/api/client.ts",
+        "apps/miniapp/src/platform-ui.tsx",
+        "packages/contracts/src/index.ts",
+        "packages/contracts/src/persona-genome.ts",
+        "packages/contracts/test/eros-character.test.ts",
+        "packages/gpoint-codex-mcp/src/index.ts",
+        "services/eros-engine/README.md",
+        "services/eros-engine/local-test-e2e.mjs",
+        "tests/browser-smoke/persona-genome.spec.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "56e9b1484719f49965fcf2afe84a6a84cabda4c0",
+      "risk_description": "New native card envelope and optional fields pass through existing stable-ID provisioning. A previous Core image that rejects 1.6.1 may be incompatible once such cards are saved; do not roll back to incompatible parser or downgrade/delete authored cards. No new DDL or release mechanism.",
+      "required_gates": [
+        "Exact main and verified successful preceding release 48233765839, Eros v2.11.2 / SQLx 0097; scope review and no concurrent release.",
+        "Accept all 8 native Eros Character versions through 1.6.1 and emit 1.6.1 for newly authored/default cards. All 22 new fields plus native world/species round-trip, explicit false is not absent, secure default, unknown extension and existing identity preserved.",
+        "Use current authenticated Creator Genome API and stable-id provisioning queue. No bulk rewrite or production DB schema change; no changes to relationship/memory/consent behavior.",
+        "Hosted Python/workspace tests, API/provisioning unit tests and Mini App save/reload E2E; build immutable images, protected Native Deploy and Runtime Verify. Existing Eros-specific stock synthetic regression updated; run only if canonical component selection calls for it.",
+        "Review all upstream release changes since 2.10.3: current text-only adapter has no signed-score/structured action/event catalog, Eros handles internal behavior, image composer/wardrobe optional tasks not enabled. Keep pin, patch and model config unchanged. Document applicable compatibility vs new product features."
+      ],
+      "backup_plan": "Existing canonical release backup policy; no Eros migration or bulk mutation authorized.",
+      "rollback_plan": "Use only canonical compatible rollback/recovery; prior Core parser does not accept 1.6.1, so compatibility must be established before rolling it back after new cards have been saved. Preserve data.",
+      "stop_conditions": [
+        "Unknown or changed baseline/scope",
+        "Failed required tests or live compatibility checks",
+        "Ambiguous Apply or unverified runtime identity"
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "5bd7fc717f072a75fc08ddabb7b584aa191c8cb95958d48d49f7cecedbcbfcf1"
+}
