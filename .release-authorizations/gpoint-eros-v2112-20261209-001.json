@@ -1,0 +1,162 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-v2112-20261209-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-09_ME79_EROS2112_GITHUB_ONLY",
+  "owner_task_reference": "OWNER requested Eros upgrade after being informed that v2.11.2 requires migration 0097 and compatibility verification, then instructed «Так обновляй» and explicitly requested the prior GitHub-only release route without Mac. Scope and risk checks below record the interpreted bounded task; no separate checksum approval is claimed.",
+  "task": "Upgrade pinned stock Eros to v2.11.2 through existing Native First V3; exact migration 0097 and preserved patch 0005.",
+  "production_baseline_sha": "0d1e6193798354b4df196a3cc29174f27e9e4874",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-eros-v2112-20261209-001.json",
+    "scripts/eros-native-database.py",
+    "scripts/eros-world-writer.py",
+    "services/eros-engine/MIGRATION_AUDIT.md",
+    "services/eros-engine/README.md",
+    "services/eros-engine/patches/README.md",
+    "services/eros-engine/upstream.sha",
+    "tests/test_eros_native_database.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact main and verified production component identities; Eros-only change; no concurrent release.",
+    "Preserve exact patch 0005, existing models, Genome cards, config and data; Rust patch regression and hosted tests on exact candidate.",
+    "Verify full live SQLx ledger 0,78–96; encrypted backup, isolated restoration and exact upstream 0097 rehearsal with SHA-384; no unrelated migration or DML.",
+    "Apply using existing protected Deploy; immediately follow 0097 with stock Kamal engine replacement; verify runtime identity, health, ledger 97 and unaffected component identities."
+  ],
+  "exclusions": [
+    "No ME-78, payments, profile, Core/MiniApp product changes, new services, new workflows, model or Genome changes, data reset, credentials, permissions or branch-rule changes. No manual VPS edits or use of Mac."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v2112-20261209-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/README.md",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/upstream.sha",
+        "tests/test_eros_native_database.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "0d1e6193798354b4df196a3cc29174f27e9e4874",
+      "risk_description": "Official migration 0097 replaces two stored generated columns and rewrites companion_affinity under lock_timeout 3s. Old pooled prepared statements may fail until connection recycle or image replacement. Negative relationship axes and signed tiers are new; old engine can clamp negative state on subsequent writes.",
+      "required_gates": [
+        "Exact main and verified production component identities; Eros-only change; no concurrent release.",
+        "Preserve exact patch 0005, existing models, Genome cards, config and data; Rust patch regression and hosted tests on exact candidate.",
+        "Verify full live SQLx ledger 0,78–96; encrypted backup, isolated restoration and exact upstream 0097 rehearsal with SHA-384; no unrelated migration or DML.",
+        "Apply using existing protected Deploy; immediately follow 0097 with stock Kamal engine replacement; verify runtime identity, health, ledger 97 and unaffected component identities."
+      ],
+      "backup_plan": "Existing exact-image protected encrypted backup, isolated restore and stock migration rehearsal before Apply.",
+      "rollback_plan": "Retain prior immutable image/config; no automatic database downgrade, no old migrator against ledger 97. Use only separately authorized compatible recovery; old image needs fresh connections and may lose negative standing on subsequent writes.",
+      "stop_conditions": [
+        "Unknown or changed baseline/scope",
+        "Failed CI, patch, provider, compatibility, backup, rehearsal or migration check",
+        "Ambiguous Apply or unverified runtime identity",
+        "Unresolved pre-push checks"
+      ]
+    },
+    "database_migration": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v2112-20261209-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/README.md",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/upstream.sha",
+        "tests/test_eros_native_database.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "0d1e6193798354b4df196a3cc29174f27e9e4874",
+      "risk_description": "Official migration 0097 replaces two stored generated columns and rewrites companion_affinity under lock_timeout 3s. Old pooled prepared statements may fail until connection recycle or image replacement. Negative relationship axes and signed tiers are new; old engine can clamp negative state on subsequent writes.",
+      "required_gates": [
+        "Exact main and verified production component identities; Eros-only change; no concurrent release.",
+        "Preserve exact patch 0005, existing models, Genome cards, config and data; Rust patch regression and hosted tests on exact candidate.",
+        "Verify full live SQLx ledger 0,78–96; encrypted backup, isolated restoration and exact upstream 0097 rehearsal with SHA-384; no unrelated migration or DML.",
+        "Apply using existing protected Deploy; immediately follow 0097 with stock Kamal engine replacement; verify runtime identity, health, ledger 97 and unaffected component identities."
+      ],
+      "backup_plan": "Existing exact-image protected encrypted backup, isolated restore and stock migration rehearsal before Apply.",
+      "rollback_plan": "Retain prior immutable image/config; no automatic database downgrade, no old migrator against ledger 97. Use only separately authorized compatible recovery; old image needs fresh connections and may lose negative standing on subsequent writes.",
+      "stop_conditions": [
+        "Unknown or changed baseline/scope",
+        "Failed CI, patch, provider, compatibility, backup, rehearsal or migration check",
+        "Ambiguous Apply or unverified runtime identity",
+        "Unresolved pre-push checks"
+      ],
+      "production_database_baselines": [
+        {
+          "database": "eros",
+          "upstream_sha": "4f24a7f870a2c452ddf0b35d8968f1756943671d",
+          "sqlx_versions": [
+            0,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96
+          ],
+          "head": 96,
+          "successful": 20,
+          "failed": 0
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "Eros SQLx",
+          "upstream_version": "2.11.2",
+          "upstream_sha": "fe3518e3633ff84c159ddc0c1362bca06af8aa8c",
+          "head": 97,
+          "migrations_sha384": {
+            "0097_affinity_negative_lines.sql": "2e02dcfbdacfa49d642e0c861187e394c912ad0a4a7b632520219dfd5b1c9e830189fffd3329369a111ce51f8a062fb8"
+          }
+        }
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "cc48da45d24c3451ed82639dde5ea0165942affb4089e2f17524672283183924"
+}
