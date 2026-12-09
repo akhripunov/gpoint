@@ -1,6 +1,6 @@
 export type CreatorBotStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-export { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard } from './persona-genome.js';
-export type { ErosCharacterCard, ErosCharacterVersion, ErosCharacterV1_1, ErosCharacterV1_4, PersonaGenomeAuthoring } from './persona-genome.js';
+export { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, EROS_CHARACTER_VERSIONS, CURRENT_EROS_CHARACTER_VERSION, EROS_GENOME_CHOICE_VALUES, EROS_GENOME_SPECIES } from './persona-genome.js';
+export type { ErosCharacterCard, ErosCharacterVersion, ErosCharacterV1_1, ErosCharacterV1_4, ErosCharacterV1_6_1, PersonaGenomeAuthoring } from './persona-genome.js';
 export type AffiliateProgramStatus = 'UNKNOWN' | 'ACTIVE' | 'ENDED' | 'REVOKED';
 export type AffiliateClickPlacement = 'EXPLORE_CARD' | 'CREATOR_PROFILE' | 'FREE_POST' | 'REEL' | 'VIP_CTA';
 

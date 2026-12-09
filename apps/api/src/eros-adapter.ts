@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { CURRENT_EROS_CHARACTER_VERSION, EROS_CHARACTER_VERSIONS, type ErosCharacterCard } from '../../../packages/contracts/src/persona-genome.js';
 import { SignJWT } from 'jose';
 import { GPOINT_EROS_RESPONSE_PROMPT_TRAITS } from './eros-response-prompt.js';
 import { signBridgeIdentity } from './eros-worker-contract.js';
@@ -55,22 +56,13 @@ export function erosGenomeIdentityFor(creatorId: string): string {
   return uuidV5(EROS_GENOME_NAMESPACE, creatorId);
 }
 
-export interface ErosGenomeCard {
-  spec: 'eros-character';
-  spec_version: '1' | '1.1' | '1.2' | '1.3' | '1.4';
-  data: {
-    name: string;
-    system_prompt: string;
-    tip_personality: string | null;
-    art_metadata: Record<string, unknown>;
-  };
-}
+export type ErosGenomeCard = ErosCharacterCard;
 
-const CHARACTER_VERSIONS = new Set(['1', '1.1', '1.2', '1.3', '1.4']);
+const CHARACTER_VERSIONS = new Set<string>(EROS_CHARACTER_VERSIONS);
 const CHARACTER_TOP_KEYS = new Set(['spec', 'spec_version', 'data']);
 const CHARACTER_DATA_KEYS = new Set(['name', 'system_prompt', 'tip_personality', 'art_metadata']);
 
-/** Validate and normalize the official Eros Character v1–v1.4 document without interpreting personality semantics. */
+/** Validate and normalize the official Eros Character v1–v1.6.1 document without interpreting personality semantics. */
 export function parseErosGenomeCard(value: unknown): ErosGenomeCard {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ErosAdapterError('eros_genome_card_invalid', 400);
   const card = value as Record<string, any>;
@@ -87,7 +79,7 @@ export function erosGenomeCardFor(displayName: string): ErosGenomeCard {
   if (!name) throw new ErosAdapterError('eros_genome_card_invalid', 400);
   return {
     spec: 'eros-character',
-    spec_version: '1.4',
+    spec_version: CURRENT_EROS_CHARACTER_VERSION,
     data: {
       name,
       system_prompt: 'You are a creator on GPoint. Speak naturally and respectfully. Do not invent personal facts; ask when information is missing. Respect applicable safety and privacy rules.',

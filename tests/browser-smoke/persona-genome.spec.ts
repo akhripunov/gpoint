@@ -54,7 +54,7 @@ async function installCreatorGenomeMocks(page: Page) {
   return () => submittedRequest;
 }
 
-test('Persona Genome editor upgrades legacy v1.1 to v1.4 and round-trips native preferences', async ({ page }) => {
+test('Persona Genome editor upgrades legacy v1.1 to v1.6.1 and round-trips native preferences', async ({ page }) => {
   const { errors } = await installMiniAppBrowserMocks(page);
   const submitted = await installCreatorGenomeMocks(page);
   await page.goto('/creator/dashboard');
@@ -73,12 +73,26 @@ test('Persona Genome editor upgrades legacy v1.1 to v1.4 and round-trips native 
   await page.getByLabel('Clothing preferences').fill('Simple linen');
   await page.getByLabel('Likes hot pot', { exact: true }).click();
   await page.getByRole('option', { name: 'Yes', exact: true }).click();
+  await page.getByLabel('Attachment style', { exact: true }).click();
+  await page.getByRole('option', { name: 'Anxious', exact: true }).click();
+  await page.getByLabel('Empathy', { exact: true }).click();
+  await page.getByRole('option', { name: 'No', exact: true }).click();
+  await page.getByLabel('World setting', { exact: true }).click();
+  await page.getByRole('option', { name: 'Cyberpunk', exact: true }).click();
+  await page.getByLabel('Likes cooking', { exact: true }).click();
+  await page.getByRole('option', { name: 'Yes', exact: true }).click();
+  await page.getByLabel('Reading preference', { exact: true }).click();
+  await page.getByRole('option', { name: 'Love', exact: true }).click();
+  await page.getByLabel('Music taste', { exact: true }).fill('Jazz');
+  await page.getByLabel('Species', { exact: true }).fill('angel');
   await page.getByRole('button', { name: 'Save character details' }).click();
   await expect.poll(() => submitted()).toBeTruthy();
   const request = submitted();
   const card = request.card;
   expect(request.creatorId).toBe('fixture-maya');
-  expect(card.spec_version).toBe('1.4');
+  expect(card.spec_version).toBe('1.6.1');
+  expect(card.data.art_metadata).toMatchObject({ avoidant: false, empathy: false, setting: 'cyberpunk', cooking: true, reading: 'love', music_taste: 'Jazz', species: 'angel' });
+  expect(card.data.art_metadata).not.toHaveProperty('fear_cold');
   expect(card.data.art_metadata.lucky_color).toBe('Blue');
   expect(card.data.art_metadata.clothing).toBe('Simple linen');
   expect(card.data.art_metadata.hotpot).toBe(true);
@@ -98,5 +112,10 @@ test('Persona Genome editor upgrades legacy v1.1 to v1.4 and round-trips native 
   await expect(page.getByLabel('Lucky colour')).toHaveValue('Blue');
   await expect(page.getByLabel('Clothing preferences')).toHaveValue('Simple linen');
   await expect(page.getByLabel('Likes hot pot', { exact: true })).toContainText('Yes');
+  await expect(page.getByLabel('Attachment style', { exact: true })).toContainText('Anxious');
+  await expect(page.getByLabel('Empathy', { exact: true })).toContainText('No');
+  await expect(page.getByLabel('World setting', { exact: true })).toContainText('Cyberpunk');
+  await expect(page.getByLabel('Music taste', { exact: true })).toHaveValue('Jazz');
+  await expect(page.getByLabel('Species', { exact: true })).toHaveValue('angel');
   expect(errors).toEqual([]);
 });

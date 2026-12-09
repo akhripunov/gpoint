@@ -115,6 +115,21 @@ test('provisioning sends the saved native Persona Genome to stock Eros unchanged
   assert.deepEqual(delivered, card);
 });
 
+test('v1.6.1 updates the same existing Genome UUID with native fields unchanged', async () => {
+  const genomeId = erosGenomeIdentityFor('creator_cuid_1');
+  const card = { ...erosGenomeCardFor('Anna'), data: { ...erosGenomeCardFor('Anna').data, art_metadata: { empathy: false, avoidant: false, setting: 'cyberpunk', cooking: true, music_taste: 'Jazz', extension: { preserve: true } } } };
+  const { db, persistedCards } = fakeDb({ savedGenomeId: genomeId, personaGenomeJson: JSON.stringify(card), creatorDisplayName: 'Anna' });
+  const calls: string[] = [];
+  const client = {
+    async createGenome(id: string) { calls.push('unexpected-create:' + id); return id; },
+    async updateGenome(id: string, value: unknown) { calls.push(id); assert.deepEqual(value, card); return id; },
+  };
+  await enqueueErosGenomeProvisioning(db, 'creator_cuid_1', true);
+  assert.equal(await runErosGenomeProvisioningOnce(db, client as any), 'READY');
+  assert.deepEqual(calls, [genomeId]);
+  assert.deepEqual(JSON.parse(persistedCards[0]), card);
+});
+
 test('connected Telegram name replaces only data.name and is saved after Eros confirms the same Genome', async () => {
   const genomeId = erosGenomeIdentityFor('creator_cuid_1');
   const savedCard = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Old Channel Name', system_prompt: 'Keep my established voice.', tip_personality: 'dry, kind', art_metadata: { backstory: 'An architect from the coast.', voice: 'measured' } } };

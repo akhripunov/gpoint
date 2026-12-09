@@ -77,7 +77,7 @@ import {
   TelegramChannelCard,
   useGPointToast,
 } from "./ui";
-import { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, type PersonaGenomeAuthoring } from "../../../packages/contracts/src/persona-genome.js";
+import { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, EROS_GENOME_CHOICE_VALUES, EROS_GENOME_SPECIES, type ErosCharacterCard, type PersonaGenomeAuthoring } from "../../../packages/contracts/src/persona-genome.js";
 const CreatorMessagesPanel = lazy(() => import("./creator-messages-ui.js").then((module) => ({ default: module.CreatorMessagesPanel })));
 
 function Preview({ asset, admin = false }: { asset: any; admin?: boolean }) {
@@ -1055,7 +1055,7 @@ function CreatorWorkspaceDashboardContent() {
   const [genomeCreatorId, setGenomeCreatorId] = useState("");
   useEffect(() => { if (q.data?.creator?.id) setGenomeCreatorId(current => current || q.data.creator.id); }, [q.data?.creator?.id]);
   const genomeQuery = useQuery({ queryKey: ["creator-persona-genome", genomeCreatorId], queryFn: () => creatorPersonaGenome(genomeCreatorId), enabled: tab === "My AI" && Boolean(genomeCreatorId) });
-  const genomeSave = useMutation({ mutationFn: ({ creatorId, profile, existingCard }: { creatorId: string; profile: PersonaGenomeAuthoring; existingCard: any }) => creatorPersonaGenomeUpdate(creatorId, createErosCharacterFromAuthoring(profile, existingCard)), onSuccess: () => genomeQuery.refetch() });
+  const genomeSave = useMutation({ mutationFn: ({ creatorId, profile, existingCard }: { creatorId: string; profile: PersonaGenomeAuthoring; existingCard: ErosCharacterCard | null | undefined }) => creatorPersonaGenomeUpdate(creatorId, createErosCharacterFromAuthoring(profile, existingCard)), onSuccess: () => genomeQuery.refetch() });
   const [genomeAuthoring, setGenomeAuthoring] = useState<PersonaGenomeAuthoring>({});
   useEffect(() => {
     if (!genomeQuery.data) return;
@@ -1105,7 +1105,7 @@ function CreatorWorkspaceDashboardContent() {
       {tab === 'My AI' && (
         <div className="dashboard-section profile-settings-panel">
           <SectionEyebrow>MY AI</SectionEyebrow><h2>Persona Genome</h2>
-          <p className="dashboard-copy">New saves use the native Eros Character v1.4 document; existing cards remain readable. Keep public creator details in Profile settings. Eros runs the active character; changes are queued for its normal provisioning lifecycle.</p>
+          <p className="dashboard-copy">New saves use the native Eros Character v1.6.1 document; existing cards remain readable. Keep public creator details in Profile settings. Eros runs the active character; changes are queued for its normal provisioning lifecycle.</p>
           {genomeQuery.isLoading && <p>Loading Persona Genome…</p>}
           {genomeQuery.isError && <p className="dashboard-error" role="alert">Persona Genome is temporarily unavailable.</p>}
           {!genomeQuery.isLoading && <>
@@ -1129,6 +1129,13 @@ function CreatorWorkspaceDashboardContent() {
             <label className="dashboard-field">Lucky colour<input aria-label="Lucky colour" value={genomeAuthoring.luckyColor ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, luckyColor: e.target.value }))} placeholder="Optional" /></label>
             <label className="dashboard-field">Clothing preferences<textarea aria-label="Clothing preferences" rows={3} value={genomeAuthoring.clothing ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, clothing: e.target.value }))} placeholder="Optional; used when the wardrobe steward is enabled" /></label>
             {([["sugar", "Sweet tooth"], ["salty", "Likes salty food"], ["spicy", "Likes spicy food"], ["hotpot", "Likes hot pot"], ["ice", "Likes cold treats"]] as const).map(([field, label]) => <SelectField key={field} label={label} value={genomeAuthoring[field] ?? ""} options={[{ value: "", label: "Not specified" }, { value: "true", label: "Yes" }, { value: "false", label: "No" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, [field]: value }))} />)}
+            <SectionEyebrow>PERSONALITY &amp; WORLD</SectionEyebrow>
+            <p className="dashboard-copy">Native Eros preferences. Leave optional fields unspecified to keep the engine defaults. Attachment is secure by default.</p>
+            <SelectField label="Attachment style" value={genomeAuthoring.avoidant ?? ""} options={[{ value: "", label: "Secure (default)" }, { value: "false", label: "Anxious" }, { value: "true", label: "Avoidant" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, avoidant: value }))} />
+            {([["milk_tea", "Likes milk tea"], ["traditional", "Traditional values"], ["loves_family", "Loves family"], ["loves_money", "Values money"], ["fear_cold", "Sensitive to cold"], ["fear_heat", "Sensitive to heat"], ["narcissistic", "Narcissistic traits"], ["cooking", "Likes cooking"], ["empathy", "Empathy"], ["carsick", "Gets carsick"], ["likes_butt", "Partner preference: buttocks"], ["likes_chest", "Partner preference: chest"], ["likes_legs", "Partner preference: legs"]] as const).map(([field, label]) => <SelectField key={field} label={label} value={genomeAuthoring[field] ?? ""} options={[{ value: "", label: "Not specified" }, { value: "true", label: "Yes" }, { value: "false", label: "No" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, [field]: value }))} />)}
+            {([["reading", "Reading preference"], ["bet", "Betting preference"], ["decorum", "Personal presentation"], ["politics", "Political outlook"], ["gaming", "Gaming preference"], ["love_animal", "Animal preference"], ["underwear", "Underwear preference"], ["setting", "World setting"]] as const).map(([field, label]) => <SelectField key={field} label={label} value={genomeAuthoring[field] ?? ""} options={[{ value: "", label: "Not specified" }, ...EROS_GENOME_CHOICE_VALUES[field].map((value) => ({ value, label: value === "mmorpg" ? "MMORPG" : value.charAt(0).toUpperCase() + value.slice(1).replaceAll("_", " ") }))]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, [field]: value }))} />)}
+            <label className="dashboard-field">Music taste<input aria-label="Music taste" value={genomeAuthoring.music_taste ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, music_taste: e.target.value }))} placeholder="Optional" /></label>
+            <label className="dashboard-field">Species<input aria-label="Species" list="gpoint-genome-species" value={genomeAuthoring.species ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, species: e.target.value }))} placeholder="Optional; human by default" /><datalist id="gpoint-genome-species">{EROS_GENOME_SPECIES.map((value) => <option key={value} value={value} />)}</datalist></label>
             {genomeSave.isError && <p className="dashboard-error" role="alert">Couldn't save the character details. Try again; your current Genome remains unchanged until a save succeeds.</p>}
             <button className="dashboard-primary" disabled={genomeSave.isPending || genomeQuery.isError || !genomeCreatorId || !(genomeAuthoring.name ?? "").trim()} onClick={() => genomeSave.mutate({ creatorId: genomeCreatorId, profile: genomeAuthoring, existingCard: genomeQuery.data?.card })}><Save size={15} />{genomeSave.isPending ? "Saving…" : "Save character details"}</button>
             <p className="dashboard-copy">Saving updates this character’s existing Eros Genome through the normal provisioning queue. It does not edit your public profile or clear subscriber relationships and memories.</p>
