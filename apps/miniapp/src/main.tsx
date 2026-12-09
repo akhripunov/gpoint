@@ -40,6 +40,7 @@ import {
   selfAttest18Plus,
   telegramChannelConnectionStatus,
   openTelegramStartChannel,
+  updateUserProfile,
 } from "./api/client";
 import {
   BadgeCheck,
@@ -977,28 +978,6 @@ function CreatorDashboard() {
   if (!q.data?.creator) return <CreatorChannelOnboarding />;
   return <CreatorWorkspaceDashboard />;
 }
-function Account({ user }: { user: any }) {
-  return (
-    <section className="account">
-      <div className="account-head">
-        <span className="avatar large">
-          {(user?.firstName ?? "GP").slice(0, 2).toUpperCase()}
-        </span>
-        <div>
-          <p className="eyebrow">YOUR PROFILE</p>
-          <h1>{user?.firstName ?? "Guest"}</h1>
-          <span className="handle">
-            {user?.telegramUsername
-              ? "@" + user.telegramUsername
-              : "Telegram profile"}
-          </span>
-        </div>
-      </div>
-      <CreatorArea />
-      <RecommendationSettings />
-    </section>
-  );
-}
 function ProfileSettingsRow({
   icon: Icon,
   title,
@@ -1043,35 +1022,62 @@ function ProfileStatCard({ label, value, icon: Icon }: { label: string; value: n
 function MyProfile({
   user,
   onBecomeCreator,
+  onUserUpdate,
 }: {
   user: any;
   onBecomeCreator: () => void;
+  onUserUpdate: (user: any) => void;
 }) {
-  const name = user?.firstName || "GPoint member";
-  const initials = name
-    .split(/\s+/)
-    .map((x: string) => x[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const [editing, setEditing] = useState(false);
+  const [displayName, setDisplayName] = useState(user?.displayName ?? "");
+  const [username, setUsername] = useState(user?.username ?? "");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  useEffect(() => {
+    setDisplayName(user?.displayName ?? "");
+    setUsername(user?.username ?? "");
+  }, [user?.displayName, user?.username]);
+  const saveIdentity = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setSaveError("");
+    try {
+      const update: { displayName?: string; username?: string } = {};
+      if (displayName.trim() !== user?.displayName) update.displayName = displayName;
+      if (username.trim().replace(/^@/, "").toLowerCase() !== user?.username) update.username = username;
+      const next = Object.keys(update).length ? await updateUserProfile(update) : user;
+      onUserUpdate({ ...user, ...next });
+      setEditing(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Unable to save profile");
+    } finally {
+      setSaving(false);
+    }
+  };
   const counts = userProfileCounts(user);
   return (
     <section className="my-profile">
       <div className="profile-identity-header">
-        <span className="profile-avatar">{initials || "GP"}</span>
+        <span className="profile-avatar" data-tone={user?.avatarColor ?? 0}>{user?.initials || "GP"}</span>
         <div className="profile-name-block">
           <p className="eyebrow">MY PROFILE</p>
-          <h1>{name}</h1>
-          <span className="handle">
-            {user?.telegramUsername
-              ? "@" + user.telegramUsername
-              : "GPoint member"}
-          </span>
+          <h1>{user?.displayName || "GPoint member"}</h1>
+          <span className="handle">@{user?.username || "gpoint-member"}</span>
         </div>
-        <button className="profile-edit-button" type="button" disabled aria-label="Profile editing unavailable" title="Profile editing is not available yet">
+        <button className="profile-edit-button" type="button" aria-label="Edit Profile" title="Edit Profile" onClick={() => { setSaveError(""); setEditing((value) => !value); }}>
           <Pencil size={17} strokeWidth={1.8} />
         </button>
       </div>
+      {editing && <form className="profile-edit-form" onSubmit={saveIdentity}>
+        <label>Display name<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
+        <label>Username<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>
+        <p className="profile-edit-hint">Changing your display name does not change your username.</p>
+        {saveError && <p className="profile-edit-error" role="alert">{saveError}</p>}
+        <div className="profile-edit-actions">
+          <button type="button" className="gpoint-button gpoint-button-secondary" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
+          <button type="submit" className="gpoint-button gpoint-button-primary" disabled={saving}>{saving ? "Saving…" : "Save profile"}</button>
+        </div>
+      </form>}
       <div className="profile-stats" aria-label="Profile information">
         <ProfileStatCard label="Saved" value={counts.saved} icon={Bookmark} />
         <ProfileStatCard label="Following" value={counts.following} icon={Users} />
@@ -1356,7 +1362,7 @@ function Feed({
     </section>
   );
 }
-function App({ initialUser }: { initialUser: any }) {
+function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (user: any) => void }) {
   const [launchStartParam] = useState(() => telegramModelStartParam());
   const [initialMessagesRoute] = useState(() => messagesRouteFromLocation(window.location.pathname));
   const [initialRoute] = useState(() =>
@@ -1483,6 +1489,7 @@ function App({ initialUser }: { initialUser: any }) {
           ) : (
             <MyProfile
               user={user}
+              onUserUpdate={onUserUpdate}
               onBecomeCreator={() => setAccountView("creator")}
             />
           ))}{" "}
@@ -1699,7 +1706,7 @@ function AuthenticatedApp() {
     );
   if (ageState !== "ready") return null;
   markBootStage("MAIN_VIEW_RENDER_STARTED");
-  const view = <MessagesUnreadProvider key={user?.id ?? ""} userId={user?.id ?? ""}><App initialUser={user} /></MessagesUnreadProvider>;
+  const view = <MessagesUnreadProvider key={user?.id ?? ""} userId={user?.id ?? ""}><App initialUser={user} onUserUpdate={setUser} /></MessagesUnreadProvider>;
   markBootStage("MAIN_VIEW_RENDER_FINISHED");
   return view;
 }

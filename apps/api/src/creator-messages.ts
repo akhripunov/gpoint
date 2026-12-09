@@ -5,6 +5,7 @@ import { loadGpointAgeAssurance } from './gpoint-chat-store.js';
 import { erosIdentityFor, createErosEngineClient, type ErosEngineClient, type ErosSession } from './eros-adapter.js';
 import { resolveSession } from './session.js';
 import { creatorPolicyUrls } from './creator-policy-notice.js';
+import { ensurePublicIdentity } from './user-identity.js';
 
 const prisma = new PrismaClient();
 const DEFAULT_PAGE_SIZE = 20;
@@ -174,7 +175,7 @@ export async function buildCreatorSessionSummaries(
 }
 
 export async function buildCreatorInboxItems(
-  rows: Array<{ userId: string; instanceId: string; user: { firstName: string | null; lastName: string | null; telegramUsername: string | null } }>,
+  rows: Array<{ userId: string; instanceId: string; user: { publicDisplayName: string | null } }>,
   creatorId: string,
   eros: Pick<ErosEngineClient, 'sessions' | 'history'>,
 ) {
@@ -186,7 +187,7 @@ export async function buildCreatorInboxItems(
 }
 
 async function buildOneCreatorInboxItem(
-  row: { userId: string; instanceId: string; user: { firstName: string | null; lastName: string | null; telegramUsername: string | null } },
+  row: { userId: string; instanceId: string; user: { publicDisplayName: string | null } },
   creatorId: string,
   eros: Pick<ErosEngineClient, 'sessions' | 'history'>,
 ) {
@@ -200,7 +201,7 @@ async function buildOneCreatorInboxItem(
   return {
     id: session.sessionId,
     subscriberId: row.userId,
-    subscriberName: [row.user.firstName, row.user.lastName].filter(Boolean).join(' ').trim() || (row.user.telegramUsername ? `@${row.user.telegramUsername}` : 'Subscriber'),
+    subscriberName: row.user.publicDisplayName ?? 'Subscriber',
     sessionCount: sessions.length,
     lastMessagePreview: message?.role === 'system_error' ? 'Message could not be processed.' : (message?.content ?? ''),
     lastMessageRole: message?.role === 'user' ? 'subscriber' as const : 'character' as const,
@@ -272,9 +273,8 @@ export class CreatorMessagesController {
     const where: any = { creatorId: creator.id };
     if (testUserIds) where.userId = { in: testUserIds };
     if (query) where.user = { is: { OR: [
-          { firstName: { contains: query, mode: 'insensitive' } },
-          { lastName: { contains: query, mode: 'insensitive' } },
-          { telegramUsername: { contains: query, mode: 'insensitive' } },
+          { publicDisplayName: { contains: query, mode: 'insensitive' } },
+          { publicUsername: { contains: query.replace(/^@/, ''), mode: 'insensitive' } },
         ] } };
     if (cursor) where.OR = [
       { updatedAt: { lt: new Date(cursor.updatedAt) } },
@@ -284,9 +284,14 @@ export class CreatorMessagesController {
       where,
       orderBy: [{ updatedAt: 'desc' }, { userId: 'desc' }],
       take: limit + 1,
-      select: { userId: true, instanceId: true, updatedAt: true, user: { select: { firstName: true, lastName: true, telegramUsername: true } } },
+      select: { userId: true, instanceId: true, updatedAt: true, user: { select: { publicDisplayName: true } } },
     });
-    const pageRows = rows.slice(0, limit);
+    const pageRows = await Promise.all(rows.slice(0, limit).map(async (row) => {
+      const identity = row.user.publicDisplayName
+        ? { displayName: row.user.publicDisplayName }
+        : await ensurePublicIdentity(prisma, row.userId);
+      return { ...row, user: { publicDisplayName: identity.displayName } };
+    }));
     const eros = createErosEngineClient();
     if (!eros && pageRows.length) throw new HttpException({ code: 'CREATOR_MESSAGES_UNAVAILABLE' }, 503);
     let items: Awaited<ReturnType<typeof buildCreatorInboxItems>>;

@@ -154,7 +154,7 @@ test('synthetic creator inbox lists only the mapped text instance and requests a
       return { messages: [{ id: 'm-1', role: 'assistant', content: 'Synthetic preview only', sent_at: '2026-12-06T12:00:00Z' }], total: 1 };
     },
   };
-  const result = await buildCreatorInboxItems([{ userId: 'subscriber_1', instanceId, user: { firstName: 'Synthetic', lastName: 'User', telegramUsername: null } }], 'creator_1', eros);
+  const result = await buildCreatorInboxItems([{ userId: 'subscriber_1', instanceId, user: { publicDisplayName: 'Synthetic User' } }], 'creator_1', eros);
   assert.equal(result[0]?.id, sessionId);
   assert.equal(result[0]?.subscriberName, 'Synthetic User');
   assert.equal(result[0]?.lastMessagePreview, 'Synthetic preview only');
@@ -172,7 +172,7 @@ test('creator inbox includes the latest EROS preview without a subscriber-specif
     ]; },
     async history() { return { messages: [{ id: 'old', role: 'user', content: 'must not be shown', sent_at: '2026-12-06T11:59:59Z' }], total: 1 }; },
   };
-  const rows = [{ userId: 'subscriber_1', instanceId, user: { firstName: 'Synthetic', lastName: 'User', telegramUsername: null } }];
+  const rows = [{ userId: 'subscriber_1', instanceId, user: { publicDisplayName: 'Synthetic User' } }];
   const result = await buildCreatorInboxItems(rows, 'creator_1', eros);
   assert.equal(result[0]?.lastMessagePreview, 'must not be shown');
 });
@@ -184,7 +184,7 @@ test('creator session summaries and inbox counts include every mapped text sessi
     { sessionId: 'e64d8760-cd41-47b2-94d0-f402d160f3d9', instanceId, lastActiveAt: '2026-12-05T12:00:00Z', channel: 'text' as const },
   ]; } }, 'subscriber_1', 'creator_1', instanceId);
   assert.deepEqual(summaries.map((session) => session.id), ['d66a9fe2-8038-4dcf-90c6-e9c4c6c11f23', 'e64d8760-cd41-47b2-94d0-f402d160f3d9']);
-  const inbox = await buildCreatorInboxItems([{ userId: 'subscriber_1', instanceId, user: { firstName: 'Synthetic', lastName: 'User', telegramUsername: null } }], 'creator_1', {
+  const inbox = await buildCreatorInboxItems([{ userId: 'subscriber_1', instanceId, user: { publicDisplayName: 'Synthetic User' } }], 'creator_1', {
     async sessions() { return [
       { sessionId: 'd66a9fe2-8038-4dcf-90c6-e9c4c6c11f23', instanceId, lastActiveAt: '2026-12-07T12:00:00Z', channel: 'text' as const },
       { sessionId: 'e64d8760-cd41-47b2-94d0-f402d160f3d9', instanceId, lastActiveAt: '2026-12-05T12:00:00Z', channel: 'text' as const },
@@ -201,7 +201,7 @@ test('system error contents are never disclosed in creator inbox or conversation
     async sessions() { return [{ sessionId, instanceId, lastActiveAt: '2026-12-06T12:00:00Z', channel: 'text' as const }]; },
     async history() { return { messages: [{ id: 'm-error', role: 'system_error', content: 'internal stack trace', sent_at: '2026-12-06T12:00:00Z' }], total: 1 }; },
   };
-  const rows = [{ userId: 'subscriber_1', instanceId, user: { firstName: 'Synthetic', lastName: 'User', telegramUsername: null } }];
+  const rows = [{ userId: 'subscriber_1', instanceId, user: { publicDisplayName: 'Synthetic User' } }];
   const inbox = await buildCreatorInboxItems(rows, 'creator_1', eros);
   const page = await loadCreatorConversationPage(eros, { subscriberId: 'subscriber_1', creatorId: 'creator_1', instanceId, sessionId });
   assert.equal(inbox[0]?.lastMessagePreview, 'Message could not be processed.');
@@ -223,7 +223,7 @@ test('creator inbox EROS fan-out stays within four concurrent subscribers per pa
     async sessions() { return tracked(async () => [{ sessionId: 'd66a9fe2-8038-4dcf-90c6-e9c4c6c11f23', instanceId, lastActiveAt: '2026-12-06T12:00:00Z', channel: 'text' as const }]); },
     async history() { return tracked(async () => ({ messages: [], total: 0 })); },
   };
-  const rows = Array.from({ length: 10 }, (_, index) => ({ userId: `subscriber_${index}`, instanceId, user: { firstName: 'Synthetic', lastName: String(index), telegramUsername: null } }));
+  const rows = Array.from({ length: 10 }, (_, index) => ({ userId: `subscriber_${index}`, instanceId, user: { publicDisplayName: `Synthetic ${index}` } }));
   await buildCreatorInboxItems(rows, 'creator_1', eros);
   assert.ok(peak <= 4, `observed ${peak} active EROS session calls`);
 });

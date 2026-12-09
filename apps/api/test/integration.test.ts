@@ -38,12 +38,39 @@ before(async () => {
 
 test('local browser dev auth issues a normal session only for loopback origin', async () => {
   const response = await fetch(`${base}/auth/browser`, { method: 'POST', headers: { origin: 'http://localhost:5184' } });
-  const data = await response.json() as { accessToken?: string; user?: { telegramUsername?: string } };
-  assert.equal(response.status, 201); assert.ok(data.accessToken); assert.equal(data.user?.telegramUsername, 'dev-browser-user');
+  const data = await response.json() as { accessToken?: string; user?: unknown };
+  assert.equal(response.status, 201); assert.ok(data.accessToken); assert.equal(data.user, undefined);
   const me = await call('/me', data.accessToken!);
-  assert.equal(me.response.status, 200); assert.equal(me.data.telegramUsername, 'dev-browser-user');
+  assert.equal(me.response.status, 200); assert.match(me.data.username, /^[a-z0-9]+(?:-[a-z0-9]+)*$/); assert.ok(me.data.displayName); assert.ok(me.data.initials); assert.equal(typeof me.data.avatarColor, 'number');
+  assert.equal('telegramUsername' in me.data, false); assert.equal('firstName' in me.data, false); assert.equal('lastName' in me.data, false); assert.equal('telegramUserId' in me.data, false);
+  const same = await call('/me', data.accessToken!);
+  assert.equal(same.data.id, me.data.id); assert.equal(same.data.username, me.data.username); assert.equal(same.data.displayName, me.data.displayName);
   const external = await fetch(`${base}/auth/browser`, { method: 'POST', headers: { origin: 'https://example.com' } });
   assert.equal(external.status, 401);
+});
+
+test('GPoint identity edits are owner-scoped, moderated, stable and case-insensitively unique', async () => {
+  const aBefore = await call('/me', creatorToken);
+  const bBefore = await call('/me', otherToken);
+  assert.equal(aBefore.response.status, 200); assert.equal(bBefore.response.status, 200);
+  const renamed = await call('/me/profile', creatorToken, 'PATCH', { displayName: 'Velvet Harbor' });
+  assert.equal(renamed.response.status, 200); assert.equal(renamed.data.displayName, 'Velvet Harbor');
+  assert.equal(renamed.data.username, aBefore.data.username, 'changing display name must not change the handle');
+  const reserved = await call('/me/profile', creatorToken, 'PATCH', { displayName: 'GPoint Official' });
+  assert.equal(reserved.response.status, 400); assert.equal(reserved.data.code, 'reserved_display_name');
+  const requestedHandle = `identity-${Date.now()}-${Math.floor(Math.random() * 1000)}`.slice(0, 32);
+  const [first, second] = await Promise.all([
+    call('/me/profile', creatorToken, 'PATCH', { username: requestedHandle }),
+    call('/me/profile', otherToken, 'PATCH', { username: `@${requestedHandle.toUpperCase()}` }),
+  ]);
+  assert.deepEqual([first.response.status, second.response.status].sort(), [200, 409]);
+  const finalA = await call('/me', creatorToken);
+  assert.equal(finalA.data.id, aBefore.data.id); assert.equal(finalA.data.displayName, 'Velvet Harbor');
+  const finalB = await call('/me', otherToken);
+  const winningIdentity = first.response.status === 200 ? finalA.data : finalB.data;
+  const unchangedIdentity = first.response.status === 200 ? finalB.data : finalA.data;
+  assert.equal(winningIdentity.username, requestedHandle);
+  assert.equal(unchangedIdentity.username, first.response.status === 200 ? bBefore.data.username : aBefore.data.username);
 });
 
 after(async () => { await app?.close(); await prisma.$disconnect(); });
@@ -217,6 +244,8 @@ test('Creator Messages reads complete EROS text history for the mapped owned per
     assert.equal(inbox.data.items[0].id, sessionA1);
     assert.equal(inbox.data.items[0].sessionCount, 3);
     assert.equal(inbox.data.items[0].lastMessagePreview, 'Synthetic preview');
+    assert.notEqual(inbox.data.items[0].subscriberName, 'Synthetic Subscriber');
+    assert.doesNotMatch(JSON.stringify(inbox.data.items[0]), /telegramUsername|telegramUserId|firstName|lastName/);
 
     const sessions = await call(`/creator/me/messages/${subscriber.id}/sessions`, tokenA);
     assert.equal(sessions.response.status, 200, JSON.stringify(sessions.data));

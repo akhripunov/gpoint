@@ -11,6 +11,8 @@ model User {
   telegramUsername String?
   firstName String?
   lastName String?
+  publicDisplayName String?
+  publicUsername String?
   languageCode String?
   isPremium Boolean?
   createdAt DateTime @default(now())
