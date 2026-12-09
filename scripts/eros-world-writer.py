@@ -48,6 +48,7 @@ def verify_candidate_history(image):
         DB.EROS_V284_SHA: DB.EROS_V284_HISTORY,
         DB.EROS_V292_SHA: DB.EROS_V292_HISTORY,
         DB.EROS_V2103_SHA: DB.EROS_V2103_HISTORY,
+        DB.EROS_V2112_SHA: DB.EROS_V2112_HISTORY,
     }
     history = histories.get(DB._image_upstream_sha(image))
     if history is None:

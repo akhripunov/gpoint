@@ -86,3 +86,7 @@ separately scoped. Hosted build and synthetic E2E must still pass.
 Exact upstream `4f24a7f870a2c452ddf0b35d8968f1756943671d`; repetition.rs blob `535f7c317e8293ab80bd0444c73a7ffdae4fe228` remains identical. Canonical unidiff-zero apply check passes; Rust regression and protected E2E must pass before production.
 
 For this candidate the existing hosted Build job now runs the exact patched upstream repetition suite when the pin or patch changes, before publishing images. This is not a second compilation on ordinary unchanged-pin releases.
+
+## v2.11.2 candidate (2026-12-09)
+
+Exact upstream `fe3518e3633ff84c159ddc0c1362bca06af8aa8c`; repetition.rs blob `535f7c317e8293ab80bd0444c73a7ffdae4fe228` remains identical to the v2.10.3 pin. Preserve the exact patch bytes; the hosted apply check, Rust regression and protected E2E remain mandatory.

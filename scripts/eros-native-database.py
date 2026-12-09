@@ -54,6 +54,7 @@ EROS_V281_SHA = "c7d63d77e9b52d7ae4952b8374512f571da065d5"
 EROS_V284_SHA = "b547130739716888524e9b8b82ab444b0b453c1b"
 EROS_V292_SHA = "3b43f1ad51707876087cea5314b6ae037a0d1772"
 EROS_V2103_SHA = "4f24a7f870a2c452ddf0b35d8968f1756943671d"
+EROS_V2112_SHA = "fe3518e3633ff84c159ddc0c1362bca06af8aa8c"
 EROS_V270_HISTORY = {
     0: ("baseline", "36dee22457e174da8003b5efe9730bd877745eef9334d275eb8ae40662863d9d02880c73185e5f672a5da8f589f141c2"),
     78: ("chat images events event", "e1d7b3a625212c58ec2c462a8f6e37685b52e38eb13bfb8b7655a9d516cefd4df30ef9876344b31908b5a8c37a50aba1"),
@@ -91,6 +92,11 @@ EROS_V2103_HISTORY = {
     94: ("chat messages reaction any role", "8ffc6bff5d9286511249f964ce9e6433189e77728e074e78db25f8c55662d41210115536f5962a947eb84a1a7078ded9"),
     95: ("chat video events", "63230d0e30afe918c7ba725d4cb1246a48740be2ac3af33a83437dc019734538927094c6eb281f70d0e1c2fe4878bdbc"),
     96: ("chat message reactions", "ee3f61672cc4aeb8af2dec54bb2f250774b1fb2aed4e64922ae0f2873ae0f8ecc57e39e7a8dc6b27a8228c409be8a5a1"),
+}
+
+EROS_V2112_HISTORY = {
+    **EROS_V2103_HISTORY,
+    97: ("affinity negative lines", "2e02dcfbdacfa49d642e0c861187e394c912ad0a4a7b632520219dfd5b1c9e830189fffd3329369a111ce51f8a062fb8"),
 }
 
 
@@ -632,6 +638,14 @@ def _migration_stage_images(before: list[dict], image: str, *, rollback: bool = 
     if rollback:
         return [(image, "")]
     upstream_sha = _image_upstream_sha(image)
+    if upstream_sha == EROS_V2112_SHA:
+        if versions == tuple(EROS_V2103_HISTORY):
+            _validate_exact_history(before, EROS_V2103_HISTORY)
+        elif versions == tuple(EROS_V2112_HISTORY):
+            _validate_exact_history(before, EROS_V2112_HISTORY)
+        elif versions != ():
+            raise RuntimeError("Eros v2.11.2 refuses an unknown or unsupported SQLx migration history")
+        return [(image, EROS_V2112_SHA)]
     if upstream_sha == EROS_V2103_SHA:
         if versions == tuple(EROS_V292_HISTORY):
             _validate_exact_history(before, EROS_V292_HISTORY)
@@ -703,6 +717,13 @@ def _run_migration_chain(image: str, database: str, env: dict[str, str], before:
         elif upstream_sha == EROS_V270_SHA:
             delta = _migration_delta(prior, current)
             _validate_v270_history(current)
+            applied.extend(delta)
+        elif upstream_sha == EROS_V2112_SHA:
+            delta = _migration_delta(prior, current)
+            _validate_exact_history(current, EROS_V2112_HISTORY)
+            expected_delta = [97] if _versions(prior) == tuple(EROS_V2103_HISTORY) else ([] if prior else list(EROS_V2112_HISTORY))
+            if [row["version"] for row in delta] != expected_delta:
+                raise RuntimeError("Eros v2.11.2 did not apply the exact migration delta")
             applied.extend(delta)
         elif upstream_sha == EROS_V2103_SHA:
             delta = _migration_delta(prior, current)

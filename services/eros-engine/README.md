@@ -2,8 +2,8 @@
 
 ## Upstream and patch policy
 
-Use the official `etherfunlab/eros-engine` v2.10.3 source at
-`4f24a7f870a2c452ddf0b35d8968f1756943671d` as the immutable base. Keep that
+Use the official `etherfunlab/eros-engine` v2.11.2 source at
+`fe3518e3633ff84c159ddc0c1362bca06af8aa8c` as the immutable base. Keep that
 upstream repository unchanged and do not create a fork. For V10.10 only, the
 existing GPoint Native Release Build applies
 [`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)
@@ -23,7 +23,7 @@ Mac.
 The patch and removal criteria are documented in [`patches/README.md`](patches/README.md).
 The retired patches 0001–0004 have been removed from the working tree; their history is retained in Git. Patch 0005 is the only active patch.
 
-The v2.10.3 candidate preserves patch 0005: repetition.rs is byte-identical to v2.9.2. The official SQLx 0092–0096 transition requires the protected backup/restore and exact ledger gates described in
+The v2.11.2 candidate preserves patch 0005: repetition.rs is byte-identical to v2.10.3. The official SQLx 0097 transition requires the protected backup/restore and exact ledger gates described in
 [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
 
 ## Existing Worker adapter
