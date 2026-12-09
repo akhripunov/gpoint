@@ -82,7 +82,7 @@ def test_expensive_steps_share_reviewed_scope_and_fail_closed_guards():
     assert filter_step["with"]["predicate-quantifier"] == "some-with-excludes"
     assert filter_step["with"]["filters"] == ".github/filters/native-release.json"
     for name in (
-        "Install Playwright Chromium",
+        "Prepare prebuilt Playwright Chromium environment",
         "Run Mini App end-to-end tests",
         "Detect pending schema dependencies before Build",
         "Run isolated PostgreSQL 16 migration and integration suites",
