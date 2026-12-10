@@ -90,3 +90,7 @@ For this candidate the existing hosted Build job now runs the exact patched upst
 ## v2.11.2 candidate (2026-12-09)
 
 Exact upstream `fe3518e3633ff84c159ddc0c1362bca06af8aa8c`; repetition.rs blob `535f7c317e8293ab80bd0444c73a7ffdae4fe228` remains identical to the v2.10.3 pin. Preserve the exact patch bytes; the hosted apply check, Rust regression and protected E2E remain mandatory.
+
+## v2.11.3 candidate (2026-12-10)
+
+Official 3c6c080698c5662d5d060879fe8a78d3f1a83226 keeps repetition.rs blob 535f7c317e8293ab80bd0444c73a7ffdae4fe228. Exact existing patch 0005 passes git apply --unidiff-zero --check against the tag. Hosted Rust regression and stock E2E still required; no new patch.

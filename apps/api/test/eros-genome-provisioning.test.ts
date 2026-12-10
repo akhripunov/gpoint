@@ -115,9 +115,9 @@ test('provisioning sends the saved native Persona Genome to stock Eros unchanged
   assert.deepEqual(delivered, card);
 });
 
-test('v1.6.1 updates the same existing Genome UUID with native fields unchanged', async () => {
+test('v1.6.2 updates the same existing Genome UUID with native fields unchanged', async () => {
   const genomeId = erosGenomeIdentityFor('creator_cuid_1');
-  const card = { ...erosGenomeCardFor('Anna'), data: { ...erosGenomeCardFor('Anna').data, art_metadata: { empathy: false, avoidant: false, setting: 'cyberpunk', cooking: true, music_taste: 'Jazz', extension: { preserve: true } } } };
+  const card = { ...erosGenomeCardFor('Anna'), data: { ...erosGenomeCardFor('Anna').data, art_metadata: { empathy: false, avoidant: false, setting: 'wizard_school', cooking: true, music_taste: 'Jazz', fighting: 'dislike', camping: 'love', extension: { preserve: true } } } };
   const { db, persistedCards } = fakeDb({ savedGenomeId: genomeId, personaGenomeJson: JSON.stringify(card), creatorDisplayName: 'Anna' });
   const calls: string[] = [];
   const client = {

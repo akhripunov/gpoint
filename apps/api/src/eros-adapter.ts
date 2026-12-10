@@ -62,7 +62,7 @@ const CHARACTER_VERSIONS = new Set<string>(EROS_CHARACTER_VERSIONS);
 const CHARACTER_TOP_KEYS = new Set(['spec', 'spec_version', 'data']);
 const CHARACTER_DATA_KEYS = new Set(['name', 'system_prompt', 'tip_personality', 'art_metadata']);
 
-/** Validate and normalize the official Eros Character v1–v1.6.1 document without interpreting personality semantics. */
+/** Validate and normalize the official Eros Character v1–v1.6.2 document without interpreting personality semantics. */
 export function parseErosGenomeCard(value: unknown): ErosGenomeCard {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ErosAdapterError('eros_genome_card_invalid', 400);
   const card = value as Record<string, any>;

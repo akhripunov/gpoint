@@ -55,6 +55,7 @@ EROS_V284_SHA = "b547130739716888524e9b8b82ab444b0b453c1b"
 EROS_V292_SHA = "3b43f1ad51707876087cea5314b6ae037a0d1772"
 EROS_V2103_SHA = "4f24a7f870a2c452ddf0b35d8968f1756943671d"
 EROS_V2112_SHA = "fe3518e3633ff84c159ddc0c1362bca06af8aa8c"
+EROS_V2113_SHA = "3c6c080698c5662d5d060879fe8a78d3f1a83226"
 EROS_V270_HISTORY = {
     0: ("baseline", "36dee22457e174da8003b5efe9730bd877745eef9334d275eb8ae40662863d9d02880c73185e5f672a5da8f589f141c2"),
     78: ("chat images events event", "e1d7b3a625212c58ec2c462a8f6e37685b52e38eb13bfb8b7655a9d516cefd4df30ef9876344b31908b5a8c37a50aba1"),
@@ -638,6 +639,12 @@ def _migration_stage_images(before: list[dict], image: str, *, rollback: bool = 
     if rollback:
         return [(image, "")]
     upstream_sha = _image_upstream_sha(image)
+    if upstream_sha == EROS_V2113_SHA:
+        if versions == tuple(EROS_V2112_HISTORY):
+            _validate_exact_history(before, EROS_V2112_HISTORY)
+        elif versions != ():
+            raise RuntimeError("Eros v2.11.3 refuses an unknown or unsupported SQLx migration history")
+        return [(image, EROS_V2113_SHA)]
     if upstream_sha == EROS_V2112_SHA:
         if versions == tuple(EROS_V2103_HISTORY):
             _validate_exact_history(before, EROS_V2103_HISTORY)
@@ -717,6 +724,13 @@ def _run_migration_chain(image: str, database: str, env: dict[str, str], before:
         elif upstream_sha == EROS_V270_SHA:
             delta = _migration_delta(prior, current)
             _validate_v270_history(current)
+            applied.extend(delta)
+        elif upstream_sha == EROS_V2113_SHA:
+            delta = _migration_delta(prior, current)
+            _validate_exact_history(current, EROS_V2112_HISTORY)
+            expected_delta = [] if prior else list(EROS_V2112_HISTORY)
+            if [row["version"] for row in delta] != expected_delta:
+                raise RuntimeError("Eros v2.11.3 did not preserve the exact migration history")
             applied.extend(delta)
         elif upstream_sha == EROS_V2112_SHA:
             delta = _migration_delta(prior, current)

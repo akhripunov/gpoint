@@ -393,6 +393,32 @@ class ErosNativeDatabaseTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "exact upstream migration history"):
                 DB._run_migration_chain(image, "eros_check_1_1", {}, before)
 
+    def test_v2113_exact_no_migration_upgrade_and_fail_closed(self):
+        target = [ledger(v, *reversed(DB.EROS_V2112_HISTORY[v]))[0] for v in DB.EROS_V2112_HISTORY]
+        image = "ghcr.io/akhripunov/gpoint-eros@sha256:" + "b" * 64
+        with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V2113_SHA), \
+             patch.object(DB, "_run_migrator") as migrate, \
+             patch.object(DB, "_ledger", return_value=target):
+            actual, pending, receipts = DB._run_migration_chain(image, "eros_check_1_1", {}, target)
+            self.assertEqual(actual, target)
+            self.assertEqual(pending, [])
+            self.assertEqual(receipts[0]["upstreamSha"], DB.EROS_V2113_SHA)
+            migrate.assert_called_once_with(image, "eros_check_1_1", {})
+            migrate.reset_mock()
+            for damaged in (target[:-1], target[:-1] + [dict(target[-1], checksum="0" * 96)],
+                            target[:-1] + [dict(target[-1], success=False)], target + ledger(98, "a" * 96, "unknown")):
+                with self.assertRaisesRegex(RuntimeError, "history"):
+                    DB._run_migration_chain(image, "eros_check_1_1", {}, damaged)
+            migrate.assert_not_called()
+            actual, pending, _ = DB._run_migration_chain(image, "eros_check_1_1", {}, [])
+            self.assertEqual(actual, target)
+            self.assertEqual([r["version"] for r in pending], [0, *range(78, 98)])
+        with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V2113_SHA), \
+             patch.object(DB, "_run_migrator"), \
+             patch.object(DB, "_ledger", return_value=target[:-1]):
+            with self.assertRaisesRegex(RuntimeError, "changed or removed an applied SQLx migration"):
+                DB._run_migration_chain(image, "eros_check_1_1", {}, target)
+
     def test_v221_to_v270_rehearsal_uses_only_pinned_official_migrators_in_order(self):
         before = [ledger(version, f"{version:096x}", f"migration_{version}")[0]
                   for version in range(72)]
@@ -722,6 +748,7 @@ class ErosWorldWriterHistoryTests(unittest.TestCase):
             (db.EROS_V292_SHA, db.EROS_V292_HISTORY),
             (db.EROS_V2103_SHA, db.EROS_V2103_HISTORY),
             (db.EROS_V2112_SHA, db.EROS_V2112_HISTORY),
+            (db.EROS_V2113_SHA, db.EROS_V2112_HISTORY),
         ):
             with self.subTest(upstream=upstream), \
                  patch.object(db, "_image_upstream_sha", return_value=upstream) as inspect, \
@@ -752,10 +779,11 @@ class ErosWorldWriterHistoryTests(unittest.TestCase):
         for bad in (self.rows(db.EROS_V2103_HISTORY),
                     target[:-1] + [dict(target[-1], checksum="0" * 96)],
                     target[:-1] + [dict(target[-1], success=False)]):
-            with patch.object(db, "_image_upstream_sha", return_value=db.EROS_V2112_SHA), \
-                 patch.object(db, "_ledger", return_value=bad):
-                with self.assertRaisesRegex(RuntimeError, "exact upstream migration history"):
-                    self.writer.verify_candidate_history(self.image)
+            for upstream in (db.EROS_V2112_SHA, db.EROS_V2113_SHA):
+                with patch.object(db, "_image_upstream_sha", return_value=upstream), \
+                     patch.object(db, "_ledger", return_value=bad):
+                    with self.assertRaisesRegex(RuntimeError, "exact upstream migration history"):
+                        self.writer.verify_candidate_history(self.image)
 
     def test_provision_checks_exact_candidate_before_reading_writer_credentials(self):
         writer = self.writer

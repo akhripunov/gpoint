@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, EROS_CHARACTER_VERSIONS, EROS_GENOME_CHOICE_VALUES, EROS_GENOME_SPECIES } from '../src/index.js';
 
-test('authoring fields map to the official Eros Character v1.6.1 fields without adding facts', () => {
+test('authoring fields map to the official Eros Character v1.6.2 fields without adding facts', () => {
   const card = createErosCharacterFromAuthoring({
     name: 'Maya', age: '31', biography: 'Grew up near the coast.', character: 'Patient and observant.',
     communicationStyle: 'Warm, concise, and dryly funny.', interests: 'ceramics\nold libraries',
@@ -10,7 +10,7 @@ test('authoring fields map to the official Eros Character v1.6.1 fields without 
   });
 
   assert.deepEqual(card, {
-    spec: 'eros-character', spec_version: '1.6.1',
+    spec: 'eros-character', spec_version: '1.6.2',
     data: {
       name: 'Maya',
       system_prompt: 'Use the native Eros Character fields as canon. Do not infer missing personal facts.\n\n[[GPOINT_PERSONA_CANON_V1]]\nCurrent canon for this character. If an earlier identity, biography, occupation, schedule, or personality statement above differs, use this section:\nName: Maya\nAge: 31\nProfession: Librarian\nDaily schedule: Works weekday mornings\nTimezone: Europe/London\nBiography: Grew up near the coast.\nCharacter: Patient and observant.\n[[/GPOINT_PERSONA_CANON_V1]]',
@@ -42,7 +42,7 @@ test('optional details can be omitted and existing native fields remain intact w
     name: 'Maya', age: '', biography: 'A new confirmed fact.', character: '',
     communicationStyle: '', interests: '', habits: '', profession: '', dailySchedule: '', timezone: '', gender: '', hometown: '', employed: '', outdoorsy: '',
     luckyColor: '', clothing: '', sugar: '', salty: '', spicy: '', hotpot: '', ice: '',
-    milk_tea: '', traditional: '', loves_family: '', loves_money: '', fear_cold: '', fear_heat: '', narcissistic: '', cooking: '', empathy: '', carsick: '', avoidant: '', likes_butt: '', likes_chest: '', likes_legs: '', reading: '', bet: '', decorum: '', politics: '', gaming: '', love_animal: '', underwear: '', setting: 'modern', music_taste: '', species: '',
+    milk_tea: '', traditional: '', loves_family: '', loves_money: '', fear_cold: '', fear_heat: '', narcissistic: '', cooking: '', empathy: '', carsick: '', avoidant: '', likes_butt: '', likes_chest: '', likes_legs: '', reading: '', bet: '', decorum: '', politics: '', gaming: '', love_animal: '', underwear: '', fighting: '', camping: '', setting: 'modern', music_taste: '', species: '',
   });
 });
 
@@ -156,10 +156,10 @@ test('does not rewrite legacy unsupported native values when another field is ed
   assert.throws(() => createErosCharacterFromAuthoring({ employed: 'seasonal' }, base), /persona_genome_employed_invalid/);
 });
 
-test('v1.6.1 upgrades on save and round-trips native preferences without inventing facts', () => {
+test('v1.6.2 upgrades on save and round-trips native preferences without inventing facts', () => {
   const legacy = { spec: 'eros-character', spec_version: '1.1', data: { name: 'Maya', system_prompt: 'Keep my voice.', tip_personality: 'Tip.', art_metadata: { custom: { keep: true }, hotpot: false } } } as const;
   const card = createErosCharacterFromAuthoring({ luckyColor: 'blue', clothing: 'Simple linen', sugar: 'true', salty: 'false', spicy: 'true', ice: 'false' }, legacy);
-  assert.equal(card.spec_version, '1.6.1');
+  assert.equal(card.spec_version, '1.6.2');
   assert.deepEqual(card.data.art_metadata, { custom: { keep: true }, hotpot: false, lucky_color: 'blue', clothing: 'Simple linen', sugar: true, salty: false, spicy: true, ice: false });
   assert.equal(card.data.system_prompt, legacy.data.system_prompt);
   assert.equal(card.data.tip_personality, 'Tip.');
@@ -204,7 +204,7 @@ test('all 22 new native keys and world/species round-trip, including explicit fa
   };
   const old = { spec: 'eros-character', spec_version: '1.4', data: { name: 'Maya', system_prompt: 'Keep my canon.', tip_personality: 'Tip.', art_metadata: { extension: { preserve: true } } } } as const;
   const card = createErosCharacterFromAuthoring(authored, old);
-  assert.equal(card.spec_version, '1.6.1');
+  assert.equal(card.spec_version, '1.6.2');
   assert.deepEqual(card.data.art_metadata, { extension: { preserve: true }, ...{
     "milk_tea": true,
     "traditional": false,
@@ -241,10 +241,10 @@ test('all 22 new native keys and world/species round-trip, including explicit fa
   assert.deepEqual(cleared.data.art_metadata.extension, { preserve: true });
 });
 
-test('v1.6.1 validates native choices, preserves unrecognized legacy values and keeps absent fields absent', () => {
-  assert.deepEqual(EROS_CHARACTER_VERSIONS, ['1', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.6.1']);
-  assert.equal(EROS_GENOME_CHOICE_VALUES.setting.length, 26);
-  assert.equal(new Set(EROS_GENOME_CHOICE_VALUES.setting).size, 26);
+test('v1.6.2 validates native choices, preserves unrecognized legacy values and keeps absent fields absent', () => {
+  assert.deepEqual(EROS_CHARACTER_VERSIONS, ['1', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.6.1', '1.6.2']);
+  assert.equal(EROS_GENOME_CHOICE_VALUES.setting.length, 65);
+  assert.equal(new Set(EROS_GENOME_CHOICE_VALUES.setting).size, 65);
   assert.ok(EROS_GENOME_SPECIES.includes('half_demon_beast'));
   for (const setting of EROS_GENOME_CHOICE_VALUES.setting) {
     const card = createErosCharacterFromAuthoring({ name: 'Maya', setting });
@@ -258,4 +258,21 @@ test('v1.6.1 validates native choices, preserves unrecognized legacy values and 
   assert.deepEqual(saved.data.art_metadata, old.data.art_metadata);
   const empty = createErosCharacterFromAuthoring({ name: 'Maya' });
   assert.deepEqual(empty.data.art_metadata, {});
+});
+
+test('v1.6.2 preserves old cards and native world defaults while authoring fighting and camping', () => {
+  const legacy = { spec: 'eros-character', spec_version: '1.6.1', data: { name: 'Maya', system_prompt: 'Keep my canon.', tip_personality: null, art_metadata: { extension: { preserve: true }, loves_money: false, hygienic: false } } } as const;
+  const card = createErosCharacterFromAuthoring({ setting: 'boom_years', fighting: 'dislike', camping: 'love' }, legacy);
+  assert.equal(card.spec_version, '1.6.2');
+  assert.deepEqual(card.data.art_metadata, { ...legacy.data.art_metadata, setting: 'boom_years', fighting: 'dislike', camping: 'love' });
+  assert.equal(card.data.system_prompt, legacy.data.system_prompt);
+  const reopened = personaGenomeAuthoringFromCard(card);
+  assert.equal(reopened.fighting, 'dislike');
+  assert.equal(reopened.camping, 'love');
+  const cleared = createErosCharacterFromAuthoring({ fighting: '', camping: '' }, card);
+  assert.equal(Object.hasOwn(cleared.data.art_metadata, 'fighting'), false);
+  assert.equal(Object.hasOwn(cleared.data.art_metadata, 'camping'), false);
+  assert.deepEqual(createErosCharacterFromAuthoring({ name: 'Maya', setting: 'outbreak' }).data.art_metadata, { setting: 'outbreak' });
+  assert.throws(() => createErosCharacterFromAuthoring({ name: 'Maya', fighting: 'unknown' }), /persona_genome_choice_invalid/);
+  assert.throws(() => createErosCharacterFromAuthoring({ name: 'Maya', camping: 'unknown' }), /persona_genome_choice_invalid/);
 });

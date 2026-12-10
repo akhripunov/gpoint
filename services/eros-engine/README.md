@@ -2,8 +2,8 @@
 
 ## Upstream and patch policy
 
-Use the official `etherfunlab/eros-engine` v2.11.2 source at
-`fe3518e3633ff84c159ddc0c1362bca06af8aa8c` as the immutable base. Keep that
+Use the official `etherfunlab/eros-engine` v2.11.3 source at
+`3c6c080698c5662d5d060879fe8a78d3f1a83226` as the immutable base. Keep that
 upstream repository unchanged and do not create a fork. For V10.10 only, the
 existing GPoint Native Release Build applies
 [`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)
@@ -23,7 +23,7 @@ Mac.
 The patch and removal criteria are documented in [`patches/README.md`](patches/README.md).
 The retired patches 0001–0004 have been removed from the working tree; their history is retained in Git. Patch 0005 is the only active patch.
 
-The v2.11.2 candidate preserves patch 0005: repetition.rs is byte-identical to v2.10.3. The official SQLx 0097 transition requires the protected backup/restore and exact ledger gates described in
+The v2.11.3 candidate preserves patch 0005: repetition.rs is byte-identical to v2.11.2. The entire upstream SQLx migration tree is unchanged, with head 0097. Preserve the protected backup/restore and exact ledger gates described in
 [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
 
 ## Existing Worker adapter
@@ -270,3 +270,7 @@ For each future Eros pin change, review every intervening official release and m
 - Verification: shared authoring contract, API parser/default and stable-id provisioning, browser save/reload, and a disposable stock Eros POST/PUT regression. The stock regression runs with the existing Eros-specific synthetic gate when selected; do not claim it ran during a Core/MiniApp-only deploy unless workflow evidence confirms it.
 
 Official references: [releases](https://github.com/etherfunlab/eros-engine/releases), [card 1.5](https://github.com/etherfunlab/eros-engine/blob/v2.11.2/docs/migrating/v2-11-0-card-1-5.md), [Affinity 5.1](https://github.com/etherfunlab/eros-engine/blob/v2.11.2/docs/migrating/v2-11-1-affinity-5-1.md), [card 1.6](https://github.com/etherfunlab/eros-engine/blob/v2.11.2/docs/migrating/v2-11-1-card-1-6.md), [card 1.6.1](https://github.com/etherfunlab/eros-engine/blob/v2.11.2/docs/eros-character/eros-character-v1.6.1.md).
+
+## Downstream compatibility review: Eros 2.11.3 / Character 1.6.2 (ME-82)
+
+Official upstream 3c6c080698c5662d5d060879fe8a78d3f1a83226. Native relationship changes, actions and world classes run upstream without a GPoint behavioral fork. New authoring accepts all 65 official worlds and fighting/camping preferences; cards 1 through 1.6.1 remain readable, unknown metadata and stable genome IDs preserved. World classes and defaults are derived by Eros, not written to cards. No automatic card rewrites, model or config changes. No SQLx migration delta. The stock E2E and protected migration/ledger gates remain required.
