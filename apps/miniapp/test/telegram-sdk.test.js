@@ -85,7 +85,7 @@ test('connected creators get a dedicated workspace without moderation or recomme
   assert.match(dashboard, /CreatorDashboardSummary/);
   assert.match(dashboard, /'Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings'/);
   assert.match(dashboard, /CreatorImportToggle/);
-  assert.match(dashboard, /Profile settings/);
+  assert.match(dashboard, /Profile and channel settings/);
   assert.match(dashboard, /CreatorEarningsPanel/);
   assert.match(dashboard, /<CreatorMessagesPanel \/>/);
   assert.doesNotMatch(dashboard, /Submit for Moderation/);
@@ -149,26 +149,23 @@ test('production creator overview uses real dashboard data instead of the local-
   assert.match(dashboard, /queryFn: creatorAnalytics, enabled: tab === "Overview"/);
 });
 
-test('Persona Genome editor is separate from public profile settings and can target an owner-approved test persona', async () => {
+test('My AI uses the guided personalization sections and hides technical Genome fields', async () => {
   const platform = await readFile(join(root, 'src', 'platform-ui.tsx'), 'utf8');
   const dashboard = platform.slice(platform.indexOf('export function CreatorWorkspaceDashboard'));
   assert.match(dashboard, /tab === 'My AI'/);
-  assert.match(dashboard, /Persona Genome/);
-  assert.match(dashboard, /creatorPersonas/);
-  assert.match(dashboard, /isTestPersona \? " — isolated test persona"/);
-  assert.match(dashboard, /Character biography/);
-  assert.match(dashboard, /Character age/);
-  assert.match(dashboard, /Communication style/);
-  assert.match(dashboard, /Character interests/);
-  assert.match(dashboard, /Character habits/);
-  assert.match(dashboard, /Character gender/);
-  assert.match(dashboard, /Character hometown/);
-  assert.match(dashboard, /Employment level/);
-  assert.match(dashboard, /Outdoor preference/);
-  assert.doesNotMatch(dashboard, /Native Eros Character JSON/);
-  assert.doesNotMatch(dashboard, /JSON\.parse\(genome/);
-  assert.match(dashboard, /does not edit your public profile or clear subscriber relationships and memories/);
-  assert.match(dashboard, /Profile settings/);
+  assert.match(dashboard, /CreatorMyAiPanel/);
+  const myAi = platform.slice(platform.indexOf('function CreatorMyAiPanel'), platform.indexOf('export function CreatorWorkspaceDashboard'));
+  assert.match(myAi, /Personalize your AI/);
+  assert.match(myAi, /Tell us about yourself/);
+  assert.match(myAi, /What are you like\?/);
+  assert.match(myAi, /How do you usually chat\?/);
+  assert.match(myAi, /Save personalization/);
+  assert.match(myAi, /filter\(\(persona\) => !persona\.isTestPersona\)/);
+  assert.match(myAi, /selectedPersona\?\.telegramConnected/);
+  assert.match(myAi, /beforeunload/);
+  assert.doesNotMatch(myAi, /Persona Genome|Attachment style|Narcissistic traits|World setting|Test your AI/);
+  assert.doesNotMatch(dashboard, /Persona Genome|Character biography|Character age|Employment level/);
+  assert.match(dashboard, /Profile and channel settings/);
 });
 
 test('authenticated app passes the single authenticated user into the app shell', async () => {

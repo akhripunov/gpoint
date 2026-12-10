@@ -102,8 +102,8 @@ export const creatorMediaIntent=(body:any)=>request<any>('/creator/me/media/inte
 export const creatorMediaFinalize=(id:string)=>request<any>(`/creator/me/media/${id}/finalize`,{method:'POST'});
 export const creatorMediaDelete=(id:string)=>request<any>(`/creator/me/media/${id}`,{method:'DELETE'});
 export const creatorProfileUpdate=(body:any)=>request<any>('/creator/me/profile',{method:'PATCH',body:JSON.stringify(body)});
-export const creatorPersonas=()=>request<{items:Array<{id:string;displayName:string;slug:string;status:string;isTestPersona:boolean;provisioned:boolean}>}>('/creator/me/personas');
-export const creatorPersonaGenome=(creatorId:string)=>request<{creatorId:string;card:ErosCharacterCard|null;provisioned:boolean}>(`/creator/me/persona-genome?creatorId=${encodeURIComponent(creatorId)}`);
+export const creatorPersonas=()=>request<{items:Array<{id:string;displayName:string;slug:string;status:string;isTestPersona:boolean;telegramConnected:boolean;provisioned:boolean}>}>('/creator/me/personas');
+export const creatorPersonaGenome=(creatorId:string)=>request<{creatorId:string;card:ErosCharacterCard|null;provisioned:boolean;provisioning:boolean;provisioningAvailable:boolean}>(`/creator/me/persona-genome?creatorId=${encodeURIComponent(creatorId)}`);
 export const creatorPersonaGenomeUpdate=(creatorId:string,card:ErosCharacterCard)=>request<any>('/creator/me/persona-genome',{method:'PATCH',body:JSON.stringify({creatorId,card})});
 
 export const messagesUnread=(signal?:AbortSignal)=>request<MessagesUnreadDTO>('/messages/unread',{signal});

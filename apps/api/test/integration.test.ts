@@ -4,7 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { bootstrap } from '../src/main.js';
 import { createSession } from '../src/session.js';
-import { erosIdentityFor } from '../src/eros-adapter.js';
+import { erosGenomeIdentityFor, erosIdentityFor } from '../src/eros-adapter.js';
 
 const prisma = new PrismaClient();
 const port = 3012;
@@ -91,6 +91,56 @@ test('creator onboarding persists ownership and foreign media is rejected', asyn
   assert.equal(avatar.response.status, 400); assert.equal(post.response.status, 400); assert.equal(reel.response.status, 400); assert.equal(foreignDelete.response.status, 404);
   const persisted = await prisma.mediaAsset.findUnique({ where: { id: intent.data.mediaId } });
   assert.equal(persisted?.creatorId, otherId); assert.equal(persisted?.status, 'READY'); assert.notEqual(creatorId, otherId);
+});
+
+test('creator persona authoring is owner-scoped and reports whether an existing Eros mapping can sync', async () => {
+  const own = await call(`/creator/me/persona-genome?creatorId=${encodeURIComponent(creatorId)}`, creatorToken);
+  assert.equal(own.response.status, 200);
+  assert.equal(own.data.creatorId, creatorId);
+  assert.equal(own.data.provisioned, false);
+  assert.equal(own.data.provisioning, false);
+
+  const personas = await call('/creator/me/personas', creatorToken);
+  assert.equal(personas.response.status, 200);
+  assert.ok(personas.data.items.some((persona: any) => persona.id === creatorId && persona.telegramConnected === false));
+
+  const foreignRead = await call(`/creator/me/persona-genome?creatorId=${encodeURIComponent(otherId)}`, creatorToken);
+  assert.equal(foreignRead.response.status, 404);
+  const foreignWrite = await call('/creator/me/persona-genome', creatorToken, 'PATCH', {
+    creatorId: otherId,
+    card: { spec: 'eros-character', spec_version: '1.1', data: { name: 'Should not save', system_prompt: 'Keep existing.', tip_personality: null, art_metadata: {} } },
+  });
+  assert.equal(foreignWrite.response.status, 404);
+  const otherStillOwnsIt = await call(`/creator/me/persona-genome?creatorId=${encodeURIComponent(otherId)}`, otherToken);
+  assert.equal(otherStillOwnsIt.response.status, 200);
+  assert.equal(otherStillOwnsIt.data.creatorId, otherId);
+  assert.equal(otherStillOwnsIt.data.card, null);
+
+  const legacyGenomeId = randomUUID();
+  await prisma.creatorProfile.update({ where: { creatorId }, data: { erosGenomeId: legacyGenomeId } });
+  const legacy = await call(`/creator/me/persona-genome?creatorId=${encodeURIComponent(creatorId)}`, creatorToken);
+  assert.equal(legacy.response.status, 200);
+  assert.equal(legacy.data.provisioningAvailable, false);
+  const legacySave = await call('/creator/me/persona-genome', creatorToken, 'PATCH', {
+    creatorId,
+    card: { spec: 'eros-character', spec_version: '1.1', data: { name: 'Saved locally', system_prompt: 'Preserve this identity.', tip_personality: null, art_metadata: {} } },
+  });
+  assert.equal(legacySave.response.status, 200);
+  assert.equal(legacySave.data.saved, true);
+  assert.equal(legacySave.data.queuedForErosSync, false);
+  assert.equal(legacySave.data.provisioningAvailable, false);
+  assert.equal((await prisma.creatorProfile.findUnique({ where: { creatorId }, select: { erosGenomeId: true } }))?.erosGenomeId, legacyGenomeId);
+  assert.equal(await prisma.erosGenomeProvisioningJob.findUnique({ where: { creatorId } }), null);
+  const canonicalGenomeId = erosGenomeIdentityFor(creatorId);
+  await prisma.creatorProfile.update({ where: { creatorId }, data: { erosGenomeId: canonicalGenomeId } });
+  const canonicalSave = await call('/creator/me/persona-genome', creatorToken, 'PATCH', {
+    creatorId,
+    card: { spec: 'eros-character', spec_version: '1.1', data: { name: 'Queued', system_prompt: 'Preserve this identity.', tip_personality: null, art_metadata: {} } },
+  });
+  assert.equal(canonicalSave.response.status, 200);
+  assert.equal(canonicalSave.data.queuedForErosSync, true);
+  assert.equal(canonicalSave.data.provisioningAvailable, true);
+  assert.ok(await prisma.erosGenomeProvisioningJob.findUnique({ where: { creatorId } }));
 });
 
 test('unsupported and oversized media are rejected by the real API', async () => {

@@ -1,6 +1,65 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, EROS_CHARACTER_VERSIONS, EROS_GENOME_CHOICE_VALUES, EROS_GENOME_SPECIES } from '../src/index.js';
+import { createErosCharacterFromAuthoring, createErosCharacterFromGuidedPersonalization, guidedPersonalizationFromCard, personaGenomeAuthoringFromCard, EROS_CHARACTER_VERSIONS, EROS_GENOME_CHOICE_VALUES, EROS_GENOME_SPECIES, type GuidedPersonalization } from '../src/index.js';
+
+test('guided personalization round-trips its supported fields and preserves the native card', () => {
+  const original = {
+    spec: 'eros-character', spec_version: '1.4',
+    data: {
+      name: 'Maya', system_prompt: 'An authored opening.\n\n[[GPOINT_PERSONA_CANON_V1]]\nOld canon.\n[[/GPOINT_PERSONA_CANON_V1]]',
+      tip_personality: 'Existing tip.',
+      art_metadata: {
+        age: 31, hometown: 'Bristol', backstory: 'Biography: Loves old libraries.\nProfession: Librarian',
+        speech_style: 'Speaks gently.', topics: ['books', 'old libraries'],
+        setting: 'modern', custom_extension: { keep: true },
+      },
+    },
+  } as const;
+  const form = guidedPersonalizationFromCard(original);
+  const updatedForm: GuidedPersonalization = structuredClone(form);
+  assert.deepEqual(form, {
+    name: 'Maya', age: '31', city: 'Bristol', interests: ['books', 'old libraries'], about: 'Loves old libraries.',
+    traits: [], personalityDetails: '', tone: '', messageLength: '', emojis: '', communicationDetails: 'Speaks gently.',
+  });
+  updatedForm.interests = ['Travel', 'old libraries', 'Custom hobby'];
+  updatedForm.traits = ['Friendly', 'Curious'];
+  updatedForm.personalityDetails = 'A little shy at first.';
+  updatedForm.tone = 'warm'; updatedForm.messageLength = 'short'; updatedForm.emojis = 'sometimes';
+  updatedForm.communicationDetails = 'Use informal jokes.';
+  const saved = createErosCharacterFromGuidedPersonalization(updatedForm, original);
+  assert.equal(saved.data.name, original.data.name);
+  assert.equal(saved.data.tip_personality, original.data.tip_personality);
+  assert.equal(saved.data.art_metadata.setting, 'modern');
+  assert.deepEqual(saved.data.art_metadata.custom_extension, { keep: true });
+  assert.match(String(saved.data.art_metadata.backstory), /Biography: Loves old libraries\./);
+  assert.match(String(saved.data.art_metadata.backstory), /Profession: Librarian/);
+  assert.deepEqual(saved.data.art_metadata.topics, ['Travel', 'old libraries', 'Custom hobby']);
+  assert.match(String(saved.data.art_metadata.backstory), /Traits: Friendly, Curious/);
+  assert.match(String(saved.data.art_metadata.backstory), /A little shy at first\./);
+  assert.match(String(saved.data.art_metadata.speech_style), /Tone of voice: Warm & caring\./);
+  assert.match(String(saved.data.art_metadata.speech_style), /Message length: Short\./);
+  assert.match(String(saved.data.art_metadata.speech_style), /Emoji use: Sometimes\./);
+  assert.match(saved.data.system_prompt, /A little shy at first\./);
+  const reopened = guidedPersonalizationFromCard(saved);
+  assert.deepEqual(reopened, updatedForm);
+  const savedAgain = createErosCharacterFromGuidedPersonalization(reopened, saved);
+  assert.deepEqual(savedAgain.data, saved.data);
+});
+
+test('guided personalization keeps legacy freeform personality and communication details visible', () => {
+  const legacy = {
+    spec: 'eros-character', spec_version: '1.1',
+    data: { name: 'June', system_prompt: 'Keep my opening.', tip_personality: null, art_metadata: { backstory: 'Character: Thoughtful and observant.', speech_style: 'Warm and concise.', topics: ['ceramics'], unknown: 42 } },
+  } as const;
+  const guided = guidedPersonalizationFromCard(legacy);
+  assert.equal(guided.personalityDetails, 'Thoughtful and observant.');
+  assert.equal(guided.communicationDetails, 'Warm and concise.');
+  const card = createErosCharacterFromGuidedPersonalization(guided, legacy);
+  assert.equal(guidedPersonalizationFromCard(card).personalityDetails, 'Thoughtful and observant.');
+  assert.equal(guidedPersonalizationFromCard(card).communicationDetails, 'Warm and concise.');
+  assert.equal(card.data.art_metadata.unknown, 42);
+  assert.match(card.data.system_prompt, /^Keep my opening\./);
+});
 
 test('authoring fields map to the official Eros Character v1.6.2 fields without adding facts', () => {
   const card = createErosCharacterFromAuthoring({

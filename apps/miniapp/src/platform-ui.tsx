@@ -53,6 +53,7 @@ import {
   ExternalLink,
   MoreHorizontal,
   MessageCircle,
+  Plus,
   Gift,
   Info,
   ReceiptText,
@@ -82,7 +83,7 @@ import {
   GPointMenu,
   useGPointToast,
 } from "./ui";
-import { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, EROS_GENOME_CHOICE_VALUES, EROS_GENOME_SPECIES, type ErosCharacterCard, type PersonaGenomeAuthoring } from "../../../packages/contracts/src/persona-genome.js";
+import { createErosCharacterFromGuidedPersonalization, guidedPersonalizationFromCard, GUIDED_PERSONALIZATION_INTERESTS, GUIDED_PERSONALITY_TRAITS, type ErosCharacterCard, type GuidedPersonalization } from "../../../packages/contracts/src/persona-genome.js";
 const CreatorMessagesPanel = lazy(() => import("./creator-messages-ui.js").then((module) => ({ default: module.CreatorMessagesPanel })));
 
 function Preview({ asset, admin = false }: { asset: any; admin?: boolean }) {
@@ -1151,6 +1152,145 @@ function CreatorEarningsPanel() {
   </section>;
 }
 
+const EMPTY_GUIDED_PERSONALIZATION: GuidedPersonalization = {
+  name: '', age: '', city: '', interests: [], about: '', traits: [], personalityDetails: '',
+  tone: '', messageLength: '', emojis: '', communicationDetails: '',
+};
+
+function CreatorMyAiPanel({ creatorId, creatorName, onDirtyChange }: { creatorId: string; creatorName: string; onDirtyChange: (dirty: boolean) => void }) {
+  const personaList = useQuery({ queryKey: ['creator-personas'], queryFn: creatorPersonas });
+  const personas = (personaList.data?.items ?? []).filter((persona) => !persona.isTestPersona);
+  const [selectedId, setSelectedId] = useState(creatorId);
+  const selectedPersona = personas.find((persona) => persona.id === selectedId);
+  const [section, setSection] = useState<'About me' | 'Personality' | 'Communication'>('About me');
+  const [form, setForm] = useState<GuidedPersonalization>({ ...EMPTY_GUIDED_PERSONALIZATION, name: creatorName });
+  const [baseline, setBaseline] = useState('');
+  const [interestDraft, setInterestDraft] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
+  const dirty = Boolean(baseline) && JSON.stringify(form) !== baseline;
+  const genomeQuery = useQuery({
+    queryKey: ['creator-persona-genome', selectedId],
+    queryFn: () => creatorPersonaGenome(selectedId),
+    enabled: Boolean(selectedId),
+    refetchInterval: (query) => query.state.data?.provisioning ? 3000 : false,
+    refetchOnWindowFocus: true,
+  });
+  const genomeSave = useMutation({
+    mutationFn: ({ targetId, value, existingCard }: { targetId: string; value: GuidedPersonalization; existingCard: ErosCharacterCard | null }) =>
+      creatorPersonaGenomeUpdate(targetId, createErosCharacterFromGuidedPersonalization(value, existingCard)),
+    onSuccess: async (result, variables) => {
+      const saved = result?.card ? guidedPersonalizationFromCard(result.card) : variables.value;
+      setForm(saved);
+      setBaseline(JSON.stringify(saved));
+      setSaveMessage(result?.queuedForErosSync ? 'Changes saved.' : 'Changes saved, but Eros could not sync this character.');
+      await genomeQuery.refetch();
+    },
+    onError: () => setSaveMessage("Couldn't save changes. Try again."),
+  });
+
+  useEffect(() => {
+    const id = selectedPersona?.id ?? creatorId;
+    setSelectedId((current) => current || id);
+  }, [creatorId, selectedPersona?.id]);
+
+  useEffect(() => {
+    if (!genomeQuery.data || dirty) return;
+    const next = genomeQuery.data.card
+      ? guidedPersonalizationFromCard(genomeQuery.data.card)
+      : { ...EMPTY_GUIDED_PERSONALIZATION, name: selectedPersona?.displayName ?? creatorName };
+    setForm(next);
+    setBaseline(JSON.stringify(next));
+    setSaveMessage('');
+  }, [genomeQuery.data, selectedId, dirty]);
+
+  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const update = (patch: Partial<GuidedPersonalization>) => {
+    setForm((current) => ({ ...current, ...patch }));
+    setSaveMessage('');
+  };
+  const confirmDiscard = () => !dirty || window.confirm('You have unsaved changes. Leave without saving?');
+  const toggleInterest = (interest: string) => {
+    const selected = form.interests.some((item) => item.toLocaleLowerCase() === interest.toLocaleLowerCase());
+    update({ interests: selected ? form.interests.filter((item) => item.toLocaleLowerCase() !== interest.toLocaleLowerCase()) : [...form.interests, interest] });
+  };
+  const addInterest = () => {
+    const next = interestDraft.trim();
+    if (next && !form.interests.some((item) => item.toLocaleLowerCase() === next.toLocaleLowerCase())) update({ interests: [...form.interests, next] });
+    setInterestDraft('');
+  };
+  const save = () => {
+    if (genomeQuery.data?.card === undefined || !selectedId) return;
+    genomeSave.mutate({ targetId: selectedId, value: form, existingCard: genomeQuery.data.card });
+  };
+
+  return <section className="dashboard-section creator-my-ai" aria-label="My AI personalization">
+    <header className="creator-my-ai-heading">
+      <SectionEyebrow>MY AI</SectionEyebrow>
+      <h2>Personalize your AI</h2>
+      <p>Help your AI get to know you and communicate in your style.</p>
+    </header>
+    {personas.length > 1 && <SelectField label="AI character" value={selectedId} options={personas.map((persona) => ({ value: persona.id, label: persona.displayName }))} onChange={(value) => { if (value !== selectedId && confirmDiscard()) { setSelectedId(value); setForm({ ...EMPTY_GUIDED_PERSONALIZATION, name: personas.find((persona) => persona.id === value)?.displayName ?? '' }); setBaseline(''); } }} />}
+    {personaList.isError && <p className="dashboard-error" role="alert">Couldn't load your AI characters.</p>}
+    {genomeQuery.isLoading && <p className="creator-my-ai-state" role="status">Loading your personalization…</p>}
+    {genomeQuery.isError && <div className="creator-my-ai-error" role="alert"><p>Your personalization is temporarily unavailable.</p><button type="button" className="creator-my-ai-secondary" onClick={() => void genomeQuery.refetch()}>Try again</button></div>}
+    {genomeQuery.data && <>
+      <div className="creator-my-ai-sections" role="tablist" aria-label="Personalization sections">
+        {(['About me', 'Personality', 'Communication'] as const).map((item) => <button key={item} type="button" role="tab" aria-selected={section === item} className={section === item ? 'is-selected' : ''} onClick={() => setSection(item)}>{item}</button>)}
+      </div>
+      <div className="creator-my-ai-panel" role="tabpanel" aria-labelledby={`creator-my-ai-${section.toLowerCase().replaceAll(' ', '-')}`}>
+        {section === 'About me' && <div className="creator-my-ai-section">
+          <div><h3 id="creator-my-ai-about-me">Tell us about yourself</h3><p>Your AI will use these details when talking to your subscribers.</p></div>
+          <label className="dashboard-field">Name<input aria-label="Name" value={form.name} disabled={Boolean(selectedPersona?.telegramConnected)} onChange={(event) => update({ name: event.target.value })} />{selectedPersona?.telegramConnected && <small className="creator-my-ai-field-note">Synced from your connected Telegram channel.</small>}</label>
+          <div className="creator-my-ai-inline-fields">
+            <label className="dashboard-field">Age (optional)<input aria-label="Age (optional)" inputMode="numeric" value={form.age} onChange={(event) => update({ age: event.target.value.replace(/[^0-9]/g, '') })} /></label>
+            <label className="dashboard-field">City (optional)<input aria-label="City (optional)" value={form.city} onChange={(event) => update({ city: event.target.value })} /></label>
+          </div>
+          <div className="creator-my-ai-field"><div className="creator-my-ai-label">What are you interested in?</div><p>Select as many as you like.</p>
+            <div className="creator-my-ai-chips" role="group" aria-label="Interests">
+              {[...GUIDED_PERSONALIZATION_INTERESTS, ...form.interests.filter((item) => !(GUIDED_PERSONALIZATION_INTERESTS as readonly string[]).some((preset) => preset.toLowerCase() === item.toLowerCase()))].map((item) => {
+                const active = form.interests.some((selected) => selected.toLowerCase() === item.toLowerCase());
+                return <button type="button" className={`creator-my-ai-chip${active ? ' is-selected' : ''}`} aria-pressed={active} key={item} onClick={() => toggleInterest(item)}>{active && <Check size={14} aria-hidden="true" />}{item}</button>;
+              })}
+            </div>
+            <div className="creator-my-ai-add-interest"><label className="sr-only" htmlFor="creator-my-ai-custom-interest">Add your own interest</label><input id="creator-my-ai-custom-interest" value={interestDraft} onChange={(event) => setInterestDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addInterest(); } }} placeholder="Add your own interest" /><button type="button" aria-label="Add interest" onClick={addInterest} disabled={!interestDraft.trim()}><Plus size={18} /></button></div>
+          </div>
+          <label className="dashboard-field">Anything else about you?<textarea rows={4} value={form.about} onChange={(event) => update({ about: event.target.value })} placeholder="For example: I love evening walks, Italian food and spending weekends by the sea." /><small className="creator-my-ai-field-note">Optional. Only share details you're comfortable with your AI using in conversations.</small></label>
+          <div className="creator-my-ai-actions"><span /> <button type="button" className="dashboard-primary" onClick={() => setSection('Personality')}>Continue</button></div>
+        </div>}
+        {section === 'Personality' && <div className="creator-my-ai-section">
+          <div><h3 id="creator-my-ai-personality">What are you like?</h3><p>Choose the qualities that best describe your personality.</p></div>
+          <div className="creator-my-ai-chips" role="group" aria-label="Personality traits">
+            {[...GUIDED_PERSONALITY_TRAITS, ...form.traits.filter((item) => !(GUIDED_PERSONALITY_TRAITS as readonly string[]).some((preset) => preset.toLowerCase() === item.toLowerCase()))].map((item) => {
+              const active = form.traits.some((selected) => selected.toLowerCase() === item.toLowerCase());
+              return <button type="button" className={`creator-my-ai-chip${active ? ' is-selected' : ''}`} aria-pressed={active} key={item} onClick={() => update({ traits: active ? form.traits.filter((selected) => selected.toLowerCase() !== item.toLowerCase()) : [...form.traits, item] })}>{active && <Check size={14} aria-hidden="true" />}{item}</button>;
+            })}
+          </div>
+          <label className="dashboard-field">Anything else about your personality?<textarea rows={4} value={form.personalityDetails} onChange={(event) => update({ personalityDetails: event.target.value })} placeholder="For example: I'm a little shy at first, but I love making people laugh." /></label>
+          <div className="creator-my-ai-actions"><button type="button" className="creator-my-ai-secondary" onClick={() => setSection('About me')}>Back</button><button type="button" className="dashboard-primary" onClick={() => setSection('Communication')}>Continue</button></div>
+        </div>}
+        {section === 'Communication' && <div className="creator-my-ai-section">
+          <div><h3 id="creator-my-ai-communication">How do you usually chat?</h3><p>Customize how your AI writes messages.</p></div>
+          <div className="creator-my-ai-field"><div className="creator-my-ai-label">Tone of voice</div><div className="creator-my-ai-chips" role="group" aria-label="Tone of voice">{([['casual', 'Casual'], ['warm', 'Warm & caring'], ['playful', 'Playful'], ['romantic', 'Romantic'], ['confident', 'Confident']] as const).map(([value, label]) => <button key={value} type="button" className={`creator-my-ai-chip${form.tone === value ? ' is-selected' : ''}`} aria-pressed={form.tone === value} onClick={() => update({ tone: form.tone === value ? '' : value })}>{form.tone === value && <Check size={14} aria-hidden="true" />}{label}</button>)}</div></div>
+          <div className="creator-my-ai-field"><div className="creator-my-ai-label">Message length</div><div className="creator-my-ai-segmented" role="group" aria-label="Message length">{([['short', 'Short'], ['balanced', 'Balanced'], ['detailed', 'Detailed']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={form.messageLength === value} className={form.messageLength === value ? 'is-selected' : ''} onClick={() => update({ messageLength: form.messageLength === value ? '' : value })}>{label}</button>)}</div></div>
+          <div className="creator-my-ai-field"><div className="creator-my-ai-label">Do you use emojis?</div><div className="creator-my-ai-segmented" role="group" aria-label="Do you use emojis?">{([['rarely', 'Rarely'], ['sometimes', 'Sometimes'], ['often', 'Often']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={form.emojis === value} className={form.emojis === value ? 'is-selected' : ''} onClick={() => update({ emojis: form.emojis === value ? '' : value })}>{label}</button>)}</div></div>
+          <label className="dashboard-field">Anything else about your style?<textarea rows={4} value={form.communicationDetails} onChange={(event) => update({ communicationDetails: event.target.value })} placeholder="For example: I like jokes and informal conversations." /></label>
+          <p className="creator-my-ai-field-note">These preferences guide your AI's style; they don't guarantee exact wording.</p>
+          <div className="creator-my-ai-actions"><button type="button" className="creator-my-ai-secondary" onClick={() => setSection('Personality')}>Back</button><button type="button" className="dashboard-primary" disabled={genomeSave.isPending || !dirty || !form.name.trim()} onClick={save}><Save size={15} />{genomeSave.isPending ? 'Saving…' : 'Save personalization'}</button></div>
+          <div className="creator-my-ai-feedback" aria-live="polite">{genomeSave.isPending ? 'Saving…' : saveMessage || (!genomeQuery.data.provisioningAvailable ? 'Eros sync is unavailable for this character.' : genomeQuery.data.provisioning ? 'Updating your AI…' : genomeQuery.data.provisioned ? 'Ready' : '')}</div>
+          {genomeSave.isError && <p className="dashboard-error" role="alert">Couldn't save changes. Try again.</p>}
+        </div>}
+      </div>
+    </>}
+  </section>;
+}
+
 export function CreatorWorkspaceDashboard() {
   return <GPointToastProvider><CreatorWorkspaceDashboardContent /></GPointToastProvider>;
 }
@@ -1158,22 +1298,17 @@ export function CreatorWorkspaceDashboard() {
 function CreatorWorkspaceDashboardContent() {
   const toast = useGPointToast();
   const [tab, setTab] = useState("Overview");
+  const [myAiDirty, setMyAiDirty] = useState(false);
+  const changeDashboardTab = (next: string) => {
+    if (tab === 'My AI' && next !== tab && myAiDirty && !window.confirm('You have unsaved changes. Leave without saving?')) return;
+    if (next !== tab) setMyAiDirty(false);
+    setTab(next);
+  };
   const q = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe });
   const dashboard = useQuery({ queryKey: ["creator-dashboard"], queryFn: creatorDashboard });
   const creatorChannel = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
   const analytics = useQuery({ queryKey: ["creator-analytics"], queryFn: creatorAnalytics, enabled: tab === "Overview" });
   const profileSave = useMutation({ mutationFn: (body: any) => creatorProfileUpdate(body), onSuccess: () => { void q.refetch(); toast.success("Profile saved", "Your creator profile has been updated."); }, onError: () => toast.error("Profile wasn't saved", "Try again in a moment.") });
-  const personaList = useQuery({ queryKey: ["creator-personas"], queryFn: creatorPersonas, enabled: tab === "My AI" });
-  const [genomeCreatorId, setGenomeCreatorId] = useState("");
-  useEffect(() => { if (q.data?.creator?.id) setGenomeCreatorId(current => current || q.data.creator.id); }, [q.data?.creator?.id]);
-  const genomeQuery = useQuery({ queryKey: ["creator-persona-genome", genomeCreatorId], queryFn: () => creatorPersonaGenome(genomeCreatorId), enabled: tab === "My AI" && Boolean(genomeCreatorId) });
-  const genomeSave = useMutation({ mutationFn: ({ creatorId, profile, existingCard }: { creatorId: string; profile: PersonaGenomeAuthoring; existingCard: ErosCharacterCard | null | undefined }) => creatorPersonaGenomeUpdate(creatorId, createErosCharacterFromAuthoring(profile, existingCard)), onSuccess: () => genomeQuery.refetch() });
-  const [genomeAuthoring, setGenomeAuthoring] = useState<PersonaGenomeAuthoring>({});
-  useEffect(() => {
-    if (!genomeQuery.data) return;
-    const persona = personaList.data?.items?.find((item) => item.id === genomeCreatorId);
-    setGenomeAuthoring({ ...personaGenomeAuthoringFromCard(genomeQuery.data.card), name: genomeQuery.data.card?.data.name ?? persona?.displayName ?? "" });
-  }, [genomeQuery.data, genomeCreatorId, personaList.data]);
   const [profileName, setProfileName] = useState("");
   const [profileSlug, setProfileSlug] = useState("");
   const [profileBio, setProfileBio] = useState("");
@@ -1190,7 +1325,7 @@ function CreatorWorkspaceDashboardContent() {
   return (
     <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}${tab === "Messages" ? " creator-messages-active" : ""}`} aria-label="Creator tools">
       <div className="dashboard-heading"><SectionEyebrow>CREATOR TOOLS</SectionEyebrow><h1>Creator Dashboard</h1><p>Manage your audience, earnings, AI and content.</p></div>
-      <Tabs items={['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']} active={tab} onChange={setTab} className="content-tabs creator-dashboard-tabs">
+      <Tabs items={['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']} active={tab} onChange={changeDashboardTab} className="content-tabs creator-dashboard-tabs">
       {tab === 'Overview' && <>
         <section className="creator-dashboard-profile-row" aria-label="Creator profile">
           <div className="creator-dashboard-profile-avatar"><AvatarImage src={creator.avatarUrl ?? creator.photoUrl ?? creator.avatarReadUrl ?? null} name={creator.displayName} imageClassName="creator-dashboard-profile-image" fallbackClassName="creator-dashboard-profile-fallback" alt="" /></div>
@@ -1214,47 +1349,7 @@ function CreatorWorkspaceDashboardContent() {
           <TelegramImportSettings />
         </div>
       )}
-      {tab === 'My AI' && (
-        <div className="dashboard-section profile-settings-panel">
-          <SectionEyebrow>MY AI</SectionEyebrow><h2>Persona Genome</h2>
-          <p className="dashboard-copy">New saves use the native Eros Character v1.6.2 document; existing cards remain readable. Keep public creator details in Profile settings. Eros runs the active character; changes are queued for its normal provisioning lifecycle.</p>
-          {genomeQuery.isLoading && <p>Loading Persona Genome…</p>}
-          {genomeQuery.isError && <p className="dashboard-error" role="alert">Persona Genome is temporarily unavailable.</p>}
-          {!genomeQuery.isLoading && <>
-            <SelectField label="Persona Genome character" value={genomeCreatorId} options={(personaList.data?.items ?? []).map(persona => ({ value: persona.id, label: `${persona.displayName}${persona.isTestPersona ? " — isolated test persona" : ""}` }))} onChange={(value) => { setGenomeCreatorId(value); setGenomeAuthoring({ name: personaList.data?.items?.find((item) => item.id === value)?.displayName ?? "" }); }} />
-            {personaList.isError && <p className="dashboard-error" role="alert">Couldn't load your characters.</p>}
-            <p className="dashboard-copy">Share only details you want Eros to use as this character’s canon. Public Creator Profile details stay separate. Optional fields can be left blank.</p>
-            <label className="dashboard-field">Character name<input aria-label="Character name" value={genomeAuthoring.name ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, name: e.target.value }))} /></label>
-            <label className="dashboard-field">Age, if confirmed<input aria-label="Character age" type="number" min="1" step="1" value={genomeAuthoring.age ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, age: e.target.value }))} /></label>
-            <label className="dashboard-field">Gender<input aria-label="Character gender" value={genomeAuthoring.gender ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, gender: e.target.value }))} placeholder="Optional; enter only a confirmed value" /></label>
-            <label className="dashboard-field">Hometown<input aria-label="Character hometown" value={genomeAuthoring.hometown ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, hometown: e.target.value }))} placeholder="Optional" /></label>
-            <label className="dashboard-field">Biography<textarea aria-label="Character biography" rows={4} value={genomeAuthoring.biography ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, biography: e.target.value }))} placeholder="A few confirmed details about this character’s life." /></label>
-            <label className="dashboard-field">Character and temperament<textarea aria-label="Character and temperament" rows={3} value={genomeAuthoring.character ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, character: e.target.value }))} placeholder="How would you describe their personality?" /></label>
-            <label className="dashboard-field">Communication style<textarea aria-label="Communication style" rows={3} value={genomeAuthoring.communicationStyle ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, communicationStyle: e.target.value }))} placeholder="How do they usually speak?" /></label>
-            <label className="dashboard-field">Interests <span className="dashboard-copy">One per line</span><textarea aria-label="Character interests" rows={3} value={genomeAuthoring.interests ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, interests: e.target.value }))} placeholder="Ceramics\nOld libraries" /></label>
-            <label className="dashboard-field">Habits <span className="dashboard-copy">One per line</span><textarea aria-label="Character habits" rows={3} value={genomeAuthoring.habits ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, habits: e.target.value }))} placeholder="Keeps a paper planner" /></label>
-            <label className="dashboard-field">Profession<input aria-label="Character profession" value={genomeAuthoring.profession ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, profession: e.target.value }))} placeholder="Optional" /></label>
-            <label className="dashboard-field">Daily schedule<textarea aria-label="Character daily schedule" rows={2} value={genomeAuthoring.dailySchedule ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, dailySchedule: e.target.value }))} placeholder="Optional" /></label>
-            <label className="dashboard-field">Timezone<input aria-label="Character timezone" value={genomeAuthoring.timezone ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, timezone: e.target.value }))} placeholder="For example, Europe/London" /></label>
-            <SelectField label="Employment level" value={genomeAuthoring.employed ?? ""} options={[{ value: "", label: "Not specified" }, { value: "free", label: "Not employed" }, { value: "part_time", label: "Part time" }, { value: "full_time", label: "Full time" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, employed: value }))} />
-            <SelectField label="Outdoor preference" value={genomeAuthoring.outdoorsy ?? ""} options={[{ value: "", label: "Not specified" }, { value: "outdoor", label: "Outdoorsy" }, { value: "neutral", label: "No strong preference" }, { value: "indoor", label: "Prefers indoors" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, outdoorsy: value }))} />
-            <label className="dashboard-field">Lucky colour<input aria-label="Lucky colour" value={genomeAuthoring.luckyColor ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, luckyColor: e.target.value }))} placeholder="Optional" /></label>
-            <label className="dashboard-field">Clothing preferences<textarea aria-label="Clothing preferences" rows={3} value={genomeAuthoring.clothing ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, clothing: e.target.value }))} placeholder="Optional; used when the wardrobe steward is enabled" /></label>
-            {([["sugar", "Sweet tooth"], ["salty", "Likes salty food"], ["spicy", "Likes spicy food"], ["hotpot", "Likes hot pot"], ["ice", "Likes cold treats"]] as const).map(([field, label]) => <SelectField key={field} label={label} value={genomeAuthoring[field] ?? ""} options={[{ value: "", label: "Not specified" }, { value: "true", label: "Yes" }, { value: "false", label: "No" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, [field]: value }))} />)}
-            <SectionEyebrow>PERSONALITY &amp; WORLD</SectionEyebrow>
-            <p className="dashboard-copy">Native Eros preferences. Leave optional fields unspecified to keep the engine defaults. Attachment is secure by default.</p>
-            <SelectField label="Attachment style" value={genomeAuthoring.avoidant ?? ""} options={[{ value: "", label: "Secure (default)" }, { value: "false", label: "Anxious" }, { value: "true", label: "Avoidant" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, avoidant: value }))} />
-            {([["milk_tea", "Likes milk tea"], ["traditional", "Traditional values"], ["loves_family", "Loves family"], ["loves_money", "Values money"], ["fear_cold", "Sensitive to cold"], ["fear_heat", "Sensitive to heat"], ["narcissistic", "Narcissistic traits"], ["cooking", "Likes cooking"], ["empathy", "Empathy"], ["carsick", "Gets carsick"], ["likes_butt", "Partner preference: buttocks"], ["likes_chest", "Partner preference: chest"], ["likes_legs", "Partner preference: legs"]] as const).map(([field, label]) => <SelectField key={field} label={label} value={genomeAuthoring[field] ?? ""} options={[{ value: "", label: "Not specified" }, { value: "true", label: "Yes" }, { value: "false", label: "No" }]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, [field]: value }))} />)}
-            {([["reading", "Reading preference"], ["bet", "Betting preference"], ["decorum", "Personal presentation"], ["politics", "Political outlook"], ["gaming", "Gaming preference"], ["love_animal", "Animal preference"], ["underwear", "Underwear preference"], ["fighting", "Fighting preference"], ["camping", "Camping preference"], ["setting", "World setting"]] as const).map(([field, label]) => <SelectField key={field} label={label} value={genomeAuthoring[field] ?? ""} options={[{ value: "", label: "Not specified" }, ...EROS_GENOME_CHOICE_VALUES[field].map((value) => ({ value, label: value === "mmorpg" ? "MMORPG" : value.charAt(0).toUpperCase() + value.slice(1).replaceAll("_", " ") }))]} onChange={(value) => setGenomeAuthoring((current) => ({ ...current, [field]: value }))} />)}
-            <label className="dashboard-field">Music taste<input aria-label="Music taste" value={genomeAuthoring.music_taste ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, music_taste: e.target.value }))} placeholder="Optional" /></label>
-            <label className="dashboard-field">Species<input aria-label="Species" list="gpoint-genome-species" value={genomeAuthoring.species ?? ""} onChange={(e) => setGenomeAuthoring((current) => ({ ...current, species: e.target.value }))} placeholder="Optional; human by default" /><datalist id="gpoint-genome-species">{EROS_GENOME_SPECIES.map((value) => <option key={value} value={value} />)}</datalist></label>
-            {genomeSave.isError && <p className="dashboard-error" role="alert">Couldn't save the character details. Try again; your current Genome remains unchanged until a save succeeds.</p>}
-            <button className="dashboard-primary" disabled={genomeSave.isPending || genomeQuery.isError || !genomeCreatorId || !(genomeAuthoring.name ?? "").trim()} onClick={() => genomeSave.mutate({ creatorId: genomeCreatorId, profile: genomeAuthoring, existingCard: genomeQuery.data?.card })}><Save size={15} />{genomeSave.isPending ? "Saving…" : "Save character details"}</button>
-            <p className="dashboard-copy">Saving updates this character’s existing Eros Genome through the normal provisioning queue. It does not edit your public profile or clear subscriber relationships and memories.</p>
-          </>}
-          <div className="profile-state"><ShieldCheck size={16} /><span>Eros runtime:</span><DesignStatusBadge status={genomeQuery.data?.provisioned ? "Provisioned" : "Not provisioned"} tone={genomeQuery.data?.provisioned ? "success" : "warm"} /></div>
-        </div>
-      )}
+      {tab === 'My AI' && <CreatorMyAiPanel creatorId={creator.id} creatorName={creator.displayName} onDirtyChange={setMyAiDirty} />}
       {tab === 'Content' && <CreatorContentManager />}
       </Tabs>
     </section>

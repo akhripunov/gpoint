@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installMiniAppBrowserMocks } from './miniapp-mocks';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 
 const originalCard = {
   spec: 'eros-character',
@@ -24,9 +26,12 @@ const originalCard = {
   },
 };
 
-async function installCreatorGenomeMocks(page: Page) {
-  let savedCard: unknown = originalCard;
+async function installCreatorGenomeMocks(page: Page, initialPersonas = [{ id: 'fixture-maya', displayName: 'Maya', slug: 'maya', status: 'APPROVED', isTestPersona: false, telegramConnected: false, provisioned: true }, { id: 'fixture-test', displayName: 'Synthetic QA', slug: 'synthetic-qa', status: 'DRAFT', isTestPersona: true, telegramConnected: false, provisioned: true }], failSave = false, syncUnavailable = false) {
+  let savedCard: any = originalCard;
   let submittedRequest: any;
+  let failNextSave = failSave;
+  let provisioning = false;
+  let provisioningAvailable = true;
   await page.route('http://127.0.0.1:5199/creator/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/creator/channel/selection/prepare') {
@@ -42,88 +47,185 @@ async function installCreatorGenomeMocks(page: Page) {
     } else if (url.pathname === '/creator/me/analytics') {
       await route.fulfill({ json: { profileViews: 0, followers: 0, postViews: 0, reelViews: 0 } });
     } else if (url.pathname === '/creator/me/personas') {
-      await route.fulfill({ json: { items: [{ id: 'fixture-maya', displayName: 'Maya', slug: 'maya', status: 'APPROVED', isTestPersona: false, provisioned: true }] } });
+      await route.fulfill({ json: { items: initialPersonas } });
     } else if (url.pathname === '/creator/me/persona-genome' && route.request().method() === 'GET') {
-      await route.fulfill({ json: { creatorId: 'fixture-maya', card: savedCard, provisioned: true } });
+      const creatorId = url.searchParams.get('creatorId');
+      await route.fulfill({ json: { creatorId, card: savedCard, provisioned: true, provisioning, provisioningAvailable } });
     } else if (url.pathname === '/creator/me/persona-genome' && route.request().method() === 'PATCH') {
       submittedRequest = JSON.parse(route.request().postData() ?? '{}');
-      savedCard = submittedRequest.card;
-      await route.fulfill({ json: { saved: true } });
+      if (failNextSave) {
+        failNextSave = false;
+        await route.fulfill({ status: 503, json: { message: 'temporarily unavailable' } });
+      } else {
+        savedCard = submittedRequest.card;
+        provisioningAvailable = !syncUnavailable;
+        provisioning = provisioningAvailable;
+        await route.fulfill({ json: { saved: true, queuedForErosSync: provisioningAvailable, provisioningAvailable, card: savedCard } });
+      }
     } else {
       await route.fallback();
     }
   });
-  return () => submittedRequest;
+  return {
+    submitted: () => submittedRequest,
+    setProvisioning: (value: boolean) => { provisioning = value; },
+    getSaved: () => savedCard,
+  };
 }
 
-test('Persona Genome editor upgrades legacy v1.1 to v1.6.2 and round-trips native preferences', async ({ page }) => {
-  const { errors } = await installMiniAppBrowserMocks(page);
-  const submitted = await installCreatorGenomeMocks(page);
+async function openMyAi(page: Page) {
   await page.goto('/creator/dashboard');
   await expect(page.getByRole('heading', { name: 'Creator Dashboard' })).toBeVisible();
   await page.getByRole('tab', { name: 'My AI', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Persona Genome', exact: true })).toBeVisible();
-  await expect(page.getByLabel('Character age')).toHaveValue('32');
-  await expect(page.getByLabel('Character timezone')).toHaveValue('Europe/London');
-  await expect(page.getByLabel('Character habits')).toHaveValue('Keeps a planner');
-  await expect(page.getByLabel('Character gender')).toHaveValue('female');
-  await expect(page.getByLabel('Character hometown')).toHaveValue('Bristol');
-  await expect(page.getByLabel('Employment level', { exact: true })).toContainText('Full time');
-  await expect(page.getByLabel('Outdoor preference', { exact: true })).toContainText('No strong preference');
-  await page.getByLabel('Character and temperament').fill('Patient, curious, and gently playful.');
-  await page.getByLabel('Lucky colour').fill('Blue');
-  await page.getByLabel('Clothing preferences').fill('Simple linen');
-  await page.getByLabel('Likes hot pot', { exact: true }).click();
-  await page.getByRole('option', { name: 'Yes', exact: true }).click();
-  await page.getByLabel('Attachment style', { exact: true }).click();
-  await page.getByRole('option', { name: 'Anxious', exact: true }).click();
-  await page.getByLabel('Empathy', { exact: true }).click();
-  await page.getByRole('option', { name: 'No', exact: true }).click();
-  await page.getByLabel('World setting', { exact: true }).click();
-  await page.getByRole('option', { name: 'Wizard school', exact: true }).click();
-  await page.getByLabel('Fighting preference', { exact: true }).click();
-  await page.getByRole('option', { name: 'Dislike', exact: true }).click();
-  await page.getByLabel('Camping preference', { exact: true }).click();
-  await page.getByRole('option', { name: 'Love', exact: true }).click();
-  await page.getByLabel('Likes cooking', { exact: true }).click();
-  await page.getByRole('option', { name: 'Yes', exact: true }).click();
-  await page.getByLabel('Reading preference', { exact: true }).click();
-  await page.getByRole('option', { name: 'Love', exact: true }).click();
-  await page.getByLabel('Music taste', { exact: true }).fill('Jazz');
-  await page.getByLabel('Species', { exact: true }).fill('angel');
-  await page.getByRole('button', { name: 'Save character details' }).click();
-  await expect.poll(() => submitted()).toBeTruthy();
-  const request = submitted();
+  await expect(page.getByRole('heading', { name: 'Personalize your AI' })).toBeVisible();
+}
+
+async function captureResponsiveLayout(page: Page, name: string) {
+  if (process.env.GPOINT_CAPTURE_MY_AI !== '1') return;
+  const directory = '/private/tmp/gpoint-my-ai-v2-screenshots';
+  await mkdir(directory, { recursive: true });
+  for (const width of [320, 360, 390, 430, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.document, `${name} overflows at ${width}px`).toBeLessThanOrEqual(dimensions.viewport);
+    if (width === 320) {
+      await expect(page.locator('.creator-dashboard-tabs')).toHaveCSS('display', 'grid');
+      await expect(page.locator('.creator-dashboard-tabs')).toHaveCSS('gap', '5px');
+    }
+    await page.screenshot({ path: join(directory, `${name}-${width}.png`) });
+    {
+      const actionLabel = name.includes('communication') ? 'Save personalization' : 'Continue';
+      const save = page.getByRole('button', { name: actionLabel, exact: true });
+      const navigation = page.locator('.gpoint-bottom-nav');
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await save.scrollIntoViewIfNeeded();
+      const saveBounds = await save.boundingBox();
+      const navigationBounds = await navigation.boundingBox();
+      expect(saveBounds).not.toBeNull();
+      expect(navigationBounds).not.toBeNull();
+      expect(saveBounds!.y + saveBounds!.height, `${name} action overlaps navigation at ${width}px`).toBeLessThanOrEqual(navigationBounds!.y);
+      if ([320, 390, 1280].includes(width)) {
+        await page.screenshot({ path: join(directory, `${name}-action-${width}.png`) });
+      }
+      await page.evaluate(() => document.scrollingElement?.scrollTo(0, 0));
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
+test('My AI guided personalization maps and saves all three sections without exposing Genome fields', async ({ page }) => {
+  const { errors } = await installMiniAppBrowserMocks(page);
+  const mocks = await installCreatorGenomeMocks(page);
+  await openMyAi(page);
+
+  await expect(page.getByLabel('Name')).toHaveValue('Maya');
+  await expect(page.getByLabel('Age (optional)')).toHaveValue('32');
+  await expect(page.getByLabel('City (optional)')).toHaveValue('Bristol');
+  await expect(page.getByRole('button', { name: 'ceramics', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Synthetic QA' })).toHaveCount(0);
+  await expect(page.getByLabel('AI character')).toHaveCount(0);
+  await expect(page.getByText('Persona Genome')).toHaveCount(0);
+  await expect(page.getByText('Test your AI')).toHaveCount(0);
+  await captureResponsiveLayout(page, 'about-me');
+
+  await page.getByRole('button', { name: 'Travel', exact: true }).click();
+  await page.getByPlaceholder('Add your own interest').fill('Synthwave');
+  await page.getByRole('button', { name: 'Add interest' }).click();
+  await page.getByLabel('Anything else about you?').fill('I love long evening walks.');
+  await page.getByRole('tab', { name: 'Personality' }).click();
+  await captureResponsiveLayout(page, 'personality');
+  await page.getByRole('button', { name: 'Friendly', exact: true }).click();
+  await page.getByRole('button', { name: 'Curious', exact: true }).click();
+  await page.getByLabel('Anything else about your personality?').fill("I'm shy at first, but I love making people laugh.");
+  await page.getByRole('tab', { name: 'Communication' }).click();
+  await captureResponsiveLayout(page, 'communication');
+  await page.getByRole('button', { name: 'Warm & caring', exact: true }).click();
+  await page.getByRole('button', { name: 'Short', exact: true }).click();
+  await page.getByRole('button', { name: 'Sometimes', exact: true }).click();
+  await page.getByLabel('Anything else about your style?').fill('I like jokes and informal conversations.');
+  await page.getByRole('button', { name: 'Save personalization' }).click();
+
+  await expect.poll(() => mocks.submitted()).toBeTruthy();
+  const request = mocks.submitted();
   const card = request.card;
   expect(request.creatorId).toBe('fixture-maya');
   expect(card.spec_version).toBe('1.6.2');
-  expect(card.data.art_metadata).toMatchObject({ avoidant: false, empathy: false, setting: 'wizard_school', fighting: 'dislike', camping: 'love', cooking: true, reading: 'love', music_taste: 'Jazz', species: 'angel' });
-  expect(card.data.art_metadata).not.toHaveProperty('fear_cold');
-  expect(card.data.art_metadata.lucky_color).toBe('Blue');
-  expect(card.data.art_metadata.clothing).toBe('Simple linen');
-  expect(card.data.art_metadata.hotpot).toBe(true);
-  expect(card.data.art_metadata).not.toHaveProperty('ice');
+  expect(card.data.art_metadata).toMatchObject({ age: 32, hometown: 'Bristol', extension: { preserve: true }, quirks: ['Keeps a planner'] });
+  expect(card.data.art_metadata.topics).toEqual(['ceramics', 'old libraries', 'Travel', 'Synthwave']);
+  expect(card.data.art_metadata.gpoint_guided_personalization_v2).toMatchObject({ interests: ['ceramics', 'old libraries', 'Travel', 'Synthwave'], traits: ['Friendly', 'Curious'], tone: 'warm', messageLength: 'short', emojis: 'sometimes' });
+  expect(card.data.art_metadata.backstory).toContain('Biography: I love long evening walks.');
+  expect(card.data.art_metadata.backstory).toContain('Traits: Friendly, Curious.');
+  expect(card.data.art_metadata.speech_style).toContain('Tone of voice: Warm & caring.');
+  expect(card.data.art_metadata.speech_style).toContain('Message length: Short.');
+  expect(card.data.art_metadata.speech_style).toContain('Emoji use: Sometimes.');
   expect(card.data.tip_personality).toBe('A short existing tip close.');
   expect(card.data.system_prompt).toContain('An authored opening that should remain intact.');
-  expect(card.data.system_prompt).toContain('Patient, curious, and gently playful.');
-  expect(card.data.art_metadata.age).toBe(32);
-  expect(card.data.art_metadata.timezone).toBe('Europe/London');
-  expect(card.data.art_metadata.quirks).toEqual(['Keeps a planner']);
-  expect(card.data.art_metadata.topics).toEqual(['ceramics', 'old libraries']);
-  expect(card.data.art_metadata.extension).toEqual({ preserve: true });
+  expect(card.data.system_prompt).toContain("I'm shy at first, but I love making people laugh.");
+  await expect(page.getByText('Updating your AI…')).toBeVisible();
+  mocks.setProvisioning(false);
+  await page.waitForTimeout(3200);
+  await expect(page.getByText('Ready', { exact: true })).toBeVisible();
+  await captureResponsiveLayout(page, 'saved-communication');
+
   await page.reload();
   await page.getByRole('tab', { name: 'My AI', exact: true }).click();
-  await expect(page.getByLabel('Character and temperament')).toHaveValue('Patient, curious, and gently playful.');
-  await expect(page.getByLabel('Character age')).toHaveValue('32');
-  await expect(page.getByLabel('Lucky colour')).toHaveValue('Blue');
-  await expect(page.getByLabel('Clothing preferences')).toHaveValue('Simple linen');
-  await expect(page.getByLabel('Likes hot pot', { exact: true })).toContainText('Yes');
-  await expect(page.getByLabel('Attachment style', { exact: true })).toContainText('Anxious');
-  await expect(page.getByLabel('Empathy', { exact: true })).toContainText('No');
-  await expect(page.getByLabel('World setting', { exact: true })).toContainText('Wizard school');
-  await expect(page.getByLabel('Fighting preference', { exact: true })).toContainText('Dislike');
-  await expect(page.getByLabel('Camping preference', { exact: true })).toContainText('Love');
-  await expect(page.getByLabel('Music taste', { exact: true })).toHaveValue('Jazz');
-  await expect(page.getByLabel('Species', { exact: true })).toHaveValue('angel');
+  await captureResponsiveLayout(page, 'saved-about-me');
+  await expect(page.getByRole('button', { name: 'Travel', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Synthwave', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab', { name: 'Personality' }).click();
+  await captureResponsiveLayout(page, 'saved-personality');
+  await expect(page.getByRole('button', { name: 'Friendly', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Anything else about your personality?')).toHaveValue("I'm shy at first, but I love making people laugh.");
+  await page.getByRole('tab', { name: 'Communication' }).click();
+  await captureResponsiveLayout(page, 'saved-communication-reloaded');
+  await expect(page.getByRole('button', { name: 'Warm & caring', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Anything else about your style?')).toHaveValue('I like jokes and informal conversations.');
   expect(errors).toEqual([]);
+});
+
+test('My AI keeps edits on save failure and warns before leaving the personalization flow', async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  await installCreatorGenomeMocks(page, undefined, true);
+  await openMyAi(page);
+  await page.getByLabel('Anything else about you?').fill('Keep this on failure.');
+  await page.getByRole('tab', { name: 'Communication' }).click();
+  await page.getByRole('button', { name: 'Warm & caring', exact: true }).click();
+  await page.getByRole('button', { name: 'Save personalization' }).click();
+  await expect(page.getByRole('alert')).toContainText("Couldn't save changes. Try again.");
+  await expect(page.getByRole('tab', { name: 'About me' })).toBeVisible();
+  await page.getByRole('tab', { name: 'About me' }).click();
+  await expect(page.getByLabel('Anything else about you?')).toHaveValue('Keep this on failure.');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
+  await expect(page.getByRole('tabpanel', { name: 'Overview' })).toBeVisible();
+});
+
+test('My AI never reports Ready when legacy Eros mapping cannot be provisioned', async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  await installCreatorGenomeMocks(page, undefined, false, true);
+  await openMyAi(page);
+  await page.getByLabel('Age (optional)').fill('33');
+  await page.getByRole('tab', { name: 'Communication' }).click();
+  await page.getByRole('button', { name: 'Save personalization' }).click();
+  await expect(page.getByText('Eros sync is unavailable for this character.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Ready', { exact: true })).toHaveCount(0);
+});
+
+test('My AI shows a character picker only when there are multiple non-test personas', async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  const personas = [
+    { id: 'fixture-maya', displayName: 'Maya', slug: 'maya', status: 'APPROVED', isTestPersona: false, telegramConnected: true, provisioned: true },
+    { id: 'fixture-alex', displayName: 'Alex', slug: 'alex', status: 'APPROVED', isTestPersona: false, telegramConnected: false, provisioned: true },
+    { id: 'fixture-test', displayName: 'Synthetic QA', slug: 'synthetic-qa', status: 'DRAFT', isTestPersona: true, telegramConnected: false, provisioned: true },
+  ];
+  await installCreatorGenomeMocks(page, personas);
+  await openMyAi(page);
+  await expect(page.getByLabel('AI character')).toBeVisible();
+  await expect(page.getByLabel('Name')).toBeDisabled();
+  await expect(page.getByText('Synced from your connected Telegram channel.')).toBeVisible();
+  await page.getByLabel('AI character').click();
+  await expect(page.getByText('Synthetic QA')).toHaveCount(0);
 });

@@ -527,6 +527,43 @@ main.page:has(.creator-dashboard){padding-bottom:calc(118px + var(--safe-bottom)
 .creator-workspace.creator-dashboard:not(.visual-fixture) .danger-zone{display:block}
 .creator-workspace.creator-dashboard:not(.visual-fixture) .settings-card-text-zone .field-hint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:2px 0 0;max-width:100%;font-size:10px;line-height:12px}
 
+/* My AI V2: reuse DashboardTemplate shell and existing GPoint field tokens. */
+.creator-my-ai{display:grid;gap:18px;margin:0;padding:4px 0 calc(92px + var(--safe-bottom));max-width:760px}
+.creator-my-ai-heading h2{margin:2px 0 5px;color:var(--gpoint-text-primary);font:600 25px/31px Inter,system-ui,sans-serif;letter-spacing:-.03em}
+.creator-my-ai-heading>p,.creator-my-ai-section>div:first-child>p,.creator-my-ai-field>p{margin:0;color:var(--gpoint-text-secondary);font:400 13px/19px Inter,system-ui,sans-serif}
+.creator-my-ai-sections{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;border:1px solid var(--gpoint-border-subtle);border-radius:14px;background:var(--gpoint-background-elevated)}
+.creator-my-ai-sections button{min-width:0;min-height:44px;padding:8px 5px;border:0;border-radius:10px;background:transparent;color:var(--gpoint-text-secondary);font:500 12px/16px Inter,system-ui,sans-serif}
+.creator-my-ai-sections button.is-selected{background:rgba(232,178,166,.14);color:var(--gpoint-accent-primary)}
+.creator-my-ai-section{display:grid;gap:19px;min-width:0}
+.creator-my-ai-section h3{margin:0 0 5px;color:var(--gpoint-text-primary);font:600 20px/26px Inter,system-ui,sans-serif;letter-spacing:-.02em}
+.creator-my-ai .dashboard-field{min-width:0;margin:0;gap:7px}
+.creator-my-ai .dashboard-field input,.creator-my-ai .dashboard-field textarea,.creator-my-ai-add-interest input{box-sizing:border-box;width:100%;min-width:0;border:1px solid rgba(232,178,166,.22);border-radius:12px;background:#111317;color:var(--gpoint-text-primary);font:400 15px/21px Inter,system-ui,sans-serif}
+.creator-my-ai .dashboard-field input{min-height:48px;padding:12px 14px}
+.creator-my-ai .dashboard-field textarea{min-height:104px;padding:12px 14px;resize:vertical}
+.creator-my-ai .dashboard-field input:disabled{opacity:.82;color:var(--gpoint-text-secondary)}
+.creator-my-ai-field{display:grid;gap:8px;min-width:0}
+.creator-my-ai-label{color:var(--gpoint-text-primary);font:600 14px/19px Inter,system-ui,sans-serif}
+.creator-my-ai-chips{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.creator-my-ai-chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:42px;max-width:100%;padding:8px 13px;border:1px solid rgba(232,178,166,.22);border-radius:999px;background:#111317;color:var(--gpoint-text-secondary);font:500 13px/17px Inter,system-ui,sans-serif;overflow-wrap:anywhere}
+.creator-my-ai-chip.is-selected{border-color:rgba(232,178,166,.72);background:rgba(232,178,166,.14);color:var(--gpoint-accent-primary)}
+.creator-my-ai-inline-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px}
+.creator-my-ai-field-note{color:var(--gpoint-text-muted);font:400 12px/17px Inter,system-ui,sans-serif}
+.creator-my-ai-add-interest{display:flex;gap:8px;margin-top:3px}
+.creator-my-ai-add-interest input{min-height:44px;padding:10px 12px}
+.creator-my-ai-add-interest button{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--gpoint-border-subtle);border-radius:12px;background:#17191d;color:var(--gpoint-accent-primary)}
+.creator-my-ai-add-interest button:disabled{opacity:.45}
+.creator-my-ai-segmented{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--gpoint-border-subtle);border-radius:13px;background:#0b0c0e}
+.creator-my-ai-segmented button{min-width:0;min-height:42px;padding:7px 4px;border:0;border-radius:9px;background:transparent;color:var(--gpoint-text-secondary);font:500 12px/16px Inter,system-ui,sans-serif}
+.creator-my-ai-segmented button.is-selected{background:rgba(232,178,166,.16);color:var(--gpoint-accent-primary)}
+.creator-my-ai-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:3px}
+.creator-my-ai-actions .dashboard-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:132px;min-height:48px;padding:11px 18px;border:1px solid rgba(232,178,166,.65);border-radius:12px;background:var(--gpoint-accent-primary);color:#171317;font:600 14px/20px Inter,system-ui,sans-serif}
+.creator-my-ai-actions .dashboard-primary:disabled{opacity:.52}
+.creator-my-ai-secondary{min-height:44px;padding:9px 14px;border:1px solid var(--gpoint-border-subtle);border-radius:11px;background:transparent;color:var(--gpoint-text-secondary);font:500 13px/18px Inter,system-ui,sans-serif}
+.creator-my-ai-feedback,.creator-my-ai-state{min-height:18px;color:var(--gpoint-text-secondary);font:500 12px/18px Inter,system-ui,sans-serif}
+.creator-my-ai-error{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid rgba(217,154,154,.4);border-radius:12px;background:rgba(217,154,154,.08);color:var(--gpoint-danger-primary)}
+@media(min-width:700px){.creator-my-ai{gap:22px}.creator-my-ai-inline-fields{grid-template-columns:180px minmax(0,1fr)}.creator-my-ai-section{gap:22px}}
+@media(max-width:350px){.creator-my-ai{gap:14px}.creator-my-ai-sections button{font-size:11px}.creator-my-ai-chip{min-height:40px;padding:7px 10px;font-size:12px}.creator-my-ai-inline-fields{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px}.creator-my-ai-actions .dashboard-primary{min-width:120px;padding-right:12px;padding-left:12px}.creator-dashboard-tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:5px!important;overflow:visible!important}}
+
 @media(max-width:380px){
   .messages-screen .topbar.gpoint-app-header .gpoint-logo{font-size:43px}
   .messages-screen .messages-page-heading h1{font-size:44px}

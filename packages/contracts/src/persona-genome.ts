@@ -68,6 +68,61 @@ export interface PersonaGenomeAuthoring {
   species?: string;
 }
 
+export interface GuidedPersonalization {
+  name: string;
+  age: string;
+  city: string;
+  interests: string[];
+  about: string;
+  traits: string[];
+  personalityDetails: string;
+  tone: '' | 'casual' | 'warm' | 'playful' | 'romantic' | 'confident';
+  messageLength: '' | 'short' | 'balanced' | 'detailed';
+  emojis: '' | 'rarely' | 'sometimes' | 'often';
+  communicationDetails: string;
+}
+
+export const GUIDED_PERSONALIZATION_INTERESTS = ['Travel', 'Fashion', 'Fitness', 'Music', 'Photography', 'Movies', 'Cooking', 'Gaming', 'Art', 'Animals', 'Beauty', 'Books'] as const;
+export const GUIDED_PERSONALITY_TRAITS = ['Friendly', 'Playful', 'Romantic', 'Confident', 'Mysterious', 'Funny', 'Caring', 'Independent', 'Energetic', 'Calm', 'Curious', 'Adventurous'] as const;
+
+const GUIDED_PERSONALIZATION_KEY = 'gpoint_guided_personalization_v2';
+const GUIDED_TONES: Record<Exclude<GuidedPersonalization['tone'], ''>, string> = {
+  casual: 'Casual', warm: 'Warm & caring', playful: 'Playful', romantic: 'Romantic', confident: 'Confident',
+};
+const GUIDED_LENGTHS: Record<Exclude<GuidedPersonalization['messageLength'], ''>, string> = {
+  short: 'Short', balanced: 'Balanced', detailed: 'Detailed',
+};
+const GUIDED_EMOJIS: Record<Exclude<GuidedPersonalization['emojis'], ''>, string> = {
+  rarely: 'Rarely', sometimes: 'Sometimes', often: 'Often',
+};
+
+function guidedList(value: unknown, fallback: string[] = []): string[] {
+  if (!Array.isArray(value)) return fallback;
+  return value.filter((item): item is string => typeof item === 'string').map((item) => item.trim()).filter(Boolean);
+}
+
+function guidedValue<T extends string>(value: unknown, allowed: readonly T[], fallback: T | '' = ''): T | '' {
+  return typeof value === 'string' && allowed.includes(value as T) ? value as T : fallback;
+}
+
+function labelFor<T extends string>(value: T | '', labels: Partial<Record<T, string>>): string {
+  return value ? labels[value] ?? '' : '';
+}
+
+function guidedCharacter(traits: string[], details: string): string {
+  const sections = [traits.length ? `Traits: ${traits.join(', ')}.` : '', details ? `Additional personality details: ${details}` : ''].filter(Boolean);
+  return sections.join('\n');
+}
+
+function guidedCommunication(input: GuidedPersonalization): string {
+  return [
+    input.tone ? `Tone of voice: ${labelFor(input.tone, GUIDED_TONES)}.` : '',
+    input.messageLength ? `Message length: ${labelFor(input.messageLength, GUIDED_LENGTHS)}.` : '',
+    input.emojis ? `Emoji use: ${labelFor(input.emojis, GUIDED_EMOJIS)}.` : '',
+    input.communicationDetails ? `Additional style preferences: ${input.communicationDetails}` : '',
+  ].filter(Boolean).join('\n');
+}
+
 const NATIVE_PREFERENCE_KEYS = ['sugar', 'salty', 'spicy', 'hotpot', 'ice', 'milk_tea', 'traditional', 'loves_family', 'loves_money', 'fear_cold', 'fear_heat', 'narcissistic', 'cooking', 'empathy', 'carsick', 'avoidant', 'likes_butt', 'likes_chest', 'likes_legs'] as const;
 
 // Exact upstream 1.6.2 authoring vocabulary. Missing values retain native defaults.
@@ -341,6 +396,73 @@ export function createErosCharacterFromAuthoring(
       system_prompt: systemPrompt,
       tip_personality: existing?.data.tip_personality ?? null,
       art_metadata: metadata,
+    },
+  };
+}
+
+export function guidedPersonalizationFromCard(card: ErosCharacterCard | null | undefined): GuidedPersonalization {
+  const authoring = personaGenomeAuthoringFromCard(card);
+  const extension = card?.data.art_metadata[GUIDED_PERSONALIZATION_KEY];
+  const saved = extension && typeof extension === 'object' && !Array.isArray(extension)
+    ? extension as Record<string, unknown>
+    : undefined;
+  return {
+    name: authoring.name,
+    age: authoring.age,
+    city: authoring.hometown,
+    interests: Array.isArray(saved?.interests) ? guidedList(saved.interests) : list(authoring.interests),
+    about: authoring.biography,
+    traits: guidedList(saved?.traits),
+    personalityDetails: typeof saved?.personalityDetails === 'string' ? saved.personalityDetails : authoring.character,
+    tone: guidedValue(saved?.tone, ['casual', 'warm', 'playful', 'romantic', 'confident'] as const),
+    messageLength: guidedValue(saved?.messageLength, ['short', 'balanced', 'detailed'] as const),
+    emojis: guidedValue(saved?.emojis, ['rarely', 'sometimes', 'often'] as const),
+    communicationDetails: typeof saved?.communicationDetails === 'string' ? saved.communicationDetails : authoring.communicationStyle,
+  };
+}
+
+export function createErosCharacterFromGuidedPersonalization(
+  input: GuidedPersonalization,
+  existing?: ErosCharacterCard | null,
+): ErosCharacterV1_6_2 {
+  const previous = personaGenomeAuthoringFromCard(existing);
+  const guided: GuidedPersonalization = {
+    name: clean(input.name) || previous.name,
+    age: clean(input.age), city: clean(input.city),
+    interests: input.interests.map((value) => value.trim()).filter(Boolean),
+    about: clean(input.about),
+    traits: input.traits.map((value) => value.trim()).filter(Boolean),
+    personalityDetails: clean(input.personalityDetails),
+    tone: guidedValue(input.tone, ['casual', 'warm', 'playful', 'romantic', 'confident'] as const),
+    messageLength: guidedValue(input.messageLength, ['short', 'balanced', 'detailed'] as const),
+    emojis: guidedValue(input.emojis, ['rarely', 'sometimes', 'often'] as const),
+    communicationDetails: clean(input.communicationDetails),
+  };
+  const card = createErosCharacterFromAuthoring({
+    name: guided.name,
+    age: guided.age,
+    hometown: guided.city,
+    interests: guided.interests.join('\n'),
+    biography: guided.about,
+    character: guidedCharacter(guided.traits, guided.personalityDetails),
+    communicationStyle: guidedCommunication(guided),
+  }, existing);
+  return {
+    ...card,
+    data: {
+      ...card.data,
+      art_metadata: {
+        ...card.data.art_metadata,
+        [GUIDED_PERSONALIZATION_KEY]: {
+          interests: guided.interests,
+          traits: guided.traits,
+          personalityDetails: guided.personalityDetails,
+          tone: guided.tone,
+          messageLength: guided.messageLength,
+          emojis: guided.emojis,
+          communicationDetails: guided.communicationDetails,
+        },
+      },
     },
   };
 }
