@@ -1,0 +1,140 @@
+import { expect, test } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { installMiniAppBrowserMocks } from "./miniapp-mocks";
+
+const screenshotDir = process.env.IMPORTED_CONTENT_SCREENSHOT_DIR ?? "/private/tmp/gpoint-imported-content-v2/screenshots";
+const today = new Date().toISOString().slice(0, 10);
+const items = [
+  { id: "post-new", type: "POST", caption: "A new photo from the Telegram channel", status: "PUBLISHED", publishedAt: `${today}T14:35:00.000Z`, telegramUrl: "https://t.me/models_hub/902", media: [{ id: "fixture-image", kind: "IMAGE", readUrl: "/media/assets/fixture-image" }] },
+  { id: "reel-new", type: "REEL", caption: "Behind the scenes at the studio", status: "PENDING_MODERATION", publishedAt: `${today}T13:20:00.000Z`, telegramUrl: null, media: [{ id: "fixture-video", kind: "VIDEO", readUrl: "/media/assets/fixture-video" }] },
+  { id: "post-hidden", type: "POST", caption: "An older hidden post", status: "HIDDEN", publishedAt: "2026-12-09T10:00:00.000Z", telegramUrl: null, media: [] },
+];
+const stats = { totalImported: 4, posts: 3, reels: 1 };
+
+async function openContent(page: Parameters<typeof installMiniAppBrowserMocks>[0]) {
+  await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
+  const dashboard = page.getByRole("region", { name: "Creator tools" });
+  await dashboard.getByRole("tab", { name: "Content", exact: true }).click();
+  return dashboard;
+}
+
+test("Imported Content V2 filters, paginates, hides locally and fits mobile dashboard", async ({ page }) => {
+  const { errors } = await installMiniAppBrowserMocks(page);
+  await mkdir(screenshotDir, { recursive: true });
+  let empty = false;
+  const hidden = new Set<string>();
+  let contentRequests = 0;
+  await page.route("http://127.0.0.1:5199/creator/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/creator/me") { await route.fulfill({ json: { creator: { id: "fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" }, vip: null } }); return; }
+    if (url.pathname === "/creator/me/dashboard") { await route.fulfill({ json: { creator: null, channel: null, stats: null, importedPosts: [] } }); return; }
+    if (url.pathname === "/creator/me/telegram-channel") { await route.fulfill({ json: { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false } }); return; }
+    if (url.pathname === "/creator/me/analytics") { await route.fulfill({ json: { followers: 0, profileViews: 0, activeChats: 0 } }); return; }
+    if (url.pathname === "/creator/me/imported-content") {
+      contentRequests++;
+      const filter = url.searchParams.get("filter");
+      const cursor = url.searchParams.get("cursor");
+      let result = empty ? [] : filter === "POSTS" ? [items[0], items[2]] : filter === "REELS" ? [items[1]] : items;
+      if (cursor === "older") result = [{ id: "post-older", type: "POST", caption: "An older imported channel post", status: "PUBLISHED", publishedAt: "2026-12-08T11:00:00.000Z", telegramUrl: null, media: [] }];
+      result = result.map((item) => hidden.has(item.id) ? { ...item, status: "HIDDEN" } : item);
+      await route.fulfill({ json: { stats: empty ? { totalImported: 0, posts: 0, reels: 0 } : stats, items: result, nextCursor: !empty && !cursor && filter !== "REELS" ? "older" : null } });
+      return;
+    }
+    if (route.request().method() === "PATCH" && url.pathname === "/creator/me/imported-content/post-new/hide") {
+      hidden.add("post-new");
+      await route.fulfill({ json: { id: "post-new", status: "HIDDEN" } });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.route("http://127.0.0.1:5189/media/assets/**", async (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='#49332e'/><circle cx='16' cy='12' r='7' fill='#e8b2a6'/></svg>" }));
+
+  const dashboard = await openContent(page);
+  await expect(page.getByRole("heading", { name: "Imported Content" })).toBeVisible();
+  await expect(page.getByText("Posts and reels imported from Telegram.")).toBeVisible();
+  await expect(page.getByText("Total imported")).toBeVisible();
+  await expect(page.getByText("4", { exact: true })).toBeVisible();
+  await expect(page.getByText("3", { exact: true })).toBeVisible();
+  await expect(page.getByText("1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Create a post")).toHaveCount(0);
+  await expect(page.getByText("Create a Reel")).toHaveCount(0);
+  await expect(dashboard.getByRole("tab", { name: "Posts", exact: true })).toHaveCount(0);
+  await expect(dashboard.getByRole("tab", { name: "Reels", exact: true })).toHaveCount(0);
+  await expect(page.getByText("An older hidden post")).toBeVisible();
+  await expect(page.getByText("Hidden", { exact: true })).toBeVisible();
+  await page.screenshot({ path: join(screenshotDir, "imported-content-all-390.png"), fullPage: true });
+
+  await page.locator(".imported-content-filters").getByRole("button", { name: "Posts", exact: true }).click();
+  await expect(page.getByText("Behind the scenes at the studio")).toHaveCount(0);
+  await expect(page.getByText("4", { exact: true })).toBeVisible();
+  await page.screenshot({ path: join(screenshotDir, "imported-content-posts-390.png"), fullPage: true });
+
+  await page.locator(".imported-content-filters").getByRole("button", { name: "Reels", exact: true }).click();
+  await expect(page.getByText("Behind the scenes at the studio")).toBeVisible();
+  await expect(page.getByText("A new photo from the Telegram channel")).toHaveCount(0);
+  await page.screenshot({ path: join(screenshotDir, "imported-content-reels-390.png"), fullPage: true });
+
+  await page.locator(".imported-content-filters").getByRole("button", { name: "All", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Load more" })).toBeVisible();
+  await page.getByRole("button", { name: "Load more" }).click();
+  await expect(page.getByText("An older imported channel post")).toBeVisible();
+  await page.getByRole("button", { name: "Content actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Hide from GPoint" }).click();
+  await expect.poll(() => contentRequests).toBeGreaterThan(3);
+  expect(hidden.has("post-new")).toBe(true);
+
+  empty = true;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const emptyDashboard = page.getByRole("region", { name: "Creator tools" });
+  await emptyDashboard.getByRole("tab", { name: "Content", exact: true }).click();
+  await expect(page.getByText("No imported content yet.")).toBeVisible();
+  await expect(page.getByText("0", { exact: true }).first()).toBeVisible();
+  await page.screenshot({ path: join(screenshotDir, "imported-content-empty-390.png"), fullPage: true });
+
+  empty = false;
+  for (const width of [320, 360, 390, 430, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const root = page.getByRole("region", { name: "Creator tools" });
+    await root.getByRole("tab", { name: "Content", exact: true }).click();
+    await expect(page.getByText("A new photo from the Telegram channel")).toBeVisible();
+    const widths = await page.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth }));
+    expect(widths.document).toBeLessThanOrEqual(widths.viewport);
+    if (width === 320) await page.screenshot({ path: join(screenshotDir, "imported-content-mobile-320.png"), fullPage: true });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const bounds = await page.evaluate(() => {
+      const last = document.querySelector(".imported-content-card:last-of-type")?.getBoundingClientRect();
+      const nav = document.querySelector(".gpoint-bottom-nav")?.getBoundingClientRect();
+      return { lastBottom: last?.bottom, navTop: nav?.top, navVisible: Boolean(nav && nav.top < window.innerHeight && nav.bottom > 0) };
+    });
+    expect(bounds.navVisible).toBe(true);
+    expect(bounds.lastBottom).toBeLessThanOrEqual(bounds.navTop ?? 0);
+    if (width === 320) await page.screenshot({ path: join(screenshotDir, "imported-content-mobile-320-scrolled.png"), fullPage: false });
+    if (width === 390) await page.screenshot({ path: join(screenshotDir, "imported-content-mobile-390-scrolled.png"), fullPage: false });
+  }
+  expect(errors).toEqual([]);
+});
+
+test("Imported Content shows an error with retry when the API fails", async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  let fail = true;
+  await page.route("http://127.0.0.1:5199/creator/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/creator/me") { await route.fulfill({ json: { creator: { id: "fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" }, vip: null } }); return; }
+    if (url.pathname === "/creator/me/dashboard") { await route.fulfill({ json: { creator: null, channel: null, stats: null, importedPosts: [] } }); return; }
+    if (url.pathname === "/creator/me/telegram-channel") { await route.fulfill({ json: { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false } }); return; }
+    if (url.pathname === "/creator/me/analytics") { await route.fulfill({ json: { followers: 0, profileViews: 0, activeChats: 0 } }); return; }
+    if (url.pathname === "/creator/me/imported-content") {
+      if (fail) { await route.fulfill({ status: 503, json: { message: "unavailable" } }); return; }
+      await route.fulfill({ json: { stats: { totalImported: 0, posts: 0, reels: 0 }, items: [], nextCursor: null } });
+      return;
+    }
+    await route.fallback();
+  });
+  await openContent(page);
+  await expect(page.getByText("Content is temporarily unavailable")).toBeVisible();
+  fail = false;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("No imported content yet.")).toBeVisible();
+});

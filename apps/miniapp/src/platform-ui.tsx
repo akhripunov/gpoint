@@ -1,5 +1,5 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { ChangeEvent, lazy, Suspense, useEffect, useState } from "react";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { ChangeEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   adminCreators,
   adminModerateCreator,
@@ -11,6 +11,8 @@ import {
   creatorAnalytics,
   creatorEarnings,
   creatorDashboard,
+  creatorImportedContent,
+  creatorImportedContentHide,
   creatorMedia,
   creatorMediaFinalize,
   creatorMediaIntent,
@@ -48,6 +50,8 @@ import {
   Heart,
   Image as ImageIcon,
   Import,
+  ExternalLink,
+  MoreHorizontal,
   MessageCircle,
   Gift,
   Info,
@@ -75,6 +79,7 @@ import {
   StatusBadge as DesignStatusBadge,
   Tabs,
   TelegramChannelCard,
+  GPointMenu,
   useGPointToast,
 } from "./ui";
 import { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, EROS_GENOME_CHOICE_VALUES, EROS_GENOME_SPECIES, type ErosCharacterCard, type PersonaGenomeAuthoring } from "../../../packages/contracts/src/persona-genome.js";
@@ -943,7 +948,7 @@ function CreatorRecentActivity({ posts, isLoading, isError }: { posts?: any[]; i
   </section>;
 }
 
-function CreatorContentManager() {
+function LegacyCreatorContentManager() {
   const [section, setSection] = useState<"Posts" | "Reels">("Posts");
   const [caption, setCaption] = useState("");
   const [assets, setAssets] = useState<any[]>([]);
@@ -999,6 +1004,113 @@ function CreatorContentManager() {
     </div>}
     </Tabs>
   </div>;
+}
+
+function importedContentDayLabel(value: string, now = new Date()) {
+  const date = new Date(value);
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (day === today) return "Today";
+  if (day === new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime()) return "Yesterday";
+  return new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", year: date.getFullYear() === now.getFullYear() ? undefined : "numeric" }).format(date);
+}
+
+function importedContentStatus(status: string) {
+  if (status === "PUBLISHED") return { label: "Published", tone: "success" as const };
+  if (status === "PENDING" || status === "PENDING_MODERATION") return { label: "Pending review", tone: "warm" as const };
+  if (status === "REJECTED") return { label: "Rejected", tone: "danger" as const };
+  if (status === "HIDDEN") return { label: "Hidden", tone: "neutral" as const };
+  if (status === "DRAFT") return { label: "Draft", tone: "neutral" as const };
+  return null;
+}
+
+function ImportedContentThumbnail({ media, type }: { media?: { id: string; kind: "IMAGE" | "VIDEO"; readUrl: string }; type: "POST" | "REEL" }) {
+  const [url, setUrl] = useState("");
+  const sentinel = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!media?.id || !sentinel.current) return;
+    const controller = new AbortController();
+    let objectUrl = "";
+    let observer: IntersectionObserver | undefined;
+    const load = () => {
+      const headers: Record<string, string> = {};
+      const token = getToken();
+      if (token) headers.authorization = `Bearer ${token}`;
+      fetch(mediaUrl(media.readUrl), { headers, signal: controller.signal })
+        .then((response) => response.ok ? response.blob() : Promise.reject())
+        .then((blob) => { objectUrl = URL.createObjectURL(blob); setUrl(objectUrl); })
+        .catch(() => {});
+    };
+    if ("IntersectionObserver" in window) {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) { observer?.disconnect(); load(); }
+      }, { rootMargin: "160px" });
+      observer.observe(sentinel.current);
+    } else load();
+    return () => { observer?.disconnect(); controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [media?.id, media?.readUrl]);
+
+  return <span ref={sentinel} className="imported-content-thumb-frame" data-imported-media={media?.id ?? "none"}>
+    {url && media?.kind === "IMAGE" ? <img className="imported-content-thumb" src={url} alt="" />
+      : url && media?.kind === "VIDEO" ? <span className="imported-content-video-frame"><video className="imported-content-thumb" src={url} muted playsInline preload="metadata" aria-label="Reel preview" /><span aria-hidden="true"><Video size={15} /></span></span>
+        : <span className={`imported-content-thumb imported-content-thumb-fallback${type === "REEL" ? " is-reel" : ""}`} aria-hidden="true">{type === "REEL" ? <Video size={21} /> : <ImageIcon size={21} />}</span>}
+  </span>;
+}
+
+function CreatorContentManager() {
+  const [filter, setFilter] = useState<"ALL" | "POSTS" | "REELS">("ALL");
+  const content = useInfiniteQuery({
+    queryKey: ["creator-imported-content", filter],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => creatorImportedContent(filter, pageParam),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const hide = useMutation({ mutationFn: creatorImportedContentHide, onSuccess: async () => { await content.refetch(); } });
+  const items = content.data?.pages.flatMap((page) => page.items) ?? [];
+  const stats = content.data?.pages[0]?.stats;
+  const groups = items.reduce<Array<{ label: string; items: typeof items }>>((result, item) => {
+    const label = importedContentDayLabel(item.publishedAt);
+    const group = result.at(-1);
+    if (group?.label === label) group.items.push(item);
+    else result.push({ label, items: [item] });
+    return result;
+  }, []);
+  const count = (value: number | undefined) => typeof value === "number" ? new Intl.NumberFormat().format(value) : content.isError ? "—" : "…";
+
+  return <section className="imported-content" aria-label="Imported Content">
+    <header className="imported-content-heading"><h2>Imported Content</h2><p>Posts and reels imported from Telegram.</p></header>
+    <div className="imported-content-stats" aria-label="Imported content totals">
+      <div className="imported-content-stat is-total"><strong>{count(stats?.totalImported)}</strong><span>Total imported</span></div>
+      <div className="imported-content-stat"><strong>{count(stats?.posts)}</strong><span>Posts</span></div>
+      <div className="imported-content-stat"><strong>{count(stats?.reels)}</strong><span>Reels</span></div>
+    </div>
+    <div className="imported-content-filters" role="group" aria-label="Filter imported content">
+      {([["ALL", "All"], ["POSTS", "Posts"], ["REELS", "Reels"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? "is-active" : ""} onClick={() => setFilter(value)}>{label}</button>)}
+    </div>
+
+    {content.isLoading && <div className="imported-content-list" aria-label="Loading imported content" role="status">{Array.from({ length: 5 }, (_, index) => <div className="imported-content-skeleton" key={index}><span /><div><i /><i /></div></div>)}</div>}
+    {content.isError && <div className="imported-content-state" role="alert"><FileText size={23} /><strong>Content is temporarily unavailable</strong><p>Try again in a moment.</p><button type="button" onClick={() => void content.refetch()}>Retry</button></div>}
+    {!content.isLoading && !content.isError && items.length === 0 && <div className="imported-content-state"><FileText size={23} /><strong>{stats?.totalImported === 0 ? "No imported content yet." : `No ${filter === "POSTS" ? "posts" : "reels"} to show.`}</strong><p>{stats?.totalImported === 0 ? "Posts and reels imported from Telegram will appear here." : "Try another filter to see more content."}</p></div>}
+    {!content.isLoading && !content.isError && items.length > 0 && <div className="imported-content-list">
+      {groups.map((group) => <section className="imported-content-day" key={group.label} aria-label={group.label}><h3>{group.label}</h3>{group.items.map((item) => {
+        const status = importedContentStatus(item.status);
+        const timestamp = new Date(item.publishedAt);
+        const actions = [
+          ...(item.telegramUrl ? [{ label: "Open in Telegram", onSelect: () => { window.open(item.telegramUrl!, "_blank", "noopener,noreferrer"); } }] : []),
+          ...(item.status !== "HIDDEN" ? [{ label: hide.isPending ? "Hiding…" : "Hide from GPoint", destructive: true, disabled: hide.isPending, onSelect: () => hide.mutate(item.id) }] : []),
+        ];
+        return <article className="imported-content-card" key={item.id}>
+          <ImportedContentThumbnail media={item.media[0]} type={item.type} />
+          <div className="imported-content-copy"><div className="imported-content-meta"><span className={item.type === "REEL" ? "is-reel" : ""}>{item.type === "REEL" ? <Video size={13} /> : <FileText size={13} />}{item.type}</span><time dateTime={item.publishedAt}>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(timestamp)}</time></div><p>{item.caption?.trim() || (item.type === "REEL" ? "Video from Telegram" : "Photo from Telegram")}</p>{status && <DesignStatusBadge status={status.label} tone={status.tone} />}</div>
+          {actions.length > 0 && <GPointMenu trigger={<button type="button" className="imported-content-actions" aria-label="Content actions"><MoreHorizontal size={19} /></button>} items={actions} />}
+        </article>;
+      })}</section>)}
+      {hide.isError && <p className="dashboard-error" role="alert">Could not hide this post from GPoint. Try again.</p>}
+      {content.hasNextPage && <button className="imported-content-load-more" type="button" disabled={content.isFetchingNextPage} onClick={() => void content.fetchNextPage()}>{content.isFetchingNextPage ? "Loading more…" : "Load more"}</button>}
+    </div>}
+  </section>;
 }
 
 function CreatorEarningsPanel() {

@@ -79,6 +79,10 @@ export const creatorSubmit=()=>request<{status:string}>('/creator/me/submit',{me
 export const creatorAnalytics=()=>request<any>('/creator/me/analytics');
 export const creatorEarnings=()=>request<CreatorEarningsSummaryDTO>('/creator/me/earnings');
 export const creatorDashboard=()=>request<{creator:any;channel:any;stats:{importedPostCount:number;publishedCount:number;pendingCount:number;failedCount:number;followersCount:number}|null;importedPosts:any[]}>('/creator/me/dashboard');
+export type CreatorImportedContentFilter='ALL'|'POSTS'|'REELS';
+export type CreatorImportedContentPage={stats:{totalImported:number;posts:number;reels:number};items:Array<{id:string;type:'POST'|'REEL';caption:string|null;status:string;publishedAt:string;telegramUrl:string|null;media:Array<{id:string;kind:'IMAGE'|'VIDEO';readUrl:string}>}>;nextCursor:string|null};
+export const creatorImportedContent=(filter:CreatorImportedContentFilter,cursor?:string)=>request<CreatorImportedContentPage>(`/creator/me/imported-content?filter=${filter}${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`);
+export const creatorImportedContentHide=(id:string)=>request<any>(`/creator/me/imported-content/${encodeURIComponent(id)}/hide`,{method:'PATCH'});
 export const creatorPosts=()=>request<any>('/creator/me/posts');
 export const creatorPostCreate=(body:any)=>request<any>('/creator/me/posts',{method:'POST',body:JSON.stringify(body)});
 export const creatorPostUpdate=(id:string,body:any)=>request<any>(`/creator/me/posts/${id}`,{method:'PATCH',body:JSON.stringify(body)});
