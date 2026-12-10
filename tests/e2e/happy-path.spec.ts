@@ -1,5 +1,5 @@
 import { test, expect } from './test';
-import { adminPage, creatorPage } from './helpers';
+import { adminPage, creatorPage, expectEmptyImportedContent } from './helpers';
 
 test('creator dashboard exposes the canonical workspace surface', async ({ page }) => {
   await creatorPage(page, 'happy');
@@ -19,8 +19,14 @@ test('creator dashboard exposes the canonical workspace surface', async ({ page 
   await expect(page.getByText('Public profile:', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Connect Telegram Channel' })).toBeVisible();
   await dashboard.getByRole('tab', { name: 'Content', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Create a post' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Posts', exact: true })).toBeVisible();
+  await expectEmptyImportedContent(page);
+  const content = page.getByRole('region', { name: 'Imported Content' });
+  for (const filter of ['Posts', 'Reels', 'All']) {
+    await content.getByRole('button', { name: filter, exact: true }).click();
+    await expect(content.getByRole('button', { name: filter, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(content.getByText('No imported content yet.', { exact: true })).toBeVisible();
+    await expect(content.getByLabel('Imported content totals').locator('.imported-content-stat strong')).toHaveText(['0', '0', '0']);
+  }
   await dashboard.getByRole('tab', { name: 'Overview', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Creator analytics overview' })).toBeVisible();
 });

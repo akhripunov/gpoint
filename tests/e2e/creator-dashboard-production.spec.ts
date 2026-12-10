@@ -1,5 +1,5 @@
 import { test, expect } from './test';
-import { creatorPage, apiRead } from './helpers';
+import { creatorPage, apiRead, expectEmptyImportedContent } from './helpers';
 import type { CreatorEarningsSummaryDTO } from '../../packages/contracts/src/index';
 
 test('default creator dashboard route renders live metrics and never exposes preview fixtures', async ({ page }) => {
@@ -88,7 +88,7 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(earnings.getByRole('button', { name: 'Withdraw funds' })).toBeDisabled();
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-earnings-390.png', scale: 'css' });
   await dashboard.getByRole('tab', { name: 'Content', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Create a post' })).toBeVisible();
+  await expectEmptyImportedContent(page);
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-content-390.png', scale: 'css' });
   await dashboard.getByRole('tab', { name: 'My AI', exact: true }).click();
   await expect(page.getByText('Loading Persona Genome…', { exact: true })).toBeHidden({ timeout: 10_000 });

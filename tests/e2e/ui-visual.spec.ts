@@ -1,7 +1,7 @@
 import { test, expect, useDefaultAgeAssuranceState, useDeterministicTelegramSdk } from './test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { creatorPage } from './helpers';
+import { creatorPage, expectEmptyImportedContent } from './helpers';
 import type { Page } from '@playwright/test';
 
 async function captureCreatorDashboard(page: Page, shot: (name: string) => Promise<Buffer>) {
@@ -12,7 +12,7 @@ async function captureCreatorDashboard(page: Page, shot: (name: string) => Promi
   await expect(page.getByRole('heading', { name: 'Profile and channel settings' })).toBeVisible();
   await shot('creator-settings');
   await dashboard.getByRole('tab', { name: 'Content', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Create a post' })).toBeVisible();
+  await expectEmptyImportedContent(page);
   await shot('creator-content');
   await dashboard.getByRole('tab', { name: 'Earnings', exact: true }).click();
   const earnings = page.getByRole('region', { name: 'Creator earnings' });
