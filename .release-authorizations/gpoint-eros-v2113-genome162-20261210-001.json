@@ -1,0 +1,183 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-v2113-genome162-20261210-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-10_ME82_UPDATE_AND_DEPLOY",
+  "owner_task_reference": "OWNER instructed «обновляй» after proposal to update Eros v2.11.3 and Genome 1.6.2, then explicitly «выкатывай» after local test evidence. Bounded ME-82 release only.",
+  "task": "ME-82: native Eros 2.11.3 and Genome 1.6.2 update",
+  "production_baseline_sha": "746a580d9933ebb9f26d3e2b42c344873d2f7b46",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-eros-v2113-genome162-20261210-001.json",
+    "apps/api/src/eros-adapter.ts",
+    "apps/api/test/eros-adapter.test.ts",
+    "apps/api/test/eros-genome-provisioning.test.ts",
+    "apps/miniapp/src/platform-ui.tsx",
+    "packages/contracts/src/index.ts",
+    "packages/contracts/src/persona-genome.ts",
+    "packages/contracts/test/eros-character.test.ts",
+    "packages/gpoint-codex-mcp/src/index.ts",
+    "scripts/eros-native-database.py",
+    "scripts/eros-world-writer.py",
+    "services/eros-engine/MIGRATION_AUDIT.md",
+    "services/eros-engine/README.md",
+    "services/eros-engine/local-test-e2e.mjs",
+    "services/eros-engine/patches/README.md",
+    "services/eros-engine/upstream.sha",
+    "tests/browser-smoke/persona-genome.spec.ts",
+    "tests/test_eros_native_database.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact current main and fresh canonical read-only VPS identity inventory: Core API/worker/bot and MiniApp on 746a580d9933ebb9f26d3e2b42c344873d2f7b46 (run 48337794064), Eros on 4c61991cfe167ae75f28f871bada3627bbf5e3d7 with upstream fe3518e3633ff84c159ddc0c1362bca06af8aa8c, no missing roles or mixed component identities. No concurrent production release.",
+    "Official Eros v2.11.3 exact tag 3c6c080698c5662d5d060879fe8a78d3f1a83226; unchanged patch 0005 and complete SQLx migration tree (21 files, head 0097), unchanged models and config. Hosted Rust regression and stock synthetic E2E on exact images.",
+    "Native card 1.6.2 accepts all previous versions, all 65 official worlds, fighting/camping preferences; preserve explicit false, omitted defaults, unknown metadata and stable genome IDs. No bulk rewrite or separate relationship implementation. Browser save/reload and API/provisioning regression checks.",
+    "Exact existing SQLx ledger 0,78–97 with all 21 successful checksums, history digest 03dea4afc90db04832b655948e739e5d4d6ed0970b91682489aeb3b312887ede; protected backup, isolated restore and rehearsal with zero pending migrations on existing database. Keep World Writer exact pin and ledger validation. No database or ACL mutation outside canonical gates.",
+    "Keep existing Native First V3 workflow, all three immutable builds, protected Kamal Deploy and exact runtime/health verification. No ME-81, payment changes or unrelated release work."
+  ],
+  "exclusions": [
+    "No ME-81, Stars, Wallet, model configuration, patch changes, new migrations, data reset, credentials, permissions, workflow or Build changes, other projects or manual VPS changes."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "746a580d9933ebb9f26d3e2b42c344873d2f7b46",
+      "required_gates": [
+        "Exact current main and fresh canonical read-only VPS identity inventory: Core API/worker/bot and MiniApp on 746a580d9933ebb9f26d3e2b42c344873d2f7b46 (run 48337794064), Eros on 4c61991cfe167ae75f28f871bada3627bbf5e3d7 with upstream fe3518e3633ff84c159ddc0c1362bca06af8aa8c, no missing roles or mixed component identities. No concurrent production release.",
+        "Official Eros v2.11.3 exact tag 3c6c080698c5662d5d060879fe8a78d3f1a83226; unchanged patch 0005 and complete SQLx migration tree (21 files, head 0097), unchanged models and config. Hosted Rust regression and stock synthetic E2E on exact images.",
+        "Native card 1.6.2 accepts all previous versions, all 65 official worlds, fighting/camping preferences; preserve explicit false, omitted defaults, unknown metadata and stable genome IDs. No bulk rewrite or separate relationship implementation. Browser save/reload and API/provisioning regression checks.",
+        "Exact existing SQLx ledger 0,78–97 with all 21 successful checksums, history digest 03dea4afc90db04832b655948e739e5d4d6ed0970b91682489aeb3b312887ede; protected backup, isolated restore and rehearsal with zero pending migrations on existing database. Keep World Writer exact pin and ledger validation. No database or ACL mutation outside canonical gates.",
+        "Keep existing Native First V3 workflow, all three immutable builds, protected Kamal Deploy and exact runtime/health verification. No ME-81, payment changes or unrelated release work."
+      ],
+      "backup_plan": "Canonical protected encrypted backup and isolated restore/rehearsal; verify exact unchanged live Eros ledger before and after deployment.",
+      "rollback_plan": "Retain previous immutable component images/config and data. No automatic DB downgrade or card rewrites; v2.11.2 cannot read new 1.6.2 cards, so rollback requires separately authorized compatible recovery of Core and Eros together, preserving user changes and stable IDs.",
+      "stop_conditions": [
+        "Unknown or changed baseline or scope, concurrent release",
+        "Failed required tests, exact pin/patch, schema/ledger, backup or rehearsal checks",
+        "Unexpected pending migration or incompatible rollback, ambiguous Apply, unverified runtime"
+      ],
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v2113-genome162-20261210-001.json",
+        "apps/api/src/eros-adapter.ts",
+        "apps/api/test/eros-adapter.test.ts",
+        "apps/api/test/eros-genome-provisioning.test.ts",
+        "apps/miniapp/src/platform-ui.tsx",
+        "packages/contracts/src/index.ts",
+        "packages/contracts/src/persona-genome.ts",
+        "packages/contracts/test/eros-character.test.ts",
+        "packages/gpoint-codex-mcp/src/index.ts",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/README.md",
+        "services/eros-engine/local-test-e2e.mjs",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/upstream.sha",
+        "tests/browser-smoke/persona-genome.spec.ts",
+        "tests/test_eros_native_database.py"
+      ],
+      "risk_description": "Version-specific Eros SQLx and World Writer pin recognition only, no weakening of guards. New relationship behavior is native upstream; all models, permissions and data retained. New Genome version requires compatible Eros/Core release."
+    },
+    "database_migration": {
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "746a580d9933ebb9f26d3e2b42c344873d2f7b46",
+      "required_gates": [
+        "Exact current main and fresh canonical read-only VPS identity inventory: Core API/worker/bot and MiniApp on 746a580d9933ebb9f26d3e2b42c344873d2f7b46 (run 48337794064), Eros on 4c61991cfe167ae75f28f871bada3627bbf5e3d7 with upstream fe3518e3633ff84c159ddc0c1362bca06af8aa8c, no missing roles or mixed component identities. No concurrent production release.",
+        "Official Eros v2.11.3 exact tag 3c6c080698c5662d5d060879fe8a78d3f1a83226; unchanged patch 0005 and complete SQLx migration tree (21 files, head 0097), unchanged models and config. Hosted Rust regression and stock synthetic E2E on exact images.",
+        "Native card 1.6.2 accepts all previous versions, all 65 official worlds, fighting/camping preferences; preserve explicit false, omitted defaults, unknown metadata and stable genome IDs. No bulk rewrite or separate relationship implementation. Browser save/reload and API/provisioning regression checks.",
+        "Exact existing SQLx ledger 0,78–97 with all 21 successful checksums, history digest 03dea4afc90db04832b655948e739e5d4d6ed0970b91682489aeb3b312887ede; protected backup, isolated restore and rehearsal with zero pending migrations on existing database. Keep World Writer exact pin and ledger validation. No database or ACL mutation outside canonical gates.",
+        "Keep existing Native First V3 workflow, all three immutable builds, protected Kamal Deploy and exact runtime/health verification. No ME-81, payment changes or unrelated release work."
+      ],
+      "backup_plan": "Canonical protected encrypted backup and isolated restore/rehearsal; verify exact unchanged live Eros ledger before and after deployment.",
+      "rollback_plan": "Retain previous immutable component images/config and data. No automatic DB downgrade or card rewrites; v2.11.2 cannot read new 1.6.2 cards, so rollback requires separately authorized compatible recovery of Core and Eros together, preserving user changes and stable IDs.",
+      "stop_conditions": [
+        "Unknown or changed baseline or scope, concurrent release",
+        "Failed required tests, exact pin/patch, schema/ledger, backup or rehearsal checks",
+        "Unexpected pending migration or incompatible rollback, ambiguous Apply, unverified runtime"
+      ],
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v2113-genome162-20261210-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/upstream.sha",
+        "tests/test_eros_native_database.py"
+      ],
+      "risk_description": "No new SQL migration. Exact unchanged SQLx history must be confirmed; reject missing, unknown or corrupted entries. No migration reset.",
+      "production_database_baselines": [
+        {
+          "database": "eros",
+          "upstream_sha": "fe3518e3633ff84c159ddc0c1362bca06af8aa8c",
+          "sqlx_versions": [
+            0,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97
+          ],
+          "head": 97,
+          "successful": 21,
+          "failed": 0,
+          "history_sha256": "03dea4afc90db04832b655948e739e5d4d6ed0970b91682489aeb3b312887ede"
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "Eros SQLx",
+          "upstream_version": "2.11.3",
+          "upstream_sha": "3c6c080698c5662d5d060879fe8a78d3f1a83226",
+          "head": 97,
+          "history_sha256": "03dea4afc90db04832b655948e739e5d4d6ed0970b91682489aeb3b312887ede",
+          "migrations_sha384": {},
+          "expected_pending": 0
+        }
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "1c3fd932308b45053b6878a7a92e8cbde14ba169e6be2c8bfd0ddab198ab4801"
+}
