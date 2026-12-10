@@ -40,9 +40,27 @@ async function authenticate() {
     body: { initData: params.toString() },
   });
   assert.equal(response.status, 201);
-  assert.equal(response.data?.user?.id, '10000000-0000-4000-8000-000000000001');
-  assert.equal(response.data?.user?.telegramUsername, 'eros_test_dialogue');
-  return response.data.accessToken;
+  const token = response.data?.accessToken;
+  assert.ok(typeof token === 'string' && token.length > 0, 'Telegram auth issues a session token');
+  // The current auth contract returns only the token; resolve the authenticated
+  // public identity through /me and verify the private Telegram mapping in the
+  // disposable fixture database, without exposing it through the public API.
+  const me = await request(`${api}/me`, { token });
+  assert.equal(me.status, 200);
+  assert.equal(me.data?.id, userId, 'the token resolves to the seeded synthetic user');
+  const db = new PrismaClient();
+  try {
+    const user = await db.user.findUnique({
+      where: { id: userId },
+      select: { telegramUserId: true, telegramUsername: true },
+    });
+    assert.equal(user?.telegramUserId, 900000001n);
+    assert.equal(user?.telegramUsername, 'eros_test_dialogue');
+  } finally {
+    await db.$disconnect();
+  }
+  console.log('LOCAL_E2E_TELEGRAM_AUTH_IDENTITY=PASS');
+  return token;
 }
 
 async function readHistory(token) {
