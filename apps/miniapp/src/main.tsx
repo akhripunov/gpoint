@@ -41,6 +41,7 @@ import {
   telegramChannelConnectionStatus,
   openTelegramStartChannel,
   updateUserProfile,
+  myStarsTransactions,
 } from "./api/client";
 import {
   BadgeCheck,
@@ -64,7 +65,7 @@ import {
   WalletCards,
   type LucideIcon,
 } from "lucide-react";
-import type { PostDTO } from "../../../packages/contracts/src/index.js";
+import type { PostDTO, StarsActivityItemDTO } from "../../../packages/contracts/src/index.js";
 import {
   AdminPanel,
   CreatorWorkspaceDashboard,
@@ -105,7 +106,8 @@ type Screen =
   | "admin"
   | "following"
   | "messages"
-  | "chat";
+  | "chat"
+  | "stars";
 const isReferenceVisualFixture = import.meta.env.DEV && new URLSearchParams(window.location.search).get("referenceFixture") === "1";
 const V = ({ on }: { on?: boolean }) =>
   on ? <span className="verified">✓</span> : null;
@@ -1023,10 +1025,12 @@ function MyProfile({
   user,
   onBecomeCreator,
   onUserUpdate,
+  onOpenStars,
 }: {
   user: any;
   onBecomeCreator: () => void;
   onUserUpdate: (user: any) => void;
+  onOpenStars: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
@@ -1091,6 +1095,12 @@ function MyProfile({
             subtitle="Subscriptions are not available yet"
           />
           <ProfileSettingsRow
+            icon={Star}
+            title="Telegram Stars"
+            subtitle="Transaction history"
+            onClick={onOpenStars}
+          />
+          <ProfileSettingsRow
             icon={WalletCards}
             title="Wallet"
             subtitle="Wallet is not available yet"
@@ -1113,6 +1123,62 @@ function MyProfile({
           <ChevronRight size={21} strokeWidth={1.8} aria-hidden="true" />
         </button>
       </div>
+    </section>
+  );
+}
+
+function StarsActivityRow({ item }: { item: StarsActivityItemDTO }) {
+  const typeLabel = item.type === "refund" ? "Telegram Stars refund" : "Telegram Stars purchase";
+  const statusLabel = item.status === "refund_pending" ? "Refund pending" : item.status === "refunded" ? "Refunded" : "Confirmed";
+  const amount = `${item.amountStars < 0 ? "−" : "+"}${Math.abs(item.amountStars)} Stars`;
+  const occurredAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.occurredAt));
+  return (
+    <article className="stars-activity-row">
+      <span className="stars-activity-icon" aria-hidden="true"><Star size={18} strokeWidth={1.8} /></span>
+      <span className="stars-activity-details">
+        <strong>{item.description || typeLabel}</strong>
+        <small>{occurredAt}</small>
+        <span className={`stars-activity-status stars-activity-status-${item.status}`}>{statusLabel}</span>
+      </span>
+      <strong className={`stars-activity-amount${item.amountStars > 0 ? " is-positive" : ""}`} aria-label={amount}>{amount}</strong>
+    </article>
+  );
+}
+
+function TelegramStarsActivity({ back }: { back: () => void }) {
+  const activity = useInfiniteQuery({
+    queryKey: ["me", "stars", "transactions"],
+    queryFn: ({ pageParam }) => myStarsTransactions(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
+  const items = activity.data?.pages.flatMap((page) => page.items) ?? [];
+  const paymentsEnabled = activity.data?.pages[0]?.paymentsEnabled;
+  return (
+    <section className="stars-activity" aria-label="Telegram Stars activity">
+      <header className="stars-activity-header">
+        <button className="gpoint-back-button" type="button" aria-label="Back to profile" onClick={back}>
+          <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+        <div>
+          <h1>Telegram Stars</h1>
+          <p>Your Stars activity in GPoint.</p>
+        </div>
+      </header>
+      {paymentsEnabled === false && <p className="stars-payments-notice" role="status">Telegram Stars payments are currently unavailable.</p>}
+      {activity.isPending && <div className="stars-activity-state" role="status" aria-busy="true">Loading activity…</div>}
+      {activity.isError && <div className="stars-activity-state" role="alert"><p>We couldn’t load your Stars activity.</p><button className="gpoint-button" type="button" onClick={() => { void activity.refetch(); }}>Retry</button></div>}
+      {activity.isSuccess && items.length === 0 && <div className="stars-activity-empty">
+        <Star size={30} strokeWidth={1.6} aria-hidden="true" />
+        <h2>No transactions yet</h2>
+        <p>Your Stars activity in GPoint will appear here.</p>
+      </div>}
+      {items.length > 0 && <div className="stars-activity-list" aria-label="Transactions">
+        {items.map((item) => <StarsActivityRow key={item.id} item={item} />)}
+      </div>}
+      {activity.hasNextPage && <button className="stars-activity-more gpoint-button" type="button" disabled={activity.isFetchingNextPage} onClick={() => { void activity.fetchNextPage(); }}>
+        {activity.isFetchingNextPage ? "Loading…" : "Load more"}
+      </button>}
     </section>
   );
 }
@@ -1422,7 +1488,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   }, []);
   const navigate = (next: Screen) => {
     const path = next === "admin" ? "/admin" : next === "account" ? "/creator" : next === "messages" ? "/messages" : "/";
-    if (window.location.pathname !== path) window.history.pushState({ gpoint: true }, "", path);
+    if (next !== "stars" && window.location.pathname !== path) window.history.pushState({ gpoint: true }, "", path);
     setScreen(next);
   };
   const openChat = (handle: string) => {
@@ -1455,10 +1521,10 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   };
   const creatorWorkspace = screen === "account" && accountView === "creator";
   const messagesView = screen === "messages" || screen === "chat";
-  const activeNavigation = screen === "profile" ? "account" : screen === "following" ? "for-you" : screen;
+  const activeNavigation = screen === "profile" || screen === "stars" ? "account" : screen === "following" ? "for-you" : screen;
   return (
-    <div className={`app-shell${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}`}>
-      {screen !== "chat" && <GPointAppHeader
+    <div className={`app-shell${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}`}>
+      {screen !== "chat" && screen !== "stars" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
         onHome={creatorWorkspace ? undefined : () => navigate("for-you")}
         logo={creatorWorkspace ? <GPointLogo variant="monogram" /> : undefined}
@@ -1491,8 +1557,10 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
               user={user}
               onUserUpdate={onUserUpdate}
               onBecomeCreator={() => setAccountView("creator")}
+              onOpenStars={() => navigate("stars")}
             />
           ))}{" "}
+        {screen === "stars" && <TelegramStarsActivity back={() => navigate("account")} />} {" "}
         {screen === "admin" && <AdminPanel />}{" "}
         {screen === "vip" && (
           <div className="empty">

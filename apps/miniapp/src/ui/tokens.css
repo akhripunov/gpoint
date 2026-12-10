@@ -258,7 +258,12 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .profile-screen .profile-name-block .eyebrow{color:var(--gpoint-text-secondary);font:600 10px/14px Inter,system-ui,sans-serif;letter-spacing:.18em}
 .profile-screen .profile-name-block .handle{font:400 14px/20px Inter,system-ui,sans-serif}
 .profile-screen .profile-avatar{width:84px;height:84px;border:10px solid #191a1d;font:700 34px/1 Inter,system-ui,sans-serif}
-.profile-screen .profile-edit-button{top:18px;right:16px;width:44px;height:44px}
+.profile-screen .profile-identity-header{display:grid;grid-template-columns:clamp(52px,18vw,84px) minmax(0,1fr) 44px;align-items:center;gap:clamp(10px,3vw,16px);min-height:0;height:auto;padding:clamp(12px,4vw,16px)}
+.profile-screen .profile-avatar{width:clamp(52px,18vw,84px);height:clamp(52px,18vw,84px)}
+.profile-screen .profile-name-block{min-width:0;max-width:100%}
+.profile-screen .profile-name-block h1{display:-webkit-box;min-width:0;max-width:100%;overflow:hidden;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:clamp(20px,7vw,28px);line-height:1.08}
+.profile-screen .profile-name-block .handle{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-screen .profile-edit-button{position:static;grid-column:3;grid-row:1;align-self:start;justify-self:end;width:44px;height:44px;min-width:44px;min-height:44px}
 .profile-screen .profile-stats{gap:10px;padding-top:14px;margin:0 0 20px}
 .profile-screen .profile-stat-card{min-height:72px;padding:8px 10px;border-color:rgba(232,178,166,.2);border-radius:17px;background:linear-gradient(145deg,#101113,#08090a)}
 .profile-screen .profile-stat-icon{width:42px;height:42px;background:#191a1d;color:var(--gpoint-accent-primary)}
@@ -275,6 +280,15 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .profile-screen .profile-action-card{min-height:76px;padding:12px 14px;border-color:rgba(232,178,166,.18);border-radius:18px;background:linear-gradient(145deg,#111214,#08090a);box-shadow:none}
 .profile-screen .profile-action-card strong{font:600 15px/19px Inter,system-ui,sans-serif}
 .profile-screen .profile-action-card small{font:400 11px/15px Inter,system-ui,sans-serif}
+
+/* Keep the fixed destination bar outside the scrollable profile and Stars
+   content so it cannot cover the Creator Tools row or transaction details. */
+.app-shell.profile-screen,.app-shell.stars-activity-screen{display:flex;flex-direction:column;height:var(--gpoint-viewport-height);min-height:0;overflow:hidden;padding-bottom:0}
+.profile-screen>.topbar{flex:none}
+.profile-screen>.page,.stars-activity-screen>.page{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:16px}
+.profile-screen>.gpoint-bottom-nav,.stars-activity-screen>.gpoint-bottom-nav{position:relative;inset:auto;left:auto;bottom:auto;flex:none;transform:none;margin:8px auto calc(12px + var(--safe-bottom))}
+.profile-screen>.gpoint-bottom-nav::after,.stars-activity-screen>.gpoint-bottom-nav::after{display:none}
+@media(min-width:700px){.app-shell.profile-screen,.app-shell.stars-activity-screen{height:calc(var(--gpoint-viewport-height) - 36px)}}
 
 .feed-screen .page{padding-top:10px}
 .feed-screen .topbar.gpoint-app-header{height:68px;padding:8px 22px;border:0;background:radial-gradient(ellipse 250px 120px at 88% -35px,rgba(232,178,166,.2),transparent 75%),transparent;backdrop-filter:none}
@@ -661,7 +675,32 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 .profile-space-block>.eyebrow{margin-bottom:8px}
 .profile-settings{min-height:202px}
 .profile-recommendations{padding-top:24px}
+@media(max-width:360px){.profile-screen .profile-identity-header{grid-template-columns:52px minmax(0,1fr) 44px;gap:10px;padding:12px}.profile-screen .profile-avatar{width:52px;height:52px;border-width:6px}.profile-screen .profile-name-block h1{font-size:20px}.profile-screen .profile-edit-button{width:44px;height:44px}}
 @media(max-width:560px){.my-profile{padding-top:10px}.profile-avatar{width:84px;height:84px}.profile-identity-header{padding:16px;gap:14px}}
+
+/* Account-owned Stars activity uses the existing profile shell and list tokens. */
+.stars-activity-screen .topbar{display:none}
+.stars-activity-screen .page{padding:16px 16px calc(110px + var(--safe-bottom))}
+.stars-activity{display:grid;gap:18px;max-width:560px;margin:0 auto;padding:8px 0 28px;color:var(--gpoint-text-primary)}
+.stars-activity-header{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:12px;min-width:0}
+.stars-activity-header h1{margin:0;color:var(--gpoint-text-primary);font:600 24px/30px Inter,system-ui,sans-serif;letter-spacing:-.03em}
+.stars-activity-header p{margin:4px 0 0;color:var(--gpoint-text-secondary);font:400 13px/18px Inter,system-ui,sans-serif}
+.stars-payments-notice{margin:0;padding:12px 14px;border:1px solid var(--gpoint-border-subtle);border-radius:var(--gpoint-radius-m);background:var(--gpoint-surface-primary);color:var(--gpoint-text-secondary);font:400 13px/19px Inter,system-ui,sans-serif}
+.stars-activity-state,.stars-activity-empty{display:grid;justify-items:center;gap:10px;padding:36px 20px;border:1px solid var(--gpoint-border-subtle);border-radius:var(--gpoint-radius-l);background:var(--gpoint-surface-primary);color:var(--gpoint-text-secondary);text-align:center}
+.stars-activity-empty>svg{color:var(--gpoint-accent-primary)}
+.stars-activity-empty h2{margin:0;color:var(--gpoint-text-primary);font:600 17px/23px Inter,system-ui,sans-serif}
+.stars-activity-empty p,.stars-activity-state p{margin:0;color:var(--gpoint-text-secondary);font:400 13px/19px Inter,system-ui,sans-serif}
+.stars-activity-list{display:grid;gap:8px}
+.stars-activity-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;min-width:0;padding:13px;border:1px solid var(--gpoint-border-subtle);border-radius:var(--gpoint-radius-m);background:var(--gpoint-surface-primary)}
+.stars-activity-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:var(--gpoint-radius-m);background:var(--gpoint-surface-secondary);color:var(--gpoint-accent-primary)}
+.stars-activity-details{display:grid;gap:3px;min-width:0}
+.stars-activity-details strong{overflow:hidden;color:var(--gpoint-text-primary);font:600 13px/18px Inter,system-ui,sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.stars-activity-details small,.stars-activity-status{color:var(--gpoint-text-muted);font:400 11px/15px Inter,system-ui,sans-serif}
+.stars-activity-status-refund_pending{color:var(--gpoint-warning-primary)}
+.stars-activity-status-refunded{color:var(--gpoint-success-primary)}
+.stars-activity-amount{color:var(--gpoint-text-primary);font:700 13px/18px Inter,system-ui,sans-serif;white-space:nowrap}
+.stars-activity-amount.is-positive{color:var(--gpoint-success-primary)}
+.stars-activity-more{justify-self:center;min-height:44px}
 
 /* Approved reference alignment for the existing React UI.
    Pure presentation: no fixture data or API contract changes. */

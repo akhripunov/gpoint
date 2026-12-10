@@ -8,6 +8,9 @@ import {
   validateTelegramStarsSuccessfulPayment,
   classifyTelegramStarTransaction,
   buildTelegramStarsInvoiceRequest,
+  parseTelegramStarsActivityLimit,
+  parseTelegramStarsActivityCursor,
+  telegramStarsActivityPage,
 } from '../src/telegram-stars.js';
 
 const pending = {
@@ -114,4 +117,78 @@ test('pre-checkout reservation is idempotent and only valid paid proofs can reco
   assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'REFUNDED', telegramPaymentChargeId: 'charge-1' }, valid), true);
   assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'REFUNDED', telegramPaymentChargeId: 'charge-other' }, valid), false);
   assert.equal(validateTelegramStarsSuccessfulPayment({ ...pending, status: 'CANCELLED' }, { ...valid, totalAmount: 8 }), false);
+});
+
+test('Stars activity page size and cursor validation fail closed', () => {
+  assert.equal(parseTelegramStarsActivityLimit(), 20);
+  assert.equal(parseTelegramStarsActivityLimit('5'), 5);
+  for (const value of ['0', '-1', '1.5', '51', '1e2', '']) assert.throws(() => parseTelegramStarsActivityLimit(value));
+  assert.equal(parseTelegramStarsActivityCursor(), null);
+  assert.throws(() => parseTelegramStarsActivityCursor('not-a-cursor'));
+  const impossibleDate = Buffer.from(JSON.stringify({ version: 1, occurredAt: '2026-02-31T00:00:00.000Z', orderId: 'order_1', type: 'purchase' })).toString('base64url');
+  assert.throws(() => parseTelegramStarsActivityCursor(impossibleDate));
+});
+
+test('Stars activity is owner-scoped, bounded, privacy-minimal and keyset-paginated', async () => {
+  const rows = [
+    { id: 'order_aaa', userId: 'owner-a', currency: 'XTR', expectedAmountStars: 8, status: 'PAID', paidAt: new Date('2026-12-01T10:00:00.000Z'), refundedAt: null, payerTelegramUserId: 4242n, telegramPaymentChargeId: 'private-charge-a' },
+    { id: 'order_bbb', userId: 'owner-a', currency: 'XTR', expectedAmountStars: 4, status: 'REFUNDED', paidAt: new Date('2026-12-02T10:00:00.000Z'), refundedAt: new Date('2026-12-03T10:00:00.000Z'), payerTelegramUserId: 4343n, telegramPaymentChargeId: 'private-charge-b' },
+    { id: 'order_ccc', userId: 'owner-a', currency: 'XTR', expectedAmountStars: 7, status: 'REFUND_PENDING', paidAt: new Date('2026-12-04T10:00:00.000Z'), refundedAt: null, payerTelegramUserId: 4444n, telegramPaymentChargeId: 'private-charge-c' },
+    { id: 'order_ddd', userId: 'owner-a', currency: 'XTR', expectedAmountStars: 2, status: 'PENDING', paidAt: null, refundedAt: null, payerTelegramUserId: 4545n, telegramPaymentChargeId: null },
+    { id: 'order_eee', userId: 'owner-a', currency: 'XTR', expectedAmountStars: 3, status: 'CANCELLED', paidAt: null, refundedAt: null, payerTelegramUserId: 4646n, telegramPaymentChargeId: null },
+    { id: 'order_fff', userId: 'owner-b', currency: 'XTR', expectedAmountStars: 99, status: 'PAID', paidAt: new Date('2026-12-05T10:00:00.000Z'), refundedAt: null, payerTelegramUserId: 4747n, telegramPaymentChargeId: 'private-charge-f' },
+  ];
+  const calls: any[] = [];
+  const database = {
+    telegramStarsPayment: {
+      findMany: async (args: any) => {
+        calls.push(args);
+        const where = args.where;
+        const field = where.status === 'REFUNDED' ? 'refundedAt' : 'paidAt';
+        let eligible = rows.filter((row) => row.userId === where.userId && row.currency === where.currency &&
+          (Array.isArray(where.status?.in) ? where.status.in.includes(row.status) : row.status === where.status) && row[field] instanceof Date);
+        const cursorBranches = where.AND?.[0]?.OR as Array<Record<string, any>> | undefined;
+        if (cursorBranches) eligible = eligible.filter((row) => cursorBranches.some((branch) => {
+          const dateClause = branch[field];
+          if (dateClause?.lt) return row[field]!.getTime() < dateClause.lt.getTime();
+          if (dateClause instanceof Date) {
+            if (row[field]!.getTime() !== dateClause.getTime()) return false;
+            if (branch.id?.lt) return row.id < branch.id.lt;
+            return row.id === branch.id;
+          }
+          return false;
+        }));
+        eligible.sort((a, b) => b[field]!.getTime() - a[field]!.getTime() || b.id.localeCompare(a.id));
+        return eligible.slice(0, args.take).map(({ id, expectedAmountStars, status, paidAt, refundedAt }) => ({ id, expectedAmountStars, status, paidAt, refundedAt }));
+      },
+    },
+  } as any;
+
+  const first = await telegramStarsActivityPage('owner-a', undefined, 2, database);
+  assert.equal(first.paymentsEnabled, false);
+  assert.equal(first.unit, 'XTR');
+  assert.equal(first.items.length, 2);
+  assert.deepEqual(first.items.map((item) => [item.type, item.amountStars, item.status]), [
+    ['purchase', -7, 'refund_pending'],
+    ['refund', 4, 'refunded'],
+  ]);
+  assert.ok(first.nextCursor);
+  assert.equal(JSON.stringify(first).includes('private-charge'), false);
+  assert.equal(JSON.stringify(first).includes('4242'), false);
+  assert.equal(JSON.stringify(first).includes('order_bbb'), false);
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.equal(call.where.userId, 'owner-a');
+    assert.equal(call.where.currency, 'XTR');
+    assert.ok(call.take <= 3);
+    assert.deepEqual(Object.keys(call.select).sort(), ['expectedAmountStars', 'id', 'paidAt', 'refundedAt', 'status']);
+  }
+
+  const second = await telegramStarsActivityPage('owner-a', first.nextCursor!, 2, database);
+  assert.deepEqual(second.items.map((item) => [item.type, item.amountStars, item.status]), [
+    ['purchase', -4, 'refunded'],
+    ['purchase', -8, 'paid'],
+  ]);
+  assert.equal(second.nextCursor, null);
+  assert.equal(new Set([...first.items, ...second.items].map((item) => item.id)).size, 4);
 });

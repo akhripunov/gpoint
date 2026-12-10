@@ -9,6 +9,7 @@ import { notificationProvider } from './notifications.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
 import { ensurePublicIdentity, IdentityValidationError, isIdentityUniqueViolation, normalizeDisplayName, normalizePublicUsername } from './user-identity.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
+import { parseTelegramStarsActivityLimit, telegramStarsActivityPage } from './telegram-stars.js';
 const prisma=new PrismaClient();
 const identityEditLimiter = new FixedWindowRateLimiter(5, 15 * 60_000);
 const eventSelect = () => true;
@@ -77,6 +78,12 @@ export class MeController {
     if (!user) throw new UnauthorizedException();
     const identity = await ensurePublicIdentity(prisma, id);
     return { id, ...identity, creatorOwnershipState: user.owners.length ? 'OWNER' : 'NONE' };
+  }
+
+  @Get('stars/transactions')
+  async starsTransactions(@Headers() h: Record<string, string | undefined>, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    const id = userId(h);
+    return telegramStarsActivityPage(id, cursor, parseTelegramStarsActivityLimit(limit));
   }
 
   @Patch('profile')

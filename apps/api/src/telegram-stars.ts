@@ -1,11 +1,109 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
 
 const prisma = new PrismaClient();
 const TEST_AMOUNT_STARS = 1;
 const TEST_PRODUCT = 'GPoint test purchase';
+
+export type TelegramStarsActivityType = 'purchase' | 'refund';
+export type TelegramStarsActivityStatus = 'paid' | 'refund_pending' | 'refunded';
+export type TelegramStarsActivityItem = {
+  id: string;
+  type: TelegramStarsActivityType;
+  amountStars: number;
+  status: TelegramStarsActivityStatus;
+  occurredAt: string;
+  description: string | null;
+};
+type TelegramStarsActivityCursor = { version: 1; occurredAt: string; orderId: string; type: TelegramStarsActivityType };
+
+export function parseTelegramStarsActivityLimit(value?: string): number {
+  if (value === undefined) return 20;
+  if (!/^[1-9]\d*$/.test(value)) throw new BadRequestException('Invalid transaction page size');
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed > 50) throw new BadRequestException('Invalid transaction page size');
+  return parsed;
+}
+
+export function encodeTelegramStarsActivityCursor(cursor: TelegramStarsActivityCursor): string {
+  return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url');
+}
+
+export function parseTelegramStarsActivityCursor(value?: string): TelegramStarsActivityCursor | null {
+  if (value === undefined) return null;
+  if (value.length > 512) throw new BadRequestException('Invalid transaction cursor');
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as Partial<TelegramStarsActivityCursor>;
+    if (parsed.version !== 1 || typeof parsed.orderId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(parsed.orderId) ||
+        (parsed.type !== 'purchase' && parsed.type !== 'refund') || typeof parsed.occurredAt !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(parsed.occurredAt) ||
+        !Number.isFinite(Date.parse(parsed.occurredAt)) || new Date(parsed.occurredAt).toISOString() !== parsed.occurredAt ||
+        encodeTelegramStarsActivityCursor(parsed as TelegramStarsActivityCursor) !== value) {
+      throw new Error('invalid cursor');
+    }
+    return parsed as TelegramStarsActivityCursor;
+  } catch {
+    throw new BadRequestException('Invalid transaction cursor');
+  }
+}
+
+function activityAfterCursor(dateField: 'paidAt' | 'refundedAt', type: TelegramStarsActivityType, cursor: TelegramStarsActivityCursor): Prisma.TelegramStarsPaymentWhereInput {
+  const date = new Date(cursor.occurredAt);
+  const dateIsBefore = dateField === 'paidAt' ? { paidAt: { lt: date } } : { refundedAt: { lt: date } };
+  const sameDateAndSmallerId = dateField === 'paidAt'
+    ? { paidAt: date, id: { lt: cursor.orderId } }
+    : { refundedAt: date, id: { lt: cursor.orderId } };
+  const alternatives: Prisma.TelegramStarsPaymentWhereInput[] = [
+    dateIsBefore,
+    sameDateAndSmallerId,
+  ];
+  if (type < cursor.type) alternatives.push(dateField === 'paidAt' ? { paidAt: date, id: cursor.orderId } : { refundedAt: date, id: cursor.orderId });
+  return { OR: alternatives };
+}
+
+function activityItem(orderId: string, type: TelegramStarsActivityType, amountStars: number, status: TelegramStarsActivityStatus, occurredAt: Date): TelegramStarsActivityItem {
+  const id = createHash('sha256').update('gpoint-stars-activity-v1\0').update(orderId).update('\0').update(type).digest('hex').slice(0, 24);
+  return { id: `stars_${id}`, type, amountStars, status, occurredAt: occurredAt.toISOString(), description: null };
+}
+
+export async function telegramStarsActivityPage(
+  userId: string,
+  cursorValue?: string,
+  limit = 20,
+  database: Pick<PrismaClient, 'telegramStarsPayment'> = prisma,
+) {
+  const cursor = parseTelegramStarsActivityCursor(cursorValue);
+  const pageSize = parseTelegramStarsActivityLimit(String(limit));
+  const eligibleStatuses = ['PAID', 'REFUND_PENDING', 'REFUNDED'];
+  const paidWhere: Prisma.TelegramStarsPaymentWhereInput = { userId, currency: 'XTR', status: { in: eligibleStatuses }, paidAt: { not: null } };
+  const refundWhere: Prisma.TelegramStarsPaymentWhereInput = { userId, currency: 'XTR', status: 'REFUNDED', refundedAt: { not: null } };
+  if (cursor) {
+    paidWhere.AND = [activityAfterCursor('paidAt', 'purchase', cursor)];
+    refundWhere.AND = [activityAfterCursor('refundedAt', 'refund', cursor)];
+  }
+  const select = { id: true, expectedAmountStars: true, status: true, paidAt: true, refundedAt: true } as const;
+  const [paidOrders, refundedOrders] = await Promise.all([
+    database.telegramStarsPayment.findMany({ where: paidWhere, select, orderBy: [{ paidAt: 'desc' }, { id: 'desc' }], take: pageSize + 1 }),
+    database.telegramStarsPayment.findMany({ where: refundWhere, select, orderBy: [{ refundedAt: 'desc' }, { id: 'desc' }], take: pageSize + 1 }),
+  ]);
+  const events = [
+    ...paidOrders.flatMap((order) => order.paidAt ? [{ orderId: order.id, item: activityItem(order.id, 'purchase', -order.expectedAmountStars, order.status === 'REFUND_PENDING' ? 'refund_pending' : order.status === 'REFUNDED' ? 'refunded' : 'paid', order.paidAt) }] : []),
+    ...refundedOrders.flatMap((order) => order.refundedAt ? [{ orderId: order.id, item: activityItem(order.id, 'refund', order.expectedAmountStars, 'refunded', order.refundedAt) }] : []),
+  ].sort((a, b) => Date.parse(b.item.occurredAt) - Date.parse(a.item.occurredAt) || b.orderId.localeCompare(a.orderId) || b.item.type.localeCompare(a.item.type));
+  const page = events.slice(0, pageSize);
+  const hasMore = events.length > pageSize;
+  const last = page.at(-1);
+  return {
+    paymentsEnabled: telegramStarsCreatorEarningsAvailability().paymentsEnabled,
+    unit: 'XTR' as const,
+    items: page.map((event) => event.item),
+    nextCursor: hasMore && last
+      ? encodeTelegramStarsActivityCursor({ version: 1, occurredAt: last.item.occurredAt, orderId: last.orderId, type: last.item.type })
+      : null,
+  };
+}
 
 export function telegramStarsTestMode(env: NodeJS.ProcessEnv = process.env) {
   if (env.NODE_ENV === 'production' || env.GPOINT_TELEGRAM_STARS_TEST_MODE !== 'true') return false;

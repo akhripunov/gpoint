@@ -7,6 +7,10 @@ export type AffiliateClickPlacement = 'EXPLORE_CARD' | 'CREATOR_PROFILE' | 'FREE
 export type ExploreTab = 'trending' | 'popular' | 'new' | 'following' | 'for-you';
 export type PostStatus = 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'HIDDEN';
 export interface CurrentUserDTO { id: string; displayName: string; username: string; initials: string; avatarColor: number; creatorOwnershipState?: 'OWNER' | 'NONE'; }
+export type StarsActivityType = 'purchase' | 'refund';
+export type StarsActivityStatus = 'paid' | 'refund_pending' | 'refunded';
+export interface StarsActivityItemDTO { id: string; type: StarsActivityType; amountStars: number; status: StarsActivityStatus; occurredAt: string; description: string | null; }
+export interface StarsActivityPageDTO { paymentsEnabled: boolean; unit: 'XTR'; items: StarsActivityItemDTO[]; nextCursor: string | null; }
 export interface CreatorSummaryDTO { id: string; slug: string; displayName: string; bio: string | null; avatarUrl: string | null; coverUrl: string | null; verified: boolean; vipPriceStars: number | null; telegramTitle?: string | null; telegramUsername?: string | null; telegramDescription?: string | null; vipOffer?: VipOfferDTO; }
 export interface PostDTO { id: string; type: 'IMAGE' | 'VIDEO' | 'TEXT' | 'MIXED'; caption: string | null; media: { id: string; kind: 'IMAGE' | 'VIDEO'; readUrl: string }[]; publishedAt: string | null; likedByMe?: boolean; likesCount?: number; creator?: CreatorSummaryDTO; following?: boolean; }
 export interface MediaDTO { id: string; kind: 'IMAGE' | 'VIDEO'; readUrl: string; }

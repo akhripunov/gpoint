@@ -639,3 +639,64 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
     if (invoicePayloads.length) await prisma.telegramStarsPayment.deleteMany({ where: { invoicePayload: { in: invoicePayloads } } });
   }
 });
+
+test('Telegram Stars activity is served only for the authenticated account with stable private cursors', async () => {
+  const suffix = randomUUID();
+  const stamp = BigInt(Date.now()) * 1_000n;
+  const owner = await prisma.user.create({ data: { telegramUserId: stamp + 901n, firstName: 'Synthetic Stars Owner' } });
+  const other = await prisma.user.create({ data: { telegramUserId: stamp + 902n, firstName: 'Synthetic Stars Other' } });
+  const foreignOwner = await prisma.user.create({ data: { telegramUserId: stamp + 903n, firstName: 'Synthetic Foreign Payment Owner' } });
+  const token = createSession(owner.id);
+  const now = new Date('2026-12-09T12:00:00.000Z');
+  const records = [
+    { key: 'paid', userId: owner.id, payerTelegramUserId: owner.telegramUserId, expectedAmountStars: 2, currency: 'XTR', status: 'PAID', paidAt: new Date('2026-12-01T10:00:00.000Z'), refundedAt: null, telegramPaymentChargeId: `charge-paid-${suffix}` },
+    { key: 'refunded', userId: owner.id, payerTelegramUserId: owner.telegramUserId, expectedAmountStars: 5, currency: 'XTR', status: 'REFUNDED', paidAt: new Date('2026-12-02T10:00:00.000Z'), refundedAt: new Date('2026-12-05T10:00:00.000Z'), telegramPaymentChargeId: `charge-refunded-${suffix}` },
+    { key: 'refund-pending', userId: owner.id, payerTelegramUserId: owner.telegramUserId, expectedAmountStars: 7, currency: 'XTR', status: 'REFUND_PENDING', paidAt: new Date('2026-12-04T10:00:00.000Z'), refundedAt: null, telegramPaymentChargeId: `charge-pending-refund-${suffix}` },
+    { key: 'pending', userId: owner.id, payerTelegramUserId: owner.telegramUserId, expectedAmountStars: 11, currency: 'XTR', status: 'PENDING', paidAt: null, refundedAt: null, telegramPaymentChargeId: null },
+    { key: 'cancelled', userId: owner.id, payerTelegramUserId: owner.telegramUserId, expectedAmountStars: 13, currency: 'XTR', status: 'CANCELLED', paidAt: null, refundedAt: null, telegramPaymentChargeId: null },
+    { key: 'foreign', userId: foreignOwner.id, payerTelegramUserId: foreignOwner.telegramUserId, expectedAmountStars: 99, currency: 'XTR', status: 'PAID', paidAt: now, refundedAt: null, telegramPaymentChargeId: `charge-foreign-${suffix}` },
+    { key: 'wrong-currency', userId: owner.id, payerTelegramUserId: owner.telegramUserId, expectedAmountStars: 17, currency: 'USD', status: 'PAID', paidAt: now, refundedAt: null, telegramPaymentChargeId: `charge-wrong-currency-${suffix}` },
+  ];
+  const payloads = records.map(({ key }) => `activity-${suffix}-${key}`);
+  try {
+    await prisma.telegramStarsPayment.createMany({
+      data: records.map((record, index) => ({
+        invoicePayload: payloads[index], userId: record.userId, payerTelegramUserId: record.payerTelegramUserId,
+        expectedAmountStars: record.expectedAmountStars, currency: record.currency, status: record.status,
+        paidAt: record.paidAt, refundedAt: record.refundedAt, telegramPaymentChargeId: record.telegramPaymentChargeId,
+      })),
+    });
+
+    const unauthenticated = await fetch(`${base}/me/stars/transactions?userId=${encodeURIComponent(other.id)}`);
+    assert.equal(unauthenticated.status, 401);
+    const first = await call('/me/stars/transactions?limit=2', token);
+    assert.equal(first.response.status, 200);
+    assert.equal(first.data.paymentsEnabled, false);
+    assert.equal(first.data.unit, 'XTR');
+    assert.deepEqual(first.data.items.map((item: any) => [item.type, item.amountStars, item.status]), [
+      ['refund', 5, 'refunded'],
+      ['purchase', -7, 'refund_pending'],
+    ]);
+    assert.ok(first.data.nextCursor);
+    const serialized = JSON.stringify(first.data);
+    const chargeIds = records.map(({ telegramPaymentChargeId }) => telegramPaymentChargeId).filter((value): value is string => value !== null);
+    for (const secret of [...payloads, ...chargeIds, owner.telegramUserId.toString(), other.telegramUserId.toString()]) {
+      assert.equal(serialized.includes(secret), false);
+    }
+    assert.equal(serialized.includes(other.id), false);
+    const queryIdentityOverride = await call(`/me/stars/transactions?limit=2&cursor=${encodeURIComponent(first.data.nextCursor)}&userId=${encodeURIComponent(other.id)}`, token);
+    const nextPage = await call(`/me/stars/transactions?limit=2&cursor=${encodeURIComponent(first.data.nextCursor)}`, token);
+    assert.deepEqual(queryIdentityOverride.data, nextPage.data);
+    assert.deepEqual(nextPage.data.items.map((item: any) => [item.type, item.amountStars, item.status]), [
+      ['purchase', -5, 'refunded'],
+      ['purchase', -2, 'paid'],
+    ]);
+    assert.equal(nextPage.data.nextCursor, null);
+    const otherPage = await call('/me/stars/transactions?limit=20', createSession(other.id));
+    assert.equal(otherPage.response.status, 200);
+    assert.deepEqual(otherPage.data.items, []);
+  } finally {
+    await prisma.telegramStarsPayment.deleteMany({ where: { invoicePayload: { in: payloads } } });
+    await prisma.user.deleteMany({ where: { id: { in: [owner.id, other.id, foreignOwner.id] } } });
+  }
+});
