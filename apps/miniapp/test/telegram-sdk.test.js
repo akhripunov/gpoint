@@ -84,8 +84,8 @@ test('connected creators get a dedicated workspace without moderation or recomme
   const dashboard = platform.slice(dashboardStart);
   assert.match(dashboard, /CreatorDashboardSummary/);
   assert.match(dashboard, /'Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings'/);
-  assert.match(dashboard, /CreatorImportToggle/);
-  assert.match(dashboard, /Profile and channel settings/);
+  assert.match(dashboard, /CreatorImportControls/);
+  assert.match(dashboard, /tab === 'Settings'.*TelegramChannelControls/s);
   assert.match(dashboard, /CreatorEarningsPanel/);
   assert.match(dashboard, /<CreatorMessagesPanel \/>/);
   assert.doesNotMatch(dashboard, /Submit for Moderation/);
@@ -93,15 +93,21 @@ test('connected creators get a dedicated workspace without moderation or recomme
   assert.doesNotMatch(dashboard, /Recommendation controls/);
 });
 
-test('connected Telegram channel card exposes operational settings', async () => {
+test('Settings exposes only Telegram channel controls and keeps import management on Overview', async () => {
   const platform = await readFile(join(root, 'src', 'platform-ui.tsx'), 'utf8');
-  assert.match(platform, /MY TELEGRAM CHANNEL/);
-  assert.match(platform, /c\.title/);
+  const controlsStart = platform.indexOf('export function TelegramChannelControls');
+  const controlsEnd = platform.indexOf('function CreatorChannelSelectionAction', controlsStart);
+  assert.notEqual(controlsStart, -1);
+  assert.notEqual(controlsEnd, -1);
+  const controls = platform.slice(controlsStart, controlsEnd);
+  assert.match(controls, /Telegram channel settings/);
+  assert.match(controls, /c\.title/);
   assert.match(platform, /status="Connected"/);
-  assert.match(platform, /<TelegramChannelCard/);
-  assert.match(platform, /lastSync=/);
-  assert.match(platform, /export function TelegramImportSettings/);
-  assert.match(platform, /disabled={!dirty \|\| update\.isPending}/);
+  assert.match(controls, /CreatorReverifyAction/);
+  assert.match(controls, /Disconnect/);
+  assert.doesNotMatch(controls, /@\{?channel\.username|lastSync|Profile and channel settings|TelegramImportSettings/);
+  assert.match(platform, /function CreatorImportControls/);
+  assert.doesNotMatch(platform, /export function TelegramImportSettings/);
 });
 
 test('disconnected creator channels use native selection so existing bot membership can be reconnected', async () => {
@@ -110,7 +116,9 @@ test('disconnected creator channels use native selection so existing bot members
   assert.match(client, /prepareCreatorChannelSelection/);
   assert.match(client, /requestCreatorTelegramChannel/);
   assert.match(client, /creatorChannelSelectionStatus/);
-  const controls = platform.slice(platform.indexOf('export function TelegramChannelControls'), platform.indexOf('export function TelegramImportSettings'));
+  const controlsStart = platform.indexOf('export function TelegramChannelControls');
+  const controlsEnd = platform.indexOf('function CreatorImportControls', controlsStart);
+  const controls = platform.slice(controlsStart, controlsEnd);
   assert.match(controls, /prepareCreatorChannelSelection/);
   assert.match(controls, /requestCreatorTelegramChannel/);
   assert.match(controls, /creatorChannelSelectionStatus/);
@@ -142,7 +150,7 @@ test('production creator overview uses real dashboard data instead of the local-
   const overview = dashboard.slice(overviewStart, nextTabStart);
 
   assert.match(overview, /<CreatorDashboardSummary[^>]*data=\{dashboard\.data\?\.stats\}[^>]*analytics=\{analytics\.data\}/);
-  assert.match(overview, /<CreatorImportToggle/);
+  assert.match(overview, /<CreatorImportControls \/>/);
   assert.doesNotMatch(overview, /creator-dashboard-ai-card|AI Assistant status|AI status unavailable/);
   assert.doesNotMatch(overview, /<WorkspaceStatusCard/);
   assert.match(dashboard, /queryFn: creatorDashboard/);
@@ -165,7 +173,7 @@ test('My AI uses the guided personalization sections and hides technical Genome 
   assert.match(myAi, /beforeunload/);
   assert.doesNotMatch(myAi, /Persona Genome|Attachment style|Narcissistic traits|World setting|Test your AI/);
   assert.doesNotMatch(dashboard, /Persona Genome|Character biography|Character age|Employment level/);
-  assert.match(dashboard, /Profile and channel settings/);
+  assert.match(platform, /Telegram channel settings/);
 });
 
 test('authenticated app passes the single authenticated user into the app shell', async () => {

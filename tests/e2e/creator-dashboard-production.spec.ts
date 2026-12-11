@@ -5,6 +5,8 @@ import type { CreatorEarningsSummaryDTO } from '../../packages/contracts/src/ind
 test('default creator dashboard route renders live metrics and never exposes preview fixtures', async ({ page }) => {
   let serverImportMode = 'HASHTAG';
   let serverImportPaused = false;
+  let serverImportHashtag: string | null = 'gpoint';
+  let channelConnected = true;
   const importPatches: Array<Record<string, unknown>> = [];
   await page.route('**/age-assurance/state', (route) => route.fulfill({
     status: 200,
@@ -17,11 +19,14 @@ test('default creator dashboard route renders live metrics and never exposes pre
       importPatches.push(patch);
       if (typeof patch.importMode === 'string') serverImportMode = patch.importMode;
       if (typeof patch.importPaused === 'boolean') serverImportPaused = patch.importPaused;
+      if (typeof patch.importHashtag === 'string' || patch.importHashtag === null) serverImportHashtag = patch.importHashtag;
+    } else if (route.request().method() === 'DELETE') {
+      channelConnected = false;
     }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ id: 'e2e-channel', title: 'E2E Channel', username: 'e2e-channel', status: 'CONNECTED', importMode: serverImportMode, importPaused: serverImportPaused, importHashtag: 'gpoint', lastSuccessfulIngestAt: null, lastError: null }),
+      body: JSON.stringify({ id: 'e2e-channel', title: 'E2E Channel', username: 'e2e-channel', status: channelConnected ? 'CONNECTED' : 'DISCONNECTED', importMode: serverImportMode, importPaused: serverImportPaused, importHashtag: serverImportHashtag, lastSuccessfulIngestAt: null, lastError: null }),
     });
   });
   await page.route('**/creator/channel/reverify', (route) => route.fulfill({
@@ -44,17 +49,38 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByRole('link', { name: 'View profile' })).toHaveAttribute('href', /\/model\/e2e-creator-/);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-overview-without-ai-assistant-390.png', scale: 'css' });
+  const dashboard = page.getByRole('region', { name: 'Creator tools' });
+  await expect(dashboard.locator('.creator-dashboard-import-card')).toHaveCount(1);
+  const overviewImportMode = page.getByRole('combobox', { name: 'Import mode' });
+  await expect(overviewImportMode).toBeVisible();
+  expect(await overviewImportMode.evaluate((element) => element.getBoundingClientRect().height), 'Import mode hit area should meet the 44px touch target').toBeGreaterThanOrEqual(44);
+  await overviewImportMode.click();
+  const overviewImportPopup = page.getByRole('listbox');
+  await expect(overviewImportPopup.getByRole('option', { name: 'Auto', exact: true })).toBeVisible();
+  await expect(overviewImportPopup.getByRole('option', { name: 'Hashtag', exact: true })).toBeVisible();
+  await expect(overviewImportPopup.getByRole('option', { name: 'Manual', exact: true })).toHaveCount(0);
+  expect(await overviewImportPopup.evaluate((element) => !document.querySelector('.app-shell')?.contains(element)), 'Base UI select should portal outside the clipped app shell').toBe(true);
+  await overviewImportPopup.getByRole('option', { name: 'Hashtag', exact: true }).click();
+  const overviewHashtag = page.getByRole('textbox', { name: 'Import hashtag' });
+  await expect(overviewHashtag).toBeVisible();
+  await overviewHashtag.fill('models-hub');
+  await page.getByRole('button', { name: 'Save import settings' }).click();
+  await expect.poll(() => serverImportHashtag).toBe('models-hub');
+  expect(serverImportMode).toBe('HASHTAG');
+  expect(importPatches.at(-1)).toEqual({ importMode: 'HASHTAG', importHashtag: 'models-hub' });
   const importSwitch = page.getByRole('switch', { name: 'Telegram import' });
   await importSwitch.click();
   await expect(importSwitch).not.toBeChecked();
   await expect(page.getByText('Telegram connected', { exact: true })).toBeVisible();
   await expect.poll(() => serverImportPaused).toBe(true);
   expect(serverImportMode).toBe('HASHTAG');
+  expect(serverImportHashtag).toBe('models-hub');
   expect(importPatches.at(-1)).toEqual({ importPaused: true });
   await importSwitch.click();
   await expect(importSwitch).toBeChecked();
   await expect.poll(() => serverImportPaused).toBe(false);
   expect(serverImportMode).toBe('HASHTAG');
+  expect(serverImportHashtag).toBe('models-hub');
   expect(importPatches.at(-1)).toEqual({ importPaused: false });
   const dashboard = page.getByRole('region', { name: 'Creator tools' });
   for (const label of ['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']) {
@@ -94,24 +120,30 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByText('Loading Persona Genome…', { exact: true })).toBeHidden({ timeout: 10_000 });
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-my-ai-390.png', scale: 'css' });
   await dashboard.getByRole('tab', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Save settings', exact: false })).toBeVisible();
-  await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-settings-390.png', scale: 'css' });
-  const importMode = page.getByRole('combobox', { name: 'Import mode' });
-  expect(await importMode.evaluate((element) => element.getBoundingClientRect().height), 'Import mode hit area should meet the 44px touch target').toBeGreaterThanOrEqual(44);
-  await importMode.click();
-  const importPopup = page.getByRole('listbox');
-  await expect(importPopup.getByRole('option', { name: 'Hashtag', exact: true })).toBeVisible();
-  expect(await importPopup.evaluate((element) => !document.querySelector('.app-shell')?.contains(element)), 'Base UI select should portal outside the clipped app shell').toBe(true);
-  await importPopup.getByRole('option', { name: 'Hashtag', exact: true }).click();
-  await expect(importMode).toContainText('Hashtag');
+  await expect(page.getByRole('region', { name: 'Telegram channel settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'E2E Channel', exact: true })).toBeVisible();
+  await expect(page.getByText('Telegram channel', { exact: true })).toBeVisible();
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+  await expect(page.getByText('@e2e-channel', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Last sync', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Creator display name')).toHaveCount(0);
+  await expect(page.getByLabel('Creator handle')).toHaveCount(0);
+  await expect(page.getByLabel('Creator bio')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save profile' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Import mode' })).toHaveCount(0);
+  await expect(page.locator('.creator-dashboard-import-card')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Re-verify' })).toBeVisible();
   const disconnectTrigger = page.getByRole('button', { name: 'Disconnect channel' });
   await disconnectTrigger.click();
   const disconnectDialog = page.getByRole('alertdialog', { name: 'Disconnect this channel?' });
   await expect(disconnectDialog).toBeVisible();
+  await expect(disconnectDialog).toContainText('New posts will no longer be imported');
+  await expect(disconnectDialog).toContainText('Previously imported GPoint posts, your character, memories, relationships, and conversations will remain');
   expect(await disconnectDialog.evaluate((element) => !document.querySelector('.app-shell')?.contains(element)), 'Base UI alert dialog should portal outside the clipped app shell').toBe(true);
-  await page.keyboard.press('Escape');
+  await disconnectDialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(disconnectDialog).toBeHidden();
   await expect(disconnectTrigger).toBeFocused();
+  await page.screenshot({ path: 'test-results/creator-dashboard-settings-v2-connected-390.png', scale: 'css' });
   for (const [width, height] of [[360, 800], [390, 844], [393, 852], [430, 932]]) {
     await page.setViewportSize({ width, height });
     await expect(dashboard.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible();

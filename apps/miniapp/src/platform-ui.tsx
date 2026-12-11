@@ -58,12 +58,8 @@ import {
   Info,
   ReceiptText,
   Save,
-  Send,
-  Settings,
-  ShieldCheck,
   Star,
   Video,
-  Unplug,
   UserRound,
   Users,
   WalletCards,
@@ -74,12 +70,10 @@ import {
   AvatarImage,
   GPointToastProvider,
   GPointSwitch,
-  ImportSettingsCard,
   SelectField,
   SectionEyebrow,
   StatusBadge as DesignStatusBadge,
   Tabs,
-  TelegramChannelCard,
   GPointMenu,
   useGPointToast,
 } from "./ui";
@@ -706,12 +700,7 @@ function formatDashboardDate(value?: string | null) {
   if (!value) return "Not synchronized yet";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Not synchronized yet";
-  return new Intl.DateTimeFormat(undefined, {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
+  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
 // Only the deterministic visual harness may opt into this fixture. Production
@@ -733,38 +722,52 @@ const visualFixtureChannel = {
 };
 
 export function TelegramChannelControls() {
-  const q = useQuery({
-    queryKey: ["telegram-channel"],
-    queryFn: telegramChannel,
-  });
+  const q = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
   const c = creatorDashboardVisualFixture ? visualFixtureChannel : q.data;
   const connected = c?.status === "CONNECTED";
-  if (q.isLoading) return <div className="dashboard-skeleton" aria-label="Loading channel" />;
-  if (!c || !connected)
-    return (
-      <section className="dashboard-section dashboard-channel-panel">
-        <SectionEyebrow>MY TELEGRAM CHANNEL</SectionEyebrow>
-        <div className="dashboard-empty-card">
-          <div className="dashboard-icon-circle"><Import size={20} /></div>
-          <div>
-            <h2>Connect Telegram Channel</h2>
-            <p className="profile-bio">
-          Select any Telegram channel where you are an administrator. GPoint
-          verifies the channel and its own posting permission after selection.
-            </p>
-          </div>
-          <CreatorChannelSelectionAction onSuccess={() => q.refetch()} />
+  const disconnect = useMutation({ mutationFn: disconnectTelegramChannel, onSuccess: () => q.refetch() });
+  if (q.isLoading) return <div className="dashboard-skeleton" aria-label="Loading Telegram channel" />;
+  if (q.isError && !q.data) return <section className="creator-settings-v2" aria-label="Telegram channel settings">
+    <SectionEyebrow>TELEGRAM CHANNEL</SectionEyebrow>
+    <p className="dashboard-error" role="alert">Couldn't load Telegram channel settings. Try again.</p>
+  </section>;
+  if (!connected) {
+    return <section className="creator-settings-v2" aria-label="Telegram channel settings">
+      <SectionEyebrow>TELEGRAM CHANNEL</SectionEyebrow>
+      <div className="creator-settings-connect-card">
+        <div>
+          <h2>Connect your Telegram channel</h2>
+          <p>Choose a channel you manage. GPoint will verify the connection.</p>
         </div>
-      </section>
-    );
-  return (
-    <section className="dashboard-section dashboard-channel-panel" aria-label="Telegram channel">
-      <SectionEyebrow>MY TELEGRAM CHANNEL</SectionEyebrow>
-      <TelegramChannelCard status="Connected" title={c.title || c.username || "Telegram channel"} subtitle={c.username ? `@${String(c.username).replace(/^@/, "")}` : "Telegram channel"} avatarUrl={c.avatarUrl ?? c.photoUrl ?? c.avatarReadUrl ?? null} icon={<Send size={30} />} lastSync={creatorDashboardVisualFixture ? c.lastSync : formatDashboardDate(c.lastSuccessfulIngestAt)} />
-      {c.lastError && <p className="dashboard-error" role="alert">{c.lastError}</p>}
-      {!creatorDashboardVisualFixture && <CreatorReverifyAction onSuccess={() => q.refetch()} />}
-    </section>
-  );
+        <CreatorChannelSelectionAction onSuccess={() => q.refetch()} />
+      </div>
+    </section>;
+  }
+  const title = c.title?.trim() || "Telegram channel";
+  const avatar = c.avatarUrl ?? c.photoUrl ?? c.avatarReadUrl ?? null;
+  return <section className="creator-settings-v2" aria-label="Telegram channel settings">
+    <SectionEyebrow>TELEGRAM CHANNEL</SectionEyebrow>
+    <div className="creator-settings-channel-card">
+      <span className="creator-settings-channel-avatar"><AvatarImage src={avatar} name={title} imageClassName="creator-settings-channel-image" fallbackClassName="creator-settings-channel-fallback" alt="" /></span>
+      <div className="creator-settings-channel-copy">
+        <h2>{title}</h2>
+        <p>Telegram channel</p>
+        <DesignStatusBadge status="Connected" tone="success" />
+      </div>
+    </div>
+    {c.lastError && <p className="dashboard-error" role="alert">{c.lastError}</p>}
+    <div className="creator-settings-channel-actions">
+      <CreatorReverifyAction onSuccess={() => q.refetch()} />
+      <AlertConfirmation
+        trigger="Disconnect channel"
+        title="Disconnect this channel?"
+        description="New posts will no longer be imported. Previously imported GPoint posts, your character, memories, relationships, and conversations will remain."
+        confirmLabel="Disconnect"
+        onConfirm={() => disconnect.mutate()}
+        pending={disconnect.isPending}
+      />
+    </div>
+  </section>;
 }
 
 function CreatorChannelSelectionAction({ onSuccess }: { onSuccess: () => void }) {
@@ -853,7 +856,7 @@ function CreatorReverifyAction({ onSuccess }: { onSuccess: () => void }) {
   };
   return <div className="reverify-control">
     <button className="dashboard-secondary" disabled={!prepared.data || prepared.isFetching || state === "REQUESTING" || state === "VERIFYING"} onClick={reverify}>
-      {state === "REQUESTING" ? "Opening Telegram…" : state === "VERIFYING" ? "Verifying connection…" : "Re-verify connection"}
+      {state === "REQUESTING" ? "Opening Telegram…" : state === "VERIFYING" ? "Verifying connection…" : "Re-verify"}
     </button>
     {state === "DONE" && <p className="save-confirm" role="status">Connection verified.</p>}
     {prepared.error && <p className="dashboard-error" role="alert">Could not prepare verification. Try again.</p>}
@@ -861,57 +864,66 @@ function CreatorReverifyAction({ onSuccess }: { onSuccess: () => void }) {
   </div>;
 }
 
-export function TelegramImportSettings() {
-  const q = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
-  const [mode, setMode] = useState<"AUTO" | "HASHTAG" | "MANUAL">("AUTO");
-  const [hashtag, setHashtag] = useState("gpoint");
-  const [saved, setSaved] = useState(false);
-  const update = useMutation({ mutationFn: () => updateTelegramChannel({ importMode: mode, importHashtag: hashtag }), onSuccess: () => { setSaved(true); q.refetch(); } });
-  const disconnect = useMutation({ mutationFn: disconnectTelegramChannel, onSuccess: () => q.refetch() });
-  const c = creatorDashboardVisualFixture ? visualFixtureChannel : q.data;
-  useEffect(() => {
-    if (c) { setMode(c.importMode as "AUTO" | "HASHTAG" | "MANUAL"); setHashtag(c.importHashtag || "gpoint"); }
-  }, [c?.id, c?.importMode, c?.importHashtag]);
-  if (q.isLoading || !c || c.status !== "CONNECTED") return null;
-  const dirty = mode !== c.importMode || hashtag !== (c.importHashtag || "gpoint");
-  return (
-    <section className="dashboard-section dashboard-import-settings">
-      <SectionEyebrow>IMPORT SETTINGS</SectionEyebrow>
-      <ImportSettingsCard><div className="settings-card">
-        <div className="settings-card-icon-zone"><div className="dashboard-icon-circle"><Settings size={20} /></div></div>
-        <div className="settings-card-text-zone"><h3>Import mode</h3><p className="field-hint">{mode === "AUTO" ? "New posts will import automatically from your Telegram channel." : mode === "HASHTAG" ? "Only posts with this hashtag will be imported." : "Choose imported posts manually from your connected channel."}</p></div>
-        <SelectField label="Import mode" labelClassName="sr-only" className="settings-card-select-zone" triggerClassName="settings-import-select" value={mode} options={[{ value: "AUTO", label: "Auto" }, { value: "HASHTAG", label: "Hashtag" }, { value: "MANUAL", label: "Manual" }]} onChange={(value) => { setMode(value as "AUTO" | "HASHTAG" | "MANUAL"); setSaved(false); }} />
-        {mode === "HASHTAG" && <label className="dashboard-field">Hashtag<input aria-label="Import hashtag" value={hashtag} onChange={(e) => { setHashtag(e.target.value); setSaved(false); }} placeholder="gpoint" /></label>}
-        <div className="settings-actions"><button className="dashboard-primary" disabled={!dirty || update.isPending} onClick={() => update.mutate()}><Save size={15} />{update.isPending ? "Saving…" : "Save settings"}</button>{saved && <span className="save-confirm" role="status"><Check size={14} /> Saved</span>}</div>
-      </div></ImportSettingsCard>
-      <div className="danger-zone"><AlertConfirmation trigger={<><Unplug size={15} aria-hidden="true" /> Disconnect channel</>} title="Disconnect this channel?" description="Future sync will stop. Historical GPoint posts remain." confirmLabel="Disconnect" onConfirm={() => disconnect.mutate()} pending={disconnect.isPending} /></div>
-    </section>
-  );
-}
+type CreatorImportMode = "AUTO" | "HASHTAG" | "MANUAL";
 
-function CreatorImportToggle() {
+function CreatorImportControls() {
   const channelQuery = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
-  const channel = channelQuery.data;
-  const update = useMutation({
-    mutationFn: (enabled: boolean) => updateTelegramChannel({ importPaused: !enabled }),
-    onSuccess: () => channelQuery.refetch(),
-  });
+  const channel = creatorDashboardVisualFixture ? visualFixtureChannel : channelQuery.data;
   const connected = channel?.status === "CONNECTED";
-  const enabled = channel?.importPaused !== true;
+  const [mode, setMode] = useState<CreatorImportMode>("AUTO");
+  const [hashtag, setHashtag] = useState("gpoint");
+  const [editingSavedManual, setEditingSavedManual] = useState(false);
+  useEffect(() => {
+    if (!channel) return;
+    const nextMode = (channel.importMode || "AUTO") as CreatorImportMode;
+    setMode(nextMode);
+    setHashtag(channel.importHashtag || "gpoint");
+    setEditingSavedManual(nextMode !== "MANUAL");
+  }, [channel?.id, channel?.importMode, channel?.importHashtag]);
+  const update = useMutation({ mutationFn: updateTelegramChannel, onSuccess: () => channelQuery.refetch() });
+  const savedManual = channel?.importMode === "MANUAL" && mode === "MANUAL" && !editingSavedManual;
+  const normalizedHashtag = hashtag.trim().replace(/^#/, "");
+  const modeDirty = !!channel && (mode !== channel.importMode || (mode === "HASHTAG" && normalizedHashtag !== (channel.importHashtag || "")));
+  const paused = channel?.importPaused === true;
+  const statusLabel = channelQuery.isLoading ? "Checking Telegram connection…" : channelQuery.isError ? "Import settings unavailable" : !connected ? "Connect Telegram to manage imports" : paused ? "Import paused" : "Import active";
+  const saveMode = () => update.mutate({ importMode: mode as "AUTO" | "HASHTAG", importHashtag: mode === "HASHTAG" ? normalizedHashtag : null });
   return <section className="creator-dashboard-control-card creator-dashboard-import-card" aria-label="Telegram import controls">
-    <span className="creator-dashboard-control-icon"><Import size={23} aria-hidden="true" /></span>
+    <span className="creator-dashboard-control-icon"><Import size={21} aria-hidden="true" /></span>
     <div className="creator-dashboard-control-copy">
       <strong>Import from Telegram</strong>
-      <span>{connected ? enabled ? `Import active · ${channel?.importMode === "HASHTAG" ? "Hashtag filter" : channel?.importMode === "MANUAL" ? "Manual review" : "Auto"}` : `Import paused · ${channel?.importMode ?? "Auto"} mode saved` : "Connect Telegram to import posts"}</span>
+      <span>{statusLabel}</span>
       {update.isError && <span className="dashboard-error" role="alert">Import setting could not be saved.</span>}
     </div>
     <GPointSwitch
       label="Telegram import"
       labelVisible={false}
-      checked={Boolean(connected && enabled)}
-      disabled={!connected || channelQuery.isLoading || update.isPending}
-      onCheckedChange={(next) => update.mutate(next)}
+      checked={Boolean(connected && !paused)}
+      disabled={!connected || channelQuery.isLoading || channelQuery.isError || update.isPending}
+      onCheckedChange={(next) => update.mutate({ importPaused: !next })}
     />
+    <div className="creator-dashboard-import-mode-row">
+      <span className="creator-dashboard-import-mode-label">Import mode</span>
+      {savedManual ? <>
+        <span className="creator-dashboard-import-saved-mode">Manual mode is saved</span>
+        <button type="button" className="creator-dashboard-import-change" disabled={!connected || update.isPending} onClick={() => { setMode("AUTO"); setEditingSavedManual(true); }}>Change import mode</button>
+      </> : <SelectField
+        label="Import mode"
+        labelClassName="sr-only"
+        className="creator-dashboard-import-mode-select"
+        triggerClassName="creator-dashboard-import-mode-trigger"
+        value={mode}
+        disabled={!connected || channelQuery.isLoading || channelQuery.isError || update.isPending}
+        options={[{ value: "AUTO", label: "Auto" }, { value: "HASHTAG", label: "Hashtag" }]}
+        onChange={(value) => { setMode(value as "AUTO" | "HASHTAG"); setEditingSavedManual(true); }}
+      />}
+    </div>
+    {mode === "HASHTAG" && <div className="creator-dashboard-import-hashtag-row">
+      <label className="dashboard-field">Hashtag<input aria-label="Import hashtag" value={hashtag} onChange={(event) => setHashtag(event.target.value)} placeholder="gpoint" /></label>
+      <button type="button" className="dashboard-secondary" disabled={!connected || !modeDirty || !normalizedHashtag || update.isPending} onClick={saveMode}>{update.isPending ? "Saving…" : "Save import settings"}</button>
+    </div>}
+    {mode !== "HASHTAG" && !savedManual && modeDirty && <div className="creator-dashboard-import-save-row">
+      <button type="button" className="dashboard-secondary" disabled={!connected || update.isPending} onClick={saveMode}>{update.isPending ? "Saving…" : "Save import settings"}</button>
+    </div>}
   </section>;
 }
 
@@ -1308,17 +1320,6 @@ function CreatorWorkspaceDashboardContent() {
   const dashboard = useQuery({ queryKey: ["creator-dashboard"], queryFn: creatorDashboard });
   const creatorChannel = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
   const analytics = useQuery({ queryKey: ["creator-analytics"], queryFn: creatorAnalytics, enabled: tab === "Overview" });
-  const profileSave = useMutation({ mutationFn: (body: any) => creatorProfileUpdate(body), onSuccess: () => { void q.refetch(); toast.success("Profile saved", "Your creator profile has been updated."); }, onError: () => toast.error("Profile wasn't saved", "Try again in a moment.") });
-  const [profileName, setProfileName] = useState("");
-  const [profileSlug, setProfileSlug] = useState("");
-  const [profileBio, setProfileBio] = useState("");
-  useEffect(() => {
-    if (q.data?.creator) {
-      setProfileName(q.data.creator.displayName || "");
-      setProfileSlug(q.data.creator.slug || "");
-      setProfileBio(q.data.creator.bio || "");
-    }
-  }, [q.data?.creator?.id, q.data?.creator?.displayName, q.data?.creator?.slug, q.data?.creator?.bio]);
   if (q.isLoading) return <div className="empty">Loading creator workspace…</div>;
   const creator = q.data?.creator;
   if (!creator) return <div className="empty">Creator workspace unavailable.</div>;
@@ -1333,22 +1334,11 @@ function CreatorWorkspaceDashboardContent() {
           {creator.slug && <a className="creator-dashboard-view-profile" href={modelProfilePath(creator.slug)}><Eye size={18} aria-hidden="true" />View profile</a>}
         </section>
         <CreatorDashboardSummary data={dashboard.data?.stats} analytics={analytics.data} isLoading={dashboard.isLoading || analytics.isLoading} isError={dashboard.isError || analytics.isError} />
-        <CreatorImportToggle />
+        <CreatorImportControls />
       </>}
       {tab === 'Messages' && <Suspense fallback={<div className="creator-messages-state" role="status">Loading messages…</div>}><CreatorMessagesPanel /></Suspense>}
       {tab === 'Earnings' && <CreatorEarningsPanel />}
-      {tab === 'Settings' && (
-        <div className="dashboard-section profile-settings-panel">
-          <SectionEyebrow>SETTINGS</SectionEyebrow><h2>Profile and channel settings</h2><p className="dashboard-copy">Update your public profile and manage the connected Telegram channel.</p>
-          <label className="dashboard-field">Display name<input aria-label="Creator display name" value={profileName} onChange={(e) => setProfileName(e.target.value)} /></label>
-          <label className="dashboard-field">GPoint handle<input aria-label="Creator handle" value={profileSlug} onChange={(e) => setProfileSlug(e.target.value)} /></label>
-          <label className="dashboard-field">Bio<textarea aria-label="Creator bio" rows={4} value={profileBio} onChange={(e) => setProfileBio(e.target.value)} placeholder="Tell people what you create." /></label>
-          <button className="dashboard-primary" disabled={profileSave.isPending} onClick={() => profileSave.mutate({ displayName: profileName, slug: profileSlug, bio: profileBio, tags: [] })}><Save size={15} />{profileSave.isPending ? "Saving…" : "Save profile"}</button>
-          <div className="profile-state"><ShieldCheck size={16} /><span>Public profile:</span><DesignStatusBadge status={creator.status === "APPROVED" ? "Live" : "Pending review"} tone={creator.status === "APPROVED" ? "success" : "warm"} /></div>
-          <TelegramChannelControls />
-          <TelegramImportSettings />
-        </div>
-      )}
+      {tab === 'Settings' && <TelegramChannelControls />}
       {tab === 'My AI' && <CreatorMyAiPanel creatorId={creator.id} creatorName={creator.displayName} onDirtyChange={setMyAiDirty} />}
       {tab === 'Content' && <CreatorContentManager />}
       </Tabs>
