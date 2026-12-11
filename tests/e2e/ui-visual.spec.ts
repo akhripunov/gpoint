@@ -9,7 +9,7 @@ async function captureCreatorDashboard(page: Page, shot: (name: string) => Promi
   await expect(page.getByRole('region', { name: 'Creator analytics overview' })).toBeVisible();
   await shot('creator-overview');
   await dashboard.getByRole('tab', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Profile and channel settings' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Telegram channel settings' }).getByRole('heading', { name: 'Connect your Telegram channel' })).toBeVisible();
   await shot('creator-settings');
   await dashboard.getByRole('tab', { name: 'Content', exact: true }).click();
   await expectEmptyImportedContent(page);

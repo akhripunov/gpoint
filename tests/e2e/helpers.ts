@@ -86,7 +86,7 @@ export async function expectEmptyImportedContent(page: Page) {
   await expect(content.getByText('No imported content yet.', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Create a (post|reel)/i })).toHaveCount(0);
   await expect(content.locator('input[type=file]')).toHaveCount(0);
-  await expect(content.getByRole('heading', { name: 'Connect Telegram Channel' })).toHaveCount(0);
+  await expect(content.getByRole('heading', { name: 'Connect your Telegram channel' })).toHaveCount(0);
   return content;
 }
 

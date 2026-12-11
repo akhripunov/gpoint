@@ -63,7 +63,7 @@ test('disconnected channel control uses the native Telegram selector', async () 
   assert.match(client, /prepareCreatorChannelSelection/);
   assert.match(client, /requestCreatorTelegramChannel/);
   assert.match(client, /creatorChannelSelectionStatus/);
-  const controls = platform.slice(platform.indexOf('export function TelegramChannelControls'), platform.indexOf('export function TelegramImportSettings'));
+  const controls = platform.slice(platform.indexOf('export function TelegramChannelControls'), platform.indexOf('function CreatorImportControls'));
   assert.match(controls, /prepareCreatorChannelSelection/);
   assert.match(controls, /requestCreatorTelegramChannel/);
   assert.match(controls, /creatorChannelSelectionStatus/);

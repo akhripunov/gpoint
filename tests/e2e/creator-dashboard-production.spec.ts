@@ -82,7 +82,6 @@ test('default creator dashboard route renders live metrics and never exposes pre
   expect(serverImportMode).toBe('HASHTAG');
   expect(serverImportHashtag).toBe('models-hub');
   expect(importPatches.at(-1)).toEqual({ importPaused: false });
-  const dashboard = page.getByRole('region', { name: 'Creator tools' });
   for (const label of ['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']) {
     await expect(dashboard.getByRole('tab', { name: label, exact: true })).toBeVisible();
   }
