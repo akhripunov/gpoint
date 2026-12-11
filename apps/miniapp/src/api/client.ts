@@ -106,6 +106,16 @@ export const creatorPersonas=()=>request<{items:Array<{id:string;displayName:str
 export const creatorPersonaGenome=(creatorId:string)=>request<{creatorId:string;card:ErosCharacterCard|null;provisioned:boolean;provisioning:boolean;provisioningAvailable:boolean}>(`/creator/me/persona-genome?creatorId=${encodeURIComponent(creatorId)}`);
 export const creatorPersonaGenomeUpdate=(creatorId:string,card:ErosCharacterCard)=>request<any>('/creator/me/persona-genome',{method:'PATCH',body:JSON.stringify({creatorId,card})});
 
+export type MyAiTestChatItem={id:string;role:'user'|'assistant';text:string;occurredAt:string;clientMessageId?:string};
+export type MyAiTestChatPage={generation:number;items:MyAiTestChatItem[];nextCursor:string|null;remaining:number};
+export type MyAiTestChatStatus={enabled:boolean;started:boolean;generation?:number;remaining:number;resetsAt:string|null};
+const myAiTestChatPath=(creatorId:string)=>`/creator/me/personas/${encodeURIComponent(creatorId)}/test-chat`;
+export const myAiTestChatStatus=(creatorId:string)=>request<MyAiTestChatStatus>(myAiTestChatPath(creatorId));
+export const myAiTestChatStart=(creatorId:string)=>request<MyAiTestChatPage>(`${myAiTestChatPath(creatorId)}/start`,{method:'POST',body:'{}'});
+export const myAiTestChatHistory=(creatorId:string,before?:string)=>request<MyAiTestChatPage>(`${myAiTestChatPath(creatorId)}/history${before?`?before=${encodeURIComponent(before)}`:''}`);
+export const myAiTestChatSend=(creatorId:string,body:{clientMessageId:string;text:string})=>request<{generation:number;item:MyAiTestChatItem;remaining:number}>(`${myAiTestChatPath(creatorId)}/messages`,{method:'POST',body:JSON.stringify(body)});
+export const myAiTestChatReset=(creatorId:string,resetRequestId:string)=>request<MyAiTestChatPage>(`${myAiTestChatPath(creatorId)}/reset`,{method:'POST',body:JSON.stringify({resetRequestId})});
+
 export const messagesUnread=(signal?:AbortSignal)=>request<MessagesUnreadDTO>('/messages/unread',{signal});
 export const markCreatorMessagesRead=(creatorId:string,messageIds:string[])=>request<{acknowledgedMessageIds:string[]}>(`/messages/creator/${encodeURIComponent(creatorId)}/read`,{method:'POST',body:JSON.stringify({messageIds})});
 export type CreatorInboxMessageDTO={id:string;subscriberId:string;subscriberName:string;lastMessagePreview:string;lastMessageRole:'subscriber'|'character';lastMessageAt:string;sessionCount:number};

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { isValidElement, useState, type ReactNode } from "react";
 import { badgeText } from "../messages-unread-policy.js";
 import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
@@ -71,7 +71,9 @@ export function SelectField({ label, value, options, onChange, className = "", t
 
 export function AlertConfirmation({ trigger, title, description, cancelLabel = "Cancel", confirmLabel, onConfirm, pending = false }: { trigger: ReactNode; title: string; description: string; cancelLabel?: string; confirmLabel: string; onConfirm: () => void; pending?: boolean }) {
   return <BaseAlertDialog.Root>
-    <BaseAlertDialog.Trigger className="danger-link">{trigger}</BaseAlertDialog.Trigger>
+    {isValidElement(trigger)
+      ? <BaseAlertDialog.Trigger render={trigger} />
+      : <BaseAlertDialog.Trigger className="danger-link">{trigger}</BaseAlertDialog.Trigger>}
     <BaseAlertDialog.Portal>
       <BaseAlertDialog.Backdrop className="gpoint-dialog-backdrop" />
       <BaseAlertDialog.Viewport className="gpoint-dialog-viewport">

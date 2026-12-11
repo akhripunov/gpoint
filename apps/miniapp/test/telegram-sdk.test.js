@@ -171,7 +171,9 @@ test('My AI uses the guided personalization sections and hides technical Genome 
   assert.match(myAi, /filter\(\(persona\) => !persona\.isTestPersona\)/);
   assert.match(myAi, /selectedPersona\?\.telegramConnected/);
   assert.match(myAi, /beforeunload/);
-  assert.doesNotMatch(myAi, /Persona Genome|Attachment style|Narcissistic traits|World setting|Test your AI/);
+  assert.doesNotMatch(myAi, /Persona Genome|Attachment style|Narcissistic traits|World setting/);
+  assert.match(myAi, /creator-my-ai-test-card/);
+  assert.match(myAi, /Start test chat/);
   assert.doesNotMatch(dashboard, /Persona Genome|Character biography|Character age|Employment level/);
   assert.match(platform, /Telegram channel settings/);
 });

@@ -1,0 +1,398 @@
+import { uuidV5 } from './eros-adapter.js';
+import { randomUUID } from 'node:crypto';
+import { BadRequestException, Body, Controller, Get, Headers, HttpException, NotFoundException, Param, Post, Query, UnauthorizedException } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { ErosAdapterError, createErosEngineClient, decodeErosCursor, encodeErosCursor } from './eros-adapter.js';
+import { erosGenomeNameNeedsSync } from './eros-genome-provisioning.js';
+import { loadGpointAgeAssurance } from './gpoint-chat-store.js';
+import { creatorServiceNotice } from './creator-messages.js';
+import { resolveSession } from './session.js';
+
+const TEST_SUBSCRIBER_NAMESPACE = 'ba945dba-d159-53a5-9f2d-3d7951dc8e9a';
+const TEST_EROS_USER_NAMESPACE = 'ef9d4c22-5c0c-5f37-94b9-84bdc98cc978';
+const TEST_EROS_CREATOR_NAMESPACE = 'c65b8e3f-d45d-54ed-8a8e-6b63412e48bc';
+const GPOINT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_DAILY_LIMIT = 10_000;
+
+export type MyAiTestChatIdentity = {
+  virtualSubscriberId: string;
+  erosUserId: string;
+  erosCreatorId: string;
+};
+
+/** Test Chat identities occupy namespaces distinct from subscribers and LAB. */
+export function myAiTestChatIdentityFor(ownerUserId: string, creatorId: string, generation: number): MyAiTestChatIdentity {
+  if (!GPOINT_ID.test(ownerUserId) || !GPOINT_ID.test(creatorId) || !Number.isSafeInteger(generation) || generation < 1) {
+    throw new Error('my_ai_test_chat_identity_invalid');
+  }
+  const identity = `${ownerUserId}\0${creatorId}\0${generation}`;
+  return {
+    virtualSubscriberId: uuidV5(TEST_SUBSCRIBER_NAMESPACE, identity),
+    erosUserId: uuidV5(TEST_EROS_USER_NAMESPACE, identity),
+    erosCreatorId: uuidV5(TEST_EROS_CREATOR_NAMESPACE, creatorId),
+  };
+}
+
+export type MyAiTestChatConfig = { enabled: boolean; dailyLimit: number; totalDailyLimit: number; worldEnrollment: boolean | null };
+
+export function myAiTestChatConfig(env: NodeJS.ProcessEnv = process.env): MyAiTestChatConfig {
+  const rawLimit = env.GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT ?? '';
+  const parsedLimit = /^[1-9][0-9]{0,4}$/.test(rawLimit) ? Number(rawLimit) : 0;
+  const dailyLimit = Number.isSafeInteger(parsedLimit) && parsedLimit <= MAX_DAILY_LIMIT ? parsedLimit : 0;
+  const rawTotalLimit = env.GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT ?? '';
+  const parsedTotalLimit = /^[1-9][0-9]{0,5}$/.test(rawTotalLimit) ? Number(rawTotalLimit) : 0;
+  const totalDailyLimit = Number.isSafeInteger(parsedTotalLimit) && parsedTotalLimit <= 100_000 ? parsedTotalLimit : 0;
+  const worldEnrollment = env.GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT === 'true' ? true
+    : env.GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT === 'false' ? false : null;
+  return {
+    enabled: env.GPOINT_MY_AI_TEST_CHAT_ENABLED === 'true' && env.EROS_ENABLED === 'true' && dailyLimit > 0 && totalDailyLimit > 0 && worldEnrollment !== null,
+    dailyLimit,
+    totalDailyLimit,
+    worldEnrollment,
+  };
+}
+
+export class MyAiTestChatQuotaError extends Error {
+  constructor(readonly code: 'MY_AI_TEST_CHAT_LIMIT' | 'MY_AI_TEST_CHAT_STALE_RETRY') {
+    super(code);
+  }
+}
+
+type TurnStatus = 'RESERVED' | 'COMPLETED' | 'FAILED';
+type TurnRow = { id: string; ownerUserId: string; generation: number; status: TurnStatus };
+type QuotaTx = {
+  $queryRawUnsafe(query: string, ...values: unknown[]): Promise<unknown>;
+  myAiTestChatTurn: {
+    findUnique(args: unknown): Promise<TurnRow | null>;
+    count(args: unknown): Promise<number>;
+    create(args: unknown): Promise<TurnRow>;
+    updateMany(args: unknown): Promise<{ count: number }>;
+  };
+};
+type QuotaDb = { $transaction<T>(callback: (tx: QuotaTx) => Promise<T>, options?: unknown): Promise<T> };
+
+export type MyAiTestChatTurnReservation = {
+  ownerUserId: string;
+  creatorId: string;
+  generation: number;
+  clientMessageId: string;
+  usageDate: Date;
+  dailyLimit: number;
+  totalDailyLimit: number;
+};
+
+function validUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+export async function reserveMyAiTestChatTurn(db: QuotaDb, input: MyAiTestChatTurnReservation): Promise<{ id: string; duplicate: boolean; generation: number }> {
+  if (!GPOINT_ID.test(input.ownerUserId) || !GPOINT_ID.test(input.creatorId) || !validUuid(input.clientMessageId) ||
+      !Number.isSafeInteger(input.generation) || input.generation < 1 || !Number.isSafeInteger(input.dailyLimit) || input.dailyLimit < 1 ||
+      !Number.isSafeInteger(input.totalDailyLimit) || input.totalDailyLimit < 1 ||
+      !(input.usageDate instanceof Date) || !Number.isFinite(input.usageDate.getTime())) {
+    throw new Error('my_ai_test_chat_request_invalid');
+  }
+  const usageDate = new Date(Date.UTC(input.usageDate.getUTCFullYear(), input.usageDate.getUTCMonth(), input.usageDate.getUTCDate()));
+  return db.$transaction(async (tx) => {
+    // Serialize only reservations for this model and UTC day, never Eros I/O.
+    const dateKey = usageDate.toISOString().slice(0, 10);
+    await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', `my-ai-test-chat:global:${dateKey}`);
+    await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', `my-ai-test-chat:${input.creatorId}:${dateKey}`);
+    const where = { creatorId_usageDate_clientMessageId: { creatorId: input.creatorId, usageDate, clientMessageId: input.clientMessageId } };
+    const prior = await tx.myAiTestChatTurn.findUnique({ where });
+    if (prior) {
+      if (prior.ownerUserId !== input.ownerUserId || prior.generation !== input.generation) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_STALE_RETRY');
+      if (prior.status === 'FAILED') {
+        const renewed = await tx.myAiTestChatTurn.updateMany({ where: { id: prior.id, status: 'FAILED' }, data: { status: 'RESERVED', completedAt: null } });
+        if (renewed.count !== 1) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_STALE_RETRY');
+      }
+      return { id: prior.id, duplicate: true, generation: prior.generation };
+    }
+    const used = await tx.myAiTestChatTurn.count({ where: { creatorId: input.creatorId, usageDate, status: { in: ['RESERVED', 'COMPLETED'] } } });
+    if (used >= input.dailyLimit) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_LIMIT');
+    const globalUsed = await tx.myAiTestChatTurn.count({ where: { usageDate, status: { in: ['RESERVED', 'COMPLETED'] } } });
+    if (globalUsed >= input.totalDailyLimit) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_LIMIT');
+    const created = await tx.myAiTestChatTurn.create({ data: {
+      ownerUserId: input.ownerUserId, creatorId: input.creatorId, generation: input.generation,
+      usageDate, clientMessageId: input.clientMessageId, status: 'RESERVED',
+    } });
+    return { id: created.id, duplicate: false, generation: created.generation };
+  }, { isolationLevel: 'Serializable', maxWait: 2_000, timeout: 5_000 });
+}
+
+export async function settleMyAiTestChatTurn(db: QuotaDb, turnId: string, result: 'COMPLETED' | 'FAILED'): Promise<void> {
+  await db.$transaction(async (tx) => {
+    await tx.myAiTestChatTurn.updateMany({
+      where: { id: turnId, status: 'RESERVED' },
+      data: { status: result, ...(result === 'COMPLETED' ? { completedAt: new Date() } : { completedAt: null }) },
+    });
+  }, { maxWait: 2_000, timeout: 5_000 });
+}
+
+const prisma = new PrismaClient();
+const LEASE_MS = 300_000;
+const MESSAGE_LIMIT = 4_000;
+
+function userId(headers: Record<string, string | undefined>): string {
+  const id = resolveSession(headers.authorization?.replace(/^Bearer\s+/i, ''));
+  if (!id) throw new UnauthorizedException();
+  return id;
+}
+
+function unavailable(code = 'MY_AI_TEST_CHAT_UNAVAILABLE', status = 503): never {
+  throw new HttpException({ code }, status);
+}
+
+async function eligibleCreator(ownerUserId: string, creatorId: string) {
+  const owner = await prisma.creatorOwner.findFirst({
+    where: { userId: ownerUserId, creatorId, role: 'OWNER' },
+    select: { creator: { select: {
+      id: true, displayName: true,
+      profile: { select: { isTestPersona: true, erosGenomeId: true, personaGenomeJson: true } },
+      telegramChannel: { select: { status: true } },
+    } } },
+  });
+  const creator = owner?.creator;
+  if (!creator || creator.profile?.isTestPersona || creator.telegramChannel?.status !== 'CONNECTED') {
+    throw new NotFoundException({ code: 'MY_AI_TEST_CHAT_NOT_AVAILABLE' });
+  }
+  const age = await loadGpointAgeAssurance(prisma, ownerUserId);
+  if (!age.eligible) throw new HttpException({ code: 'AGE_ASSURANCE_REQUIRED' }, 403);
+  const policy = await creatorServiceNotice(ownerUserId);
+  if (!policy.accepted) throw new HttpException({ code: 'CHAT_DISCLOSURE_UPDATE_REQUIRED' }, 403);
+  if (!creator.profile?.erosGenomeId || !creator.profile.personaGenomeJson) {
+    unavailable('MY_AI_TEST_CHAT_PERSONA_UPDATING', 409);
+  }
+  if (erosGenomeNameNeedsSync(creator.profile.personaGenomeJson, creator.displayName)) {
+    unavailable('MY_AI_TEST_CHAT_PERSONA_UPDATING', 409);
+  }
+  const job = await prisma.erosGenomeProvisioningJob.findUnique({ where: { creatorId: creator.id }, select: { creatorId: true } });
+  if (job) unavailable('MY_AI_TEST_CHAT_PERSONA_UPDATING', 409);
+  return { ...creator, genomeId: creator.profile.erosGenomeId };
+}
+
+function erosClient() {
+  const client = createErosEngineClient();
+  if (!client) unavailable('MY_AI_TEST_CHAT_UNAVAILABLE', 503);
+  return client;
+}
+
+async function mappingFor(ownerUserId: string, creatorId: string) {
+  const existing = await prisma.myAiTestChat.findUnique({ where: { ownerUserId_creatorId: { ownerUserId, creatorId } } });
+  if (existing) return existing;
+  const identity = myAiTestChatIdentityFor(ownerUserId, creatorId, 1);
+  try {
+    return await prisma.myAiTestChat.create({ data: {
+      ownerUserId, creatorId, generation: 1, status: 'ACTIVE',
+      erosUserId: identity.erosUserId, erosCreatorId: identity.erosCreatorId,
+    } });
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && (error as { code?: string }).code === 'P2002') {
+      return prisma.myAiTestChat.findUniqueOrThrow({ where: { ownerUserId_creatorId: { ownerUserId, creatorId } } });
+    }
+    throw error;
+  }
+}
+
+async function archiveOldGeneration(eros: ReturnType<typeof createErosEngineClient> & {}, row: any, leaseToken: string) {
+  if (!row.archivedErosUserId) return row;
+  const sessions = await eros.sessions(row.archivedErosUserId);
+  const instances = new Set(sessions.filter((session) => session.channel === 'text' && session.instanceId).map((session) => session.instanceId as string));
+  if (row.archivedInstanceId) instances.add(row.archivedInstanceId);
+  for (const instanceId of instances) await eros.archiveSessions(row.archivedErosUserId, instanceId);
+  const cleared = await prisma.$transaction(async (tx) => {
+    const current = await tx.myAiTestChat.findUnique({ where: { id: row.id }, select: { ownerUserId: true, creatorId: true, generation: true, archivedErosUserId: true, archivedInstanceId: true, leaseToken: true } });
+    if (!current || current.generation !== row.generation || current.leaseToken !== leaseToken || current.archivedErosUserId !== row.archivedErosUserId) return 0;
+    await tx.myAiTestChatArchive.upsert({
+      where: { ownerUserId_creatorId_generation: { ownerUserId: current.ownerUserId, creatorId: current.creatorId, generation: row.generation - 1 } },
+      create: { ownerUserId: current.ownerUserId, creatorId: current.creatorId, generation: row.generation - 1, erosUserId: row.archivedErosUserId, instanceId: row.archivedInstanceId },
+      update: { erosUserId: row.archivedErosUserId, instanceId: row.archivedInstanceId, archivedAt: new Date() },
+    });
+    const updated = await tx.myAiTestChat.updateMany({
+      where: { id: row.id, generation: row.generation, leaseToken, archivedErosUserId: row.archivedErosUserId },
+      data: { archivedErosUserId: null, archivedInstanceId: null, status: 'START_PENDING' },
+    });
+    return updated.count;
+  }, { isolationLevel: 'Serializable', maxWait: 2_000, timeout: 5_000 });
+  if (cleared !== 1) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
+  return { ...row, archivedErosUserId: null, archivedInstanceId: null, status: 'START_PENDING' };
+}
+
+async function ensureTestSession(ownerUserId: string, creator: any) {
+  const eros = erosClient();
+  let row = await mappingFor(ownerUserId, creator.id);
+  if (row.status === 'ACTIVE' && row.instanceId && row.sessionId) return { eros, row };
+  const now = new Date();
+  const leaseToken = randomUUID();
+  const lease = await prisma.myAiTestChat.updateMany({
+    where: { id: row.id, generation: row.generation, OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: now } }] },
+    data: { leaseToken, leaseExpiresAt: new Date(now.getTime() + LEASE_MS), status: row.status === 'RESET_PENDING' ? 'RESET_PENDING' : 'START_PENDING' },
+  });
+  if (lease.count !== 1) unavailable('MY_AI_TEST_CHAT_START_IN_PROGRESS', 409);
+  row = await prisma.myAiTestChat.findUniqueOrThrow({ where: { id: row.id } });
+  try {
+    if (row.status === 'RESET_PENDING') row = await archiveOldGeneration(eros, row, leaseToken);
+    const session = await eros.startSession(row.erosUserId, creator.genomeId);
+    if (row.instanceId && row.instanceId !== session.instanceId) throw new ErosAdapterError('eros_test_chat_instance_mismatch', 409);
+    if (row.archivedInstanceId && row.archivedInstanceId === session.instanceId) throw new ErosAdapterError('eros_test_chat_instance_reused', 409);
+    const saved = await prisma.myAiTestChat.updateMany({
+      where: { id: row.id, generation: row.generation, erosUserId: row.erosUserId, leaseToken },
+      data: { sessionId: session.sessionId, instanceId: session.instanceId, status: 'ACTIVE', leaseToken: null, leaseExpiresAt: null, updatedAt: new Date() },
+    });
+    if (saved.count !== 1) {
+      // Only fence off a response for an identity superseded by Reset. A stale lease
+      // for the same generation may have returned the active instance another caller uses.
+      const current = await prisma.myAiTestChat.findUnique({ where: { id: row.id }, select: { generation: true, erosUserId: true } });
+      if (current && (current.generation !== row.generation || current.erosUserId !== row.erosUserId)) {
+        await eros.archiveSessions(row.erosUserId, session.instanceId).catch(() => undefined);
+      }
+      unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
+    }
+    return { eros, row: { ...row, ...session, status: 'ACTIVE' } };
+  } catch (error) {
+    await prisma.myAiTestChat.updateMany({
+      where: { id: row.id, generation: row.generation, leaseToken },
+      data: { leaseToken: null, leaseExpiresAt: null, status: row.status === 'RESET_PENDING' ? 'RESET_PENDING' : 'ACTIVE' },
+    });
+    if (error instanceof HttpException) throw error;
+    throw error;
+  }
+}
+
+function safeErosFailure(error: unknown): never {
+  const status = error instanceof ErosAdapterError ? Math.max(400, Math.min(599, error.status)) : 503;
+  throw new HttpException({ code: 'MY_AI_TEST_CHAT_GENERATION_FAILED' }, status);
+}
+
+@Controller('creator/me/personas/:creatorId/test-chat')
+export class MyAiTestChatController {
+  @Get()
+  async status(@Headers() headers: Record<string, string | undefined>, @Param('creatorId') creatorId: string) {
+    const ownerUserId = userId(headers);
+    const creator = await eligibleCreator(ownerUserId, creatorId);
+    const config = myAiTestChatConfig();
+    if (!config.enabled) return { enabled: false, started: false, remaining: 0, resetsAt: null };
+    const mapping = await prisma.myAiTestChat.findUnique({ where: { ownerUserId_creatorId: { ownerUserId, creatorId } }, select: { generation: true, status: true, sessionId: true } });
+    const now = new Date();
+    const usageDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const resetsAt = new Date(usageDate.getTime() + 86_400_000).toISOString();
+    return { enabled: true, started: Boolean(mapping?.sessionId), generation: mapping?.generation ?? 1, remaining: await this.remaining(creatorId, config), resetsAt };
+  }
+
+  @Post('start')
+  async start(@Headers() headers: Record<string, string | undefined>, @Param('creatorId') creatorId: string) {
+    const ownerUserId = userId(headers);
+    const creator = await eligibleCreator(ownerUserId, creatorId);
+    const config = myAiTestChatConfig();
+    if (!config.enabled) unavailable('MY_AI_TEST_CHAT_UNAVAILABLE', 404);
+    try {
+      const { eros, row } = await ensureTestSession(ownerUserId, creator);
+      if (!row.sessionId) unavailable('MY_AI_TEST_CHAT_SESSION_UNAVAILABLE');
+      const page = await eros.history(row.erosUserId, row.sessionId, 50);
+      return { generation: row.generation, items: publicHistory(page.messages), nextCursor: page.messages.length === 50 ? encodeErosCursor(page.messages[0].id) : null, remaining: await this.remaining(creatorId, config) };
+    } catch (error) { if (error instanceof HttpException) throw error; safeErosFailure(error); }
+  }
+
+  @Get('history')
+  async history(@Headers() headers: Record<string, string | undefined>, @Param('creatorId') creatorId: string, @Query('before') before?: string) {
+    const ownerUserId = userId(headers);
+    const creator = await eligibleCreator(ownerUserId, creatorId);
+    const config = myAiTestChatConfig();
+    if (!config.enabled) unavailable('MY_AI_TEST_CHAT_UNAVAILABLE', 404);
+    const row = await prisma.myAiTestChat.findUnique({ where: { ownerUserId_creatorId: { ownerUserId, creatorId } } });
+    if (!row?.sessionId || !row.instanceId || row.status !== 'ACTIVE') return { generation: row?.generation ?? 1, items: [], nextCursor: null, remaining: await this.remaining(creatorId, config) };
+    try {
+      const page = await erosClient().history(row.erosUserId, row.sessionId, 50, decodeErosCursor(before));
+      const current = await prisma.myAiTestChat.findUnique({ where: { id: row.id }, select: { generation: true, sessionId: true, status: true } });
+      if (current?.generation !== row.generation || current.sessionId !== row.sessionId || current.status !== 'ACTIVE') unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
+      return { generation: row.generation, items: publicHistory(page.messages), nextCursor: page.messages.length === 50 ? encodeErosCursor(page.messages[0].id) : null, remaining: await this.remaining(creatorId, config) };
+    } catch (error) { if (error instanceof HttpException) throw error; safeErosFailure(error); }
+  }
+
+  @Post('messages')
+  async send(@Headers() headers: Record<string, string | undefined>, @Param('creatorId') creatorId: string,
+    @Body() body: { clientMessageId?: unknown; text?: unknown }) {
+    const ownerUserId = userId(headers);
+    const creator = await eligibleCreator(ownerUserId, creatorId);
+    const config = myAiTestChatConfig();
+    if (!config.enabled) unavailable('MY_AI_TEST_CHAT_UNAVAILABLE', 404);
+    if (typeof body?.text !== 'string' || !body.text.trim() || body.text.length > MESSAGE_LIMIT || typeof body.clientMessageId !== 'string' || !validUuid(body.clientMessageId)) {
+      throw new BadRequestException({ code: 'MY_AI_TEST_CHAT_REQUEST_INVALID' });
+    }
+    const { eros, row } = await ensureTestSession(ownerUserId, creator);
+    if (!row.sessionId || !row.instanceId) unavailable('MY_AI_TEST_CHAT_SESSION_UNAVAILABLE');
+    const now = new Date();
+    const usageDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    let reservation: { id: string; duplicate: boolean; generation: number };
+    try {
+      reservation = await reserveMyAiTestChatTurn(prisma as any, {
+        ownerUserId, creatorId, generation: row.generation, clientMessageId: body.clientMessageId,
+        usageDate, dailyLimit: config.dailyLimit, totalDailyLimit: config.totalDailyLimit,
+      });
+    } catch (error) {
+      if (error instanceof MyAiTestChatQuotaError) unavailable(error.code, error.code === 'MY_AI_TEST_CHAT_LIMIT' ? 429 : 409);
+      throw error;
+    }
+    try {
+      const result = await eros.sendMessage(row.erosUserId, row.sessionId, body.clientMessageId, body.text, {
+        creatorId: row.erosCreatorId, instanceId: row.instanceId,
+      }, { worldEnrollment: config.worldEnrollment! });
+      await settleMyAiTestChatTurn(prisma as any, reservation.id, 'COMPLETED');
+      const current = await prisma.myAiTestChat.findUnique({ where: { id: row.id }, select: { generation: true, sessionId: true, status: true } });
+      if (current?.generation !== row.generation || current.sessionId !== row.sessionId || current.status !== 'ACTIVE') unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
+      const remaining = await this.remaining(creatorId, config);
+      return { generation: row.generation, item: { id: result.id, role: 'assistant', text: result.text, occurredAt: new Date().toISOString() }, remaining };
+    } catch (error) {
+      if (error instanceof ErosAdapterError && error.status < 500) await settleMyAiTestChatTurn(prisma as any, reservation.id, 'FAILED');
+      if (error instanceof HttpException) throw error;
+      safeErosFailure(error);
+    }
+  }
+
+  @Post('reset')
+  async reset(@Headers() headers: Record<string, string | undefined>, @Param('creatorId') creatorId: string,
+    @Body() body: { resetRequestId?: unknown }) {
+    const ownerUserId = userId(headers);
+    const creator = await eligibleCreator(ownerUserId, creatorId);
+    if (!myAiTestChatConfig().enabled) unavailable('MY_AI_TEST_CHAT_UNAVAILABLE', 404);
+    if (typeof body?.resetRequestId !== 'string' || !validUuid(body.resetRequestId)) throw new BadRequestException({ code: 'MY_AI_TEST_CHAT_REQUEST_INVALID' });
+    const resetRequestId = body.resetRequestId;
+    const old = await mappingFor(ownerUserId, creatorId);
+    const row = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`my-ai-test-chat-reset:${ownerUserId}:${creatorId}`}, 0))`;
+      const current = await tx.myAiTestChat.findUniqueOrThrow({ where: { id: old.id } });
+      if (current.lastResetRequestId === resetRequestId || current.status === 'RESET_PENDING') return current;
+      const generation = current.generation + 1;
+      const identity = myAiTestChatIdentityFor(ownerUserId, creatorId, generation);
+      return tx.myAiTestChat.update({ where: { id: current.id }, data: {
+        generation, status: 'RESET_PENDING', erosUserId: identity.erosUserId, erosCreatorId: identity.erosCreatorId,
+        instanceId: null, sessionId: null,
+        archivedErosUserId: current.erosUserId, archivedInstanceId: current.instanceId,
+        lastResetRequestId: resetRequestId, leaseToken: null, leaseExpiresAt: null,
+      } });
+    }, { isolationLevel: 'Serializable', maxWait: 2_000, timeout: 5_000 });
+    try {
+      const { row: fresh } = await ensureTestSession(ownerUserId, creator);
+      if (!fresh.sessionId) unavailable('MY_AI_TEST_CHAT_SESSION_UNAVAILABLE');
+      const page = await erosClient().history(fresh.erosUserId, fresh.sessionId, 50);
+      return { generation: fresh.generation, items: publicHistory(page.messages), nextCursor: page.messages.length === 50 ? encodeErosCursor(page.messages[0].id) : null, remaining: await this.remaining(creatorId, myAiTestChatConfig()) };
+    } catch (error) { if (error instanceof HttpException) throw error; safeErosFailure(error); }
+  }
+
+  private async remaining(creatorId: string, config: MyAiTestChatConfig): Promise<number> {
+    const now = new Date();
+    const usageDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const used = await prisma.myAiTestChatTurn.count({ where: { creatorId, usageDate, status: { in: ['RESERVED', 'COMPLETED'] } } });
+    const globalUsed = await prisma.myAiTestChatTurn.count({ where: { usageDate, status: { in: ['RESERVED', 'COMPLETED'] } } });
+    return Math.max(0, Math.min(config.dailyLimit - used, config.totalDailyLimit - globalUsed));
+  }
+}
+
+function publicHistory(messages: Array<{ id: string; role: string; content: string; sent_at: string; client_msg_id?: string }>) {
+  return messages.map((message) => ({
+    id: message.id, role: message.role === 'user' ? 'user' : 'assistant',
+    text: message.role === 'system_error' ? 'Message could not be processed. Please try again.' : message.content,
+    occurredAt: message.sent_at,
+    ...(message.client_msg_id ? { clientMessageId: message.client_msg_id } : {}),
+  }));
+}

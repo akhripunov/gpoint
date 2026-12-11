@@ -31,6 +31,9 @@ model User {
   codexChatConnections CodexChatConnection[]
   codexTestPersonaGrants CodexTestPersonaGrant[]
   codexTestSubscribers CodexTestSubscriber[]
+  myAiTestChats MyAiTestChat[]
+  myAiTestChatTurns MyAiTestChatTurn[]
+  myAiTestChatArchives MyAiTestChatArchive[]
   codexDeviceAuthorizations CodexDeviceAuthorization[]
   erosRelationships ErosRelationshipMapping[]
   erosAssistantMessageStates ErosAssistantMessageState[]
@@ -72,6 +75,9 @@ model Creator {
   erosAssistantMessageStates ErosAssistantMessageState[]
   erosGenomeProvisioningJob ErosGenomeProvisioningJob?
   codexTestSubscribers CodexTestSubscriber[]
+  myAiTestChats MyAiTestChat[]
+  myAiTestChatTurns MyAiTestChatTurn[]
+  myAiTestChatArchives MyAiTestChatArchive[]
 }
 
 // Contains only revocable, hashed Codex capability tokens. Conversation data remains in AGATA.
@@ -332,6 +338,62 @@ model CreatorOwner {
   creator Creator @relation(fields: [creatorId], references: [id])
   user User @relation(fields: [userId], references: [id])
   @@unique([creatorId, userId])
+}
+
+// Owner-only Test Chat identity pointers. No transcript or prompt content is stored here.
+model MyAiTestChat {
+  id String @id @default(cuid())
+  ownerUserId String
+  creatorId String
+  generation Int @default(1)
+  status String @default("ACTIVE")
+  erosUserId String @db.Uuid
+  erosCreatorId String @db.Uuid
+  instanceId String? @db.Uuid
+  sessionId String? @db.Uuid
+  archivedErosUserId String? @db.Uuid
+  archivedInstanceId String? @db.Uuid
+  lastResetRequestId String? @db.Uuid
+  leaseToken String? @db.Uuid
+  leaseExpiresAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  creator Creator @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+  @@unique([ownerUserId, creatorId])
+  @@index([creatorId, updatedAt])
+}
+
+// Daily quota/idempotency metadata only; message bodies stay in stock Eros.
+model MyAiTestChatTurn {
+  id String @id @default(cuid())
+  ownerUserId String
+  creatorId String
+  generation Int
+  usageDate DateTime @db.Date
+  clientMessageId String @db.Uuid
+  status String @default("RESERVED")
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  creator Creator @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+  @@unique([creatorId, usageDate, clientMessageId])
+  @@index([creatorId, usageDate, status])
+}
+
+// Archive pointers keep old Eros identities discoverable for future OWNER-approved retention work.
+model MyAiTestChatArchive {
+  id String @id @default(cuid())
+  ownerUserId String
+  creatorId String
+  generation Int
+  erosUserId String @unique @db.Uuid
+  instanceId String? @db.Uuid
+  archivedAt DateTime @default(now())
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  creator Creator @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+  @@unique([ownerUserId, creatorId, generation])
+  @@index([creatorId, archivedAt])
 }
 model CreatorBot {
   id String @id @default(cuid())

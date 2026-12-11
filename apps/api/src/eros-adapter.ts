@@ -539,6 +539,28 @@ export class ErosEngineClient {
     return { sessionId: value.session_id, instanceId: value.instance_id };
   }
 
+  /** Stock Eros soft-archives one instance's sessions; it does not erase transcripts. */
+  async archiveSessions(userId: string, instanceId: string): Promise<void> {
+    if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(instanceId)) throw new ErosAdapterError('eros_identity_invalid', 400);
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}/comp/instance/${encodeURIComponent(instanceId)}/sessions`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${await this.bearer(userId)}`, accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (error) {
+      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) throw new ErosAdapterError('eros_timeout', 504);
+      throw new ErosAdapterError('eros_transport_error', 503);
+    }
+    if (!response.ok) {
+      let code: unknown;
+      try { code = (await response.json() as { code?: unknown }).code; } catch { /* hide upstream bodies */ }
+      throw new ErosAdapterError(parseSafeCode(code), response.status >= 400 && response.status < 600 ? response.status : 503);
+    }
+  }
+
   async sessions(userId: string): Promise<ErosSession[]> {
     if (!UUID_PATTERN.test(userId)) throw new ErosAdapterError('eros_identity_invalid', 400);
     const response = await this.fetchImpl(`${this.baseUrl}/comp/chat/${encodeURIComponent(userId)}/sessions`, {
@@ -574,7 +596,7 @@ export class ErosEngineClient {
     clientMessageId: string,
     content: string,
     identity?: { creatorId: string; instanceId: string },
-    options: { memoryScope?: ErosMemoryScope } = {},
+    options: { memoryScope?: ErosMemoryScope; worldEnrollment?: boolean } = {},
   ): Promise<{ id: string; text: string }> {
     if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(sessionId) || !UUID_PATTERN.test(clientMessageId) || !content.trim() || content.length > 4_000) {
       throw new ErosAdapterError('eros_request_invalid', 400);
@@ -593,7 +615,8 @@ export class ErosEngineClient {
       requestId: clientMessageId,
     }, this.workerSecret);
     // Only validated send operations enroll worlds, never history/start/read calls.
-    if (this.worldEnrollment) {
+    if (options.worldEnrollment === true && !this.worldEnrollment) throw new ErosAdapterError('eros_world_enrollment_not_configured');
+    if (options.worldEnrollment !== false && this.worldEnrollment) {
       try {
         await this.worldEnrollment(userId, sessionId, identity.instanceId);
       } catch {

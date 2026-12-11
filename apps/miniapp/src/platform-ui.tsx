@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   adminCreators,
@@ -25,6 +25,7 @@ import {
   creatorPersonaGenome,
   creatorPersonas,
   creatorPersonaGenomeUpdate,
+  myAiTestChatStatus,
   creatorReelCreate,
   creatorReels,
   creatorSubmit,
@@ -67,6 +68,7 @@ import {
 import { modelProfilePath } from "./model-routing.js";
 import {
   AlertConfirmation,
+  BaseDialog,
   AvatarImage,
   GPointToastProvider,
   GPointSwitch,
@@ -79,6 +81,7 @@ import {
 } from "./ui";
 import { createErosCharacterFromGuidedPersonalization, guidedPersonalizationFromCard, GUIDED_PERSONALIZATION_INTERESTS, GUIDED_PERSONALITY_TRAITS, type ErosCharacterCard, type GuidedPersonalization } from "../../../packages/contracts/src/persona-genome.js";
 const CreatorMessagesPanel = lazy(() => import("./creator-messages-ui.js").then((module) => ({ default: module.CreatorMessagesPanel })));
+const MyAiTestChatUI = lazy(() => import("./my-ai-test-chat-ui.js").then((module) => ({ default: module.MyAiTestChatUI })));
 
 function Preview({ asset, admin = false }: { asset: any; admin?: boolean }) {
   const [url, setUrl] = useState("");
@@ -1169,7 +1172,8 @@ const EMPTY_GUIDED_PERSONALIZATION: GuidedPersonalization = {
   tone: '', messageLength: '', emojis: '', communicationDetails: '',
 };
 
-function CreatorMyAiPanel({ creatorId, creatorName, onDirtyChange }: { creatorId: string; creatorName: string; onDirtyChange: (dirty: boolean) => void }) {
+function CreatorMyAiPanel({ creatorId, creatorName, avatarUrl, onDirtyChange, onChatActiveChange }: { creatorId: string; creatorName: string; avatarUrl?: string | null; onDirtyChange: (dirty: boolean) => void; onChatActiveChange: (active: boolean) => void }) {
+  const queryClient = useQueryClient();
   const personaList = useQuery({ queryKey: ['creator-personas'], queryFn: creatorPersonas });
   const personas = (personaList.data?.items ?? []).filter((persona) => !persona.isTestPersona);
   const [selectedId, setSelectedId] = useState(creatorId);
@@ -1179,6 +1183,10 @@ function CreatorMyAiPanel({ creatorId, creatorName, onDirtyChange }: { creatorId
   const [baseline, setBaseline] = useState('');
   const [interestDraft, setInterestDraft] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
+  const [testChatOpen, setTestChatOpen] = useState(false);
+  const [dirtyPromptOpen, setDirtyPromptOpen] = useState(false);
+  const [openingAfterSave, setOpeningAfterSave] = useState(false);
+  const testChatStatus = useQuery({ queryKey: ['my-ai-test-chat-status', selectedId], queryFn: () => myAiTestChatStatus(selectedId), enabled: Boolean(selectedId), retry: false, refetchOnWindowFocus: true });
   const dirty = Boolean(baseline) && JSON.stringify(form) !== baseline;
   const genomeQuery = useQuery({
     queryKey: ['creator-persona-genome', selectedId],
@@ -1242,12 +1250,73 @@ function CreatorMyAiPanel({ creatorId, creatorName, onDirtyChange }: { creatorId
     genomeSave.mutate({ targetId: selectedId, value: form, existingCard: genomeQuery.data.card });
   };
 
+  useEffect(() => { onChatActiveChange(testChatOpen); }, [testChatOpen, onChatActiveChange]);
+
+  const openTestChat = () => {
+    if (genomeQuery.data?.provisioning) { setSaveMessage('Updating your AI…'); return; }
+    if (dirty) { setDirtyPromptOpen(true); return; }
+    setTestChatOpen(true);
+  };
+
+  const saveAndOpenTestChat = async () => {
+    if (!selectedId || !genomeQuery.data?.card) return;
+    setOpeningAfterSave(true);
+    try {
+      const saved = await genomeSave.mutateAsync({ targetId: selectedId, value: form, existingCard: genomeQuery.data.card });
+      if (!saved?.queuedForErosSync) { setSaveMessage('Your AI could not be updated yet. Try again shortly.'); return; }
+      setSaveMessage('Updating your AI…');
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const fresh = await creatorPersonaGenome(selectedId);
+        queryClient.setQueryData(['creator-persona-genome', selectedId], fresh);
+        if (fresh.provisioned && !fresh.provisioning && fresh.provisioningAvailable) {
+          setDirtyPromptOpen(false);
+          setTestChatOpen(true);
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+      setSaveMessage('Your AI is still updating. Try again when syncing is complete.');
+    } catch { setSaveMessage("Couldn't confirm the updated AI yet. Try again."); }
+    finally { setOpeningAfterSave(false); }
+  };
+
+  if (testChatOpen) return <Suspense fallback={<div className="my-ai-test-chat-state" role="status">Opening your test chat…</div>}><MyAiTestChatUI creatorId={selectedId} creatorName={selectedPersona?.displayName ?? creatorName} avatarUrl={avatarUrl} onBack={() => setTestChatOpen(false)} onEdit={() => setTestChatOpen(false)} /></Suspense>;
+
   return <section className="dashboard-section creator-my-ai" aria-label="My AI personalization">
     <header className="creator-my-ai-heading">
       <SectionEyebrow>MY AI</SectionEyebrow>
       <h2>Personalize your AI</h2>
       <p>Help your AI get to know you and communicate in your style.</p>
     </header>
+    <section className="creator-my-ai-test-card" aria-label="Test your AI">
+      <span className="creator-my-ai-test-icon"><MessageCircle size={20} aria-hidden="true" /></span>
+      <div className="creator-my-ai-test-copy"><strong>Test your AI</strong><span>See how your AI talks to your subscribers.</span></div>
+      <button type="button" className="creator-my-ai-test-button" onClick={openTestChat} disabled={!testChatStatus.data?.enabled || Boolean(genomeQuery.data?.provisioning) || openingAfterSave}>
+        {openingAfterSave ? 'Updating your AI…' : testChatStatus.data?.started ? 'Continue test chat' : 'Start test chat'}
+      </button>
+      {testChatStatus.isError && <p className="creator-my-ai-test-status" role="status">Test chat is temporarily unavailable.</p>}
+      {testChatStatus.data && !testChatStatus.data.enabled && <p className="creator-my-ai-test-status" role="status">Test chat is not available right now.</p>}
+      {genomeQuery.data?.provisioning && <p className="creator-my-ai-test-status" role="status">Updating your AI…</p>}
+      {saveMessage && !dirty && <p className="creator-my-ai-test-status" role="status">{saveMessage}</p>}
+    </section>
+    <BaseDialog.Root open={dirtyPromptOpen} onOpenChange={setDirtyPromptOpen}>
+      <BaseDialog.Portal>
+        <BaseDialog.Backdrop className="gpoint-dialog-backdrop" />
+        <BaseDialog.Viewport className="gpoint-dialog-viewport">
+          <BaseDialog.Popup className="gpoint-dialog-popup my-ai-test-chat-dirty-dialog">
+            <BaseDialog.Title className="gpoint-dialog-title">Save your personalization first?</BaseDialog.Title>
+            <BaseDialog.Description className="gpoint-dialog-description">Your test chat uses the last personalization successfully synced to Eros.</BaseDialog.Description>
+            {openingAfterSave && <p role="status">Updating your AI…</p>}
+            {saveMessage && <p role="status">{saveMessage}</p>}
+            <div className="gpoint-dialog-actions my-ai-test-chat-dirty-actions">
+              <button type="button" className="gpoint-dialog-button" onClick={() => setDirtyPromptOpen(false)}>Cancel</button>
+              <button type="button" className="gpoint-dialog-button" disabled={openingAfterSave} onClick={() => { setDirtyPromptOpen(false); setTestChatOpen(true); }}>Continue with saved settings</button>
+              <button type="button" className="gpoint-dialog-button danger-confirm" disabled={openingAfterSave || !form.name.trim()} onClick={() => void saveAndOpenTestChat()}>{openingAfterSave ? 'Updating…' : 'Save and continue'}</button>
+            </div>
+          </BaseDialog.Popup>
+        </BaseDialog.Viewport>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
     {personas.length > 1 && <SelectField label="AI character" value={selectedId} options={personas.map((persona) => ({ value: persona.id, label: persona.displayName }))} onChange={(value) => { if (value !== selectedId && confirmDiscard()) { setSelectedId(value); setForm({ ...EMPTY_GUIDED_PERSONALIZATION, name: personas.find((persona) => persona.id === value)?.displayName ?? '' }); setBaseline(''); } }} />}
     {personaList.isError && <p className="dashboard-error" role="alert">Couldn't load your AI characters.</p>}
     {genomeQuery.isLoading && <p className="creator-my-ai-state" role="status">Loading your personalization…</p>}
@@ -1311,6 +1380,7 @@ function CreatorWorkspaceDashboardContent() {
   const toast = useGPointToast();
   const [tab, setTab] = useState("Overview");
   const [myAiDirty, setMyAiDirty] = useState(false);
+  const [myAiChatActive, setMyAiChatActive] = useState(false);
   const changeDashboardTab = (next: string) => {
     if (tab === 'My AI' && next !== tab && myAiDirty && !window.confirm('You have unsaved changes. Leave without saving?')) return;
     if (next !== tab) setMyAiDirty(false);
@@ -1324,7 +1394,7 @@ function CreatorWorkspaceDashboardContent() {
   const creator = q.data?.creator;
   if (!creator) return <div className="empty">Creator workspace unavailable.</div>;
   return (
-    <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}${tab === "Messages" ? " creator-messages-active" : ""}`} aria-label="Creator tools">
+    <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}${tab === "Messages" ? " creator-messages-active" : ""}${myAiChatActive ? " my-ai-test-chat-active" : ""}`} aria-label="Creator tools">
       <div className="dashboard-heading"><SectionEyebrow>CREATOR TOOLS</SectionEyebrow><h1>Creator Dashboard</h1><p>Manage your audience, earnings, AI and content.</p></div>
       <Tabs items={['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']} active={tab} onChange={changeDashboardTab} className="content-tabs creator-dashboard-tabs">
       {tab === 'Overview' && <>
@@ -1339,7 +1409,7 @@ function CreatorWorkspaceDashboardContent() {
       {tab === 'Messages' && <Suspense fallback={<div className="creator-messages-state" role="status">Loading messages…</div>}><CreatorMessagesPanel /></Suspense>}
       {tab === 'Earnings' && <CreatorEarningsPanel />}
       {tab === 'Settings' && <TelegramChannelControls />}
-      {tab === 'My AI' && <CreatorMyAiPanel creatorId={creator.id} creatorName={creator.displayName} onDirtyChange={setMyAiDirty} />}
+      {tab === 'My AI' && <CreatorMyAiPanel creatorId={creator.id} creatorName={creator.displayName} avatarUrl={creator.avatarUrl ?? creator.photoUrl ?? creator.avatarReadUrl ?? null} onDirtyChange={setMyAiDirty} onChatActiveChange={setMyAiChatActive} />}
       {tab === 'Content' && <CreatorContentManager />}
       </Tabs>
     </section>

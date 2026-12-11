@@ -1,0 +1,151 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, type ThreadMessageLike, useAuiState, useExternalStoreRuntime } from '@assistant-ui/react';
+import { ArrowLeft, LoaderCircle, MessageCircle, RotateCcw, Send } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { myAiTestChatHistory, myAiTestChatSend, myAiTestChatStart, myAiTestChatReset, type MyAiTestChatItem, type MyAiTestChatPage } from './api/client.js';
+import { AlertConfirmation, AvatarImage, Button } from './ui/index.js';
+
+type Pending = { id: string; text: string; status: 'sending' | 'failed'; occurredAt: string };
+
+function displayTime(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
+}
+
+function Composer() {
+  const empty = useAuiState((state) => state.composer.isEmpty);
+  const running = useAuiState((state) => state.thread.isRunning);
+  return <ComposerPrimitive.Root className="my-ai-test-chat-composer">
+    <ComposerPrimitive.Input placeholder="Write a message…" aria-label="Write a message" rows={1} maxLength={4000} />
+    <ComposerPrimitive.Send aria-label="Send message" disabled={empty || running}><Send size={18} aria-hidden="true" /></ComposerPrimitive.Send>
+  </ComposerPrimitive.Root>;
+}
+
+export function MyAiTestChatUI({ creatorId, creatorName, avatarUrl, onBack, onEdit }: {
+  creatorId: string; creatorName: string; avatarUrl?: string | null; onBack: () => void; onEdit: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [olderPages, setOlderPages] = useState<MyAiTestChatPage[]>([]);
+  const [resetPending, setResetPending] = useState(false);
+  const start = useQuery({
+    queryKey: ['my-ai-test-chat-start', creatorId],
+    queryFn: () => myAiTestChatStart(creatorId),
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+  const latest = useQuery({
+    queryKey: ['my-ai-test-chat-history-latest', creatorId, start.data?.generation],
+    queryFn: () => myAiTestChatHistory(creatorId),
+    enabled: Boolean(start.data),
+    retry: false,
+    refetchInterval: 4000,
+    refetchIntervalInBackground: false,
+    gcTime: 0,
+  });
+  const send = useMutation({
+    mutationFn: ({ id, text }: { id: string; text: string }) => myAiTestChatSend(creatorId, { clientMessageId: id, text }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['my-ai-test-chat-history-latest', creatorId] });
+    },
+    onError: (_error, variables) => setPending((items) => items.map((item) => item.id === variables.id ? { ...item, status: 'failed' } : item)),
+  });
+  const reset = useMutation({
+    mutationFn: () => myAiTestChatReset(creatorId, crypto.randomUUID()),
+    onMutate: () => { setResetPending(true); },
+    onSuccess: async (page) => {
+      setOlderPages([]);
+      setPending([]);
+      queryClient.setQueryData(['my-ai-test-chat-start', creatorId], page);
+      await queryClient.invalidateQueries({ queryKey: ['my-ai-test-chat-history-latest', creatorId] });
+    },
+    onSettled: () => setResetPending(false),
+  });
+
+  const latestPage = latest.data ?? start.data;
+  const historyItems = useMemo(() => {
+    const unique = new Map<string, MyAiTestChatItem>();
+    for (const item of [...olderPages.flatMap((page) => page.items), ...(latestPage?.items ?? [])]) unique.set(item.id, item);
+    return [...unique.values()].sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt));
+  }, [olderPages, latestPage]);
+  const confirmedClientIds = new Set(historyItems.flatMap((item) => item.clientMessageId ? [item.clientMessageId] : []));
+  useEffect(() => { if (confirmedClientIds.size) setPending((items) => items.filter((item) => !confirmedClientIds.has(item.id))); }, [historyItems]);
+
+  const submitText = (value: string, retryId?: string) => {
+    const text = value.trim();
+    if (!text || send.isPending || resetPending) return;
+    const id = retryId ?? crypto.randomUUID();
+    setPending((items) => retryId ? items.map((item) => item.id === id ? { ...item, status: 'sending' } : item) : [...items, { id, text, status: 'sending', occurredAt: new Date().toISOString() }]);
+    send.mutate({ id, text });
+  };
+
+  const loadEarlier = async () => {
+    const cursor = olderPages.at(-1)?.nextCursor ?? latestPage?.nextCursor;
+    if (!cursor || latest.isFetching || start.isLoading) return;
+    const page = await myAiTestChatHistory(creatorId, cursor);
+    if (page.generation !== (latestPage?.generation ?? page.generation)) return;
+    setOlderPages((pages) => [...pages, page]);
+  };
+
+  const runtimeItems: ThreadMessageLike[] = [
+    ...historyItems.map((item) => ({ id: item.id, role: item.role, content: item.text, createdAt: new Date(item.occurredAt) } as ThreadMessageLike)),
+    ...pending.map((item) => ({ id: item.id, role: 'user', content: item.text, createdAt: new Date(item.occurredAt) } as ThreadMessageLike)),
+  ].sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
+  const displayById = new Map(pending.map((item) => [item.id, item]));
+  const runtime = useExternalStoreRuntime({
+    messages: runtimeItems,
+    convertMessage: (message) => message,
+    isRunning: send.isPending || resetPending,
+    isDisabled: !latestPage || start.isError || resetPending,
+    hasEarlier: Boolean(olderPages.at(-1)?.nextCursor ?? latestPage?.nextCursor),
+    onLoadEarlier: loadEarlier,
+    onNew: async (message) => submitText(message.content.flatMap((part) => part.type === 'text' ? [part.text] : []).join('')),
+  });
+
+  return <section className="my-ai-test-chat gpoint-chat-layout" aria-label="Test your AI conversation">
+    <header className="my-ai-test-chat-header">
+      <button type="button" className="my-ai-test-chat-back" onClick={onBack} aria-label="Back to My AI"><ArrowLeft size={21} /></button>
+      <AvatarImage src={avatarUrl ?? null} name={creatorName} imageClassName="my-ai-test-chat-avatar-image" fallbackClassName="my-ai-test-chat-avatar-fallback" alt="" />
+      <div className="my-ai-test-chat-title"><strong>{creatorName}</strong><span>AI preview</span></div>
+      <AlertConfirmation
+        trigger={<button type="button" className="my-ai-test-chat-reset" aria-label="Reset test conversation" disabled={!latestPage || resetPending}><RotateCcw size={19} /></button>}
+        title="Start a fresh conversation?"
+        description="Your AI will start a new test conversation without previous conversation memories. Your personalization settings will remain unchanged. The previous test conversation is archived in Eros; archived messages are not permanently deleted."
+        confirmLabel="Reset conversation"
+        pending={reset.isPending}
+        onConfirm={() => reset.mutate()}
+      />
+    </header>
+    <div className="my-ai-test-chat-notice"><strong>Test conversation</strong><span>Only you can see this conversation. Your subscribers are not affected.</span></div>
+    {start.isLoading ? <div className="my-ai-test-chat-state" role="status"><LoaderCircle className="my-ai-test-chat-spinner" size={18} />Opening your test chat…</div>
+      : start.isError ? <div className="my-ai-test-chat-state" role="alert"><strong>{(start.error as { code?: string })?.code === 'MY_AI_TEST_CHAT_PERSONA_UPDATING' ? 'Updating your AI…' : 'Test chat is unavailable'}</strong><span>Check your saved personalization and try again.</span><Button variant="secondary" onClick={() => void start.refetch()}>Try again</Button></div>
+      : latest.isError ? <div className="my-ai-test-chat-state" role="alert"><strong>Couldn't load your conversation</strong><span>Your history remains in Eros.</span><Button variant="secondary" onClick={() => void latest.refetch()}>Try again</Button></div>
+      : <>
+        <AssistantRuntimeProvider runtime={runtime}>
+          <ThreadPrimitive.Root className="my-ai-test-assistant-thread">
+            <ThreadPrimitive.Viewport className="my-ai-test-assistant-viewport gpoint-chat-scroll" ref={scrollRef} turnAnchor="bottom">
+              {latestPage?.nextCursor && <ThreadPrimitive.LoadEarlier className="my-ai-test-chat-earlier">Load earlier messages</ThreadPrimitive.LoadEarlier>}
+              {latest.isFetching && <span className="sr-only" role="status">Updating conversation…</span>}
+              {historyItems.length === 0 && !send.isPending && <div className="my-ai-test-chat-empty"><MessageCircle size={25} aria-hidden="true" /><strong>Start a conversation with your AI</strong><span>Try a question about its personality, story or communication style.</span></div>}
+              <ThreadPrimitive.Messages>{({ message }) => {
+                const pendingMessage = displayById.get(message.id);
+                return <article className={`my-ai-test-message ${message.role === 'user' ? 'from-owner' : 'from-ai'}`}>
+                  <span>{message.role === 'user' ? 'You' : creatorName}</span>
+                  <MessagePrimitive.Root className="my-ai-test-message-bubble"><MessagePrimitive.Content /></MessagePrimitive.Root>
+                  {pendingMessage?.status === 'sending' && <small role="status">Sending…</small>}
+                  {pendingMessage?.status === 'failed' && <small className="my-ai-test-message-error" role="alert">Couldn't confirm · <button type="button" onClick={() => submitText(pendingMessage.text, pendingMessage.id)}>Retry</button></small>}
+                  {message.createdAt && <time dateTime={message.createdAt.toISOString()}>{displayTime(message.createdAt.toISOString())}</time>}
+                </article>;
+              }}</ThreadPrimitive.Messages>
+            </ThreadPrimitive.Viewport>
+            <Composer />
+          </ThreadPrimitive.Root>
+        </AssistantRuntimeProvider>
+        {send.isError && <p className="my-ai-test-chat-error" role="alert">The reply couldn't be confirmed. Retry uses the same message ID.</p>}
+        {latestPage && <div className="my-ai-test-chat-footer"><span>{latestPage.remaining > 0 ? `${latestPage.remaining} test replies left today` : "You've reached today's test limit. Your free test messages will be available again tomorrow."}</span><button type="button" onClick={onEdit}>Edit personalization</button></div>}
+      </>}
+  </section>;
+}

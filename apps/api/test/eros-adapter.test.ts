@@ -837,6 +837,24 @@ test('test-only callers can force a new Eros session on the existing instance', 
   await assert.rejects(client.startSession(userId, genomeId, undefined, { forceNew: true }), /force_new_requires_instance/);
 });
 
+test('test-chat reset uses the stock idempotent instance-session archive endpoint', async () => {
+  const userId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
+  const instanceId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc2';
+  let observed: { url: string; method: string | undefined; authorization: string | null } | undefined;
+  const client = new ErosEngineClient({
+    baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes',
+    fetchImpl: async (input, init = {}) => {
+      observed = { url: String(input), method: init.method, authorization: new Headers(init.headers).get('authorization') };
+      return new Response(null, { status: 204 });
+    },
+  });
+  await client.archiveSessions(userId, instanceId);
+  assert.equal(observed?.url, `http://eros:8080/comp/instance/${instanceId}/sessions`);
+  assert.equal(observed?.method, 'DELETE');
+  assert.match(observed?.authorization ?? '', /^Bearer /);
+  await assert.rejects(client.archiveSessions('not-an-eros-user', instanceId), /eros_identity_invalid/);
+});
+
 test('test-only memory scope is forwarded while ordinary Eros chat payloads stay unchanged', async () => {
   const userId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
   const sessionId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
@@ -861,6 +879,28 @@ test('test-only memory scope is forwarded while ordinary Eros chat payloads stay
   await client.sendMessage(userId, sessionId, messageId, 'A regular message.', bridgeTestIdentity);
   assert.equal('memory_scope' in body!, false, 'ordinary callers preserve Eros default memory scope');
   await assert.rejects(client.sendMessage(userId, sessionId, messageId, 'Invalid scope.', bridgeTestIdentity, { memoryScope: 'unsafe' as never }), /eros_memory_scope_invalid/);
+});
+
+test('test-chat can explicitly skip World enrollment without changing ordinary sends', async () => {
+  const userId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
+  const sessionId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
+  const messageId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc2';
+  let enrollments = 0;
+  const client = new ErosEngineClient({
+    baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes',
+    ...bridgeTestOptions,
+    worldEnrollment: async () => { enrollments += 1; },
+    fetchImpl: async () => new Response([
+      `data: ${JSON.stringify({ type: 'meta', message_id: messageId, action_type: 'reply' })}`,
+      `data: ${JSON.stringify({ type: 'delta', content: 'A focused reply.' })}`,
+      `data: ${JSON.stringify({ type: 'done' })}`,
+      `data: ${JSON.stringify({ type: 'final' })}`,
+    ].join('\n\n') + '\n\n', { headers: { 'content-type': 'text/event-stream' } }),
+  });
+  await client.sendMessage(userId, sessionId, messageId, 'Test preview.', bridgeTestIdentity, { worldEnrollment: false });
+  assert.equal(enrollments, 0);
+  await client.sendMessage(userId, sessionId, messageId, 'Ordinary send.', bridgeTestIdentity);
+  assert.equal(enrollments, 1);
 });
 
 test('history reads the character reaction, tolerates absent and malformed metadata, and hides private fields', async () => {
