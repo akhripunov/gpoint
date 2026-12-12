@@ -5,12 +5,12 @@
   --gpoint-viewport-height: 100vh;
   --gpoint-viewport-stable-height: 100vh;
   --gpoint-visual-top: 0px;
-  /* Device inset and CSS env describe the same system boundary.
-   * Telegram chrome is a separate inset; consume it once at the chat shell. */
-  --gpoint-chat-safe-top: calc(max(env(safe-area-inset-top, 0px), var(--gpoint-device-inset-top, 0px)) + var(--gpoint-content-inset-top, 0px));
-  --gpoint-chat-safe-right: calc(max(env(safe-area-inset-right, 0px), var(--gpoint-device-inset-right, 0px)) + var(--gpoint-content-inset-right, 0px));
-  --gpoint-chat-safe-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--gpoint-device-inset-bottom, 0px)) + var(--gpoint-content-inset-bottom, 0px));
-  --gpoint-chat-safe-left: calc(max(env(safe-area-inset-left, 0px), var(--gpoint-device-inset-left, 0px)) + var(--gpoint-content-inset-left, 0px));
+  /* Native device, content, and CSS insets may overlap; use the outermost
+   * required boundary once instead of summing the same system area twice. */
+  --gpoint-chat-safe-top: max(env(safe-area-inset-top, 0px), var(--gpoint-device-inset-top, 0px), var(--gpoint-content-inset-top, 0px));
+  --gpoint-chat-safe-right: max(env(safe-area-inset-right, 0px), var(--gpoint-device-inset-right, 0px), var(--gpoint-content-inset-right, 0px));
+  --gpoint-chat-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--gpoint-device-inset-bottom, 0px), var(--gpoint-content-inset-bottom, 0px));
+  --gpoint-chat-safe-left: max(env(safe-area-inset-left, 0px), var(--gpoint-device-inset-left, 0px), var(--gpoint-content-inset-left, 0px));
 }
 @supports (height: 100dvh) {
   :root {
@@ -122,8 +122,8 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
   top: var(--gpoint-safe-top);
 }
 
-/* Floating navigation clears the bottom inset by moving up. Navigation
- * attached to the bottom edge keeps its existing internal padding. */
+/* The device/content insets are resolved once; keep the floating navigation
+ * above the home indicator while its background fills the safe-area tail. */
 :root[data-telegram-fullscreen] body:not(:has(.creator-workspace)) .app-shell:not(.profile-screen, .stars-activity-screen) > .gpoint-bottom-nav,
 :root[data-telegram-fullscreen] body:has(.creator-workspace:is(.visual-fixture, .creator-dashboard):not(.creator-messages-active)) .gpoint-bottom-nav {
   bottom: calc(12px + var(--gpoint-safe-bottom));
@@ -133,4 +133,36 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
 }
 :root[data-telegram-fullscreen] body:has(.creator-workspace:not(.visual-fixture, .creator-dashboard)) .gpoint-bottom-nav {
   padding-inline: calc(12px + var(--gpoint-safe-left)) calc(12px + var(--gpoint-safe-right));
+}
+
+/* Let feed content scroll inside one viewport so its header and tabs remain
+ * pinned together instead of being clipped by the short app-shell flow box. */
+:root[data-telegram-fullscreen] .app-shell.feed-screen {
+  position: fixed;
+  top: var(--gpoint-visual-top, 0px);
+  left: 0;
+  right: 0;
+  height: var(--gpoint-viewport-height);
+  min-height: 0;
+  max-height: var(--gpoint-viewport-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The shell padding already includes safe-top, so sticky offsets are relative
+ * to that content edge and must not add the inset a second time. */
+:root[data-telegram-fullscreen] .app-shell.feed-screen > .topbar.gpoint-app-header {
+  top: 0;
+}
+:root[data-telegram-fullscreen] .feed-screen .feed-tabs {
+  position: sticky;
+  top: 68px;
+  z-index: 4;
+  background: var(--gpoint-background-primary);
+}
+
+/* Profile routes place navigation in flow; reserve the home-indicator inset once. */
+:root[data-telegram-fullscreen] .app-shell:is(.profile-screen, .stars-activity-screen) > .gpoint-bottom-nav {
+  height: 76px;
+  padding: 6px 10px;
 }

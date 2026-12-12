@@ -1523,7 +1523,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const messagesView = screen === "messages" || screen === "chat";
   const activeNavigation = screen === "profile" || screen === "stars" ? "account" : screen === "following" ? "for-you" : screen;
   return (
-    <div className={`app-shell${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}`}>
+    <div className={`app-shell${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" || screen === "following" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}`}>
       {screen !== "chat" && screen !== "stars" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
         onHome={creatorWorkspace ? undefined : () => navigate("for-you")}

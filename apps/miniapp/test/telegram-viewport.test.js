@@ -42,14 +42,14 @@ test("one installation, native events, resize, late SDK, cleanup", () => {
   vv.dispatchEvent(new Event("resize"));assert.equal(frames.size,0);
 });
 
-for (const [platform, isFullscreen, supported, expected] of [
-  ["ios", true, true, ["disableVerticalSwipes"]],
-  ["ios", false, true, ["disableVerticalSwipes", "requestFullscreen"]],
-  ["android", false, true, ["disableVerticalSwipes", "requestFullscreen"]],
-  ["ios", false, false, ["disableVerticalSwipes"]],
-  ["tdesktop", false, true, ["disableVerticalSwipes"]],
-  ["unknown", false, true, []],
-]) test(`native startup: ${platform}, fullscreen=${isFullscreen}, supported=${supported}`, () => {
+for (const [platform, isFullscreen, supportedVersions, expected] of [
+  ["ios", true, ["6.1", "6.9", "7.7", "7.10", "8.0"], ["header:#050607", "background:#050607", "bottom:#050607", "disableVerticalSwipes"]],
+  ["ios", false, ["6.1", "6.9", "7.7", "7.10", "8.0"], ["header:#050607", "background:#050607", "bottom:#050607", "disableVerticalSwipes", "requestFullscreen"]],
+  ["android", false, ["6.1", "6.9", "7.7", "7.10", "8.0"], ["header:#050607", "background:#050607", "bottom:#050607", "disableVerticalSwipes", "requestFullscreen"]],
+  ["ios", false, ["6.1"], ["background:#050607"]],
+  ["tdesktop", false, ["6.1", "6.9", "7.7", "7.10", "8.0"], ["header:#050607", "background:#050607", "bottom:#050607", "disableVerticalSwipes"]],
+  ["unknown", false, ["6.1", "6.9", "7.7", "7.10", "8.0"], []],
+]) test(`native startup: ${platform}, fullscreen=${isFullscreen}, versions=${supportedVersions.join(",")}`, () => {
   const calls = [];
   const handlers = new Map();
   const document = new EventTarget();
@@ -58,7 +58,10 @@ for (const [platform, isFullscreen, supported, expected] of [
   const app = {
     platform,
     isFullscreen,
-    isVersionAtLeast: version => version === "7.7" || (supported && version === "8.0"),
+    isVersionAtLeast: version => supportedVersions.includes(version),
+    setHeaderColor: color => calls.push(`header:${color}`),
+    setBackgroundColor: color => calls.push(`background:${color}`),
+    setBottomBarColor: color => calls.push(`bottom:${color}`),
     disableVerticalSwipes: () => calls.push("disableVerticalSwipes"),
     requestFullscreen: () => calls.push("requestFullscreen"),
     expand: () => calls.push("expand"),
@@ -70,6 +73,7 @@ for (const [platform, isFullscreen, supported, expected] of [
   const win = Object.assign(new EventTarget(), {
     document, innerHeight: 844, Telegram: { WebApp: app },
     requestAnimationFrame: fn => fn(), cancelAnimationFrame() {},
+    getComputedStyle: () => ({ getPropertyValue: name => name === "--gpoint-background-primary" ? " #050607 " : "" }),
   });
   const cleanup = installTelegramViewport(win);
   assert.equal(installTelegramViewport(win), cleanup);
@@ -77,4 +81,18 @@ for (const [platform, isFullscreen, supported, expected] of [
   assert.equal(attrs.has("data-telegram-fullscreen"), isFullscreen);
   assert.deepEqual([...handlers.keys()], ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged", "activated"]);
   cleanup();
+});
+
+
+test("fullscreen feed and shared safe areas use one non-additive boundary", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../src/ui/telegram-viewport.css", import.meta.url), "utf8");
+  const source = await readFile(new URL("../src/main.tsx", import.meta.url), "utf8");
+  assert.match(css, /--gpoint-chat-safe-top:\s*max\(/);
+  assert.match(css, /--gpoint-chat-safe-bottom:\s*max\(/);
+  assert.match(css, /:root\[data-telegram-fullscreen\] \.app-shell\.feed-screen[\s\S]*?overflow-y:\s*auto/);
+  assert.match(css, /:root\[data-telegram-fullscreen\] \.app-shell\.feed-screen > \.topbar\.gpoint-app-header[\s\S]*?top:\s*0/);
+  assert.match(css, /:root\[data-telegram-fullscreen\] \.feed-screen \.feed-tabs[\s\S]*?position:\s*sticky[\s\S]*?top:\s*68px/);
+  assert.match(css, /:root\[data-telegram-fullscreen\] \.app-shell:is\(\.profile-screen, \.stars-activity-screen\) > \.gpoint-bottom-nav[\s\S]*?height:\s*76px/);
+  assert.match(source, /screen === "for-you" \\|\\| screen === "following" \? " feed-screen"/);
 });

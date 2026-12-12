@@ -5,10 +5,15 @@ const sides = ["top", "right", "bottom", "left"];
 const positive = value => typeof value === "number" && Number.isFinite(value) && value > 0;
 const inset = value => typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0;
 
-function initializeNativeApp(app) {
+function initializeNativeApp(win, app) {
   // Telegram's script also exposes WebApp in a regular browser.
   if ((!app.initData && (!app.platform || app.platform === "unknown")) || initializedApps.has(app)) return;
   initializedApps.add(app);
+  const background = win.getComputedStyle(win.document.documentElement)
+    .getPropertyValue("--gpoint-background-primary").trim() || "#050607";
+  if (app.isVersionAtLeast?.("6.9")) app.setHeaderColor?.(background);
+  if (app.isVersionAtLeast?.("6.1")) app.setBackgroundColor?.(background);
+  if (app.isVersionAtLeast?.("7.10")) app.setBottomBarColor?.(background);
   if (app.isVersionAtLeast?.("7.7")) app.disableVerticalSwipes?.();
   // Main App launches are already fullscreen; menu WebViews may not be.
   if (["ios", "android", "android_x"].includes(app.platform) && !app.isFullscreen && app.isVersionAtLeast?.("8.0")) {
@@ -46,7 +51,7 @@ export function installTelegramViewport(win = window) {
     if (app) for (const event of events) app.offEvent?.(event, schedule);
     app = next;
     if (app) for (const event of events) app.onEvent?.(event, schedule);
-    if (app) initializeNativeApp(app);
+    if (app) initializeNativeApp(win, app);
   }
   function update() {
     frame = null;
@@ -61,8 +66,8 @@ export function installTelegramViewport(win = window) {
     write("--gpoint-viewport-stable-height", geometry.stableHeight);
     write("--gpoint-visual-top", geometry.visualTop);
     for (const side of sides) {
-      // Preserve the two independent native measurements. CSS consumers must
-      // account for their own parent/header padding; never subtract keyboard twice.
+      // Keep the most restrictive measured safe boundary. Telegram content insets
+      // already include overlapping device/UI boundaries; adding them doubles padding.
       write(`--gpoint-device-inset-${side}`, inset(app?.safeAreaInset?.[side]));
       write(`--gpoint-content-inset-${side}`, inset(app?.contentSafeAreaInset?.[side]));
     }
