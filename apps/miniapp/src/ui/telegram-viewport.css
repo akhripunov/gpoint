@@ -135,32 +135,6 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
   padding-inline: calc(12px + var(--gpoint-safe-left)) calc(12px + var(--gpoint-safe-right));
 }
 
-/* Let feed content scroll inside one viewport so its header and tabs remain
- * pinned together instead of being clipped by the short app-shell flow box. */
-:root[data-telegram-fullscreen] .app-shell.feed-screen {
-  position: fixed;
-  top: var(--gpoint-visual-top, 0px);
-  left: 0;
-  right: 0;
-  height: var(--gpoint-viewport-height);
-  min-height: 0;
-  max-height: var(--gpoint-viewport-height);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-/* Sticky offsets are relative to the scrollport, not the flow padding.
- * Keep both header and tabs below the native controls while scrolling. */
-:root[data-telegram-fullscreen] .app-shell.feed-screen > .topbar.gpoint-app-header {
-  top: var(--gpoint-safe-top);
-}
-:root[data-telegram-fullscreen] .feed-screen .feed-tabs {
-  position: sticky;
-  top: calc(var(--gpoint-safe-top) + 68px);
-  z-index: 4;
-  background: var(--gpoint-background-primary);
-}
-
 /* Profile routes place navigation in flow; reserve the home-indicator inset once. */
 :root[data-telegram-fullscreen] .app-shell:is(.profile-screen, .stars-activity-screen) > .gpoint-bottom-nav {
   height: 76px;
