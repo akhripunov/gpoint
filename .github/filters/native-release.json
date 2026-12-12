@@ -3,6 +3,7 @@
     "apps/api/**",
     "apps/bot/**",
     "apps/worker/**",
+    "apps/miniapp/src/api/client.ts",
     "services/eros-engine/ollama-model.lock.json",
     "config/deploy.yml",
     "config/deploy.eros-api.yml",

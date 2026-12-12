@@ -177,6 +177,21 @@ def test_accumulated_miniapp_change_selects_only_miniapp_deploy(tmp_path):
     assert scope["scope"] == "MINIAPP"
 
 
+def test_telegram_channel_start_link_selects_core_and_miniapp_deploy(tmp_path):
+    path = "apps/miniapp/src/api/client.ts"
+    assert intent._component_paths(path) == {"CORE", "MINIAPP"}
+
+    repo, _baseline, candidate, inventory = _scope_repo(
+        tmp_path, changed_paths=(path,))
+
+    scope = intent.classify_component_scope(repo, candidate, inventory)
+
+    assert scope["scope"] == "CORE+MINIAPP"
+    assert scope["deploy_core"]
+    assert scope["deploy_miniapp"]
+    assert not scope["deploy_eros"]
+
+
 def test_shared_dependency_selects_each_owning_component(tmp_path):
     repo, _baseline, candidate, inventory = _scope_repo(
         tmp_path, changed_paths=("packages/contracts/src/index.ts",))
