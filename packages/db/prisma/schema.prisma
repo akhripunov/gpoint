@@ -356,12 +356,18 @@ model MyAiTestChat {
   lastResetRequestId String? @db.Uuid
   leaseToken String? @db.Uuid
   leaseExpiresAt DateTime?
+  lastActivityAt DateTime?
+  lifecycleAttempts Int @default(0)
+  lifecycleNextAttemptAt DateTime?
+  lifecycleLastErrorCode String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   owner User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   creator Creator @relation(fields: [creatorId], references: [id], onDelete: Restrict)
   @@unique([ownerUserId, creatorId])
   @@index([creatorId, updatedAt])
+  @@index([status, lastActivityAt])
+  @@index([status, lifecycleNextAttemptAt, lastActivityAt])
 }
 
 // Daily quota/idempotency metadata only; message bodies stay in stock Eros.

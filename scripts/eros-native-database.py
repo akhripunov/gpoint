@@ -232,10 +232,18 @@ def world_writer_acl_query(login: bool = True) -> str:
         AND NOT EXISTS(SELECT FROM columns c
           CROSS JOIN (VALUES ('SELECT'),('INSERT'),('UPDATE'),('REFERENCES')) p(privilege)
           WHERE has_column_privilege(w.oid,c.oid,c.attnum,p.privilege || ' WITH GRANT OPTION'))
+        AND (SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE n.nspname='engine' AND p.proname='gpoint_unenroll_test_chat'
+            AND pg_get_function_identity_arguments(p.oid)='p_owner_uid uuid, p_owner_user_id text, p_creator_id text, p_generation integer'
+            AND p.prosecdef AND p.proowner=(SELECT oid FROM pg_roles WHERE rolname='eros_ddl')
+            AND p.proconfig @> ARRAY['search_path=pg_catalog, engine','row_security=off']::text[]
+            AND has_function_privilege(w.oid,p.oid,'EXECUTE'))
         AND NOT EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
           WHERE left(n.nspname,3)<>'pg_' AND n.nspname<>'information_schema'
           AND p.prosecdef AND has_schema_privilege(w.oid,n.oid,'USAGE')
-          AND has_function_privilege(w.oid,p.oid,'EXECUTE'))
+          AND has_function_privilege(w.oid,p.oid,'EXECUTE')
+          AND NOT (n.nspname='engine' AND p.proname='gpoint_unenroll_test_chat'
+            AND pg_get_function_identity_arguments(p.oid)='p_owner_uid uuid, p_owner_user_id text, p_creator_id text, p_generation integer'))
         AND NOT EXISTS((SELECT * FROM actual EXCEPT SELECT * FROM allowed)
           UNION ALL (SELECT * FROM allowed EXCEPT SELECT * FROM actual))
     )"""
@@ -268,6 +276,7 @@ def _database_facts(expected_identity: str, database: str = "eros") -> dict:
       'worldWriterExists',EXISTS(SELECT FROM pg_roles WHERE rolname='eros_world_writer'),
       'marker',(SELECT identity FROM public.eros_deployment_identity WHERE singleton=true),
       'extension',(SELECT extversion FROM pg_extension WHERE extname='vector'),
+      'pgcryptoExtension',(SELECT extversion FROM pg_extension WHERE extname='pgcrypto'),
       'engineOwner',(SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='engine'),
       'runtimeForeign',(SELECT coalesce(json_agg(datname ORDER BY datname),'[]'::json) FROM pg_database x
         WHERE x.datallowconn AND x.datname NOT IN ('eros',{database_literal}) AND has_database_privilege('eros_runtime',x.oid,'CONNECT')),
