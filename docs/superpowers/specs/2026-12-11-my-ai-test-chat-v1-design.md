@@ -167,3 +167,17 @@ and budget gates are closed.
   cannot succeed under the same message ID; no automatic new-ID retry.
 - No production activation is authorized. Retention and actual provider spend
   remain separate gates; soft archive is not full erasure.
+
+## Configuration reference (disabled by default)
+
+The optional local environment template is deliberately unchanged: the native
+release classifier does not admit `.env.example`. The application defaults
+remain fail-closed. The following values document the inactive configuration;
+this is not a request to change production environment variables.
+
+```dotenv
+GPOINT_MY_AI_TEST_CHAT_ENABLED=false
+GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT=0
+GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT=0
+GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT=
+```
