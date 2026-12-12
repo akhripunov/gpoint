@@ -5,12 +5,12 @@
   --gpoint-viewport-height: 100vh;
   --gpoint-viewport-stable-height: 100vh;
   --gpoint-visual-top: 0px;
-  /* Native device, content, and CSS insets may overlap; use the outermost
-   * required boundary once instead of summing the same system area twice. */
-  --gpoint-chat-safe-top: max(env(safe-area-inset-top, 0px), var(--gpoint-device-inset-top, 0px), var(--gpoint-content-inset-top, 0px));
-  --gpoint-chat-safe-right: max(env(safe-area-inset-right, 0px), var(--gpoint-device-inset-right, 0px), var(--gpoint-content-inset-right, 0px));
-  --gpoint-chat-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--gpoint-device-inset-bottom, 0px), var(--gpoint-content-inset-bottom, 0px));
-  --gpoint-chat-safe-left: max(env(safe-area-inset-left, 0px), var(--gpoint-device-inset-left, 0px), var(--gpoint-content-inset-left, 0px));
+  /* CSS env and native device insets describe the same boundary.
+   * Telegram fullscreen controls add their own content inset. */
+  --gpoint-chat-safe-top: calc(max(env(safe-area-inset-top, 0px), var(--gpoint-device-inset-top, 0px)) + var(--gpoint-content-inset-top, 0px));
+  --gpoint-chat-safe-right: calc(max(env(safe-area-inset-right, 0px), var(--gpoint-device-inset-right, 0px)) + var(--gpoint-content-inset-right, 0px));
+  --gpoint-chat-safe-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--gpoint-device-inset-bottom, 0px)) + var(--gpoint-content-inset-bottom, 0px));
+  --gpoint-chat-safe-left: calc(max(env(safe-area-inset-left, 0px), var(--gpoint-device-inset-left, 0px)) + var(--gpoint-content-inset-left, 0px));
 }
 @supports (height: 100dvh) {
   :root {
@@ -149,14 +149,14 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
   overscroll-behavior: contain;
 }
 
-/* The shell padding already includes safe-top, so sticky offsets are relative
- * to that content edge and must not add the inset a second time. */
+/* Sticky offsets are relative to the scrollport, not the flow padding.
+ * Keep both header and tabs below the native controls while scrolling. */
 :root[data-telegram-fullscreen] .app-shell.feed-screen > .topbar.gpoint-app-header {
-  top: 0;
+  top: var(--gpoint-safe-top);
 }
 :root[data-telegram-fullscreen] .feed-screen .feed-tabs {
   position: sticky;
-  top: 68px;
+  top: calc(var(--gpoint-safe-top) + 68px);
   z-index: 4;
   background: var(--gpoint-background-primary);
 }

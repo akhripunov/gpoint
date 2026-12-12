@@ -66,8 +66,8 @@ export function installTelegramViewport(win = window) {
     write("--gpoint-viewport-stable-height", geometry.stableHeight);
     write("--gpoint-visual-top", geometry.visualTop);
     for (const side of sides) {
-      // Keep the most restrictive measured safe boundary. Telegram content insets
-      // already include overlapping device/UI boundaries; adding them doubles padding.
+      // Preserve distinct device and Telegram UI insets. CSS combines
+      // device measurements once and reserves native controls separately.
       write(`--gpoint-device-inset-${side}`, inset(app?.safeAreaInset?.[side]));
       write(`--gpoint-content-inset-${side}`, inset(app?.contentSafeAreaInset?.[side]));
     }

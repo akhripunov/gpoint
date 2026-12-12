@@ -84,15 +84,15 @@ for (const [platform, isFullscreen, supportedVersions, expected] of [
 });
 
 
-test("fullscreen feed and shared safe areas use one non-additive boundary", async () => {
+test("fullscreen feed reserves device and Telegram chrome once and pins header and tabs below it", async () => {
   const { readFile } = await import("node:fs/promises");
   const css = await readFile(new URL("../src/ui/telegram-viewport.css", import.meta.url), "utf8");
   const source = await readFile(new URL("../src/main.tsx", import.meta.url), "utf8");
-  assert.match(css, /--gpoint-chat-safe-top:\s*max\(/);
-  assert.match(css, /--gpoint-chat-safe-bottom:\s*max\(/);
+  assert.match(css, /--gpoint-chat-safe-top:\s*calc\(max\([^;]+\+ var\(--gpoint-content-inset-top/);
+  assert.match(css, /--gpoint-chat-safe-bottom:\s*calc\(max\([^;]+\+ var\(--gpoint-content-inset-bottom/);
   assert.match(css, /:root\[data-telegram-fullscreen\] \.app-shell\.feed-screen[\s\S]*?overflow-y:\s*auto/);
-  assert.match(css, /:root\[data-telegram-fullscreen\] \.app-shell\.feed-screen > \.topbar\.gpoint-app-header[\s\S]*?top:\s*0/);
-  assert.match(css, /:root\[data-telegram-fullscreen\] \.feed-screen \.feed-tabs[\s\S]*?position:\s*sticky[\s\S]*?top:\s*68px/);
+  assert.match(css, /:root\[data-telegram-fullscreen\] \.app-shell\.feed-screen > \.topbar\.gpoint-app-header[\s\S]*?top:\s*var\(--gpoint-safe-top\)/);
+  assert.match(css, /:root\[data-telegram-fullscreen\] \.feed-screen \.feed-tabs[\s\S]*?position:\s*sticky[\s\S]*?top:\s*calc\(var\(--gpoint-safe-top\) \+ 68px\)/);
   assert.match(css, /:root\[data-telegram-fullscreen\] \.app-shell:is\(\.profile-screen, \.stars-activity-screen\) > \.gpoint-bottom-nav[\s\S]*?height:\s*76px/);
   assert.match(source, /screen === "for-you" \\|\\| screen === "following" \? " feed-screen"/);
 });
