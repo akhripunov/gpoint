@@ -11,6 +11,7 @@ const ingestUrl = telegramInternalUrl('update', { baseUrl: process.env.GPOINT_IN
 const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
 const publicAppUrl = process.env.PUBLIC_APP_URL;
 const releaseSha = process.env.RELEASE_SHA;
+const mainMiniAppUrl = 'https://t.me/gpointappbot?startapp';
 
 function miniAppLaunchUrl(url: string) {
   const launchUrl = new URL(url);
@@ -25,7 +26,7 @@ if (!token) {
   console.error('GPOINT_INGEST_URL must be HTTPS in production and point to /api/internal/telegram/update');
   process.exitCode = 1;
 } else if (!publicAppUrl) {
-  console.error('PUBLIC_APP_URL is required for the Open GPoint button');
+  console.error('PUBLIC_APP_URL is required for the Mini App deployment');
   process.exitCode = 1;
 } else {
   const bot = new Bot(token, { client: { environment: starsTestMode ? 'test' : 'prod' } });
@@ -33,7 +34,7 @@ if (!token) {
   const starsCheckoutApi = starsTestMode ? new Api(token, { environment: 'test', timeoutSeconds: 4 }) : null;
   let pollingStarted = false;
   startBotReadinessServer(() => pollingStarted && bot.isRunning());
-  const launchUrl = miniAppLaunchUrl(publicAppUrl);
+  const launchUrl = miniAppLaunchUrl(mainMiniAppUrl);
   const openKeyboard = new InlineKeyboard().webApp('Open GPoint', launchUrl);
 
   void bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Open GPoint', web_app: { url: launchUrl } } })
