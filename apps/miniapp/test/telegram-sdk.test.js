@@ -41,6 +41,8 @@ test('creator onboarding uses the official startchannel deep link', async () => 
   const client = await readFile(join(root, 'src/api/client.ts'), 'utf8');
   const main = await readFile(join(root, 'src/main.tsx'), 'utf8');
   assert.match(client, /openTelegramLink/);
+  assert.match(client, /https:\/\/t\.me\/gpointappbot\?startchannel&admin=post_messages/);
+  assert.doesNotMatch(client, /thegpointbot/);
   assert.match(client, /startchannel&admin=post_messages/);
   assert.match(client, /creator\/channel\/start/);
   assert.doesNotMatch(main, /Prepare channel selector/);
