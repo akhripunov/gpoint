@@ -28,7 +28,7 @@ export function installTelegramViewport(win = window) {
   let app;
   let frame = null;
   let disposed = false;
-  const events = ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged", "activated"];
+  const events = ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged", "activated"];
   const vars = new Set();
   function write(name, value) {
     if (!Number.isFinite(value)) return;
@@ -48,6 +48,7 @@ export function installTelegramViewport(win = window) {
     frame = null;
     if (disposed) return;
     attach();
+    root.toggleAttribute("data-telegram-fullscreen", app?.isFullscreen === true);
     const geometry = resolveViewport({
       innerHeight: win.innerHeight, visualHeight: vv?.height, visualScale: vv?.scale, visualTop: vv?.offsetTop,
       telegramHeight: app?.viewportHeight, stableHeight: app?.viewportStableHeight,
@@ -79,6 +80,7 @@ export function installTelegramViewport(win = window) {
     vv?.removeEventListener("resize", schedule);
     vv?.removeEventListener("scroll", schedule);
     if (app) for (const event of events) app.offEvent?.(event, schedule);
+    root.removeAttribute("data-telegram-fullscreen");
     for (const name of vars) root.style.removeProperty(name);
     installations.delete(win);
   }

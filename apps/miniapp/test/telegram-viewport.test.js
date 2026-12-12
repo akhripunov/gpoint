@@ -15,7 +15,7 @@ test("browser and invalid native measurements have safe fallback; zoom is not ke
 test("one installation, native events, resize, late SDK, cleanup", () => {
   const values = new Map(), frames = new Map(); let nextFrame = 0;
   const doc = new EventTarget();
-  doc.documentElement = {style:{getPropertyValue:k=>values.get(k)??"",setProperty:(k,v)=>values.set(k,v),removeProperty:k=>values.delete(k)}};
+  doc.documentElement = {toggleAttribute() {}, removeAttribute() {}, style:{getPropertyValue:k=>values.get(k)??"",setProperty:(k,v)=>values.set(k,v),removeProperty:k=>values.delete(k)}};
   const vv = Object.assign(new EventTarget(), {height:844,scale:1,offsetTop:0});
   const win = Object.assign(new EventTarget(), {document:doc,innerHeight:844,visualViewport:vv,
     requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id)});
@@ -46,9 +46,11 @@ test("native Telegram keeps safe-area support and only disables vertical swipes"
   const calls = [];
   const handlers = new Map();
   const document = new EventTarget();
-  document.documentElement = { style: { getPropertyValue: () => "", setProperty() {}, removeProperty() {} } };
+  const attrs = new Set();
+  document.documentElement = { toggleAttribute: (name, enabled) => enabled ? attrs.add(name) : attrs.delete(name), removeAttribute: name => attrs.delete(name), style: { getPropertyValue: () => "", setProperty() {}, removeProperty() {} } };
   const app = {
     platform: "ios",
+    isFullscreen: true,
     isVersionAtLeast: version => version === "7.7",
     disableVerticalSwipes: () => calls.push("disableVerticalSwipes"),
     requestFullscreen: () => calls.push("requestFullscreen"),
@@ -64,6 +66,7 @@ test("native Telegram keeps safe-area support and only disables vertical swipes"
   });
   const cleanup = installTelegramViewport(win);
   assert.deepEqual(calls, ["disableVerticalSwipes"]);
-  assert.deepEqual([...handlers.keys()], ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged", "activated"]);
+  assert.ok(attrs.has("data-telegram-fullscreen"));
+  assert.deepEqual([...handlers.keys()], ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged", "activated"]);
   cleanup();
 });
