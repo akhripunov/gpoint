@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { myAiTestChatHistory, myAiTestChatSend, myAiTestChatStart, myAiTestChatReset, type MyAiTestChatItem, type MyAiTestChatPage } from './api/client.js';
 import { AlertConfirmation, AvatarImage, Button } from './ui/index.js';
 
-type Pending = { id: string; text: string; status: 'sending' | 'failed'; occurredAt: string };
+type Pending = { generation: number; id: string; text: string; status: 'sending' | 'failed' | 'terminal'; occurredAt: string };
 
 function displayTime(value: string) {
   const date = new Date(value);
@@ -30,6 +30,7 @@ export function MyAiTestChatUI({ creatorId, creatorName, avatarUrl, onBack, onEd
   const [pending, setPending] = useState<Pending[]>([]);
   const [olderPages, setOlderPages] = useState<MyAiTestChatPage[]>([]);
   const [resetPending, setResetPending] = useState(false);
+  const resetRequest = useRef<{ id: string; generation: number } | null>(null);
   const start = useQuery({
     queryKey: ['my-ai-test-chat-start', creatorId],
     queryFn: () => myAiTestChatStart(creatorId),
@@ -47,28 +48,44 @@ export function MyAiTestChatUI({ creatorId, creatorName, avatarUrl, onBack, onEd
     gcTime: 0,
   });
   const send = useMutation({
-    mutationFn: ({ id, text }: { id: string; text: string }) => myAiTestChatSend(creatorId, { clientMessageId: id, text }),
+    mutationFn: ({ id, text, generation }: { id: string; text: string; generation: number }) => myAiTestChatSend(creatorId, { clientMessageId: id, text, generation }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['my-ai-test-chat-history-latest', creatorId] });
     },
-    onError: (_error, variables) => setPending((items) => items.map((item) => item.id === variables.id ? { ...item, status: 'failed' } : item)),
+    onError: async (error, variables) => { const terminal = ['MY_AI_TEST_CHAT_TURN_TERMINAL', 'MY_AI_TEST_CHAT_STALE_RETRY'].includes((error as { code?: string })?.code ?? ''); setPending((items) => items.map((item) => item.id === variables.id && item.generation === variables.generation ? { ...item, status: terminal ? 'terminal' : 'failed' } : item)); await queryClient.invalidateQueries({ queryKey: ['my-ai-test-chat-history-latest', creatorId] }); },
   });
   const reset = useMutation({
-    mutationFn: () => myAiTestChatReset(creatorId, crypto.randomUUID()),
+    mutationFn: ({ id, generation }: { id: string; generation: number }) => myAiTestChatReset(creatorId, id, generation),
     onMutate: () => { setResetPending(true); },
     onSuccess: async (page) => {
+      resetRequest.current = null;
       setOlderPages([]);
       setPending([]);
       queryClient.setQueryData(['my-ai-test-chat-start', creatorId], page);
       await queryClient.invalidateQueries({ queryKey: ['my-ai-test-chat-history-latest', creatorId] });
+      await queryClient.invalidateQueries({ queryKey: ['my-ai-test-chat-status', creatorId] });
     },
+    onError: async () => { await queryClient.invalidateQueries({ queryKey: ['my-ai-test-chat-history-latest', creatorId] }); },
     onSettled: () => setResetPending(false),
   });
 
-  const latestPage = latest.data ?? start.data;
+  const latestPage = latest.data && (!start.data || latest.data.generation >= start.data.generation) ? latest.data : start.data;
+  const generation = latestPage?.generation;
+  const currentOlderPages = olderPages.filter((page) => page.generation === generation);
+  const currentPending = pending.filter((item) => item.generation === generation);
+  useEffect(() => {
+    if (generation === undefined) return;
+    setOlderPages((pages) => pages.filter((page) => page.generation === generation));
+    setPending((items) => items.filter((item) => item.generation === generation));
+  }, [generation]);
+  const confirmReset = () => {
+    if (generation === undefined || resetPending) return;
+    if (!resetRequest.current || resetRequest.current.generation !== generation) resetRequest.current = { id: crypto.randomUUID(), generation };
+    reset.mutate(resetRequest.current);
+  };
   const historyItems = useMemo(() => {
     const unique = new Map<string, MyAiTestChatItem>();
-    for (const item of [...olderPages.flatMap((page) => page.items), ...(latestPage?.items ?? [])]) unique.set(item.id, item);
+    for (const item of [...olderPages.filter((page) => page.generation === latestPage?.generation).flatMap((page) => page.items), ...(latestPage?.items ?? [])]) unique.set(item.id, item);
     return [...unique.values()].sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt));
   }, [olderPages, latestPage]);
   const confirmedClientIds = new Set(historyItems.flatMap((item) => item.clientMessageId ? [item.clientMessageId] : []));
@@ -76,14 +93,14 @@ export function MyAiTestChatUI({ creatorId, creatorName, avatarUrl, onBack, onEd
 
   const submitText = (value: string, retryId?: string) => {
     const text = value.trim();
-    if (!text || send.isPending || resetPending) return;
+    if (!text || generation === undefined || send.isPending || resetPending || (!retryId && !latestPage?.remaining)) return;
     const id = retryId ?? crypto.randomUUID();
-    setPending((items) => retryId ? items.map((item) => item.id === id ? { ...item, status: 'sending' } : item) : [...items, { id, text, status: 'sending', occurredAt: new Date().toISOString() }]);
-    send.mutate({ id, text });
+    setPending((items) => retryId ? items.map((item) => item.id === id ? { ...item, status: 'sending' } : item) : [...items, { generation, id, text, status: 'sending', occurredAt: new Date().toISOString() }]);
+    send.mutate({ id, text, generation });
   };
 
   const loadEarlier = async () => {
-    const cursor = olderPages.at(-1)?.nextCursor ?? latestPage?.nextCursor;
+    const cursor = (currentOlderPages.length ? currentOlderPages.at(-1)?.nextCursor : latestPage?.nextCursor);
     if (!cursor || latest.isFetching || start.isLoading) return;
     const page = await myAiTestChatHistory(creatorId, cursor);
     if (page.generation !== (latestPage?.generation ?? page.generation)) return;
@@ -92,15 +109,15 @@ export function MyAiTestChatUI({ creatorId, creatorName, avatarUrl, onBack, onEd
 
   const runtimeItems: ThreadMessageLike[] = [
     ...historyItems.map((item) => ({ id: item.id, role: item.role, content: item.text, createdAt: new Date(item.occurredAt) } as ThreadMessageLike)),
-    ...pending.map((item) => ({ id: item.id, role: 'user', content: item.text, createdAt: new Date(item.occurredAt) } as ThreadMessageLike)),
+    ...currentPending.map((item) => ({ id: item.id, role: 'user', content: item.text, createdAt: new Date(item.occurredAt) } as ThreadMessageLike)),
   ].sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
-  const displayById = new Map(pending.map((item) => [item.id, item]));
+  const displayById = new Map(currentPending.map((item) => [item.id, item]));
   const runtime = useExternalStoreRuntime({
     messages: runtimeItems,
     convertMessage: (message) => message,
     isRunning: send.isPending || resetPending,
-    isDisabled: !latestPage || start.isError || resetPending,
-    hasEarlier: Boolean(olderPages.at(-1)?.nextCursor ?? latestPage?.nextCursor),
+    isDisabled: !latestPage || latestPage.remaining <= 0 || start.isError || resetPending,
+    hasEarlier: Boolean((currentOlderPages.length ? currentOlderPages.at(-1)?.nextCursor : latestPage?.nextCursor)),
     onLoadEarlier: loadEarlier,
     onNew: async (message) => submitText(message.content.flatMap((part) => part.type === 'text' ? [part.text] : []).join('')),
   });
@@ -116,7 +133,7 @@ export function MyAiTestChatUI({ creatorId, creatorName, avatarUrl, onBack, onEd
         description="Your AI will start a new test conversation without previous conversation memories. Your personalization settings will remain unchanged. The previous test conversation is archived in Eros; archived messages are not permanently deleted."
         confirmLabel="Reset conversation"
         pending={reset.isPending}
-        onConfirm={() => reset.mutate()}
+        onConfirm={confirmReset}
       />
     </header>
     <div className="my-ai-test-chat-notice"><strong>Test conversation</strong><span>Only you can see this conversation. Your subscribers are not affected.</span></div>
@@ -136,6 +153,7 @@ export function MyAiTestChatUI({ creatorId, creatorName, avatarUrl, onBack, onEd
                   <span>{message.role === 'user' ? 'You' : creatorName}</span>
                   <MessagePrimitive.Root className="my-ai-test-message-bubble"><MessagePrimitive.Content /></MessagePrimitive.Root>
                   {pendingMessage?.status === 'sending' && <small role="status">Sending…</small>}
+                  {pendingMessage?.status === 'terminal' && <small className="my-ai-test-message-error" role="alert">This attempt cannot be retried. Write a new message if needed.</small>}
                   {pendingMessage?.status === 'failed' && <small className="my-ai-test-message-error" role="alert">Couldn't confirm · <button type="button" onClick={() => submitText(pendingMessage.text, pendingMessage.id)}>Retry</button></small>}
                   {message.createdAt && <time dateTime={message.createdAt.toISOString()}>{displayTime(message.createdAt.toISOString())}</time>}
                 </article>;
@@ -144,8 +162,9 @@ export function MyAiTestChatUI({ creatorId, creatorName, avatarUrl, onBack, onEd
             <Composer />
           </ThreadPrimitive.Root>
         </AssistantRuntimeProvider>
-        {send.isError && <p className="my-ai-test-chat-error" role="alert">The reply couldn't be confirmed. Retry uses the same message ID.</p>}
-        {latestPage && <div className="my-ai-test-chat-footer"><span>{latestPage.remaining > 0 ? `${latestPage.remaining} test replies left today` : "You've reached today's test limit. Your free test messages will be available again tomorrow."}</span><button type="button" onClick={onEdit}>Edit personalization</button></div>}
+        {reset.isError && <p className="my-ai-test-chat-error" role="alert">Couldn't confirm the reset. Refresh the conversation or try again.</p>}
+        {send.isError && <p className="my-ai-test-chat-error" role="alert">{(send.error as { code?: string })?.code === 'MY_AI_TEST_CHAT_LIMIT' ? 'Your test limit has been reached.' : 'The reply could not be confirmed. Check the conversation before sending again.'}</p>}
+        {latestPage && <div className="my-ai-test-chat-footer"><span>{latestPage.remaining > 0 ? `${latestPage.remaining} test messages left today` : "You've reached today's test limit. Your free test messages will be available again tomorrow."}</span><button type="button" onClick={onEdit}>Edit personalization</button></div>}
       </>}
   </section>;
 }

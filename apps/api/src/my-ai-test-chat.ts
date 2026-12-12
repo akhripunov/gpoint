@@ -1,4 +1,4 @@
-import { uuidV5 } from './eros-adapter.js';
+import { uuidV5, erosGenomeIdentityFor } from './eros-adapter.js';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, Controller, Get, Headers, HttpException, NotFoundException, Param, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -45,7 +45,7 @@ export function myAiTestChatConfig(env: NodeJS.ProcessEnv = process.env): MyAiTe
   const worldEnrollment = env.GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT === 'true' ? true
     : env.GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT === 'false' ? false : null;
   return {
-    enabled: env.GPOINT_MY_AI_TEST_CHAT_ENABLED === 'true' && env.EROS_ENABLED === 'true' && dailyLimit > 0 && totalDailyLimit > 0 && worldEnrollment !== null,
+    enabled: env.GPOINT_MY_AI_TEST_CHAT_ENABLED === 'true' && env.EROS_ENABLED === 'true' && dailyLimit > 0 && totalDailyLimit > 0 && worldEnrollment === false,
     dailyLimit,
     totalDailyLimit,
     worldEnrollment,
@@ -59,7 +59,7 @@ export class MyAiTestChatQuotaError extends Error {
 }
 
 type TurnStatus = 'RESERVED' | 'COMPLETED' | 'FAILED';
-type TurnRow = { id: string; ownerUserId: string; generation: number; status: TurnStatus };
+type TurnRow = { id: string; ownerUserId: string; generation: number; usageDate: Date; status: TurnStatus };
 type QuotaTx = {
   $queryRawUnsafe(query: string, ...values: unknown[]): Promise<unknown>;
   myAiTestChatTurn: {
@@ -96,28 +96,32 @@ export async function reserveMyAiTestChatTurn(db: QuotaDb, input: MyAiTestChatTu
   return db.$transaction(async (tx) => {
     // Serialize only reservations for this model and UTC day, never Eros I/O.
     const dateKey = usageDate.toISOString().slice(0, 10);
-    await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', `my-ai-test-chat:global:${dateKey}`);
-    await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', `my-ai-test-chat:${input.creatorId}:${dateKey}`);
-    const where = { creatorId_usageDate_clientMessageId: { creatorId: input.creatorId, usageDate, clientMessageId: input.clientMessageId } };
+    await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))::text', `my-ai-test-chat:global:${dateKey}`);
+    await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))::text', `my-ai-test-chat:${input.creatorId}:${dateKey}`);
+    const where = { creatorId_clientMessageId: { creatorId: input.creatorId, clientMessageId: input.clientMessageId } };
     const prior = await tx.myAiTestChatTurn.findUnique({ where });
-    if (prior) {
-      if (prior.ownerUserId !== input.ownerUserId || prior.generation !== input.generation) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_STALE_RETRY');
-      if (prior.status === 'FAILED') {
-        const renewed = await tx.myAiTestChatTurn.updateMany({ where: { id: prior.id, status: 'FAILED' }, data: { status: 'RESERVED', completedAt: null } });
-        if (renewed.count !== 1) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_STALE_RETRY');
-      }
-      return { id: prior.id, duplicate: true, generation: prior.generation };
-    }
+    if (prior && (prior.ownerUserId !== input.ownerUserId || prior.generation !== input.generation)) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_STALE_RETRY');
+    // A replay of an already counted turn never reserves another slot. A failed
+    // turn, however, must compete for a new slot under both quota locks.
+    // An ambiguous reservation from yesterday might not have reached Eros at all.
+    // Do not turn it into an unmetered new inference request today.
+    if (prior?.status === 'RESERVED' && prior.usageDate.getTime() !== usageDate.getTime()) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_STALE_RETRY');
+    if (prior && prior.status !== 'FAILED') return { id: prior.id, duplicate: true, generation: prior.generation };
     const used = await tx.myAiTestChatTurn.count({ where: { creatorId: input.creatorId, usageDate, status: { in: ['RESERVED', 'COMPLETED'] } } });
     if (used >= input.dailyLimit) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_LIMIT');
     const globalUsed = await tx.myAiTestChatTurn.count({ where: { usageDate, status: { in: ['RESERVED', 'COMPLETED'] } } });
     if (globalUsed >= input.totalDailyLimit) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_LIMIT');
+    if (prior) {
+      const renewed = await tx.myAiTestChatTurn.updateMany({ where: { id: prior.id, status: 'FAILED' }, data: { status: 'RESERVED', usageDate, completedAt: null } });
+      if (renewed.count !== 1) throw new MyAiTestChatQuotaError('MY_AI_TEST_CHAT_STALE_RETRY');
+      return { id: prior.id, duplicate: true, generation: prior.generation };
+    }
     const created = await tx.myAiTestChatTurn.create({ data: {
       ownerUserId: input.ownerUserId, creatorId: input.creatorId, generation: input.generation,
       usageDate, clientMessageId: input.clientMessageId, status: 'RESERVED',
     } });
     return { id: created.id, duplicate: false, generation: created.generation };
-  }, { isolationLevel: 'Serializable', maxWait: 2_000, timeout: 5_000 });
+  }, { isolationLevel: 'ReadCommitted', maxWait: 2_000, timeout: 5_000 });
 }
 
 export async function settleMyAiTestChatTurn(db: QuotaDb, turnId: string, result: 'COMPLETED' | 'FAILED'): Promise<void> {
@@ -143,6 +147,14 @@ function unavailable(code = 'MY_AI_TEST_CHAT_UNAVAILABLE', status = 503): never 
   throw new HttpException({ code }, status);
 }
 
+export function myAiTestChatGenomeReady(creatorId: string, genomeId: string | null | undefined, card: string | null | undefined, displayName: string, provisioning: boolean): boolean {
+  return Boolean(genomeId && genomeId === erosGenomeIdentityFor(creatorId) && card && !provisioning && !erosGenomeNameNeedsSync(card, displayName));
+}
+
+export function matchesTestChatGeneration(current: { generation: number } | null, expected: unknown): boolean {
+  return typeof expected === 'number' && Number.isSafeInteger(expected) && expected >= 1 && current?.generation === expected;
+}
+
 async function eligibleCreator(ownerUserId: string, creatorId: string) {
   const owner = await prisma.creatorOwner.findFirst({
     where: { userId: ownerUserId, creatorId, role: 'OWNER' },
@@ -163,11 +175,8 @@ async function eligibleCreator(ownerUserId: string, creatorId: string) {
   if (!creator.profile?.erosGenomeId || !creator.profile.personaGenomeJson) {
     unavailable('MY_AI_TEST_CHAT_PERSONA_UPDATING', 409);
   }
-  if (erosGenomeNameNeedsSync(creator.profile.personaGenomeJson, creator.displayName)) {
-    unavailable('MY_AI_TEST_CHAT_PERSONA_UPDATING', 409);
-  }
   const job = await prisma.erosGenomeProvisioningJob.findUnique({ where: { creatorId: creator.id }, select: { creatorId: true } });
-  if (job) unavailable('MY_AI_TEST_CHAT_PERSONA_UPDATING', 409);
+  if (!myAiTestChatGenomeReady(creator.id, creator.profile.erosGenomeId, creator.profile.personaGenomeJson, creator.displayName, Boolean(job))) unavailable('MY_AI_TEST_CHAT_PERSONA_UPDATING', 409);
   return { ...creator, genomeId: creator.profile.erosGenomeId };
 }
 
@@ -218,9 +227,10 @@ async function archiveOldGeneration(eros: ReturnType<typeof createErosEngineClie
   return { ...row, archivedErosUserId: null, archivedInstanceId: null, status: 'START_PENDING' };
 }
 
-async function ensureTestSession(ownerUserId: string, creator: any) {
+async function ensureTestSession(ownerUserId: string, creator: any, expectedGeneration?: number) {
   const eros = erosClient();
   let row = await mappingFor(ownerUserId, creator.id);
+  if (expectedGeneration !== undefined && !matchesTestChatGeneration(row, expectedGeneration)) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
   if (row.status === 'ACTIVE' && row.instanceId && row.sessionId) return { eros, row };
   const now = new Date();
   const leaseToken = randomUUID();
@@ -230,6 +240,7 @@ async function ensureTestSession(ownerUserId: string, creator: any) {
   });
   if (lease.count !== 1) unavailable('MY_AI_TEST_CHAT_START_IN_PROGRESS', 409);
   row = await prisma.myAiTestChat.findUniqueOrThrow({ where: { id: row.id } });
+  if (row.leaseToken !== leaseToken || (expectedGeneration !== undefined && row.generation !== expectedGeneration)) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
   try {
     if (row.status === 'RESET_PENDING') row = await archiveOldGeneration(eros, row, leaseToken);
     const session = await eros.startSession(row.erosUserId, creator.genomeId);
@@ -289,6 +300,8 @@ export class MyAiTestChatController {
       const { eros, row } = await ensureTestSession(ownerUserId, creator);
       if (!row.sessionId) unavailable('MY_AI_TEST_CHAT_SESSION_UNAVAILABLE');
       const page = await eros.history(row.erosUserId, row.sessionId, 50);
+      const current = await prisma.myAiTestChat.findUnique({ where: { id: row.id }, select: { generation: true, sessionId: true, status: true } });
+      if (!matchesTestChatGeneration(current, row.generation) || current?.sessionId !== row.sessionId || current.status !== 'ACTIVE') unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
       return { generation: row.generation, items: publicHistory(page.messages), nextCursor: page.messages.length === 50 ? encodeErosCursor(page.messages[0].id) : null, remaining: await this.remaining(creatorId, config) };
     } catch (error) { if (error instanceof HttpException) throw error; safeErosFailure(error); }
   }
@@ -311,7 +324,7 @@ export class MyAiTestChatController {
 
   @Post('messages')
   async send(@Headers() headers: Record<string, string | undefined>, @Param('creatorId') creatorId: string,
-    @Body() body: { clientMessageId?: unknown; text?: unknown }) {
+    @Body() body: { clientMessageId?: unknown; text?: unknown; generation?: unknown }) {
     const ownerUserId = userId(headers);
     const creator = await eligibleCreator(ownerUserId, creatorId);
     const config = myAiTestChatConfig();
@@ -319,7 +332,8 @@ export class MyAiTestChatController {
     if (typeof body?.text !== 'string' || !body.text.trim() || body.text.length > MESSAGE_LIMIT || typeof body.clientMessageId !== 'string' || !validUuid(body.clientMessageId)) {
       throw new BadRequestException({ code: 'MY_AI_TEST_CHAT_REQUEST_INVALID' });
     }
-    const { eros, row } = await ensureTestSession(ownerUserId, creator);
+    if (typeof body.generation !== 'number' || !Number.isSafeInteger(body.generation) || body.generation < 1) throw new BadRequestException({ code: 'MY_AI_TEST_CHAT_REQUEST_INVALID' });
+    const { eros, row } = await ensureTestSession(ownerUserId, creator, body.generation);
     if (!row.sessionId || !row.instanceId) unavailable('MY_AI_TEST_CHAT_SESSION_UNAVAILABLE');
     const now = new Date();
     const usageDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -334,16 +348,21 @@ export class MyAiTestChatController {
       throw error;
     }
     try {
+      const active = await prisma.myAiTestChat.findUnique({ where: { id: row.id }, select: { generation: true, sessionId: true, status: true } });
+      if (!matchesTestChatGeneration(active, body.generation) || active?.sessionId !== row.sessionId || active.status !== 'ACTIVE') unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
       const result = await eros.sendMessage(row.erosUserId, row.sessionId, body.clientMessageId, body.text, {
         creatorId: row.erosCreatorId, instanceId: row.instanceId,
-      }, { worldEnrollment: config.worldEnrollment! });
+      }, { worldEnrollment: false });
       await settleMyAiTestChatTurn(prisma as any, reservation.id, 'COMPLETED');
       const current = await prisma.myAiTestChat.findUnique({ where: { id: row.id }, select: { generation: true, sessionId: true, status: true } });
       if (current?.generation !== row.generation || current.sessionId !== row.sessionId || current.status !== 'ACTIVE') unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
       const remaining = await this.remaining(creatorId, config);
       return { generation: row.generation, item: { id: result.id, role: 'assistant', text: result.text, occurredAt: new Date().toISOString() }, remaining };
     } catch (error) {
-      if (error instanceof ErosAdapterError && error.status < 500) await settleMyAiTestChatTurn(prisma as any, reservation.id, 'FAILED');
+      // Once Eros I/O may have started, keep the reservation charged. Even a
+      // 409 duplicate_in_progress or a terminal failure may have incurred cost.
+      // A retry uses the native (session, client_msg_id) idempotency contract.
+      if (error instanceof ErosAdapterError && error.code === 'eros_duplicate_failed') unavailable('MY_AI_TEST_CHAT_TURN_TERMINAL', 409);
       if (error instanceof HttpException) throw error;
       safeErosFailure(error);
     }
@@ -351,17 +370,20 @@ export class MyAiTestChatController {
 
   @Post('reset')
   async reset(@Headers() headers: Record<string, string | undefined>, @Param('creatorId') creatorId: string,
-    @Body() body: { resetRequestId?: unknown }) {
+    @Body() body: { resetRequestId?: unknown; generation?: unknown }) {
     const ownerUserId = userId(headers);
     const creator = await eligibleCreator(ownerUserId, creatorId);
     if (!myAiTestChatConfig().enabled) unavailable('MY_AI_TEST_CHAT_UNAVAILABLE', 404);
     if (typeof body?.resetRequestId !== 'string' || !validUuid(body.resetRequestId)) throw new BadRequestException({ code: 'MY_AI_TEST_CHAT_REQUEST_INVALID' });
+    if (typeof body.generation !== 'number' || !Number.isSafeInteger(body.generation) || body.generation < 1) throw new BadRequestException({ code: 'MY_AI_TEST_CHAT_REQUEST_INVALID' });
+    const expectedGeneration = body.generation;
     const resetRequestId = body.resetRequestId;
     const old = await mappingFor(ownerUserId, creatorId);
     const row = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`my-ai-test-chat-reset:${ownerUserId}:${creatorId}`}, 0))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`my-ai-test-chat-reset:${ownerUserId}:${creatorId}`}, 0))::text`;
       const current = await tx.myAiTestChat.findUniqueOrThrow({ where: { id: old.id } });
-      if (current.lastResetRequestId === resetRequestId || current.status === 'RESET_PENDING') return current;
+      if (current.lastResetRequestId === resetRequestId && current.generation === expectedGeneration + 1) return current;
+      if (!matchesTestChatGeneration(current, expectedGeneration) || current.status === 'RESET_PENDING' || current.status === 'START_PENDING' || (current.leaseExpiresAt && current.leaseExpiresAt > new Date())) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
       const generation = current.generation + 1;
       const identity = myAiTestChatIdentityFor(ownerUserId, creatorId, generation);
       return tx.myAiTestChat.update({ where: { id: current.id }, data: {
@@ -370,11 +392,13 @@ export class MyAiTestChatController {
         archivedErosUserId: current.erosUserId, archivedInstanceId: current.instanceId,
         lastResetRequestId: resetRequestId, leaseToken: null, leaseExpiresAt: null,
       } });
-    }, { isolationLevel: 'Serializable', maxWait: 2_000, timeout: 5_000 });
+    }, { isolationLevel: 'ReadCommitted', maxWait: 2_000, timeout: 5_000 });
     try {
-      const { row: fresh } = await ensureTestSession(ownerUserId, creator);
+      const { row: fresh } = await ensureTestSession(ownerUserId, creator, row.generation);
       if (!fresh.sessionId) unavailable('MY_AI_TEST_CHAT_SESSION_UNAVAILABLE');
       const page = await erosClient().history(fresh.erosUserId, fresh.sessionId, 50);
+      const current = await prisma.myAiTestChat.findUnique({ where: { id: fresh.id }, select: { generation: true, sessionId: true, status: true } });
+      if (!matchesTestChatGeneration(current, fresh.generation) || current?.sessionId !== fresh.sessionId || current.status !== 'ACTIVE') unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
       return { generation: fresh.generation, items: publicHistory(page.messages), nextCursor: page.messages.length === 50 ? encodeErosCursor(page.messages[0].id) : null, remaining: await this.remaining(creatorId, myAiTestChatConfig()) };
     } catch (error) { if (error instanceof HttpException) throw error; safeErosFailure(error); }
   }

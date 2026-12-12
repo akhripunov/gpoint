@@ -377,7 +377,7 @@ model MyAiTestChatTurn {
   completedAt DateTime?
   owner User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   creator Creator @relation(fields: [creatorId], references: [id], onDelete: Restrict)
-  @@unique([creatorId, usageDate, clientMessageId])
+  @@unique([creatorId, clientMessageId])
   @@index([creatorId, usageDate, status])
 }
 

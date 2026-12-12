@@ -113,8 +113,8 @@ const myAiTestChatPath=(creatorId:string)=>`/creator/me/personas/${encodeURIComp
 export const myAiTestChatStatus=(creatorId:string)=>request<MyAiTestChatStatus>(myAiTestChatPath(creatorId));
 export const myAiTestChatStart=(creatorId:string)=>request<MyAiTestChatPage>(`${myAiTestChatPath(creatorId)}/start`,{method:'POST',body:'{}'});
 export const myAiTestChatHistory=(creatorId:string,before?:string)=>request<MyAiTestChatPage>(`${myAiTestChatPath(creatorId)}/history${before?`?before=${encodeURIComponent(before)}`:''}`);
-export const myAiTestChatSend=(creatorId:string,body:{clientMessageId:string;text:string})=>request<{generation:number;item:MyAiTestChatItem;remaining:number}>(`${myAiTestChatPath(creatorId)}/messages`,{method:'POST',body:JSON.stringify(body)});
-export const myAiTestChatReset=(creatorId:string,resetRequestId:string)=>request<MyAiTestChatPage>(`${myAiTestChatPath(creatorId)}/reset`,{method:'POST',body:JSON.stringify({resetRequestId})});
+export const myAiTestChatSend=(creatorId:string,body:{clientMessageId:string;text:string;generation:number})=>request<{generation:number;item:MyAiTestChatItem;remaining:number}>(`${myAiTestChatPath(creatorId)}/messages`,{method:'POST',body:JSON.stringify(body)});
+export const myAiTestChatReset=(creatorId:string,resetRequestId:string,generation:number)=>request<MyAiTestChatPage>(`${myAiTestChatPath(creatorId)}/reset`,{method:'POST',body:JSON.stringify({resetRequestId,generation})});
 
 export const messagesUnread=(signal?:AbortSignal)=>request<MessagesUnreadDTO>('/messages/unread',{signal});
 export const markCreatorMessagesRead=(creatorId:string,messageIds:string[])=>request<{acknowledgedMessageIds:string[]}>(`/messages/creator/${encodeURIComponent(creatorId)}/read`,{method:'POST',body:JSON.stringify({messageIds})});

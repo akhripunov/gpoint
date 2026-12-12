@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { erosIdentityFor } from '../src/eros-adapter.js';
-import { myAiTestChatConfig, myAiTestChatIdentityFor, MyAiTestChatQuotaError, reserveMyAiTestChatTurn, settleMyAiTestChatTurn } from '../src/my-ai-test-chat.js';
+import { erosIdentityFor, erosGenomeIdentityFor, erosGenomeCardFor } from '../src/eros-adapter.js';
+import { myAiTestChatGenomeReady, matchesTestChatGeneration, myAiTestChatConfig, myAiTestChatIdentityFor, MyAiTestChatQuotaError, reserveMyAiTestChatTurn, settleMyAiTestChatTurn } from '../src/my-ai-test-chat.js';
 
 const ownerA = 'user_owner_a';
 const ownerB = 'user_owner_b';
@@ -42,7 +42,7 @@ test('test-chat configuration fails closed unless enabled, budgeted, and World p
     GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: '10',
     GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'true',
     EROS_ENABLED: 'true',
-  }), { enabled: true, dailyLimit: 7, totalDailyLimit: 10, worldEnrollment: true });
+  }), { enabled: false, dailyLimit: 7, totalDailyLimit: 10, worldEnrollment: true });
 });
 
 function quotaDb() {
@@ -51,9 +51,8 @@ function quotaDb() {
   const tx = {
     $queryRawUnsafe: async () => [],
     myAiTestChatTurn: {
-      findUnique: async ({ where }: any) => rows.find((row) => row.creatorId === where.creatorId_usageDate_clientMessageId.creatorId &&
-        row.usageDate.getTime() === where.creatorId_usageDate_clientMessageId.usageDate.getTime() &&
-        row.clientMessageId === where.creatorId_usageDate_clientMessageId.clientMessageId) ?? null,
+      findUnique: async ({ where }: any) => rows.find((row) => row.creatorId === where.creatorId_clientMessageId.creatorId &&
+        row.clientMessageId === where.creatorId_clientMessageId.clientMessageId) ?? null,
       count: async ({ where }: any) => rows.filter((row) => (!where.creatorId || row.creatorId === where.creatorId) && row.usageDate.getTime() === where.usageDate.getTime() && where.status.in.includes(row.status)).length,
       create: async ({ data }: any) => { const row = { id: `turn_${rows.length + 1}`, ...data }; rows.push(row); return row; },
       updateMany: async ({ where, data }: any) => { const row = rows.find((item) => item.id === where.id && item.status === where.status); if (!row) return { count: 0 }; Object.assign(row, data); return { count: 1 }; },
@@ -95,4 +94,44 @@ test('same idempotency key cannot be reused across a reset generation or owner',
   await reserveMyAiTestChatTurn(db as any, base);
   await assert.rejects(reserveMyAiTestChatTurn(db as any, { ...base, generation: 2 }), (error: unknown) => error instanceof MyAiTestChatQuotaError && error.code === 'MY_AI_TEST_CHAT_STALE_RETRY');
   await assert.rejects(reserveMyAiTestChatTurn(db as any, { ...base, ownerUserId: ownerB }), (error: unknown) => error instanceof MyAiTestChatQuotaError && error.code === 'MY_AI_TEST_CHAT_STALE_RETRY');
+});
+
+
+test('failed retry must recheck both limits after another turn uses its released slot', async () => {
+  const db = quotaDb();
+  const day = new Date('2026-12-11T21:15:00Z');
+  const input = (n: number, creatorId = creatorA) => ({ ownerUserId: ownerA, creatorId, generation: 1, clientMessageId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, usageDate: day, dailyLimit: 1, totalDailyLimit: 1 });
+  const first = await reserveMyAiTestChatTurn(db as any, input(1));
+  await settleMyAiTestChatTurn(db as any, first.id, 'FAILED');
+  const replacement = await reserveMyAiTestChatTurn(db as any, input(2));
+  await assert.rejects(reserveMyAiTestChatTurn(db as any, input(1)), (e: unknown) => e instanceof MyAiTestChatQuotaError && e.code === 'MY_AI_TEST_CHAT_LIMIT');
+  await settleMyAiTestChatTurn(db as any, replacement.id, 'FAILED');
+  await reserveMyAiTestChatTurn(db as any, input(3, 'creator_b'));
+  await assert.rejects(reserveMyAiTestChatTurn(db as any, input(1)), (e: unknown) => e instanceof MyAiTestChatQuotaError && e.code === 'MY_AI_TEST_CHAT_LIMIT');
+});
+
+test('a message ID cannot cross reset generations at midnight', async () => {
+  const db = quotaDb();
+  const input = { ownerUserId: ownerA, creatorId: creatorA, generation: 1, clientMessageId: '00000000-0000-4000-8000-000000000001', usageDate: new Date('2026-12-11T23:59:59Z'), dailyLimit: 1, totalDailyLimit: 2 };
+  const prior = await reserveMyAiTestChatTurn(db as any, input);
+  const next = { ...input, usageDate: new Date('2026-12-12T00:00:00Z') };
+  await assert.rejects(reserveMyAiTestChatTurn(db as any, next), (e: unknown) => e instanceof MyAiTestChatQuotaError && e.code === 'MY_AI_TEST_CHAT_STALE_RETRY');
+  await settleMyAiTestChatTurn(db as any, prior.id, 'COMPLETED');
+  assert.equal((await reserveMyAiTestChatTurn(db as any, next)).duplicate, true);
+  await assert.rejects(reserveMyAiTestChatTurn(db as any, { ...next, generation: 2 }), (e: unknown) => e instanceof MyAiTestChatQuotaError && e.code === 'MY_AI_TEST_CHAT_STALE_RETRY');
+});
+
+test('preview rejects unconfirmed legacy genome and pending sync even with matching names', () => {
+  const card = JSON.stringify(erosGenomeCardFor('Maya'));
+  const canonical = erosGenomeIdentityFor(creatorA);
+  assert.equal(myAiTestChatGenomeReady(creatorA, canonical, card, 'Maya', false), true);
+  assert.equal(myAiTestChatGenomeReady(creatorA, canonical, card, 'Maya', true), false);
+  assert.equal(myAiTestChatGenomeReady(creatorA, '00000000-0000-4000-8000-000000000001', card, 'Maya', false), false);
+  assert.equal(myAiTestChatGenomeReady(creatorA, canonical, card, 'Changed', false), false);
+});
+
+test('generation fence rejects missing and stale client generations', () => {
+  assert.equal(matchesTestChatGeneration({ generation: 2 }, 2), true);
+  for (const value of [undefined, null, 1, 3, '2', 1.5, 0]) assert.equal(matchesTestChatGeneration({ generation: 2 }, value), false);
+  assert.equal(matchesTestChatGeneration(null, 2), false);
 });

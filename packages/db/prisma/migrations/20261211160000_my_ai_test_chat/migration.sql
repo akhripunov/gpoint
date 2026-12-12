@@ -42,7 +42,7 @@ CREATE TABLE "MyAiTestChatTurn" (
   CONSTRAINT "MyAiTestChatTurn_ownerUserId_fkey" FOREIGN KEY ("ownerUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "MyAiTestChatTurn_creatorId_fkey" FOREIGN KEY ("creatorId") REFERENCES "Creator"("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-CREATE UNIQUE INDEX "MyAiTestChatTurn_creatorId_usageDate_clientMessageId_key" ON "MyAiTestChatTurn"("creatorId", "usageDate", "clientMessageId");
+CREATE UNIQUE INDEX "MyAiTestChatTurn_creatorId_clientMessageId_key" ON "MyAiTestChatTurn"("creatorId", "clientMessageId");
 CREATE INDEX "MyAiTestChatTurn_creatorId_usageDate_status_idx" ON "MyAiTestChatTurn"("creatorId", "usageDate", "status");
 
 CREATE TABLE "MyAiTestChatArchive" (

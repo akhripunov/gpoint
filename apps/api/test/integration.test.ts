@@ -4,7 +4,8 @@ import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { bootstrap } from '../src/main.js';
 import { createSession } from '../src/session.js';
-import { erosGenomeIdentityFor, erosIdentityFor } from '../src/eros-adapter.js';
+import { reserveMyAiTestChatTurn, settleMyAiTestChatTurn, MyAiTestChatQuotaError } from '../src/my-ai-test-chat.js';
+import { erosGenomeIdentityFor, erosIdentityFor, erosGenomeCardFor } from '../src/eros-adapter.js';
 
 const prisma = new PrismaClient();
 const port = 3012;
@@ -748,5 +749,118 @@ test('Telegram Stars activity is served only for the authenticated account with 
   } finally {
     await prisma.telegramStarsPayment.deleteMany({ where: { invoicePayload: { in: payloads } } });
     await prisma.user.deleteMany({ where: { id: { in: [owner.id, other.id, foreignOwner.id] } } });
+  }
+});
+
+
+test('ME-86 PostgreSQL quota: concurrent reservations, failed retries and midnight generation fence', async () => {
+  const ownerA = (await call('/me', creatorToken)).data.id as string;
+  const ownerB = (await call('/me', otherToken)).data.id as string;
+  const day = new Date('2099-12-11T00:00:00.000Z');
+  const tomorrow = new Date('2099-12-12T00:00:00.000Z');
+  const keys = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  const input = (n: number) => ({ ownerUserId: ownerA, creatorId, generation: 1, clientMessageId: keys[n], usageDate: day, dailyLimit: 2, totalDailyLimit: 2 });
+  const isLimit = (error: unknown) => error instanceof MyAiTestChatQuotaError && error.code === 'MY_AI_TEST_CHAT_LIMIT';
+  const isStale = (error: unknown) => error instanceof MyAiTestChatQuotaError && error.code === 'MY_AI_TEST_CHAT_STALE_RETRY';
+  try {
+    const results = await Promise.allSettled([0, 1, 2].map(n => reserveMyAiTestChatTurn(prisma as any, input(n))));
+    const accepted = results.flatMap((result, n) => result.status === 'fulfilled' ? [{ n, row: result.value }] : []);
+    const rejected = results.findIndex(result => result.status === 'rejected');
+    assert.equal(accepted.length, 2, results.map(result => result.status === 'rejected' ? String(result.reason) : 'accepted').join(' | '));
+    assert.ok(isLimit((results[rejected] as PromiseRejectedResult).reason));
+    await settleMyAiTestChatTurn(prisma as any, accepted[0].row.id, 'FAILED');
+    await reserveMyAiTestChatTurn(prisma as any, { ...input(3), creatorId: otherId, ownerUserId: ownerB });
+    await assert.rejects(reserveMyAiTestChatTurn(prisma as any, input(accepted[0].n)), isLimit);
+    await assert.rejects(reserveMyAiTestChatTurn(prisma as any, { ...input(accepted[1].n), usageDate: tomorrow }), isStale);
+    await settleMyAiTestChatTurn(prisma as any, accepted[1].row.id, 'COMPLETED');
+    assert.equal((await reserveMyAiTestChatTurn(prisma as any, { ...input(accepted[1].n), usageDate: tomorrow })).duplicate, true);
+    await assert.rejects(reserveMyAiTestChatTurn(prisma as any, { ...input(accepted[1].n), usageDate: tomorrow, generation: 2 }), isStale);
+    assert.equal(await prisma.myAiTestChatTurn.count({ where: { clientMessageId: { in: keys }, usageDate: day, status: { in: ['RESERVED', 'COMPLETED'] } } }), 2);
+  } finally {
+    await prisma.myAiTestChatTurn.deleteMany({ where: { creatorId: { in: [creatorId, otherId] }, clientMessageId: { in: keys } } });
+  }
+});
+
+
+test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale generation after Reset', async () => {
+  const ownerId = (await call('/me', creatorToken)).data.id as string;
+  const creator = await prisma.creator.create({ data: { displayName: 'Synthetic Preview', slug: `preview-${randomUUID()}`, owners: { create: { userId: ownerId, role: 'OWNER' } } } });
+  const genomeId = erosGenomeIdentityFor(creator.id);
+  const card = JSON.stringify(erosGenomeCardFor(creator.displayName));
+  const tenantId = randomUUID(), policyId = randomUUID();
+  const prefix = `/creator/me/personas/${creator.id}/test-chat`;
+  const env = { EROS_ENABLED: 'true', EROS_SERVICE_URL: 'http://127.0.0.1:3013', EROS_JWT_SECRET: 'synthetic-preview-jwt-secret-at-least-32-bytes', EROS_WORKER_SIGNING_SECRET: 'synthetic-preview-worker-secret-at-least-32-bytes', EROS_WORKER_TENANT_ID: tenantId, GPOINT_CHAT_POLICY_TENANT_ID: tenantId, GPOINT_TERMS_URL: 'https://gpoint.example/terms', GPOINT_PRIVACY_URL: 'https://gpoint.example/privacy', GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '1', GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: '10', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'false' };
+  const previous = new Map(Object.keys(env).map(key => [key, process.env[key]]));
+  const previousFetch = globalThis.fetch;
+  const sessions = new Map<string, { instance: string; session: string; archived: boolean }>();
+  let sendCalls = 0, archiveCalls = 0;
+  try {
+    await prisma.creatorProfile.create({ data: { creatorId: creator.id, status: 'APPROVED', erosGenomeId: genomeId, personaGenomeJson: card } });
+    await prisma.telegramChannel.create({ data: { creatorId: creator.id, telegramChatId: `preview-${randomUUID()}`, status: 'CONNECTED' } });
+    await prisma.gpointChatPolicyProfile.create({ data: { id: policyId, sourceTenantId: tenantId, version: 1, termsVersion: 'preview-terms-v1', privacyVersion: 'preview-privacy-v1', status: 'active', effectiveFrom: new Date('2026-01-01'), rules: { minimum_age: 18, ai_disclosure_required: true, self_attestation_allowed: true } } });
+    const now = new Date();
+    await prisma.gpointAgeAssurance.create({ data: { id: randomUUID(), sourceTenantId: tenantId, userId: ownerId, ageBand: 'adult', status: 'verified', method: 'document', verifiedAt: now, version: 1 } });
+    await prisma.gpointChatConsent.createMany({ data: [ { id: randomUUID(), sourceTenantId: tenantId, userId: ownerId, purpose: 'terms_of_use', grantedAt: now, policyVersion: 'preview-terms-v1' }, { id: randomUUID(), sourceTenantId: tenantId, userId: ownerId, purpose: 'privacy_policy', grantedAt: now, policyVersion: 'preview-privacy-v1' } ] });
+    await prisma.gpointAiDisclosureReceipt.create({ data: { id: randomUUID(), sourceTenantId: tenantId, userId: ownerId, policyProfileId: policyId, policyVersion: 1, channel: 'gpoint_creator_policy_notice', receiptKey: randomUUID(), displayedAt: now, memoryOptIn: false } });
+    Object.assign(process.env, env);
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.origin !== env.EROS_SERVICE_URL) return previousFetch(input, init);
+      const bearer = new Headers(init?.headers).get('authorization') ?? '';
+      const user = JSON.parse(Buffer.from(bearer.split('.')[1], 'base64url').toString()).sub as string;
+      assert.notEqual(user, erosIdentityFor({ userId: ownerId, creatorId: creator.id }).userId);
+      if (url.pathname === '/comp/chat/start') {
+        assert.equal(JSON.parse(String(init?.body)).genome_id, genomeId);
+        let session = sessions.get(user);
+        if (!session) { session = { instance: randomUUID(), session: randomUUID(), archived: false }; sessions.set(user, session); }
+        return Response.json({ instance_id: session.instance, session_id: session.session });
+      }
+      const session = sessions.get(user);
+      assert.ok(session);
+      if (url.pathname === `/comp/chat/${user}/sessions`) return Response.json({ sessions: session.archived ? [] : [{ instance_id: session.instance, session_id: session.session, channel: 'text', last_active_at: now.toISOString() }] });
+      if (url.pathname === `/comp/instance/${session.instance}/sessions` && init?.method === 'DELETE') { archiveCalls++; session.archived = true; return Response.json({ archived_sessions: 1 }); }
+      if (url.pathname === `/bff/v1/comp/chat/${session.session}/history`) return Response.json({ messages: [], total: 0 });
+      if (url.pathname === `/comp/chat/${session.session}/message/stream`) { assert.equal(session.archived, false); sendCalls++; return Response.json({ code: 'duplicate_in_progress' }, { status: 409 }); }
+      assert.fail(`Unexpected preview request ${url.pathname}`);
+    };
+    assert.equal((await call(prefix, otherToken)).response.status, 404);
+    await prisma.creatorProfile.update({ where: { creatorId: creator.id }, data: { erosGenomeId: randomUUID() } });
+    assert.equal((await call(`${prefix}/start`, creatorToken, 'POST', {})).data.code, 'MY_AI_TEST_CHAT_PERSONA_UPDATING');
+    await prisma.creatorProfile.update({ where: { creatorId: creator.id }, data: { erosGenomeId: genomeId } });
+    process.env.GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT = 'true';
+    assert.equal((await call(prefix, creatorToken)).data.enabled, false);
+    process.env.GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT = 'false';
+    const start = await call(`${prefix}/start`, creatorToken, 'POST', {});
+    assert.equal(start.response.status, 201, JSON.stringify(start.data)); assert.equal(start.data.generation, 1);
+    const message = { clientMessageId: randomUUID(), text: 'Synthetic test', generation: 1 };
+    const duplicate = await call(`${prefix}/messages`, creatorToken, 'POST', message);
+    assert.equal(duplicate.response.status, 409, JSON.stringify(duplicate.data));
+    assert.equal(sendCalls, 1);
+    assert.equal((await call(`${prefix}/messages`, creatorToken, 'POST', { ...message, clientMessageId: randomUUID() })).response.status, 429);
+    const resetRequestId = randomUUID();
+    const resetBody = { resetRequestId, generation: 1 };
+    const reset = await call(`${prefix}/reset`, creatorToken, 'POST', resetBody);
+    assert.equal(reset.response.status, 201, JSON.stringify(reset.data)); assert.equal(reset.data.generation, 2); assert.equal(reset.data.remaining, 0);
+    assert.equal(sessions.size, 2); assert.equal(archiveCalls, 1);
+    assert.equal((await call(`${prefix}/reset`, creatorToken, 'POST', resetBody)).data.generation, 2);
+    assert.equal((await call(`${prefix}/messages`, creatorToken, 'POST', { ...message, clientMessageId: randomUUID() })).data.code, 'MY_AI_TEST_CHAT_RESET_STALE');
+    assert.equal((await call(`${prefix}/reset`, creatorToken, 'POST', { ...resetBody, resetRequestId: randomUUID() })).data.code, 'MY_AI_TEST_CHAT_RESET_STALE');
+    assert.equal(sendCalls, 1); assert.equal(archiveCalls, 1);
+    assert.equal(await prisma.erosRelationshipMapping.count({ where: { creatorId: creator.id } }), 0);
+    assert.equal(await prisma.myAiTestChatArchive.count({ where: { creatorId: creator.id } }), 1);
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [key, value] of previous) value === undefined ? delete process.env[key] : process.env[key] = value;
+    await prisma.myAiTestChatTurn.deleteMany({ where: { creatorId: creator.id } });
+    await prisma.myAiTestChatArchive.deleteMany({ where: { creatorId: creator.id } });
+    await prisma.myAiTestChat.deleteMany({ where: { creatorId: creator.id } });
+    await prisma.gpointAiDisclosureReceipt.deleteMany({ where: { policyProfileId: policyId } });
+    await prisma.gpointChatConsent.deleteMany({ where: { sourceTenantId: tenantId } });
+    await prisma.gpointAgeAssurance.deleteMany({ where: { sourceTenantId: tenantId } });
+    await prisma.gpointChatPolicyProfile.deleteMany({ where: { id: policyId } });
+    await prisma.telegramChannel.deleteMany({ where: { creatorId: creator.id } });
+    await prisma.creatorProfile.deleteMany({ where: { creatorId: creator.id } });
+    await prisma.creatorOwner.deleteMany({ where: { creatorId: creator.id } });
+    await prisma.creator.delete({ where: { id: creator.id } });
   }
 });

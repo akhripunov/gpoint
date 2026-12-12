@@ -146,3 +146,24 @@ Local implementation only. No push, Actions, deploy, production Eros calls,
 or provider spend. Final handoff remains `LOCAL_PENDING_RELEASE`; production
 activation requires a separate OWNER decision after privacy, World, retention,
 and budget gates are closed.
+
+
+## Review correction (ME-86)
+
+- V1 fails closed with World=true; only an explicitly approved World=false
+  configuration can enable preview. Stock archive does not remove world
+  enrollment, so World=true is unsafe until an approved native lifecycle
+  exists. World=false does not guarantee full contextual parity with production.
+- A legacy/noncanonical Genome cannot establish synchronization merely by
+  matching its name and having no pending job. Preview rejects it without
+  replacing its identity or changing ordinary subscriber routing.
+- Send and Reset carry the expected generation; stale clients and response
+  generations are fenced. Retry keys are stable across UTC days. Completed
+  native replays can reuse their key; unresolved prior-day reservations are
+  rejected rather than potentially starting a free new inference.
+- Failed reservations must recheck both limits. Once a send may have reached
+  Eros, it stays charged conservatively, including duplicate-in-progress,
+  terminal failures and ambiguous transport errors. Stock terminal duplicates
+  cannot succeed under the same message ID; no automatic new-ID retry.
+- No production activation is authorized. Retention and actual provider spend
+  remain separate gates; soft archive is not full erasure.

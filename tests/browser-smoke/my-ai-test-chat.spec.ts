@@ -29,17 +29,19 @@ test('My AI preview opens, sends, resets and keeps the mobile viewport clear', a
     } else if (url.pathname === '/creator/me/persona-genome' && route.request().method() === 'GET') {
       await route.fulfill({ json: { creatorId, card: { spec: 'eros-character', spec_version: '1.1', data: { name: 'Maya', system_prompt: 'Maya is warm and thoughtful.', tip_personality: 'Friendly', art_metadata: {} } }, provisioned: true, provisioning: false, provisioningAvailable: true } });
     } else if (url.pathname === `/creator/me/personas/${creatorId}/test-chat`) {
-      await route.fulfill({ json: { enabled: true, started: generation > 1, generation, remaining: 5, resetsAt: '2026-12-12T00:00:00.000Z' } });
+      await route.fulfill({ json: { enabled: true, started: messages.length > 0 || generation > 1, generation, remaining: 5, resetsAt: '2026-12-12T00:00:00.000Z' } });
     } else if (url.pathname.endsWith('/test-chat/start') || url.pathname.endsWith('/test-chat/history')) {
       await route.fulfill({ json: { generation, items: messages, nextCursor: null, remaining: 5 } });
     } else if (url.pathname.endsWith('/test-chat/messages') && route.request().method() === 'POST') {
       const body = route.request().postDataJSON();
+      expect(body.generation).toBe(generation);
       sentMessageId += 1;
       const userItem = { id: `preview-user-${sentMessageId}`, clientMessageId: body.clientMessageId, role: 'user' as const, text: body.text, occurredAt: new Date().toISOString() };
       const assistantItem = { id: `preview-assistant-${sentMessageId}`, role: 'assistant' as const, text: 'I enjoy quiet rainy afternoons.', occurredAt: new Date(Date.now() + 1000).toISOString() };
       messages = [...messages, userItem, assistantItem];
       await route.fulfill({ json: { generation, item: assistantItem, remaining: 4 } });
     } else if (url.pathname.endsWith('/test-chat/reset') && route.request().method() === 'POST') {
+      expect(route.request().postDataJSON().generation).toBe(generation);
       generation += 1;
       messages = [];
       await route.fulfill({ json: { generation, items: [], nextCursor: null, remaining: 5 } });
