@@ -1,0 +1,103 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me88-telegram-bot-cutover-20261212-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-12_ME88_FINAL_RELEASE_SCOPE",
+  "owner_task_reference": "ME-88 OWNER final release scope and final override in this conversation: one-time replacement of TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME, and one canonical GitHub Actions + Kamal release of Core/API/Worker/Bot plus Mini App; exclude Eros and databases.",
+  "task": "ME-88 one-time Telegram bot cutover to @gpointappbot (Bot ID 9100960507), with the channel launch-link source classified into both Core and Mini App so the canonical release plan can atomically select the required components.",
+  "production_baseline_sha": "afc55cb6615a25597ddf3c550950fb98abce8900",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".github/filters/native-release.json",
+    ".release-authorizations/gpoint-me88-telegram-bot-cutover-20261212-001.json",
+    "apps/miniapp/src/api/client.ts",
+    "apps/miniapp/test/telegram-sdk.test.js",
+    "tests/test_release_scope_consistency.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "publish",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence",
+    "recovery"
+  ],
+  "acceptance_criteria": [
+    "A fresh read-only production inventory and exact candidate classifier plan confirm CORE+MINIAPP, with deploy_eros=false and no unexpected or mixed roles.",
+    "Only TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME are changed in /opt/gpoint/env/production.env; prior values are retained in a root-owned 0600 rollback file outside Git and logs.",
+    "The existing automatic main release passes required Tests, immutable Build, protected Deploy and Runtime Verify on the exact candidate SHA; Kamal updates API, Worker, Bot and Mini App only.",
+    "Runtime confirms Bot ID 9100960507 and username @gpointappbot, Telegram authentication/Mini App and connected channel behavior; Eros, database state, user data and payments remain untouched."
+  ],
+  "exclusions": [
+    "No Eros deploy or configuration change, database or migration operation, user-data mutation, payment, new workflow/service/controller, manual VPS Deploy, or unrelated code change.",
+    "No force push, duplicate Actions run, ruleset or Environment change, secret disclosure, or bypass of required security and release gates."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".github/filters/native-release.json",
+        ".release-authorizations/gpoint-me88-telegram-bot-cutover-20261212-001.json",
+        "apps/miniapp/src/api/client.ts",
+        "apps/miniapp/test/telegram-sdk.test.js",
+        "tests/test_release_scope_consistency.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "publish",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence",
+        "recovery"
+      ],
+      "baseline_sha": "afc55cb6615a25597ddf3c550950fb98abce8900",
+      "risk_description": "The narrowly scoped declarative Core path dependency ensures the one Telegram channel-link update selects both Core roles and Mini App in the existing pipeline. The environment switch changes two bot-identity variables consumed by API, Worker and Bot, while the pipeline redeploys the selected Core roles and Mini App together. No Eros, DB, migration, other component, or release architecture is changed.",
+      "required_gates": [
+        "Fresh exact GitHub main and no active/conflicting release run before publication.",
+        "Read-only VPS inventory confirms exact known production baseline and the expected API, Worker, Bot, Mini App and Eros roles; no mixed, unknown or missing components.",
+        "Exact candidate plan is CORE+MINIAPP; Eros remains excluded; all immutable image provenance, branch and environment protections remain satisfied.",
+        "Target Telegram getMe verifies Bot ID 9100960507 and @gpointappbot; webhook/polling is non-conflicting; connected channel permissions are confirmed before configuration mutation.",
+        "Pre-change rollback snapshot exists with root ownership and mode 0600; only the two authorized production.env assignments are atomically changed.",
+        "Canonical Tests, immutable Build, protected Kamal Deploy and Runtime Verify pass for exact candidate SHA; API, Worker, Bot and Mini App identity and health read back correctly."
+      ],
+      "backup_plan": "Before changing production.env, preserve its prior TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME assignments in a root-owned mode-0600 file under /opt/gpoint/env, without displaying values. The rest of production.env and all data volumes remain untouched. Keep the existing immutable Core and Mini App rollback images.",
+      "rollback_plan": "If hosted Tests or Build fail before Apply, atomically restore only the two saved assignments and verify the prior production.env identity; deployed containers remain on the old version. If Apply starts or has an ambiguous/partial result, do not restore or rerun blindly: read-only reconcile runtime and follow the existing protected release recovery/rollback path for the exact run. After complete success, retain the protected old config snapshot for a canonical rollback if required.",
+      "stop_conditions": [
+        "GitHub main SHA or production runtime baseline differs from the authorized ancestry/baseline, or a release is already active.",
+        "Candidate scope is not exactly CORE+MINIAPP or selects Eros, has missing/unknown/mixed roles, or fails any required release gate.",
+        "New bot ID/username, channel rights, webhook/polling state or authentication precondition is not confirmed.",
+        "Backup ownership/mode, atomic env update, or exact two-key diff cannot be proven without exposing the token.",
+        "Any failure or ambiguity after Apply begins; no blind retry, manual Kamal operation, database change or out-of-scope recovery."
+      ]
+    },
+    "secrets": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me88-telegram-bot-cutover-20261212-001.json"
+      ],
+      "secret": "Existing OWNER-provided Telegram Bot API token for @gpointappbot; value is not recorded here.",
+      "storage": "/opt/gpoint/env/production.env; root-owned mode 0600. Protected previous-value snapshot under /opt/gpoint/env, also root-owned mode 0600.",
+      "risk_description": "One-time authorized replacement of TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME only. The new token is used only through the existing protected local file and SSH environment update; it is never sent to GitHub, Linear, command output, logs, or image build context.",
+      "required_gates": [
+        "Read the supplied token only from the existing mode-0600 staging file and validate identity via Telegram Bot API without printing it.",
+        "Preserve the previous two values in a protected rollback snapshot before the atomic update.",
+        "Verify production.env remains root-owned mode 0600 and that only the two specified variables changed; value comparisons must be redacted."
+      ],
+      "backup_plan": "Root-owned mode-0600 snapshot of the prior two assignments, stored outside Git under /opt/gpoint/env; no token value in logs or reports.",
+      "rollback_plan": "Restore only the prior two assignments from the protected snapshot using the same atomic method, subject to canonical recovery rules when Apply has begun.",
+      "stop_conditions": [
+        "Token is absent, invalid, mismatched to Bot ID 9100960507, exposed in output, or cannot be read safely.",
+        "Prior token/username cannot be safely preserved, file owner/mode is wrong, or unrelated production.env content would change."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false
+}
