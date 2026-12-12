@@ -125,7 +125,11 @@ export async function unenrollTestChatWorld(
       (instanceId !== null && !UUID.test(instanceId)) || !isVerifiedMyAiTestChatIdentity(ownerId, proof)) {
     throw new Error('eros_world_test_identity_invalid');
   }
-  if ((sessionId === null) !== (instanceId === null)) throw new Error('eros_world_test_relationship_invalid');
+  // Archive may have completed before its response was lost. On retry the
+  // session list can be empty while the server-persisted instance pointer is
+  // still available. A known instance is valid without a session only after
+  // the ownership query below confirms that instance belongs to this test user.
+  if (sessionId !== null && instanceId === null) throw new Error('eros_world_test_relationship_invalid');
   if (instanceId) {
     const rows = await db.$queryRaw<Array<{ valid: boolean }>>`
       SELECT EXISTS (

@@ -37,6 +37,8 @@ export function myAiTestChatIdentityFor(ownerUserId: string, creatorId: string, 
 export type MyAiTestChatConfig = {
   enabled: boolean;
   lifecycleReady: boolean;
+  lifecycleAclReady: boolean;
+  fullWorldEnabled: boolean;
   dailyLimit: number;
   totalDailyLimit: number;
   worldEnrollment: boolean | null;
@@ -68,17 +70,24 @@ export function myAiTestChatConfig(env: NodeJS.ProcessEnv = process.env): MyAiTe
   const maxDailyResets = positiveInt(env.GPOINT_MY_AI_TEST_CHAT_MAX_DAILY_RESETS, 100);
   const maxActiveWorlds = positiveInt(env.GPOINT_MY_AI_TEST_CHAT_MAX_ACTIVE_WORLDS, 100);
   const worldDailyBudgetCents = positiveInt(env.GPOINT_MY_AI_TEST_CHAT_WORLD_DAILY_BUDGET_CENTS, 100_000_000);
-  const lifecycleReady = env.EROS_ENABLED === 'true' && env.EROS_WORLD_ENROLLMENT_REQUIRED === 'true' &&
-    inactivityTtlHours > 0;
+  const lifecycleReady = env.EROS_ENABLED === 'true' && inactivityTtlHours > 0;
+  const lifecycleAclReady = env.EROS_WORLD_LIFECYCLE_ACL_READY === 'true';
+  // The Eros usage ledger aggregates some World/Stories calls under shared
+  // sentinel identities. A configured budget is not an enforced spend cap;
+  // keep Full World disabled until a separately verified cap exists.
+  const worldSpendCapEnforced = false;
+  const baseEnabled = env.GPOINT_MY_AI_TEST_CHAT_ENABLED === 'true' && env.EROS_ENABLED === 'true' &&
+    dailyLimit > 0 && totalDailyLimit > 0;
+  const fullWorldEnabled = baseEnabled && lifecycleReady && lifecycleAclReady &&
+    worldEnrollment === true && maxDailyResets > 0 && maxActiveWorlds > 0 && worldDailyBudgetCents > 0 &&
+    worldSpendCapEnforced && env.GPOINT_MY_AI_TEST_CHAT_WORLD_BUDGET_APPROVED === 'true' &&
+    env.GPOINT_MY_AI_TEST_CHAT_ERASURE_POLICY_APPROVED === 'true' &&
+    env.EROS_USER_ERASE_SECRET !== undefined && new TextEncoder().encode(env.EROS_USER_ERASE_SECRET).byteLength >= 32;
   return {
-    enabled: env.GPOINT_MY_AI_TEST_CHAT_ENABLED === 'true' && lifecycleReady &&
-      dailyLimit > 0 && totalDailyLimit > 0 && worldEnrollment === true && inactivityTtlHours > 0 &&
-      maxDailyResets > 0 && maxActiveWorlds > 0 && worldDailyBudgetCents > 0 &&
-      env.GPOINT_MY_AI_TEST_CHAT_WORLD_BUDGET_APPROVED === 'true' &&
-      env.GPOINT_MY_AI_TEST_CHAT_ERASURE_POLICY_APPROVED === 'true' &&
-      env.EROS_USER_ERASE_SECRET !== undefined &&
-      new TextEncoder().encode(env.EROS_USER_ERASE_SECRET).byteLength >= 32,
+    enabled: baseEnabled,
     lifecycleReady,
+    lifecycleAclReady,
+    fullWorldEnabled,
     dailyLimit,
     totalDailyLimit,
     worldEnrollment,
@@ -170,6 +179,18 @@ export async function settleMyAiTestChatTurn(db: QuotaDb, turnId: string, result
   }, { maxWait: 2_000, timeout: 5_000 });
 }
 
+/** Count completed and in-flight Reset reservations under the owner-wide DB lock. */
+export async function reserveMyAiTestChatResetCapacity(tx: any, ownerUserId: string, now: Date, maxDailyResets: number): Promise<void> {
+  if (!GPOINT_ID.test(ownerUserId) || !Number.isSafeInteger(maxDailyResets) || maxDailyResets < 1 || !Number.isFinite(now.getTime())) {
+    throw new Error('my_ai_test_chat_reset_reservation_invalid');
+  }
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`my-ai-test-chat-reset-owner:${ownerUserId}`}, 0))::text`;
+  const utcDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const completed = await tx.myAiTestChatArchive.count({ where: { ownerUserId, resetRequestedAt: { gte: utcDay } } });
+  const reserved = await tx.myAiTestChat.count({ where: { ownerUserId, resetReservedAt: { gte: utcDay } } });
+  if (completed + reserved >= maxDailyResets) unavailable('MY_AI_TEST_CHAT_RESET_LIMIT', 429);
+}
+
 const prisma = new PrismaClient();
 type MyAiTestChatWorldLifecycleClient = Pick<NonNullable<ReturnType<typeof createErosEngineClient>>, 'sessions' | 'unenrollMyAiTestChatWorld' | 'archiveSessions' | 'eraseMyAiTestChatUser'>;
 let testWorldEnrollmentOverride: ErosWorldEnrollment | undefined;
@@ -256,12 +277,14 @@ async function mappingFor(ownerUserId: string, creatorId: string) {
 async function archiveOldGeneration(eros: MyAiTestChatWorldLifecycleClient, row: any, leaseToken: string, database: any = prisma, releaseLease = false) {
   if (!row.archivedErosUserId) return row;
   const oldGeneration = row.generation - 1;
+  const retiringWorldEnrollment = row.archivedWorldEnrolled === true;
   const expectedOld = myAiTestChatIdentityFor(row.ownerUserId, row.creatorId, oldGeneration);
   if (oldGeneration < 1 || expectedOld.erosUserId !== row.archivedErosUserId ||
       (row.archivedInstanceId !== null && !validUuid(row.archivedInstanceId))) {
     unavailable('MY_AI_TEST_CHAT_RESET_IDENTITY_INVALID', 409);
   }
-  if (row.status !== 'ERASURE_PENDING') {
+  const finalizing = row.status !== 'ERASURE_PENDING';
+  if (finalizing) {
     const sessions = await eros.sessions(row.archivedErosUserId);
     if (sessions.some((session) => session.channel !== 'text' || !session.instanceId)) {
       unavailable('MY_AI_TEST_CHAT_RESET_IDENTITY_INVALID', 409);
@@ -271,12 +294,14 @@ async function archiveOldGeneration(eros: MyAiTestChatWorldLifecycleClient, row:
     if (instances.size > 1) unavailable('MY_AI_TEST_CHAT_RESET_IDENTITY_INVALID', 409);
     for (const instanceId of instances) {
       const session = sessions.find((item) => item.instanceId === instanceId)?.sessionId ?? null;
-      await eros.unenrollMyAiTestChatWorld(row.archivedErosUserId, session, instanceId, {
-        ownerUserId: row.ownerUserId, creatorId: row.creatorId, generation: oldGeneration,
-      });
+      if (retiringWorldEnrollment) {
+        await eros.unenrollMyAiTestChatWorld(row.archivedErosUserId, session, instanceId, {
+          ownerUserId: row.ownerUserId, creatorId: row.creatorId, generation: oldGeneration,
+        });
+      }
       await eros.archiveSessions(row.archivedErosUserId, instanceId);
     }
-    if (instances.size === 0) {
+    if (retiringWorldEnrollment && instances.size === 0) {
       await eros.unenrollMyAiTestChatWorld(row.archivedErosUserId, null, null, {
         ownerUserId: row.ownerUserId, creatorId: row.creatorId, generation: oldGeneration,
       });
@@ -294,21 +319,25 @@ async function archiveOldGeneration(eros: MyAiTestChatWorldLifecycleClient, row:
     ownerUserId: row.ownerUserId, creatorId: row.creatorId, generation: oldGeneration,
   });
   const cleared = await database.$transaction(async (tx: any) => {
-    const current = await tx.myAiTestChat.findUnique({ where: { id: row.id }, select: { ownerUserId: true, creatorId: true, generation: true, status: true, archivedErosUserId: true, archivedInstanceId: true, leaseToken: true } });
-    if (!current || current.generation !== row.generation || current.status !== 'ERASURE_PENDING' || current.leaseToken !== leaseToken || current.archivedErosUserId !== row.archivedErosUserId) return 0;
+    const expectedStatus = 'ERASURE_PENDING';
+    const current = await tx.myAiTestChat.findUnique({ where: { id: row.id }, select: { ownerUserId: true, creatorId: true, generation: true, status: true, archivedErosUserId: true, archivedInstanceId: true, leaseToken: true, resetReservedAt: true } });
+    if (!current || current.generation !== row.generation || current.status !== expectedStatus || current.leaseToken !== leaseToken || current.archivedErosUserId !== row.archivedErosUserId) return 0;
     await tx.myAiTestChatArchive.upsert({
       where: { ownerUserId_creatorId_generation: { ownerUserId: current.ownerUserId, creatorId: current.creatorId, generation: row.generation - 1 } },
-      create: { ownerUserId: current.ownerUserId, creatorId: current.creatorId, generation: row.generation - 1, erosUserId: row.archivedErosUserId, instanceId: row.archivedInstanceId },
-      update: { erosUserId: row.archivedErosUserId, instanceId: row.archivedInstanceId, archivedAt: new Date() },
+      create: { ownerUserId: current.ownerUserId, creatorId: current.creatorId, generation: row.generation - 1, erosUserId: row.archivedErosUserId, instanceId: row.archivedInstanceId, resetRequestedAt: current.resetReservedAt },
+      update: { erosUserId: row.archivedErosUserId, instanceId: row.archivedInstanceId, resetRequestedAt: current.resetReservedAt ?? undefined, archivedAt: new Date() },
     });
     const updated = await tx.myAiTestChat.updateMany({
-      where: { id: row.id, generation: row.generation, status: 'ERASURE_PENDING', leaseToken, archivedErosUserId: row.archivedErosUserId },
-      data: { archivedErosUserId: null, archivedInstanceId: null, status: 'START_PENDING', leaseToken: releaseLease ? null : leaseToken, leaseExpiresAt: releaseLease ? null : row.leaseExpiresAt, lifecycleAttempts: 0, lifecycleNextAttemptAt: null, lifecycleLastErrorCode: null },
+      where: { id: row.id, generation: row.generation, status: expectedStatus, leaseToken, archivedErosUserId: row.archivedErosUserId },
+      // Keep archivedInstanceId as a generation fence until the new Eros
+      // session has been persisted. A restart between Erasure and startSession
+      // must still reject accidental reuse of the previous instance.
+      data: { archivedErosUserId: null, archivedWorldEnrolled: false, resetReservedAt: null, status: 'START_PENDING', leaseToken: releaseLease ? null : leaseToken, leaseExpiresAt: releaseLease ? null : row.leaseExpiresAt, lifecycleAttempts: 0, lifecycleNextAttemptAt: null, lifecycleLastErrorCode: null },
     });
     return updated.count;
   }, { isolationLevel: 'Serializable', maxWait: 2_000, timeout: 5_000 });
   if (cleared !== 1) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
-  return { ...row, archivedErosUserId: null, archivedInstanceId: null, status: 'START_PENDING' };
+  return { ...row, archivedErosUserId: null, archivedWorldEnrolled: false, resetReservedAt: null, status: 'START_PENDING' };
 }
 
 async function ensureTestSession(ownerUserId: string, creator: any, expectedGeneration?: number) {
@@ -316,6 +345,9 @@ async function ensureTestSession(ownerUserId: string, creator: any, expectedGene
   let row = await mappingFor(ownerUserId, creator.id);
   if (expectedGeneration !== undefined && !matchesTestChatGeneration(row, expectedGeneration)) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
   if (row.status === 'WORLD_SUSPEND_PENDING') unavailable('MY_AI_TEST_CHAT_WORLD_SUSPEND_PENDING', 409);
+  if (['RESET_PENDING', 'ERASURE_PENDING'].includes(row.status) && row.lifecycleNextAttemptAt instanceof Date && row.lifecycleNextAttemptAt > new Date()) {
+    unavailable('MY_AI_TEST_CHAT_LIFECYCLE_RETRY_PENDING', 409);
+  }
   if (['ACTIVE', 'INACTIVE'].includes(row.status) && row.instanceId && row.sessionId) return { eros, row };
   const now = new Date();
   const leaseToken = randomUUID();
@@ -329,14 +361,18 @@ async function ensureTestSession(ownerUserId: string, creator: any, expectedGene
   if (lease.count !== 1) unavailable('MY_AI_TEST_CHAT_START_IN_PROGRESS', 409);
   row = await prisma.myAiTestChat.findUniqueOrThrow({ where: { id: row.id } });
   if (row.leaseToken !== leaseToken || (expectedGeneration !== undefined && row.generation !== expectedGeneration)) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
+  // archiveOldGeneration clears the archived pointers after Erasure. Retain the
+  // verified old instance locally so a same-instance response from Eros cannot
+  // accidentally reuse the retired generation after a Reset.
+  const retiredInstanceId = row.archivedInstanceId;
   try {
     if (['RESET_PENDING', 'ERASURE_PENDING'].includes(row.status)) row = await archiveOldGeneration(eros, row, leaseToken);
     const session = await eros.startSession(row.erosUserId, creator.genomeId);
     if (row.instanceId && row.instanceId !== session.instanceId) throw new ErosAdapterError('eros_test_chat_instance_mismatch', 409);
-    if (row.archivedInstanceId && row.archivedInstanceId === session.instanceId) throw new ErosAdapterError('eros_test_chat_instance_reused', 409);
+    if (retiredInstanceId && retiredInstanceId === session.instanceId) throw new ErosAdapterError('eros_test_chat_instance_reused', 409);
     const saved = await prisma.myAiTestChat.updateMany({
       where: { id: row.id, generation: row.generation, erosUserId: row.erosUserId, leaseToken },
-      data: { sessionId: session.sessionId, instanceId: session.instanceId, status: 'ACTIVE', leaseToken: null, leaseExpiresAt: null, updatedAt: new Date() },
+      data: { sessionId: session.sessionId, instanceId: session.instanceId, archivedInstanceId: null, status: 'ACTIVE', leaseToken: null, leaseExpiresAt: null, updatedAt: new Date() },
     });
     if (saved.count !== 1) {
       // Only fence off a response for an identity superseded by Reset. A stale lease
@@ -349,12 +385,25 @@ async function ensureTestSession(ownerUserId: string, creator: any, expectedGene
     }
     return { eros, row: { ...row, ...session, status: 'ACTIVE' } };
   } catch (error) {
+    const persisted = await prisma.myAiTestChat.findUnique({
+      where: { id: row.id },
+      select: { generation: true, status: true, leaseToken: true, lifecycleAttempts: true },
+    });
+    const lifecyclePending = persisted && ['RESET_PENDING', 'ERASURE_PENDING', 'WORLD_SUSPEND_PENDING'].includes(persisted.status);
     await prisma.myAiTestChat.updateMany({
-      where: { id: row.id, generation: row.generation, leaseToken },
+      where: { id: row.id, generation: row.generation, leaseToken,
+        ...(persisted ? { status: persisted.status } : {}) },
       // Lifecycle status is persisted before remote Eros calls. Preserve that
       // monotonic state on failure so an ambiguous Erasure response cannot
       // roll ERASURE_PENDING back and replay earlier steps unnecessarily.
-      data: { leaseToken: null, leaseExpiresAt: null },
+      data: {
+        ...(lifecyclePending ? {
+          lifecycleAttempts: { increment: 1 },
+          lifecycleNextAttemptAt: new Date(Date.now() + lifecycleRetryDelayMs((persisted?.lifecycleAttempts ?? 0) + 1)),
+          lifecycleLastErrorCode: 'MY_AI_TEST_CHAT_LIFECYCLE_FAILED',
+        } : {}),
+        leaseToken: null, leaseExpiresAt: null,
+      },
     });
     if (error instanceof HttpException) throw error;
     throw error;
@@ -374,34 +423,49 @@ export async function suspendIdleMyAiTestChatsOnce(
 ): Promise<number> {
   const config = myAiTestChatConfig(env);
   if (!config.lifecycleReady) return 0;
-  const candidates = await database.myAiTestChat.findMany({
-    where: {
-      status: { in: ['ACTIVE', 'WORLD_SUSPEND_PENDING', 'RESET_PENDING', 'ERASURE_PENDING'] },
-      AND: [{ OR: [{ lifecycleNextAttemptAt: null }, { lifecycleNextAttemptAt: { lte: now } }] }],
-    },
-    orderBy: [{ lifecycleNextAttemptAt: 'asc' }, { lastActivityAt: 'asc' }, { updatedAt: 'asc' }],
-    take: 100,
+  const cutoff = now.getTime() - config.inactivityTtlHours * 60 * 60 * 1000;
+  const featureDisabled = env.GPOINT_MY_AI_TEST_CHAT_ENABLED !== 'true';
+  const candidateIds = await database.$queryRaw<Array<{ id: string }>>`
+    SELECT m."id"
+    FROM "MyAiTestChat" m
+    LEFT JOIN "TelegramChannel" tc ON tc."creatorId" = m."creatorId"
+    WHERE (m."lifecycleNextAttemptAt" IS NULL OR m."lifecycleNextAttemptAt" <= ${now})
+      AND (m."leaseExpiresAt" IS NULL OR m."leaseExpiresAt" <= ${now})
+      AND (
+        m."status" IN ('RESET_PENDING', 'ERASURE_PENDING', 'WORLD_SUSPEND_PENDING')
+        OR (m."status" = 'ACTIVE' AND m."lastActivityAt" IS NOT NULL AND (
+          ${featureDisabled}::boolean OR m."lastActivityAt" <= ${new Date(cutoff)}
+          OR tc."status" IS DISTINCT FROM 'CONNECTED'
+          OR NOT EXISTS (SELECT 1 FROM "CreatorOwner" co
+            WHERE co."creatorId" = m."creatorId" AND co."userId" = m."ownerUserId" AND co."role" = 'OWNER')
+        ))
+      )
+    ORDER BY CASE m."status" WHEN 'ERASURE_PENDING' THEN 0 WHEN 'RESET_PENDING' THEN 1
+      WHEN 'WORLD_SUSPEND_PENDING' THEN 2 ELSE 3 END,
+      COALESCE(m."lifecycleNextAttemptAt", m."lastActivityAt", m."updatedAt"), m."id"
+    LIMIT 100
+  `;
+  if (!candidateIds.length) return 0;
+  const selectedIds: string[] = candidateIds.map((candidateId: { id: string }) => candidateId.id);
+  const found = await database.myAiTestChat.findMany({
+    where: { id: { in: selectedIds } },
     select: {
       id: true, ownerUserId: true, creatorId: true, generation: true, status: true,
       erosUserId: true, instanceId: true, sessionId: true, leaseToken: true,
-      archivedErosUserId: true, archivedInstanceId: true,
-      leaseExpiresAt: true, lastActivityAt: true,
+      archivedErosUserId: true, archivedInstanceId: true, archivedWorldEnrolled: true,
+      resetReservedAt: true, leaseExpiresAt: true, lastActivityAt: true,
       lifecycleAttempts: true, lifecycleNextAttemptAt: true,
       creator: { select: { owners: { select: { userId: true, role: true } }, telegramChannel: { select: { status: true } } } },
     },
   });
-  const cutoff = now.getTime() - config.inactivityTtlHours * 60 * 60 * 1000;
+  const foundById = new Map(found.map((row: { id: string }) => [row.id, row]));
+  const candidates = selectedIds.map((id) => foundById.get(id)).filter(Boolean) as any[];
   let suspended = 0;
   let failed = 0;
   const eros = erosOverride ?? erosClient();
   for (const candidate of candidates) {
     const resetPending = candidate.status === 'RESET_PENDING';
     const erasurePending = candidate.status === 'ERASURE_PENDING';
-    const disconnected = candidate.creator.telegramChannel?.status !== 'CONNECTED';
-    const ownerMissing = !candidate.creator.owners.some((owner: any) => owner.userId === candidate.ownerUserId && owner.role === 'OWNER');
-    const idle = candidate.lastActivityAt instanceof Date && candidate.lastActivityAt.getTime() <= cutoff;
-    const featureDisabled = env.GPOINT_MY_AI_TEST_CHAT_ENABLED !== 'true';
-    if (!featureDisabled && !resetPending && !erasurePending && candidate.status !== 'WORLD_SUSPEND_PENDING' && !disconnected && !ownerMissing && !idle) continue;
     const token = randomUUID();
     const lease = await database.myAiTestChat.updateMany({
       where: {
@@ -434,7 +498,7 @@ export async function suspendIdleMyAiTestChatsOnce(
       }
       const sessions = await eros.sessions(targetUserId);
       if (sessions.some((session) => session.channel !== 'text' || !session.instanceId)) throw new Error('test_session_mismatch');
-      const instances = new Set(sessions.map((session) => session.instanceId as string));
+    const instances = new Set(sessions.map((session: { instanceId: string | null }) => session.instanceId as string));
       if (resetPending && candidate.archivedInstanceId) instances.add(candidate.archivedInstanceId);
       if (!resetPending && candidate.instanceId) instances.add(candidate.instanceId);
       if (instances.size > 1) throw new Error('test_instance_mismatch');
@@ -450,11 +514,17 @@ export async function suspendIdleMyAiTestChatsOnce(
       if (saved.count !== 1) throw new Error('test_lifecycle_fence_lost');
       suspended += 1;
     } catch {
+      const persisted = await database.myAiTestChat.findUnique({
+        where: { id: candidate.id },
+        select: { generation: true, status: true, leaseToken: true, lifecycleAttempts: true },
+      });
+      if (!persisted || persisted.generation !== candidate.generation || persisted.leaseToken !== token ||
+          !['RESET_PENDING', 'ERASURE_PENDING', 'WORLD_SUSPEND_PENDING'].includes(persisted.status)) continue;
       await database.myAiTestChat.updateMany({
-        where: { id: candidate.id, generation: candidate.generation, status: erasurePending ? 'ERASURE_PENDING' : resetPending ? 'RESET_PENDING' : 'WORLD_SUSPEND_PENDING', leaseToken: token },
+        where: { id: candidate.id, generation: candidate.generation, status: persisted.status, leaseToken: token },
         data: {
           lifecycleAttempts: { increment: 1 },
-          lifecycleNextAttemptAt: new Date(now.getTime() + lifecycleRetryDelayMs(candidate.lifecycleAttempts + 1)),
+          lifecycleNextAttemptAt: new Date(now.getTime() + lifecycleRetryDelayMs(persisted.lifecycleAttempts + 1)),
           lifecycleLastErrorCode: 'MY_AI_TEST_CHAT_LIFECYCLE_FAILED',
           leaseToken: null, leaseExpiresAt: null,
         },
@@ -490,8 +560,8 @@ async function acquireTestChatSendLease(ownerUserId: string, creatorId: string, 
         current.sessionId !== row.sessionId || !['ACTIVE', 'INACTIVE'].includes(current.status)) return false;
     if (current.leaseExpiresAt && current.leaseExpiresAt > now) return false;
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('my-ai-test-chat:world-cap', 0))::text`;
-    const hadWorld = current.status === 'ACTIVE' && current.lastActivityAt !== null;
-    if (!hadWorld) {
+    const hadWorld = config.fullWorldEnabled && current.status === 'ACTIVE' && current.lastActivityAt !== null;
+    if (config.fullWorldEnabled && !hadWorld) {
       const activeWorlds = await tx.myAiTestChat.count({ where: {
         status: { in: ['ACTIVE', 'WORLD_SUSPEND_PENDING', 'RESET_PENDING', 'ERASURE_PENDING'] },
         OR: [{ lastActivityAt: { not: null } }, { archivedErosUserId: { not: null } }],
@@ -501,7 +571,7 @@ async function acquireTestChatSendLease(ownerUserId: string, creatorId: string, 
     const claimed = await tx.myAiTestChat.updateMany({
       where: { id: row.id, generation: row.generation, erosUserId: row.erosUserId, sessionId: row.sessionId,
         status: current.status, OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: now } }] },
-      data: { status: 'ACTIVE', lastActivityAt: now, leaseToken: token, leaseExpiresAt: new Date(now.getTime() + LEASE_MS) },
+      data: { status: 'ACTIVE', lastActivityAt: config.fullWorldEnabled ? now : null, leaseToken: token, leaseExpiresAt: new Date(now.getTime() + LEASE_MS) },
     });
     return claimed.count === 1;
   }, { isolationLevel: 'ReadCommitted', maxWait: 2_000, timeout: 5_000 });
@@ -594,7 +664,7 @@ export class MyAiTestChatController {
         if (!matchesTestChatGeneration(active, body.generation) || active?.sessionId !== row.sessionId || active.status !== 'ACTIVE' || active.leaseToken !== leaseToken) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
         const result = await eros.sendMessage(row.erosUserId, row.sessionId, body.clientMessageId, body.text, {
           creatorId: row.erosCreatorId, instanceId: row.instanceId,
-        }, { worldEnrollment: true });
+      }, { worldEnrollment: config.fullWorldEnabled });
         await settleMyAiTestChatTurn(prisma as any, reservation.id, 'COMPLETED');
         const current = await prisma.myAiTestChat.findUnique({ where: { id: row.id }, select: { generation: true, sessionId: true, status: true, leaseToken: true } });
         if (current?.generation !== row.generation || current.sessionId !== row.sessionId || current.status !== 'ACTIVE' || current.leaseToken !== leaseToken) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
@@ -632,17 +702,16 @@ export class MyAiTestChatController {
       const current = await tx.myAiTestChat.findUniqueOrThrow({ where: { id: old.id } });
       if (current.lastResetRequestId === resetRequestId && current.generation === expectedGeneration + 1) return current;
       if (!matchesTestChatGeneration(current, expectedGeneration) || ['RESET_PENDING', 'ERASURE_PENDING', 'START_PENDING', 'WORLD_SUSPEND_PENDING'].includes(current.status) || (current.leaseExpiresAt && current.leaseExpiresAt > new Date())) unavailable('MY_AI_TEST_CHAT_RESET_STALE', 409);
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`my-ai-test-chat-reset-owner:${ownerUserId}`}, 0))::text`;
       const currentTime = new Date();
-      const utcDay = new Date(Date.UTC(currentTime.getUTCFullYear(), currentTime.getUTCMonth(), currentTime.getUTCDate()));
-      const resetCount = await tx.myAiTestChatArchive.count({ where: { ownerUserId, archivedAt: { gte: utcDay } } });
-      if (resetCount >= myAiTestChatConfig().maxDailyResets) unavailable('MY_AI_TEST_CHAT_RESET_LIMIT', 429);
+      await reserveMyAiTestChatResetCapacity(tx, ownerUserId, currentTime, myAiTestChatConfig().maxDailyResets);
       const generation = current.generation + 1;
       const identity = myAiTestChatIdentityFor(ownerUserId, creatorId, generation);
       return tx.myAiTestChat.update({ where: { id: current.id }, data: {
         generation, status: 'RESET_PENDING', erosUserId: identity.erosUserId, erosCreatorId: identity.erosCreatorId, lastActivityAt: null,
         instanceId: null, sessionId: null,
         archivedErosUserId: current.erosUserId, archivedInstanceId: current.instanceId,
+        archivedWorldEnrolled: current.lastActivityAt !== null,
+        resetReservedAt: currentTime,
         lastResetRequestId: resetRequestId, leaseToken: null, leaseExpiresAt: null,
       } });
     }, { isolationLevel: 'ReadCommitted', maxWait: 2_000, timeout: 5_000 });

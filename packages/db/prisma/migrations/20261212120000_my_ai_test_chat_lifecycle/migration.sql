@@ -8,11 +8,8 @@ ALTER TABLE "MyAiTestChat"
   ADD COLUMN "lifecycleNextAttemptAt" TIMESTAMP(3),
   ADD COLUMN "lifecycleLastErrorCode" TEXT;
 
--- Conservatively start the TTL from the row's last known activity for existing
--- sessions; this never enrolls, archives, erases, or changes the Eros identity.
-UPDATE "MyAiTestChat"
-SET "lastActivityAt" = "updatedAt"
-WHERE "status" = 'ACTIVE' AND "sessionId" IS NOT NULL;
+-- Historical ME-86 sessions were World=false. A migration timestamp is not
+-- evidence of native World enrollment and must not trigger World cleanup.
 
 ALTER TABLE "MyAiTestChat"
   DROP CONSTRAINT "MyAiTestChat_status_check",

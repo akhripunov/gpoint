@@ -353,7 +353,9 @@ model MyAiTestChat {
   sessionId String? @db.Uuid
   archivedErosUserId String? @db.Uuid
   archivedInstanceId String? @db.Uuid
+  archivedWorldEnrolled Boolean @default(false)
   lastResetRequestId String? @db.Uuid
+  resetReservedAt DateTime? @db.Timestamptz(6)
   leaseToken String? @db.Uuid
   leaseExpiresAt DateTime?
   lastActivityAt DateTime?
@@ -395,6 +397,7 @@ model MyAiTestChatArchive {
   generation Int
   erosUserId String @unique @db.Uuid
   instanceId String? @db.Uuid
+  resetRequestedAt DateTime? @db.Timestamptz(6)
   archivedAt DateTime @default(now())
   owner User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   creator Creator @relation(fields: [creatorId], references: [id], onDelete: Restrict)

@@ -789,12 +789,14 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
   const card = JSON.stringify(erosGenomeCardFor(creator.displayName));
   const tenantId = randomUUID(), policyId = randomUUID();
   const prefix = `/creator/me/personas/${creator.id}/test-chat`;
-  const env = { EROS_ENABLED: 'true', EROS_SERVICE_URL: 'http://127.0.0.1:3013', EROS_JWT_SECRET: 'synthetic-preview-jwt-secret-at-least-32-bytes', EROS_WORKER_SIGNING_SECRET: 'synthetic-preview-worker-secret-at-least-32-bytes', EROS_USER_ERASE_SECRET: 'synthetic-only-user-erase-secret-is-at-least-32-bytes', EROS_WORLD_ENROLLMENT_REQUIRED: 'true', EROS_WORKER_TENANT_ID: tenantId, GPOINT_CHAT_POLICY_TENANT_ID: tenantId, GPOINT_TERMS_URL: 'https://gpoint.example/terms', GPOINT_PRIVACY_URL: 'https://gpoint.example/privacy', GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '1', GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: '10', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'true', GPOINT_MY_AI_TEST_CHAT_MAX_DAILY_RESETS: '2', GPOINT_MY_AI_TEST_CHAT_MAX_ACTIVE_WORLDS: '3', GPOINT_MY_AI_TEST_CHAT_WORLD_DAILY_BUDGET_CENTS: '500', GPOINT_MY_AI_TEST_CHAT_WORLD_BUDGET_APPROVED: 'true', GPOINT_MY_AI_TEST_CHAT_ERASURE_POLICY_APPROVED: 'true' };
+  const env = { EROS_ENABLED: 'true', EROS_SERVICE_URL: 'http://127.0.0.1:3013', EROS_JWT_SECRET: 'synthetic-preview-jwt-secret-at-least-32-bytes', EROS_WORKER_SIGNING_SECRET: 'synthetic-preview-worker-secret-at-least-32-bytes', EROS_USER_ERASE_SECRET: 'synthetic-only-user-erase-secret-is-at-least-32-bytes', EROS_WORLD_ENROLLMENT_REQUIRED: 'true', EROS_WORKER_TENANT_ID: tenantId, GPOINT_CHAT_POLICY_TENANT_ID: tenantId, GPOINT_TERMS_URL: 'https://gpoint.example/terms', GPOINT_PRIVACY_URL: 'https://gpoint.example/privacy', GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '1', GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: '10', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'false', GPOINT_MY_AI_TEST_CHAT_MAX_DAILY_RESETS: '2', GPOINT_MY_AI_TEST_CHAT_MAX_ACTIVE_WORLDS: '3', GPOINT_MY_AI_TEST_CHAT_WORLD_DAILY_BUDGET_CENTS: '500', GPOINT_MY_AI_TEST_CHAT_WORLD_BUDGET_APPROVED: 'true', GPOINT_MY_AI_TEST_CHAT_ERASURE_POLICY_APPROVED: 'true' };
   const previous = new Map(Object.keys(env).map(key => [key, process.env[key]]));
   const previousFetch = globalThis.fetch;
   const sessions = new Map<string, { instance: string; session: string; archived: boolean }>();
   let sendCalls = 0, archiveCalls = 0, eraseCalls = 0, enrollmentCalls = 0, unenrollmentCalls = 0;
   let failEraseOnce = false;
+  let reuseRetiredInstanceOnce = false;
+  let retiredInstanceId: string | null = null;
   try {
     await prisma.creatorProfile.create({ data: { creatorId: creator.id, status: 'APPROVED', erosGenomeId: genomeId, personaGenomeJson: card } });
     await prisma.telegramChannel.create({ data: { creatorId: creator.id, telegramChatId: `preview-${randomUUID()}`, status: 'CONNECTED' } });
@@ -819,8 +821,12 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
       assert.notEqual(user, erosIdentityFor({ userId: ownerId, creatorId: creator.id }).userId);
       if (url.pathname === '/comp/chat/start') {
         assert.equal(JSON.parse(String(init?.body)).genome_id, genomeId);
+        if (reuseRetiredInstanceOnce) {
+          reuseRetiredInstanceOnce = false;
+          return Response.json({ instance_id: retiredInstanceId, session_id: randomUUID() });
+        }
         let session = sessions.get(user);
-        if (!session) { session = { instance: randomUUID(), session: randomUUID(), archived: false }; sessions.set(user, session); }
+        if (!session) { session = { instance: randomUUID(), session: randomUUID(), archived: false }; sessions.set(user, session); retiredInstanceId ??= session.instance; }
         return Response.json({ instance_id: session.instance, session_id: session.session });
       }
       const session = sessions.get(user);
@@ -841,8 +847,7 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
     assert.equal((await call(`${prefix}/start`, creatorToken, 'POST', {})).data.code, 'MY_AI_TEST_CHAT_PERSONA_UPDATING');
     await prisma.creatorProfile.update({ where: { creatorId: creator.id }, data: { erosGenomeId: genomeId } });
     process.env.GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT = 'false';
-    assert.equal((await call(prefix, creatorToken)).data.enabled, false);
-    process.env.GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT = 'true';
+    assert.equal((await call(prefix, creatorToken)).data.enabled, true, 'base ME-86 remains available with Full World disabled');
     const start = await call(`${prefix}/start`, creatorToken, 'POST', {});
     assert.equal(start.response.status, 201, JSON.stringify(start.data)); assert.equal(start.data.generation, 1);
     const message = { clientMessageId: randomUUID(), text: 'Synthetic test', generation: 1 };
@@ -854,8 +859,18 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
     const resetBody = { resetRequestId, generation: 1 };
     failEraseOnce = true;
     assert.equal((await call(`${prefix}/reset`, creatorToken, 'POST', resetBody)).response.status, 503);
-    const pendingErase = await prisma.myAiTestChat.findUnique({ where: { ownerUserId_creatorId: { ownerUserId: ownerId, creatorId } }, select: { status: true } });
+    const pendingErase = await prisma.myAiTestChat.findUnique({ where: { ownerUserId_creatorId: { ownerUserId: ownerId, creatorId } }, select: { status: true, lifecycleNextAttemptAt: true } });
     assert.equal(pendingErase?.status, 'ERASURE_PENDING', 'an ambiguous Erasure call keeps the durable lifecycle step for retry');
+    assert.ok(pendingErase?.lifecycleNextAttemptAt instanceof Date);
+    const tooEarly = await call(`${prefix}/reset`, creatorToken, 'POST', resetBody);
+    assert.equal(tooEarly.data.code, 'MY_AI_TEST_CHAT_LIFECYCLE_RETRY_PENDING');
+    await prisma.myAiTestChat.update({ where: { ownerUserId_creatorId: { ownerUserId: ownerId, creatorId } }, data: { lifecycleNextAttemptAt: new Date(Date.now() - 1) } });
+    reuseRetiredInstanceOnce = true;
+    const reusedInstance = await call(`${prefix}/reset`, creatorToken, 'POST', resetBody);
+    assert.notEqual(reusedInstance.response.status, 201, 'the retired Eros instance is rejected for the next generation');
+    const startPending = await prisma.myAiTestChat.findUniqueOrThrow({ where: { ownerUserId_creatorId: { ownerUserId: ownerId, creatorId } }, select: { status: true, archivedInstanceId: true } });
+    assert.equal(startPending.status, 'START_PENDING');
+    assert.equal(startPending.archivedInstanceId, retiredInstanceId, 'the instance fence survives an API retry after Erasure');
     const reset = await call(`${prefix}/reset`, creatorToken, 'POST', resetBody);
     assert.equal(reset.response.status, 201, JSON.stringify(reset.data)); assert.equal(reset.data.generation, 2); assert.equal(reset.data.remaining, 0);
     assert.equal(sessions.size, 2); assert.equal(archiveCalls, 1); assert.equal(eraseCalls, 2); assert.equal(unenrollmentCalls, 1);
@@ -865,7 +880,8 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
     assert.equal(sendCalls, 1); assert.equal(archiveCalls, 1);
     assert.equal(await prisma.erosRelationshipMapping.count({ where: { creatorId: creator.id } }), 0);
     assert.equal(await prisma.myAiTestChatArchive.count({ where: { creatorId: creator.id } }), 1);
-    assert.equal(enrollmentCalls, 1);
+    assert.equal(enrollmentCalls, 0, 'World enrollment remains off in base mode');
+    assert.equal(unenrollmentCalls, 0, 'base-mode Reset does not call the Full World ACL');
     } finally { restoreWorldEnrollment(); }
   } finally {
     globalThis.fetch = previousFetch;

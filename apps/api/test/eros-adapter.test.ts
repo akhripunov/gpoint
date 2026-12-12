@@ -818,9 +818,12 @@ test('hosted disposable PostgreSQL verifies actual application enrollment, isola
     assert.equal(isVerifiedMyAiTestChatIdentity(testOwner, proof), true);
     assert.equal(isVerifiedMyAiTestChatIdentity(a.owner, proof), false);
     await assert.rejects(unenrollTestChatWorld(writer, a.owner, a.session, a.instance, proof), /eros_world_test_identity_invalid/);
+    await assert.rejects(unenrollTestChatWorld(writer, testOwner, '50000000-0000-4000-8000-000000000099', testInstance, proof), /eros_world_test_relationship_invalid/);
     assert.equal((await admin.$queryRaw<Array<{ exists: boolean }>>`SELECT EXISTS(SELECT FROM engine.world_enrollments WHERE owner_uid=${a.owner}::uuid) AS exists`)[0].exists, true);
     await unenrollTestChatWorld(writer, testOwner, testSession, testInstance, proof);
     await unenrollTestChatWorld(writer, testOwner, testSession, testInstance, proof);
+    await admin.$executeRaw`INSERT INTO engine.world_enrollments(owner_uid,town_enabled,stories_enabled) VALUES (${testOwner}::uuid,true,true)`;
+    await unenrollTestChatWorld(writer, testOwner, null, testInstance, proof);
     assert.equal((await admin.$queryRaw<Array<{ exists: boolean }>>`SELECT EXISTS(SELECT FROM engine.world_enrollments WHERE owner_uid=${testOwner}::uuid) AS exists`)[0].exists, false);
     assert.equal((await admin.$queryRaw<Array<{ exists: boolean }>>`SELECT EXISTS(SELECT FROM engine.world_worldviews WHERE owner_uid=${testOwner}::uuid) AS exists`)[0].exists, true);
     assert.equal((await admin.$queryRaw<Array<{ exists: boolean }>>`SELECT EXISTS(SELECT FROM engine.world_enrollments WHERE owner_uid=${b.owner}::uuid) AS exists`)[0].exists, true);

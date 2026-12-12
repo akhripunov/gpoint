@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { erosIdentityFor, erosGenomeIdentityFor, erosGenomeCardFor } from '../src/eros-adapter.js';
-import { myAiTestChatGenomeReady, matchesTestChatGeneration, myAiTestChatConfig, myAiTestChatIdentityFor, MyAiTestChatQuotaError, reserveMyAiTestChatTurn, settleMyAiTestChatTurn, suspendIdleMyAiTestChatsOnce } from '../src/my-ai-test-chat.js';
+import { myAiTestChatGenomeReady, matchesTestChatGeneration, myAiTestChatConfig, myAiTestChatIdentityFor, MyAiTestChatQuotaError, reserveMyAiTestChatResetCapacity, reserveMyAiTestChatTurn, settleMyAiTestChatTurn, suspendIdleMyAiTestChatsOnce } from '../src/my-ai-test-chat.js';
 import { isVerifiedMyAiTestChatIdentity } from '../src/eros-world-enrollment.js';
 
 const ownerA = 'user_owner_a';
@@ -19,18 +19,17 @@ test('test-chat identity is stable and isolated from real and LAB identity names
   for (const id of Object.values(first)) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 });
 
-test('test-chat configuration fails closed without approved World lifecycle and budget gates', () => {
+test('ME-86 Test Chat remains enabled with World=false; Full World separately fails closed', () => {
   for (const env of [
     {},
     { GPOINT_MY_AI_TEST_CHAT_ENABLED: 'false', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '30', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'true' },
     { GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '0', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'true' },
     { GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: 'many', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'true' },
-    { GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '30' },
-    { GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '30', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'true', EROS_ENABLED: 'false' },
+    { GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '30', EROS_ENABLED: 'false' },
   ]) {
     assert.equal(myAiTestChatConfig(env as NodeJS.ProcessEnv).enabled, false);
   }
-  assert.deepEqual(myAiTestChatConfig({
+  const full = myAiTestChatConfig({
     GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true',
     GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '7',
     GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: '10',
@@ -43,17 +42,25 @@ test('test-chat configuration fails closed without approved World lifecycle and 
     GPOINT_MY_AI_TEST_CHAT_ERASURE_POLICY_APPROVED: 'true',
     EROS_WORLD_ENROLLMENT_REQUIRED: 'true',
     EROS_USER_ERASE_SECRET: 'synthetic-only-erase-secret-is-at-least-32-bytes',
-  }), { enabled: true, lifecycleReady: true, dailyLimit: 7, totalDailyLimit: 10, worldEnrollment: true, inactivityTtlHours: 24, maxDailyResets: 2, maxActiveWorlds: 3, worldDailyBudgetCents: 500 });
-  const lifecycleOnly = myAiTestChatConfig({ EROS_ENABLED: 'true', EROS_WORLD_ENROLLMENT_REQUIRED: 'true' });
+    EROS_WORLD_LIFECYCLE_ACL_READY: 'true',
+  });
+  assert.equal(full.enabled, true);
+  assert.equal(full.fullWorldEnabled, false, 'a configured budget is not an implemented spend cap');
+  assert.equal(full.lifecycleAclReady, true);
+  assert.equal(full.lifecycleReady, true);
+  const base = myAiTestChatConfig({ GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '30', GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: '60', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'false', EROS_ENABLED: 'true' });
+  assert.equal(base.enabled, true);
+  assert.equal(base.fullWorldEnabled, false);
+  const lifecycleOnly = myAiTestChatConfig({ EROS_ENABLED: 'true' });
   assert.equal(lifecycleOnly.enabled, false);
-  assert.equal(lifecycleOnly.lifecycleReady, true, 'the cleanup tick can suspend Worlds while the chat feature gate is closed');
+  assert.equal(lifecycleOnly.lifecycleReady, true, 'the lifecycle tick can recover pending base-mode resets');
   assert.equal(myAiTestChatConfig({
     GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true',
     GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '7',
     GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: '10',
     GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'true',
     EROS_ENABLED: 'true',
-  }).enabled, false);
+  }).fullWorldEnabled, false);
   assert.equal(myAiTestChatConfig({
     GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true',
     GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '7',
@@ -65,7 +72,7 @@ test('test-chat configuration fails closed without approved World lifecycle and 
     GPOINT_MY_AI_TEST_CHAT_WORLD_BUDGET_APPROVED: 'true',
     EROS_WORLD_ENROLLMENT_REQUIRED: 'true', EROS_ENABLED: 'true',
     EROS_USER_ERASE_SECRET: 'synthetic-only-erase-secret-is-at-least-32-bytes',
-  }).enabled, false, 'irreversible erasure policy must be approved independently of the spend gate');
+  }).fullWorldEnabled, false, 'irreversible erasure policy must be approved independently of the spend gate');
 });
 
 test('Unenroll proof accepts only the server-generated My AI Test Chat namespace identity', () => {
@@ -124,6 +131,38 @@ test('same idempotency key cannot be reused across a reset generation or owner',
   await reserveMyAiTestChatTurn(db as any, base);
   await assert.rejects(reserveMyAiTestChatTurn(db as any, { ...base, generation: 2 }), (error: unknown) => error instanceof MyAiTestChatQuotaError && error.code === 'MY_AI_TEST_CHAT_STALE_RETRY');
   await assert.rejects(reserveMyAiTestChatTurn(db as any, { ...base, ownerUserId: ownerB }), (error: unknown) => error instanceof MyAiTestChatQuotaError && error.code === 'MY_AI_TEST_CHAT_STALE_RETRY');
+});
+
+test('daily Reset limit counts pending reservations across creators under one owner lock', async () => {
+  const completed = [{ ownerUserId: ownerA, resetRequestedAt: new Date('2026-12-12T03:00:00Z') }];
+  const reserved: Array<{ ownerUserId: string; resetReservedAt: Date }> = [];
+  let tail = Promise.resolve();
+  const db = {
+    async $transaction<T>(callback: (tx: any) => Promise<T>): Promise<T> {
+      let release!: () => void;
+      const previous = tail;
+      tail = new Promise<void>((resolve) => { release = resolve; });
+      await previous;
+      try {
+        return await callback({
+          $queryRaw: async () => [],
+          myAiTestChatArchive: { count: async ({ where }: any) => completed.filter((r) => r.ownerUserId === where.ownerUserId && r.resetRequestedAt >= where.resetRequestedAt.gte).length },
+          myAiTestChat: { count: async ({ where }: any) => reserved.filter((r) => r.ownerUserId === where.ownerUserId && r.resetReservedAt >= where.resetReservedAt.gte).length },
+        });
+      } finally { release(); }
+    },
+  };
+  const now = new Date('2026-12-12T14:00:00Z');
+  const reserve = async (creator: string) => db.$transaction(async (tx) => {
+    await reserveMyAiTestChatResetCapacity(tx, ownerA, now, 2);
+    reserved.push({ ownerUserId: ownerA, resetReservedAt: now });
+    return creator;
+  });
+  const concurrent = await Promise.allSettled([reserve('creator_a'), reserve('creator_b')]);
+  assert.equal(concurrent.filter((r) => r.status === 'fulfilled').length, 1);
+  const failure = concurrent.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+  assert.equal(failure.reason.status, 429);
+  assert.equal(reserved.length, 1);
 });
 
 
@@ -204,6 +243,7 @@ test('reset-pending lifecycle completes old-generation cleanup after API restart
     id: 'chat_2', ownerUserId: ownerA, creatorId: creatorA, generation: 2, status: 'RESET_PENDING',
     erosUserId: newIdentity.erosUserId, instanceId: null, sessionId: null,
     archivedErosUserId: oldIdentity.erosUserId, archivedInstanceId: '60000000-0000-4000-8000-000000000002',
+    archivedWorldEnrolled: true, resetReservedAt: now,
     leaseToken: null, leaseExpiresAt: null, lastActivityAt: null,
     creator: { owners: [{ userId: ownerA, role: 'OWNER' }], telegramChannel: { status: 'CONNECTED' } },
   };
@@ -214,7 +254,9 @@ test('reset-pending lifecycle completes old-generation cleanup after API restart
   const eros: any = {
     async sessions(userId: string) {
       assert.equal(userId, oldIdentity.erosUserId);
-      return [{ sessionId: '50000000-0000-4000-8000-000000000002', instanceId: row.archivedInstanceId, lastActiveAt: now.toISOString(), channel: 'text' }];
+      // Simulates Archive succeeding while its response is lost, followed by
+      // process restart: known instance remains but active-session list is empty.
+      return [];
     },
     async unenrollMyAiTestChatWorld(...args: unknown[]) { calls.push(args); },
     async archiveSessions() { archiveCalls += 1; },
@@ -228,6 +270,8 @@ test('reset-pending lifecycle completes old-generation cleanup after API restart
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0], oldIdentity.erosUserId);
   assert.deepEqual(calls[0][3], { ownerUserId: ownerA, creatorId: creatorA, generation: 1 });
+  assert.equal(calls[0][1], null);
+  assert.equal(calls[0][2], '60000000-0000-4000-8000-000000000002');
   assert.equal(archiveCalls, 1);
   assert.equal(eraseCalls, 1);
   assert.equal(db.archives.length, 1);
@@ -278,6 +322,7 @@ test('lifecycle tick resumes idempotent Erasure after API restart without re-enr
     id: 'chat_erasure_pending', ownerUserId: ownerA, creatorId: creatorA, generation: 2, status: 'ERASURE_PENDING',
     erosUserId: newIdentity.erosUserId, instanceId: null, sessionId: null,
     archivedErosUserId: oldIdentity.erosUserId, archivedInstanceId: '60000000-0000-4000-8000-000000000004',
+    archivedWorldEnrolled: true, resetReservedAt: now,
     leaseToken: null, leaseExpiresAt: null, lastActivityAt: null,
     creator: { owners: [{ userId: ownerA, role: 'OWNER' }], telegramChannel: { status: 'CONNECTED' } },
   };
@@ -296,6 +341,76 @@ test('lifecycle tick resumes idempotent Erasure after API restart without re-enr
   assert.deepEqual(erased, [[oldIdentity.erosUserId, { ownerUserId: ownerA, creatorId: creatorA, generation: 1 }]]);
   assert.equal(db.archives.length, 1);
   assert.equal(db.archives[0].erosUserId, oldIdentity.erosUserId);
+});
+
+test('Erasure failure backs off persisted ERASURE_PENDING and resumes without replaying prior stages', async () => {
+  const now = new Date('2026-12-12T12:00:00Z');
+  const oldIdentity = myAiTestChatIdentityFor(ownerA, creatorA, 1);
+  const newIdentity = myAiTestChatIdentityFor(ownerA, creatorA, 2);
+  const row: any = {
+    id: 'chat_erasure_retry', ownerUserId: ownerA, creatorId: creatorA, generation: 2, status: 'RESET_PENDING',
+    erosUserId: newIdentity.erosUserId, instanceId: null, sessionId: null,
+    archivedErosUserId: oldIdentity.erosUserId, archivedInstanceId: '60000000-0000-4000-8000-000000000005',
+    archivedWorldEnrolled: true, resetReservedAt: now,
+    leaseToken: null, leaseExpiresAt: null, lastActivityAt: null,
+    creator: { owners: [{ userId: ownerA, role: 'OWNER' }], telegramChannel: { status: 'CONNECTED' } },
+  };
+  const db = lifecycleDb([row]);
+  let failErase = true;
+  let unenrollCalls = 0;
+  let archiveCalls = 0;
+  let eraseCalls = 0;
+  const eros: any = {
+    async sessions() { return [{ sessionId: '50000000-0000-4000-8000-000000000005', instanceId: row.archivedInstanceId, channel: 'text' }]; },
+    async unenrollMyAiTestChatWorld() { unenrollCalls++; },
+    async archiveSessions() { archiveCalls++; },
+    async eraseMyAiTestChatUser() { eraseCalls++; if (failErase) { failErase = false; throw new Error('temporary'); } },
+  };
+  assert.equal(await suspendIdleMyAiTestChatsOnce(db, lifecycleEnv(), now, eros), 0);
+  assert.equal(row.status, 'ERASURE_PENDING');
+  assert.equal(row.lifecycleAttempts, 1);
+  assert.equal(row.lifecycleNextAttemptAt.toISOString(), '2026-12-12T12:00:30.000Z');
+  assert.equal(row.leaseToken, null);
+  assert.equal(await suspendIdleMyAiTestChatsOnce(db, lifecycleEnv(), now, eros), 0, 'future retry is excluded before selection');
+  assert.equal(await suspendIdleMyAiTestChatsOnce(db, lifecycleEnv(), new Date(now.getTime() + 30_000), eros), 1);
+  assert.equal(row.status, 'START_PENDING');
+  assert.equal(unenrollCalls, 1);
+  assert.equal(archiveCalls, 1);
+  assert.equal(eraseCalls, 2);
+});
+
+test('cleanup selects due eligible rows before its 100-row cap and ignores base-mode chats', async () => {
+  const now = new Date('2026-12-12T12:00:00Z');
+  const blocked = Array.from({ length: 120 }, (_, index) => {
+    const identity = myAiTestChatIdentityFor(ownerA, `creator_${index}`, 1);
+    return {
+      id: `leased_${String(index).padStart(3, '0')}`, ownerUserId: ownerA, creatorId: `creator_${index}`, generation: 1,
+      status: 'ACTIVE', erosUserId: identity.erosUserId, instanceId: null, sessionId: null, archivedErosUserId: null,
+      archivedInstanceId: null, leaseToken: '70000000-0000-4000-8000-000000000001', leaseExpiresAt: new Date(now.getTime() + 60_000),
+      lastActivityAt: new Date(now.getTime() - 48 * 60 * 60 * 1000), creator: { owners: [{ userId: ownerA, role: 'OWNER' }], telegramChannel: { status: 'CONNECTED' } },
+    };
+  });
+  const resetIdentity = myAiTestChatIdentityFor(ownerA, 'creator_reset_due', 1);
+  const dueReset: any = {
+    id: 'reset_due', ownerUserId: ownerA, creatorId: 'creator_reset_due', generation: 2, status: 'RESET_PENDING',
+    erosUserId: myAiTestChatIdentityFor(ownerA, 'creator_reset_due', 2).erosUserId, instanceId: null, sessionId: null,
+    archivedErosUserId: resetIdentity.erosUserId, archivedInstanceId: null, archivedWorldEnrolled: false, resetReservedAt: now,
+    leaseToken: null, leaseExpiresAt: null, lastActivityAt: null,
+    creator: { owners: [{ userId: ownerA, role: 'OWNER' }], telegramChannel: { status: 'CONNECTED' } },
+  };
+  const baseIdentity = myAiTestChatIdentityFor(ownerA, 'creator_base', 1);
+  const baseChat = { ...dueReset, id: 'base_chat', creatorId: 'creator_base', generation: 1, status: 'ACTIVE', erosUserId: baseIdentity.erosUserId,
+    archivedErosUserId: null, archivedWorldEnrolled: false, resetReservedAt: null, lastActivityAt: null, archivedInstanceId: null };
+  const futureRetry = { ...dueReset, id: 'future_retry', status: 'WORLD_SUSPEND_PENDING', lifecycleNextAttemptAt: new Date(now.getTime() + 60_000),
+    archivedErosUserId: null, archivedWorldEnrolled: false, resetReservedAt: null };
+  const db = lifecycleDb([...blocked, baseChat, futureRetry, dueReset]);
+  let sessions = 0;
+  const eros: any = { async sessions() { sessions++; return []; }, async archiveSessions() { sessions++; }, async eraseMyAiTestChatUser() {}, async startSession() { assert.fail('Cleanup must not start a session'); } };
+  assert.equal(await suspendIdleMyAiTestChatsOnce(db, lifecycleEnv(), now, eros), 1);
+  assert.equal(dueReset.status, 'START_PENDING');
+  assert.equal(baseChat.status, 'ACTIVE');
+  assert.equal(futureRetry.status, 'WORLD_SUSPEND_PENDING');
+  assert.equal(sessions, 1, 'only the eligible Reset was reconciled; base-mode ACTIVE and future retry were excluded');
 });
 
 function lifecycleEnv(): NodeJS.ProcessEnv {
@@ -319,6 +434,7 @@ function lifecycleDb(rows: any[]) {
   const myAiTestChat = {
       async findUnique({ where }: any) { return rows.find((item) => item.id === where.id) ?? null; },
       async findMany({ where }: any) {
+        if (where.id?.in) return where.id.in.map((id: string) => rows.find((item) => item.id === id)).filter(Boolean);
         return rows.filter((item) => where.status.in.includes(item.status) && matchesAnd(item, where.AND));
       },
       async updateMany({ where, data }: any) {
@@ -346,8 +462,27 @@ function lifecycleDb(rows: any[]) {
     archives,
     myAiTestChat,
     myAiTestChatArchive,
+    async $queryRaw<T>(strings: TemplateStringsArray, ...values: any[]): Promise<T> {
+      const [dueAt, leaseAt, featureDisabled, cutoff] = values;
+      const due = rows.filter((row) => {
+        const statusPending = ['RESET_PENDING', 'ERASURE_PENDING', 'WORLD_SUSPEND_PENDING'].includes(row.status);
+        const worldCandidate = row.status === 'ACTIVE' && row.lastActivityAt && (
+          featureDisabled || row.lastActivityAt <= cutoff || row.creator.telegramChannel?.status !== 'CONNECTED' ||
+          !row.creator.owners.some((owner: any) => owner.userId === row.ownerUserId && owner.role === 'OWNER'));
+        return (row.lifecycleNextAttemptAt == null || row.lifecycleNextAttemptAt <= dueAt) &&
+          (row.leaseExpiresAt == null || row.leaseExpiresAt <= leaseAt) && (statusPending || worldCandidate);
+      }).sort((a, b) => {
+        const rank = (row: any) => ['ERASURE_PENDING', 'RESET_PENDING', 'WORLD_SUSPEND_PENDING'].indexOf(row.status);
+        const ar = rank(a) < 0 ? 3 : rank(a), br = rank(b) < 0 ? 3 : rank(b);
+        return ar - br || a.id.localeCompare(b.id);
+      }).slice(0, 100).map((row) => ({ id: row.id }));
+      return due as T;
+    },
     async $transaction<T>(callback: (tx: any) => Promise<T>): Promise<T> {
-      return callback({ myAiTestChat, myAiTestChatArchive });
+      return callback({ myAiTestChat, myAiTestChatArchive,
+        $queryRaw: async () => [],
+        $queryRawUnsafe: async () => [],
+      });
     },
   };
 }
