@@ -37,7 +37,8 @@ if (!token) {
   const launchUrl = miniAppLaunchUrl(mainMiniAppUrl);
   const openKeyboard = new InlineKeyboard().url('Open GPoint', launchUrl);
 
-  void bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Open GPoint', web_app: { url: launchUrl } } })
+  const menuLaunchUrl = miniAppLaunchUrl(publicAppUrl);
+  void bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Open GPoint', web_app: { url: menuLaunchUrl } } })
     .then(() => console.info('[GPoint] Telegram Mini App menu button synchronized', { releaseShaPresent: Boolean(releaseSha) }))
     .catch(error => console.error('[GPoint] Telegram Mini App menu button sync failed', { reason: error instanceof Error ? error.message : 'UNKNOWN' }));
 

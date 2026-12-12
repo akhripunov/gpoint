@@ -10,6 +10,10 @@ function initializeNativeApp(app) {
   if ((!app.initData && (!app.platform || app.platform === "unknown")) || initializedApps.has(app)) return;
   initializedApps.add(app);
   if (app.isVersionAtLeast?.("7.7")) app.disableVerticalSwipes?.();
+  // Main App launches are already fullscreen; menu WebViews may not be.
+  if (["ios", "android", "android_x"].includes(app.platform) && !app.isFullscreen && app.isVersionAtLeast?.("8.0")) {
+    try { app.requestFullscreen?.(); } catch { /* Unsupported native request must not block startup. */ }
+  }
 }
 
 export function resolveViewport({ innerHeight, visualHeight, visualScale, visualTop, telegramHeight, stableHeight }) {

@@ -4,10 +4,11 @@ import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
 
-test('menu button and /start both open the configured Telegram Main Mini App', () => {
+test('/start opens Main Mini App; menu uses the configured direct HTTPS URL', () => {
   assert.match(source, /const mainMiniAppUrl = 'https:\/\/t\.me\/gpointappbot\?startapp';/);
   assert.match(source, /const launchUrl = miniAppLaunchUrl\(mainMiniAppUrl\)/);
   assert.match(source, /new InlineKeyboard\(\)\.url\('Open GPoint', launchUrl\)/);
-  assert.match(source, /setChatMenuButton\([\s\S]*?web_app: \{ url: launchUrl \}/);
+  assert.match(source, /const menuLaunchUrl = miniAppLaunchUrl\(publicAppUrl\)/);
+  assert.match(source, /setChatMenuButton\([\s\S]*?web_app: \{ url: menuLaunchUrl \}/);
   assert.match(source, /searchParams\.set\('v', releaseSha!\)/);
 });

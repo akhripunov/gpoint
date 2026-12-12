@@ -42,16 +42,23 @@ test("one installation, native events, resize, late SDK, cleanup", () => {
   vv.dispatchEvent(new Event("resize"));assert.equal(frames.size,0);
 });
 
-test("native Telegram keeps safe-area support and only disables vertical swipes", () => {
+for (const [platform, isFullscreen, supported, expected] of [
+  ["ios", true, true, ["disableVerticalSwipes"]],
+  ["ios", false, true, ["disableVerticalSwipes", "requestFullscreen"]],
+  ["android", false, true, ["disableVerticalSwipes", "requestFullscreen"]],
+  ["ios", false, false, ["disableVerticalSwipes"]],
+  ["tdesktop", false, true, ["disableVerticalSwipes"]],
+  ["unknown", false, true, []],
+]) test(`native startup: ${platform}, fullscreen=${isFullscreen}, supported=${supported}`, () => {
   const calls = [];
   const handlers = new Map();
   const document = new EventTarget();
   const attrs = new Set();
   document.documentElement = { toggleAttribute: (name, enabled) => enabled ? attrs.add(name) : attrs.delete(name), removeAttribute: name => attrs.delete(name), style: { getPropertyValue: () => "", setProperty() {}, removeProperty() {} } };
   const app = {
-    platform: "ios",
-    isFullscreen: true,
-    isVersionAtLeast: version => version === "7.7",
+    platform,
+    isFullscreen,
+    isVersionAtLeast: version => version === "7.7" || (supported && version === "8.0"),
     disableVerticalSwipes: () => calls.push("disableVerticalSwipes"),
     requestFullscreen: () => calls.push("requestFullscreen"),
     expand: () => calls.push("expand"),
@@ -65,8 +72,9 @@ test("native Telegram keeps safe-area support and only disables vertical swipes"
     requestAnimationFrame: fn => fn(), cancelAnimationFrame() {},
   });
   const cleanup = installTelegramViewport(win);
-  assert.deepEqual(calls, ["disableVerticalSwipes"]);
-  assert.ok(attrs.has("data-telegram-fullscreen"));
+  assert.equal(installTelegramViewport(win), cleanup);
+  assert.deepEqual(calls, expected);
+  assert.equal(attrs.has("data-telegram-fullscreen"), isFullscreen);
   assert.deepEqual([...handlers.keys()], ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged", "activated"]);
   cleanup();
 });
