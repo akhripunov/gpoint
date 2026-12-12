@@ -3,7 +3,7 @@ import { CURRENT_EROS_CHARACTER_VERSION, EROS_CHARACTER_VERSIONS, type ErosChara
 import { SignJWT } from 'jose';
 import { GPOINT_EROS_RESPONSE_PROMPT_TRAITS } from './eros-response-prompt.js';
 import { signBridgeIdentity } from './eros-worker-contract.js';
-import { createErosWorldEnrollment, isVerifiedMyAiTestChatIdentity, type ErosWorldEnrollment, type TestWorldIdentityProof } from './eros-world-enrollment.js';
+import { createErosWorldEnrollment, type ErosWorldEnrollment } from './eros-world-enrollment.js';
 
 const USER_NAMESPACE = 'b92c2772-7534-5a7c-8eed-ec08e0a9c45b';
 const CREATOR_NAMESPACE = 'c9568a43-7e99-58a2-a41e-50e031eac7bc';
@@ -212,7 +212,6 @@ interface ErosClientOptions {
   workerSigningSecret?: string;
   workerTenantId?: string;
   genomeWriteSecret?: string;
-  userEraseSecret?: string;
   worldEnrollment?: ErosWorldEnrollment;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
@@ -421,7 +420,6 @@ export class ErosEngineClient {
   private readonly workerSecret?: Uint8Array;
   private readonly workerTenantId?: string;
   private readonly genomeWriteSecret?: string;
-  private readonly userEraseSecret?: string;
   private readonly worldEnrollment?: ErosWorldEnrollment;
 
   constructor(options: ErosClientOptions) {
@@ -439,10 +437,6 @@ export class ErosEngineClient {
     if (options.genomeWriteSecret !== undefined) {
       this.genomeWriteSecret = options.genomeWriteSecret;
       if (new TextEncoder().encode(this.genomeWriteSecret).byteLength < 32) throw new Error('eros_genome_write_secret_too_short');
-    }
-    if (options.userEraseSecret !== undefined) {
-      this.userEraseSecret = options.userEraseSecret;
-      if (new TextEncoder().encode(this.userEraseSecret).byteLength < 32) throw new Error('eros_user_erase_secret_too_short');
     }
     if (options.workerSigningSecret !== undefined) {
       this.workerSecret = new TextEncoder().encode(options.workerSigningSecret);
@@ -565,43 +559,6 @@ export class ErosEngineClient {
       try { code = (await response.json() as { code?: unknown }).code; } catch { /* hide upstream bodies */ }
       throw new ErosAdapterError(parseSafeCode(code), response.status >= 400 && response.status < 600 ? response.status : 503);
     }
-  }
-
-  async unenrollMyAiTestChatWorld(
-    userId: string,
-    sessionId: string | null,
-    instanceId: string | null,
-    proof: { ownerUserId: string; creatorId: string; generation: number },
-  ): Promise<void> {
-    if (!this.worldEnrollment?.unenrollTestChat) throw new ErosAdapterError('eros_world_unenroll_not_configured', 503);
-    try { await this.worldEnrollment.unenrollTestChat(userId, sessionId, instanceId, proof); }
-    catch { throw new ErosAdapterError('eros_world_unenroll_failed', 503); }
-  }
-
-  /** Stock irreversible erasure, hard-bound to the server's test-chat UUIDv5 identity. */
-  async eraseMyAiTestChatUser(userId: string, proof: TestWorldIdentityProof): Promise<void> {
-    if (!UUID_PATTERN.test(userId)) throw new ErosAdapterError('eros_identity_invalid', 400);
-    if (!isVerifiedMyAiTestChatIdentity(userId, proof)) throw new ErosAdapterError('eros_test_identity_invalid', 403);
-    if (!this.userEraseSecret) throw new ErosAdapterError('eros_user_erase_not_configured', 503);
-    let response: Response;
-    try {
-      response = await this.fetchImpl(`${this.baseUrl}/svc/v1/users/${encodeURIComponent(userId)}/erase`, {
-        method: 'POST',
-        headers: { accept: 'application/json', 'x-user-erase-secret': this.userEraseSecret },
-        redirect: 'error',
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
-    } catch (error) {
-      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) throw new ErosAdapterError('eros_timeout', 504);
-      throw new ErosAdapterError('eros_transport_error', 503);
-    }
-    if (!response.ok) throw new ErosAdapterError('eros_user_erase_failed', response.status >= 400 && response.status < 600 ? response.status : 503);
-    let result: { user_id?: unknown; erased_at?: unknown; deleted?: unknown; blanked?: unknown };
-    try { result = await response.json() as typeof result; } catch { throw new ErosAdapterError('eros_response_invalid'); }
-    const report = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) &&
-      Object.values(value as Record<string, unknown>).every(count => Number.isSafeInteger(count) && (count as number) >= 0);
-    if (result.user_id !== userId || typeof result.erased_at !== 'string' || !Number.isFinite(Date.parse(result.erased_at)) ||
-        !report(result.deleted) || !report(result.blanked)) throw new ErosAdapterError('eros_response_invalid');
   }
 
   async sessions(userId: string): Promise<ErosSession[]> {
@@ -792,7 +749,7 @@ export class ErosEngineClient {
   }
 }
 
-export function createErosEngineClient(env: NodeJS.ProcessEnv = process.env, fetchImpl?: typeof fetch, worldEnrollmentOverride?: ErosWorldEnrollment): ErosEngineClient | null {
+export function createErosEngineClient(env: NodeJS.ProcessEnv = process.env, fetchImpl?: typeof fetch): ErosEngineClient | null {
   if (env.EROS_ENABLED !== 'true') return null;
   if (!env.EROS_SERVICE_URL || !env.EROS_JWT_SECRET) throw new ErosAdapterError('eros_configuration_incomplete');
   let timeoutMs: number | undefined;
@@ -809,8 +766,7 @@ export function createErosEngineClient(env: NodeJS.ProcessEnv = process.env, fet
     workerSigningSecret: env.EROS_WORKER_SIGNING_SECRET,
     workerTenantId: env.EROS_WORKER_TENANT_ID,
     genomeWriteSecret: env.EROS_GENOME_WRITE_SECRET,
-    userEraseSecret: env.EROS_USER_ERASE_SECRET,
-    worldEnrollment: worldEnrollmentOverride ?? createErosWorldEnrollment(env),
+    worldEnrollment: createErosWorldEnrollment(env),
     timeoutMs,
     fetchImpl,
   });

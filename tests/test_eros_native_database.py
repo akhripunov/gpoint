@@ -39,32 +39,6 @@ def facts(database="eros"):
 
 
 class ErosNativeDatabaseTests(unittest.TestCase):
-    def test_existing_world_writer_base_acl_does_not_require_full_world_lifecycle_routine(self):
-        basic = DB.world_writer_acl_query()
-        lifecycle = DB.world_writer_acl_query(require_lifecycle=True)
-        self.assertIn("AND (NOT false OR", basic)
-        self.assertIn("AND (NOT true OR", lifecycle)
-        self.assertIn("pgcrypto", lifecycle)
-        with patch.object(DB, '_docker_psql', return_value='t') as psql:
-            DB.verify_world_writer()
-        self.assertNotIn('gpoint_unenroll_test_chat', psql.call_args.args[1].split('AND (NOT false OR')[0])
-
-    def test_full_world_lifecycle_acl_is_separate_and_fail_closed(self):
-        with patch.object(DB, '_docker_psql', return_value='t') as psql:
-            DB.verify_world_lifecycle_ready()
-        self.assertIn('gpoint_unenroll_test_chat', psql.call_args.args[1])
-        with patch.object(DB, '_docker_psql', return_value='f'):
-            with self.assertRaisesRegex(RuntimeError, 'lifecycle ACL is not ready'):
-                DB.verify_world_lifecycle_ready()
-
-    def test_existing_role_upgrade_is_explicit_and_never_grants_table_delete(self):
-        sql = (ROOT / 'services/eros-engine/world-enrollment/writer-lifecycle-upgrade.sql').read_text()
-        self.assertIn("current_database() <> 'eros'", sql)
-        self.assertIn("e.extname='pgcrypto' AND n.nspname='public'", sql)
-        self.assertIn('GRANT EXECUTE ON FUNCTION engine.gpoint_unenroll_test_chat', sql)
-        self.assertNotIn('GRANT DELETE', sql)
-        self.assertNotIn('GRANT ALL', sql)
-
     def test_backup_restore_fails_closed_when_tmpfs_cannot_hold_two_plaintext_copies(self):
         required = 2 * 1024 + 256 * 1024 * 1024
         with patch.object(DB, "_tmpfs_free_bytes", return_value=required - 1):

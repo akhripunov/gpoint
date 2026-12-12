@@ -180,7 +180,7 @@ WORLD_WRITER_COLUMNS = {
 }
 
 
-def world_writer_acl_query(login: bool = True, require_lifecycle: bool = False) -> str:
+def world_writer_acl_query(login: bool = True) -> str:
     allowed = ",".join(
         f"('engine','{table}','{column}','{privilege}')"
         for (table, privilege), columns in WORLD_WRITER_COLUMNS.items()
@@ -232,47 +232,18 @@ def world_writer_acl_query(login: bool = True, require_lifecycle: bool = False) 
         AND NOT EXISTS(SELECT FROM columns c
           CROSS JOIN (VALUES ('SELECT'),('INSERT'),('UPDATE'),('REFERENCES')) p(privilege)
           WHERE has_column_privilege(w.oid,c.oid,c.attnum,p.privilege || ' WITH GRANT OPTION'))
-        AND (NOT {str(require_lifecycle).lower()} OR (SELECT count(*)=1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-          WHERE n.nspname='engine' AND p.proname='gpoint_unenroll_test_chat'
-            AND pg_get_function_identity_arguments(p.oid)='p_owner_uid uuid, p_owner_user_id text, p_creator_id text, p_generation integer'
-            AND p.prosecdef AND p.proowner=(SELECT oid FROM pg_roles WHERE rolname='eros_ddl')
-            AND p.proconfig @> ARRAY['search_path=pg_catalog, engine','row_security=off']::text[]
-            AND has_function_privilege(w.oid,p.oid,'EXECUTE')
-            AND EXISTS (SELECT FROM pg_extension e JOIN pg_namespace en ON en.oid=e.extnamespace
-              WHERE e.extname='pgcrypto' AND en.nspname='public')))
-        AND NOT EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-          WHERE n.nspname='engine' AND p.proname='gpoint_unenroll_test_chat'
-            AND pg_get_function_identity_arguments(p.oid)='p_owner_uid uuid, p_owner_user_id text, p_creator_id text, p_generation integer'
-            AND (NOT p.prosecdef OR p.proowner<>(SELECT oid FROM pg_roles WHERE rolname='eros_ddl')
-              OR p.proconfig @> ARRAY['search_path=pg_catalog, engine','row_security=off']::text[] IS NOT TRUE
-              OR EXISTS (SELECT FROM pg_extension e JOIN pg_namespace en ON en.oid=e.extnamespace
-                WHERE e.extname='pgcrypto' AND en.nspname<>'public')))
         AND NOT EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
           WHERE left(n.nspname,3)<>'pg_' AND n.nspname<>'information_schema'
           AND p.prosecdef AND has_schema_privilege(w.oid,n.oid,'USAGE')
-          AND has_function_privilege(w.oid,p.oid,'EXECUTE')
-          AND NOT (n.nspname='engine' AND p.proname='gpoint_unenroll_test_chat'
-            AND pg_get_function_identity_arguments(p.oid)='p_owner_uid uuid, p_owner_user_id text, p_creator_id text, p_generation integer'))
+          AND has_function_privilege(w.oid,p.oid,'EXECUTE'))
         AND NOT EXISTS((SELECT * FROM actual EXCEPT SELECT * FROM allowed)
           UNION ALL (SELECT * FROM allowed EXCEPT SELECT * FROM actual))
     )"""
 
 
 def verify_world_writer() -> None:
-    """Verify the existing basic enrollment ACL; old production roles need no lifecycle routine."""
     if _docker_psql("eros", world_writer_acl_query()) != "t":
         raise RuntimeError("Eros world writer effective ACL differs from exact approved scope")
-
-
-def verify_world_lifecycle_ready() -> None:
-    """Read-only readiness check for the separately approved Full World lifecycle extension."""
-    if _docker_psql("eros", world_writer_acl_query(require_lifecycle=True)) != "t":
-        raise RuntimeError("Eros world lifecycle ACL is not ready")
-
-
-def verify_world_writer_base() -> None:
-    """Alias kept explicit for callers that need to state the compatibility contract."""
-    verify_world_writer()
 
 
 def _database_facts(expected_identity: str, database: str = "eros") -> dict:
@@ -297,7 +268,6 @@ def _database_facts(expected_identity: str, database: str = "eros") -> dict:
       'worldWriterExists',EXISTS(SELECT FROM pg_roles WHERE rolname='eros_world_writer'),
       'marker',(SELECT identity FROM public.eros_deployment_identity WHERE singleton=true),
       'extension',(SELECT extversion FROM pg_extension WHERE extname='vector'),
-      'pgcryptoExtension',(SELECT extversion FROM pg_extension WHERE extname='pgcrypto'),
       'engineOwner',(SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='engine'),
       'runtimeForeign',(SELECT coalesce(json_agg(datname ORDER BY datname),'[]'::json) FROM pg_database x
         WHERE x.datallowconn AND x.datname NOT IN ('eros',{database_literal}) AND has_database_privilege('eros_runtime',x.oid,'CONNECT')),
@@ -1080,7 +1050,7 @@ def lifecycle(mode: str, candidate: str, image: str, run_id: str, *, rollback: b
     if not SHA40.fullmatch(candidate or "") or not IMAGE.fullmatch(image or "") or not RUN_ID.fullmatch(run_id or ""):
         raise ValueError("exact Eros candidate, digest and run identity are required")
     if mode not in {"prepare", "apply", "rollback-check", "verify-unchanged", "verify-prepared",
-        "verify-applied", "validate-test-memory-reset", "reset-test-memory",
+                    "verify-applied", "validate-test-memory-reset", "reset-test-memory",
                     "verify-test-memory-reset"}:
         raise ValueError("unsupported Eros database lifecycle mode")
     if mode in {"validate-test-memory-reset", "reset-test-memory", "verify-test-memory-reset"} \
@@ -1291,7 +1261,7 @@ def lifecycle(mode: str, candidate: str, image: str, run_id: str, *, rollback: b
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("prepare", "apply", "rollback-check", "verify-unchanged",
-                                            "verify-prepared", "verify-applied", "verify-world-writer", "verify-world-lifecycle",
+                                            "verify-prepared", "verify-applied", "verify-world-writer",
                                             "validate-test-memory-reset", "reset-test-memory",
                                             "verify-test-memory-reset"), required=True)
     parser.add_argument("--candidate", required=True)
@@ -1300,17 +1270,13 @@ def main() -> int:
     parser.add_argument("--test-memory-reset", action="store_true")
     args = parser.parse_args()
     try:
-        if args.mode in {"verify-world-writer", "verify-world-lifecycle"}:
+        if args.mode == "verify-world-writer":
             if not SHA40.fullmatch(args.candidate) or not IMAGE.fullmatch(args.image) or not RUN_ID.fullmatch(args.run_id):
                 raise ValueError("exact Eros candidate, digest and run identity are required")
             facts = _database_facts(_read_env()["EROS_DATABASE_IDENTITY"])
             if facts.get("worldWriterExists") is not True:
                 raise RuntimeError("Eros world writer is not provisioned")
-            if args.mode == "verify-world-lifecycle":
-                verify_world_lifecycle_ready()
-                print("EROS_WORLD_LIFECYCLE_ACL=PASS")
-            else:
-                print("EROS_WORLD_WRITER_ACL=PASS")
+            print("EROS_WORLD_WRITER_ACL=PASS")
         else:
             lifecycle(args.mode, args.candidate, args.image, args.run_id,
                       rollback=args.mode == "rollback-check",

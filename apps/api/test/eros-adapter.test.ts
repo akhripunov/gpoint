@@ -3,8 +3,7 @@ import { GPOINT_EROS_RESPONSE_PROMPT_TRAITS } from '../src/eros-response-prompt.
 import test from 'node:test';
 import { jwtVerify } from 'jose';
 import { verifyBridgeIdentity } from '../src/eros-worker-contract.js';
-import { createErosWorldEnrollment, enrollErosWorld, isVerifiedMyAiTestChatIdentity, unenrollTestChatWorld, worldEnrollmentConnection } from '../src/eros-world-enrollment.js';
-import { myAiTestChatIdentityFor } from '../src/my-ai-test-chat.js';
+import { createErosWorldEnrollment, enrollErosWorld, worldEnrollmentConnection } from '../src/eros-world-enrollment.js';
 import { PrismaClient } from '@prisma/client';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -751,14 +750,6 @@ test('hosted disposable PostgreSQL verifies actual application enrollment, isola
       CREATE TABLE engine.world_enrollments(owner_uid uuid PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now(), town_enabled boolean NOT NULL DEFAULT false, stories_enabled boolean NOT NULL DEFAULT false);
       CREATE TABLE engine.world_worldviews(owner_uid uuid PRIMARY KEY, content text NOT NULL CHECK(char_length(content) BETWEEN 1 AND 10000), updated_at timestamptz NOT NULL DEFAULT now());
       CREATE TABLE engine.chat_messages(id uuid PRIMARY KEY, content text);
-      CREATE EXTENSION pgcrypto WITH SCHEMA public;
-      CREATE ROLE eros_ddl NOLOGIN;
-      ALTER SCHEMA engine OWNER TO eros_ddl;
-      ALTER TABLE engine.persona_instances OWNER TO eros_ddl;
-      ALTER TABLE engine.chat_sessions OWNER TO eros_ddl;
-      ALTER TABLE engine.world_enrollments OWNER TO eros_ddl;
-      ALTER TABLE engine.world_worldviews OWNER TO eros_ddl;
-      ALTER TABLE engine.chat_messages OWNER TO eros_ddl;
       ALTER TABLE engine.persona_instances ENABLE ROW LEVEL SECURITY;
       ALTER TABLE engine.chat_sessions ENABLE ROW LEVEL SECURITY;
       ALTER TABLE engine.world_enrollments ENABLE ROW LEVEL SECURITY;
@@ -767,8 +758,7 @@ test('hosted disposable PostgreSQL verifies actual application enrollment, isola
     `);
     const acl = readFileSync(new URL('../../../services/eros-engine/world-enrollment/writer-acl.sql', import.meta.url), 'utf8')
       .replace("current_database() <> 'eros'", "current_database() <> 'gpoint_world_enrollment_test'")
-      .replace("GRANT CONNECT ON DATABASE eros TO", "GRANT CONNECT ON DATABASE gpoint_world_enrollment_test TO")
-      .replace('OWNER TO eros_ddl;', 'OWNER TO eros_ddl;');
+      .replace("GRANT CONNECT ON DATABASE eros TO", "GRANT CONNECT ON DATABASE gpoint_world_enrollment_test TO");
     psql(dbName, acl);
     roleCreated = true;
     psql(dbName, "ALTER ROLE eros_world_writer LOGIN PASSWORD 'fixture-only-writer';");
@@ -806,32 +796,11 @@ test('hosted disposable PostgreSQL verifies actual application enrollment, isola
     await assert.rejects(writer.$queryRaw`SELECT content FROM engine.chat_messages`);
     await assert.rejects(writer.$executeRaw`DELETE FROM engine.world_enrollments`);
     await assert.rejects(writer.$executeRaw`UPDATE engine.persona_instances SET status='inactive'`);
-
-    const proof = { ownerUserId: 'owner_unenroll_fixture', creatorId: 'creator_unenroll_fixture', generation: 1 };
-    const testOwner = uuidV5('ef9d4c22-5c0c-5f37-94b9-84bdc98cc978', `${proof.ownerUserId}\0${proof.creatorId}\0${proof.generation}`);
-    const testSession = '50000000-0000-4000-8000-000000000001';
-    const testInstance = '60000000-0000-4000-8000-000000000001';
-    await admin.$executeRaw`INSERT INTO engine.persona_instances VALUES (${testInstance}::uuid,'40000000-0000-4000-8000-000000000001'::uuid,${testOwner}::uuid,'active')`;
-    await admin.$executeRaw`INSERT INTO engine.chat_sessions VALUES (${testSession}::uuid,${testOwner}::uuid,${testInstance}::uuid,'text',false)`;
-    await admin.$executeRaw`INSERT INTO engine.world_worldviews(owner_uid,content) VALUES (${testOwner}::uuid,'Test-only world')`;
-    await admin.$executeRaw`INSERT INTO engine.world_enrollments(owner_uid,town_enabled,stories_enabled) VALUES (${testOwner}::uuid,true,true)`;
-    assert.equal(isVerifiedMyAiTestChatIdentity(testOwner, proof), true);
-    assert.equal(isVerifiedMyAiTestChatIdentity(a.owner, proof), false);
-    await assert.rejects(unenrollTestChatWorld(writer, a.owner, a.session, a.instance, proof), /eros_world_test_identity_invalid/);
-    await assert.rejects(unenrollTestChatWorld(writer, testOwner, '50000000-0000-4000-8000-000000000099', testInstance, proof), /eros_world_test_relationship_invalid/);
-    assert.equal((await admin.$queryRaw<Array<{ exists: boolean }>>`SELECT EXISTS(SELECT FROM engine.world_enrollments WHERE owner_uid=${a.owner}::uuid) AS exists`)[0].exists, true);
-    await unenrollTestChatWorld(writer, testOwner, testSession, testInstance, proof);
-    await unenrollTestChatWorld(writer, testOwner, testSession, testInstance, proof);
-    await admin.$executeRaw`INSERT INTO engine.world_enrollments(owner_uid,town_enabled,stories_enabled) VALUES (${testOwner}::uuid,true,true)`;
-    await unenrollTestChatWorld(writer, testOwner, null, testInstance, proof);
-    assert.equal((await admin.$queryRaw<Array<{ exists: boolean }>>`SELECT EXISTS(SELECT FROM engine.world_enrollments WHERE owner_uid=${testOwner}::uuid) AS exists`)[0].exists, false);
-    assert.equal((await admin.$queryRaw<Array<{ exists: boolean }>>`SELECT EXISTS(SELECT FROM engine.world_worldviews WHERE owner_uid=${testOwner}::uuid) AS exists`)[0].exists, true);
-    assert.equal((await admin.$queryRaw<Array<{ exists: boolean }>>`SELECT EXISTS(SELECT FROM engine.world_enrollments WHERE owner_uid=${b.owner}::uuid) AS exists`)[0].exists, true);
   } finally {
     await writer?.$disconnect();
     await admin?.$disconnect();
     execFileSync('dropdb',[...conn,dbName],{env,timeout:15_000});
-    if (roleCreated) psql('gpoint','DROP ROLE eros_world_writer; DROP ROLE eros_ddl;');
+    if (roleCreated) psql('gpoint','DROP ROLE eros_world_writer;');
   }
 });
 
@@ -886,28 +855,6 @@ test('test-chat reset uses the stock idempotent instance-session archive endpoin
   await assert.rejects(client.archiveSessions('not-an-eros-user', instanceId), /eros_identity_invalid/);
 });
 
-test('native user erasure is restricted to the exact test-chat identity and server-only secret', async () => {
-  const proof = { ownerUserId: 'owner_for_erase_test', creatorId: 'creator_for_erase_test', generation: 1 };
-  const userId = myAiTestChatIdentityFor(proof.ownerUserId, proof.creatorId, proof.generation).erosUserId;
-  let observed: { url: string; method: string | undefined; secret: string | null } | undefined;
-  const missingSecret = new ErosEngineClient({ baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes', fetchImpl: async () => { throw new Error('must not fetch'); } });
-  await assert.rejects(missingSecret.eraseMyAiTestChatUser(userId, proof), /eros_user_erase_not_configured/);
-  const client = new ErosEngineClient({
-    baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes',
-    userEraseSecret: 'unit-test-user-erase-secret-is-at-least-32-bytes',
-    fetchImpl: async (input, init = {}) => {
-      observed = { url: String(input), method: init.method, secret: new Headers(init.headers).get('x-user-erase-secret') };
-      return Response.json({ user_id: userId, erased_at: new Date().toISOString(), deleted: { world_states: 1 }, blanked: {} });
-    },
-  });
-  await client.eraseMyAiTestChatUser(userId, proof);
-  assert.equal(observed?.url, `http://eros:8080/svc/v1/users/${userId}/erase`);
-  assert.equal(observed?.method, 'POST');
-  assert.equal(observed?.secret, 'unit-test-user-erase-secret-is-at-least-32-bytes');
-  await assert.rejects(client.eraseMyAiTestChatUser(erosIdentityFor({ userId: 'real_subscriber', creatorId: 'real_creator' }).userId, proof), /eros_test_identity_invalid/);
-  await assert.rejects(client.eraseMyAiTestChatUser('not-an-eros-user', proof), /eros_identity_invalid/);
-});
-
 test('test-only memory scope is forwarded while ordinary Eros chat payloads stay unchanged', async () => {
   const userId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
   const sessionId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
@@ -934,17 +881,11 @@ test('test-only memory scope is forwarded while ordinary Eros chat payloads stay
   await assert.rejects(client.sendMessage(userId, sessionId, messageId, 'Invalid scope.', bridgeTestIdentity, { memoryScope: 'unsafe' as never }), /eros_memory_scope_invalid/);
 });
 
-test('test-chat requires World enrollment before Eros while ordinary send enrollment remains unchanged', async () => {
+test('test-chat can explicitly skip World enrollment without changing ordinary sends', async () => {
   const userId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
   const sessionId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
   const messageId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc2';
   let enrollments = 0;
-  const missingWorldConfig = new ErosEngineClient({
-    baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes',
-    ...bridgeTestOptions,
-    fetchImpl: async () => { throw new Error('must not fetch before enrollment is configured'); },
-  });
-  await assert.rejects(missingWorldConfig.sendMessage(userId, sessionId, messageId, 'Test preview.', bridgeTestIdentity, { worldEnrollment: true }), /eros_world_enrollment_not_configured/);
   const client = new ErosEngineClient({
     baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes',
     ...bridgeTestOptions,
@@ -956,23 +897,10 @@ test('test-chat requires World enrollment before Eros while ordinary send enroll
       `data: ${JSON.stringify({ type: 'final' })}`,
     ].join('\n\n') + '\n\n', { headers: { 'content-type': 'text/event-stream' } }),
   });
-  await client.sendMessage(userId, sessionId, messageId, 'Ordinary send.', bridgeTestIdentity, { worldEnrollment: false });
+  await client.sendMessage(userId, sessionId, messageId, 'Test preview.', bridgeTestIdentity, { worldEnrollment: false });
   assert.equal(enrollments, 0);
-  const configured = new ErosEngineClient({
-    baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes',
-    ...bridgeTestOptions,
-    worldEnrollment: async () => { enrollments += 1; },
-    fetchImpl: async () => new Response([
-      `data: ${JSON.stringify({ type: 'meta', message_id: messageId, action_type: 'reply' })}`,
-      `data: ${JSON.stringify({ type: 'delta', content: 'A focused reply.' })}`,
-      `data: ${JSON.stringify({ type: 'done' })}`,
-      `data: ${JSON.stringify({ type: 'final' })}`,
-    ].join('\n\n') + '\n\n', { headers: { 'content-type': 'text/event-stream' } }),
-  });
-  await configured.sendMessage(userId, sessionId, messageId, 'Test preview.', bridgeTestIdentity, { worldEnrollment: true });
-  assert.equal(enrollments, 1);
   await client.sendMessage(userId, sessionId, messageId, 'Ordinary send.', bridgeTestIdentity);
-  assert.equal(enrollments, 2, 'ordinary sends retain their existing enrollment behavior');
+  assert.equal(enrollments, 1);
 });
 
 test('history reads the character reaction, tolerates absent and malformed metadata, and hides private fields', async () => {

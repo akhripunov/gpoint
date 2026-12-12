@@ -35,8 +35,8 @@ def scram_verifier(password):
     return f"SCRAM-SHA-256$4096:{encode(salt)}${encode(stored)}:{encode(server)}"
 
 
-def assert_acl(login, require_lifecycle=False):
-    return ("DO $world_acl$ BEGIN IF (" + DB.world_writer_acl_query(login, require_lifecycle)
+def assert_acl(login):
+    return ("DO $world_acl$ BEGIN IF (" + DB.world_writer_acl_query(login)
             + ") IS DISTINCT FROM true THEN RAISE EXCEPTION "
             "'world writer ACL contract failed'; END IF; END $world_acl$;\n")
 
@@ -98,9 +98,9 @@ def provision(candidate, image, run_id, acl_sha, app_image):
         password = urlsplit(values["EROS_WORLD_ENROLLMENT_DATABASE_URL"]).password
         verifier = scram_verifier(password)
         # New role, exact effective ACL, login, and readback commit atomically.
-        sql = (acl.removesuffix("COMMIT;") + "\n" + assert_acl(False, require_lifecycle=True)
+        sql = (acl.removesuffix("COMMIT;") + "\n" + assert_acl(False)
                + "ALTER ROLE eros_world_writer LOGIN PASSWORD '" + verifier + "';\n"
-               + assert_acl(True, require_lifecycle=True) + "COMMIT;")
+               + assert_acl(True) + "COMMIT;")
         DB._docker_psql("eros", sql)
     DB.verify_world_writer()
     identity = DB._run(["docker", "image", "inspect", "--format",
