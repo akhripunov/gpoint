@@ -6,7 +6,8 @@
   --gpoint-viewport-stable-height: 100vh;
   --gpoint-visual-top: 0px;
   --gpoint-device-safe-top: max(env(safe-area-inset-top, 0px), var(--gpoint-device-inset-top, 0px));
-  --gpoint-header-control-band: max(56px, var(--gpoint-content-inset-top, 0px));
+  --gpoint-native-control-band: max(0px, var(--gpoint-content-inset-top, 0px));
+  --gpoint-header-control-band: max(56px, var(--gpoint-native-control-band));
   /* CSS env and native device insets describe the same boundary.
    * Telegram fullscreen controls add their own content inset. */
   --gpoint-chat-safe-top: calc(max(env(safe-area-inset-top, 0px), var(--gpoint-device-inset-top, 0px)) + var(--gpoint-content-inset-top, 0px));
@@ -29,7 +30,7 @@
 }
 .gpoint-app-header-centered .gpoint-header-center {
   position: absolute;
-  top: 50%;
+  top: var(--gpoint-native-header-center-y, 50%);
   left: 50%;
   transform: translate(-50%, -50%);
 }
@@ -39,6 +40,12 @@
   height: var(--gpoint-header-control-band);
   min-height: var(--gpoint-header-control-band);
   padding: 0 16px;
+}
+.model-profile-screen .model-profile-header.gpoint-app-header .gpoint-header-center {
+  position: absolute;
+  top: var(--gpoint-native-header-center-y, 50%);
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 @supports (height: 100dvh) {
   :root {

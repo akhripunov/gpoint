@@ -5,6 +5,15 @@ const sides = ["top", "right", "bottom", "left"];
 const positive = value => typeof value === "number" && Number.isFinite(value) && value > 0;
 const inset = value => typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0;
 
+// Telegram's contentSafeAreaInset.top is the height of the native-control
+// band. The shell already starts after the device inset, so the logo's local
+// Y is half that band; its absolute Y is deviceInsetTop + localY.
+export function resolveNativeHeaderCenterOffset({ isFullscreen, deviceInsetTop, contentInsetTop }) {
+  if (!isFullscreen || !Number.isFinite(contentInsetTop) || inset(contentInsetTop) <= 0) return undefined;
+  const localY = inset(contentInsetTop) / 2;
+  return { localY, absoluteY: inset(deviceInsetTop) + localY };
+}
+
 function initializeNativeApp(win, app) {
   // Telegram's script also exposes WebApp in a regular browser.
   if ((!app.initData && (!app.platform || app.platform === "unknown")) || initializedApps.has(app)) return;
@@ -65,6 +74,18 @@ export function installTelegramViewport(win = window) {
     write("--gpoint-viewport-height", geometry.height);
     write("--gpoint-viewport-stable-height", geometry.stableHeight);
     write("--gpoint-visual-top", geometry.visualTop);
+    const headerCenterOffset = resolveNativeHeaderCenterOffset({
+      isFullscreen: app?.isFullscreen === true,
+      deviceInsetTop: app?.safeAreaInset?.top,
+      contentInsetTop: app?.contentSafeAreaInset?.top,
+    });
+    if (headerCenterOffset === undefined) {
+      if (vars.delete("--gpoint-native-header-center-y")) root.style.removeProperty("--gpoint-native-header-center-y");
+    } else {
+      vars.add("--gpoint-native-header-center-y");
+      const next = `${headerCenterOffset.localY}px`;
+      if (root.style.getPropertyValue("--gpoint-native-header-center-y") !== next) root.style.setProperty("--gpoint-native-header-center-y", next);
+    }
     for (const side of sides) {
       // Preserve distinct device and Telegram UI insets. CSS combines
       // device measurements once and reserves native controls separately.

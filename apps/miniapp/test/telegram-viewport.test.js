@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveViewport, installTelegramViewport } from "../src/telegram-viewport.js";
+import { resolveViewport, resolveNativeHeaderCenterOffset, installTelegramViewport } from "../src/telegram-viewport.js";
 
 test("visible height follows Telegram collapse and keyboard visual viewport", () => {
   assert.equal(resolveViewport({innerHeight:844,telegramHeight:600,stableHeight:844,visualHeight:844}).height,600);
@@ -11,6 +11,12 @@ test("browser and invalid native measurements have safe fallback; zoom is not ke
   assert.equal(resolveViewport({innerHeight:800,telegramHeight:0,visualHeight:NaN}).height,800);
   assert.equal(resolveViewport({innerHeight:800,visualHeight:400,visualScale:2}).height,800);
   assert.equal(resolveViewport({innerHeight:800,visualHeight:450,visualScale:1,visualTop:40}).visualTop,40);
+});
+test("fullscreen logo Y uses device inset plus half the additional Telegram control band", () => {
+  assert.deepEqual(resolveNativeHeaderCenterOffset({ isFullscreen:true, deviceInsetTop:0, contentInsetTop:46 }),{localY:23,absoluteY:23});
+  assert.deepEqual(resolveNativeHeaderCenterOffset({ isFullscreen:true, deviceInsetTop:59, contentInsetTop:44 }),{localY:22,absoluteY:81});
+  assert.equal(resolveNativeHeaderCenterOffset({ isFullscreen:true, deviceInsetTop:59, contentInsetTop:0 }),undefined);
+  assert.equal(resolveNativeHeaderCenterOffset({ isFullscreen:false, deviceInsetTop:0, contentInsetTop:46 }),undefined);
 });
 test("one installation, native events, resize, late SDK, cleanup", () => {
   const values = new Map(), frames = new Map(); let nextFrame = 0;
@@ -24,18 +30,21 @@ test("one installation, native events, resize, late SDK, cleanup", () => {
   assert.equal(installTelegramViewport(win),cleanup);
   assert.equal(values.get("--gpoint-viewport-height"),"844px");
   const handlers = new Map();
-  const app = {viewportHeight:700,viewportStableHeight:700,safeAreaInset:{bottom:34},contentSafeAreaInset:{top:46},
+  const app = {viewportHeight:700,viewportStableHeight:700,isFullscreen:true,safeAreaInset:{top:59,bottom:34},contentSafeAreaInset:{top:44},
     onEvent:(event,fn)=>{assert.ok(!handlers.has(event));handlers.set(event,fn);},
     offEvent:(event,fn)=>{assert.equal(handlers.get(event),fn);handlers.delete(event);}};
   win.Telegram = {WebApp:app}; doc.dispatchEvent(new Event("DOMContentLoaded"));flush();
   assert.equal(values.get("--gpoint-viewport-height"),"700px");
+  assert.equal(values.get("--gpoint-device-inset-top"),"59px");
   assert.equal(values.get("--gpoint-device-inset-bottom"),"34px");
-  assert.equal(values.get("--gpoint-content-inset-top"),"46px");
+  assert.equal(values.get("--gpoint-content-inset-top"),"44px");
+  assert.equal(values.get("--gpoint-native-header-center-y"),"22px");
   vv.height=420; vv.dispatchEvent(new Event("resize")); handlers.get("viewportChanged")();
   assert.equal(frames.size,1);flush();
   assert.equal(values.get("--gpoint-viewport-height"),"420px");
   app.contentSafeAreaInset.top=0; handlers.get("contentSafeAreaChanged")(); flush();
   assert.equal(values.get("--gpoint-content-inset-top"),"0px");
+  assert.equal(values.has("--gpoint-native-header-center-y"),false);
   vv.height=844; app.viewportHeight=844; handlers.get("viewportChanged")();flush();
   assert.equal(values.get("--gpoint-viewport-height"),"844px");
   cleanup();assert.equal(handlers.size,0);assert.equal(values.size,0);
@@ -90,6 +99,9 @@ test("fullscreen feed uses shared page scrolling and safe areas", async () => {
   const source = await readFile(new URL("../src/main.tsx", import.meta.url), "utf8");
   assert.match(css, /--gpoint-chat-safe-top:\s*calc\(max\([^;]+\+ var\(--gpoint-content-inset-top/);
   assert.match(css, /--gpoint-chat-safe-bottom:\s*calc\(max\([^;]+\+ var\(--gpoint-content-inset-bottom/);
+  assert.match(css, /--gpoint-native-control-band:\s*max\(0px, var\(--gpoint-content-inset-top/);
+  assert.match(css, /padding-top:\s*var\(--gpoint-device-safe-top\)/);
+  assert.match(css, /top:\s*var\(--gpoint-native-header-center-y, 50%\)/);
   assert.doesNotMatch(css, /:root\[data-telegram-fullscreen\][^{]*\.feed-screen/);
   assert.match(css, /:root\[data-telegram-fullscreen\] \.app-shell:is\(\.profile-screen, \.stars-activity-screen\) > \.gpoint-bottom-nav[\s\S]*?height:\s*76px/);
   assert.match(source, /screen === "for-you" \\|\\| screen === "following" \? " feed-screen"/);
