@@ -51,10 +51,8 @@ import {
   ChevronRight,
   Compass,
   Crown,
-  Flame,
   Grid3X3,
   House,
-  MoreHorizontal,
   List,
   MessageCircle,
   Pencil,
@@ -266,7 +264,6 @@ function Explore({
   const [search, setSearch] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const isFollowing = tab === "Following";
-  const overflowTab = tab === "For You" || tab === "Following";
   const q = useInfiniteQuery({
     queryKey: ["explore", tab],
     queryFn: ({ pageParam }) => explore(tab, pageParam),
@@ -290,21 +287,22 @@ function Explore({
           <button type="button" aria-label="Search creators" aria-expanded={searchExpanded} onClick={() => setSearchExpanded((value) => !value)}><Search size={20} aria-hidden="true" /></button>
           <input tabIndex={searchExpanded ? 0 : -1} value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search loaded creators" placeholder="Search creators" />
         </label>}
-        <div className="segmented explore-filters">
-          {["Trending", "Popular", "New"].map((x) => (
+        <div className="segmented explore-filters" role="group" aria-label="Explore filters" tabIndex={0}>
+          {["Trending", "Popular", "New", "For You", "Following"].map((x) => (
             <button
+              type="button"
               className={tab === x ? "selected" : ""}
-              onClick={() => setTab(x)}
+              onClick={(event) => {
+                setTab(x);
+                if (x === "For You" || x === "Following") {
+                  event.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+                }
+              }}
               key={x}
             >
-              {x === "Trending" ? <Flame size={19} strokeWidth={1.8} aria-hidden="true" /> : x === "Popular" ? <Star size={19} strokeWidth={1.8} aria-hidden="true" /> : x === "New" ? <Sparkles size={19} strokeWidth={1.8} aria-hidden="true" /> : null}
               {x}
             </button>
           ))}
-          <GPointMenu
-            trigger={<button type="button" className={`explore-filter-more${overflowTab ? " selected" : ""}`} aria-label={overflowTab ? `More explore filters, ${tab} selected` : "More explore filters"}><MoreHorizontal size={18} strokeWidth={2} aria-hidden="true" /></button>}
-            items={["For You", "Following"].map((label) => ({ label, onSelect: () => setTab(label) }))}
-          />
         </div>
       </div>
       {isFollowing ? (
@@ -1541,7 +1539,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         logo={<GPointLogo variant="monogram" />}
         centered
         left={creatorWorkspace ? <button type="button" className="creator-dashboard-back" aria-label="Back to profile" onClick={() => setAccountView("profile")}><ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" /></button> : undefined}
-        right={messagesView || creatorWorkspace ? undefined : <button type="button" className="icon-button" aria-label="Explore creators" onClick={() => navigate("explore")}><Search size={18} strokeWidth={1.8} aria-hidden="true" /></button>}
+        right={messagesView || creatorWorkspace || screen === "explore" ? undefined : <button type="button" className="icon-button" aria-label="Explore creators" onClick={() => navigate("explore")}><Search size={18} strokeWidth={1.8} aria-hidden="true" /></button>}
       />}
       <main className={`page${messagesView ? " messages-page" : ""}`}>
         {screen === "for-you" && (
