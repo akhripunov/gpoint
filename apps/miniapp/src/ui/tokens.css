@@ -840,7 +840,7 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 html,body{background:#050505}
 body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.16),transparent 76%),#050505;color:#f5f2f0}
 .app-shell{background:radial-gradient(ellipse 220px 260px at 100% 32%,rgba(106,59,42,.12),transparent 78%),radial-gradient(ellipse 200px 180px at 0% 86%,rgba(106,59,42,.12),transparent 74%),#050505;padding-bottom:calc(112px + var(--gpoint-safe-bottom))}
-.topbar.gpoint-app-header,.messages-screen .topbar.gpoint-app-header,.profile-screen .topbar.gpoint-app-header,.creator-topbar.gpoint-app-header,.model-profile-header.gpoint-app-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;height:calc(68px + var(--gpoint-safe-top));padding:calc(8px + var(--gpoint-safe-top)) 16px 4px;border:0;background:transparent;backdrop-filter:none}
+.topbar.gpoint-app-header,.messages-screen .topbar.gpoint-app-header,.profile-screen .topbar.gpoint-app-header,.creator-topbar.gpoint-app-header,.model-profile-header.gpoint-app-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;height:calc(68px + var(--safe-top));padding:calc(8px + var(--safe-top)) 16px 4px;border:0;background:transparent;backdrop-filter:none}
 .gpoint-app-header-centered .gpoint-header-left{justify-content:flex-start}
 .gpoint-app-header-centered .gpoint-header-center{justify-content:center}
 .gpoint-app-header-centered .gpoint-app-home,.gpoint-app-header-centered .gpoint-app-brand{align-items:center;justify-content:center;min-height:44px}
@@ -861,6 +861,8 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .gpoint-bottom-nav .gpoint-nav-icon,.gpoint-bottom-nav .gpoint-nav-icon>svg{width:23px;height:23px}
 .gpoint-bottom-nav .gpoint-nav-label{font:500 10px/13px Inter,system-ui,sans-serif}
 .app-shell .page{padding-bottom:calc(120px + var(--gpoint-safe-bottom))}
+/* Keep the shared destination bar outside independently scrolling content. */
+.profile-screen>.gpoint-bottom-nav,.stars-activity-screen>.gpoint-bottom-nav,body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-bottom-nav{position:relative!important;left:auto!important;bottom:auto!important;flex:none;transform:none!important;margin:8px auto calc(12px + var(--gpoint-safe-bottom))!important}
 
 /* Home and Explore preserve their real routes, filters, and loaded content. */
 .feed-tabs{border-bottom-color:rgba(242,185,170,.25)}
@@ -913,7 +915,7 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 
 /* User Profile keeps the reference hierarchy and the existing creator action. */
 .profile-screen .profile-identity-header{min-height:132px;padding:16px;border-color:rgba(205,199,196,.24);border-radius:20px;background:linear-gradient(140deg,#151516,#0c0d0f);box-shadow:none}
-.profile-screen .profile-avatar{width:84px;height:84px;background:#28282b;color:#f5f2f0;box-shadow:none}
+.profile-screen .profile-avatar{width:100%;height:auto;aspect-ratio:1;min-width:0;background:#28282b;color:#f5f2f0;box-shadow:none}
 .profile-screen .profile-stats{padding-top:14px;margin-bottom:18px}
 .profile-screen .profile-stat-card{min-height:68px;padding:6px 9px;border-radius:20px;background:linear-gradient(145deg,#171719,#0d0e10)}
 .profile-premium-card{display:flex;align-items:center;gap:12px;min-height:90px;margin:14px 0 12px;padding:14px;border:1px solid rgba(199,133,91,.38);border-radius:20px;background:radial-gradient(ellipse at 0% 0%,rgba(129,76,45,.18),transparent 62%),linear-gradient(130deg,#171311,#0d0d0f)}
