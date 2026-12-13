@@ -1396,7 +1396,7 @@ function CreatorWorkspaceDashboardContent() {
   return (
     <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}${tab === "Messages" ? " creator-messages-active" : ""}${myAiChatActive ? " my-ai-test-chat-active" : ""}`} aria-label="Creator tools">
       <div className="dashboard-heading"><SectionEyebrow>CREATOR TOOLS</SectionEyebrow><h1>Creator Dashboard</h1><p>Manage your audience, earnings, AI and content.</p></div>
-      <Tabs items={['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']} active={tab} onChange={changeDashboardTab} className="content-tabs creator-dashboard-tabs">
+      <Tabs items={['Overview', 'Earnings', 'Content', 'Messages', 'My AI', 'Settings']} active={tab} onChange={changeDashboardTab} className="content-tabs creator-dashboard-tabs">
       {tab === 'Overview' && <>
         <section className="creator-dashboard-profile-row" aria-label="Creator profile">
           <div className="creator-dashboard-profile-avatar"><AvatarImage src={creator.avatarUrl ?? creator.photoUrl ?? creator.avatarReadUrl ?? null} name={creator.displayName} imageClassName="creator-dashboard-profile-image" fallbackClassName="creator-dashboard-profile-fallback" alt="" /></div>

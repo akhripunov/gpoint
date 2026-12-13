@@ -46,19 +46,25 @@ import {
 import {
   BadgeCheck,
   Bookmark,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Crown,
   Flame,
+  Grid3X3,
   House,
+  List,
   MessageCircle,
   Pencil,
+  Play,
   Search,
   Share2,
   Settings,
   Settings2,
   Sparkles,
   Star,
+  SquarePlay,
   UserRound,
   Users,
   Video,
@@ -70,7 +76,7 @@ import {
   AdminPanel,
   CreatorWorkspaceDashboard,
 } from "./platform-ui";
-import { AvatarImage, BackButton, BottomNav } from "./ui";
+import { AvatarImage, BackButton, BottomNav, GPointMenu } from "./ui";
 import { creatorChannelAvatarSource } from "./avatar-display.js";
 import { MessagesInbox, ModelChat } from "./messages-ui";
 import { MessagesUnreadProvider, useMessagesUnread } from "./messages-unread";
@@ -340,7 +346,7 @@ function Explore({
     </>
   );
 }
-function Profile({ slug, back, explore, message }: { slug: string; back: () => void; explore: () => void; message: (slug: string) => void }) {
+function Profile({ slug, back, message }: { slug: string; back: () => void; message: (slug: string) => void }) {
   const qc = useQueryClient();
   const [shareStatus, setShareStatus] = useState("");
   const q = useQuery({
@@ -351,6 +357,7 @@ function Profile({ slug, back, explore, message }: { slug: string; back: () => v
     refetchIntervalInBackground: false,
   });
   const [tab, setTab] = useState("Posts");
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
   const f = useMutation({
     mutationFn: (v: boolean) => follow(q.data!.id, v),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["creator", slug] }),
@@ -413,7 +420,7 @@ function Profile({ slug, back, explore, message }: { slug: string; back: () => v
   };
   return (
     <section className="profile-view model-profile" aria-label={`${c.displayName} model profile`}>
-      <GPointAppHeader centered className="model-profile-header" left={<button type="button" className="model-profile-icon" onClick={back} aria-label="Back to feed"><ChevronLeft size={25} strokeWidth={1.6} aria-hidden="true" /></button>} right={<button type="button" className="model-profile-icon model-profile-search" onClick={explore} aria-label="Explore models"><Search size={22} strokeWidth={1.6} aria-hidden="true" /></button>} />
+      <GPointAppHeader centered logo={<GPointLogo variant="monogram" />} className="model-profile-header" left={<button type="button" className="model-profile-icon" onClick={back} aria-label="Back to feed"><ChevronLeft size={25} strokeWidth={1.6} aria-hidden="true" /></button>} right={<PreferenceMenu entityType="CREATOR" entityId={c.id} creatorId={c.id} />} />
       <div className="model-profile-main">
         <div className="model-profile-overview">
           <span className="model-profile-avatar">
@@ -421,30 +428,24 @@ function Profile({ slug, back, explore, message }: { slug: string; back: () => v
           </span>
           <div className="model-profile-details">
             <h1>{c.displayName}{c.verified && <BadgeCheck size={19} className="model-profile-verified" aria-label="Verified" />}</h1>
-            <span className="model-profile-handle">@{c.slug}</span>
-            {c.telegramUsername && <span className="model-profile-handle telegram-channel-handle">Telegram · @{c.telegramUsername}</span>}
-            {c.telegramTitle && c.telegramTitle !== c.displayName && <span className="model-profile-handle telegram-channel-title">Telegram channel · {c.telegramTitle}</span>}
-            {c.bio && <p className="model-profile-bio">{c.bio}</p>}
-            {c.telegramDescription && c.telegramDescription !== c.bio && <p className="model-profile-bio telegram-channel-description">{c.telegramDescription}</p>}
-            <div className="model-profile-stats">
-              <span><strong>{postCount}</strong><small>Posts</small></span>
-              <span><strong>{Intl.NumberFormat("en", { notation: "compact" }).format(c.followersCount)}</strong><small>Followers</small></span>
-            </div>
-            <div className="model-profile-controls">
-              <button type="button" className={`model-profile-follow${c.following ? " following" : ""}`} disabled={f.isPending} onClick={() => f.mutate(!c.following)}>
-                {c.following ? "Following" : "Follow"}
-              </button>
-              <button type="button" className="model-profile-message" onClick={() => message(c.slug)} aria-label={`Message ${c.displayName}`}>
-                <MessageCircle size={16} strokeWidth={1.8} aria-hidden="true" /> Message
-              </button>
-              <button type="button" className="model-profile-share" onClick={shareProfile} aria-label={`Share ${c.displayName}'s model profile`}>
-                <Share2 size={20} strokeWidth={1.7} aria-hidden="true" />
-              </button>
-            </div>
-            {shareStatus && <small className="model-profile-share-status" role="status">{shareStatus}</small>}
           </div>
         </div>
-        {c.tags.length > 0 && <div className="model-profile-tags">{c.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>}
+        <div className="model-profile-controls">
+          <button type="button" className={`model-profile-follow${c.following ? " following" : ""}`} disabled={f.isPending} onClick={() => f.mutate(!c.following)}>
+            {c.following ? "Following" : "Follow"}
+          </button>
+          <button type="button" className="model-profile-message" onClick={() => message(c.slug)} aria-label={`Message ${c.displayName}`}>
+            <MessageCircle size={18} strokeWidth={1.8} aria-hidden="true" /> Message
+          </button>
+          <button type="button" className="model-profile-share" onClick={shareProfile} aria-label={`Share ${c.displayName}'s model profile`}>
+            <Share2 size={20} strokeWidth={1.7} aria-hidden="true" />
+          </button>
+        </div>
+        {shareStatus && <small className="model-profile-share-status" role="status">{shareStatus}</small>}
+        <div className="model-profile-stats">
+          <span><strong>{postCount}</strong><small>Posts</small></span>
+          <span><strong>{Intl.NumberFormat("en", { notation: "compact" }).format(c.followersCount)}</strong><small>Followers</small></span>
+        </div>
       {c.vipOffer && (
         <div className="vip-card">
           <div>
@@ -463,34 +464,38 @@ function Profile({ slug, back, explore, message }: { slug: string; back: () => v
           <small>Payment happens in the creator's Telegram seller flow.</small>
         </div>
       )}
-      <div className="content-tabs model-profile-tabs">
-        {["Posts", "Media", "Reels"].map((x) => (
-          <button
-            className={tab === x ? "selected" : ""}
-            onClick={() => setTab(x)}
-            key={x}
-          >
-            {x}
-          </button>
-        ))}
+      <div className="model-profile-post-heading">
+        <h2><GPointMenu trigger={<button type="button" className="model-profile-type-trigger" aria-label={`Choose content type, current ${tab}`}>{tab}<ChevronDown size={16} aria-hidden="true" /></button>} items={["Posts", "Media", "Reels"].map((label) => ({ label, onSelect: () => setTab(label) }))} /></h2>
+        <div className="model-profile-view-toggle" role="group" aria-label="Post layout">
+          <button type="button" className={layout === "grid" ? "selected" : ""} aria-label="Grid view" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}><Grid3X3 size={19} aria-hidden="true" /></button>
+          <button type="button" className={layout === "list" ? "selected" : ""} aria-label="List view" aria-pressed={layout === "list"} onClick={() => setLayout("list")}><List size={20} aria-hidden="true" /></button>
+        </div>
       </div>
       {tab === "Posts" && (
-        <div className="free-grid">
+        <div className={`free-grid model-profile-content-${layout}`}>
           {profilePosts.map((post) => <ProfilePostTile key={post.id} post={post} />)}
         </div>
       )}
       {tab === "Media" && (
-        <div className="free-grid">
+        <div className={`free-grid model-profile-content-${layout}`}>
           {mediaPosts.map(({ media, post }) => <ProfileMediaTile key={media.id} media={media} name={c.displayName} caption={post.caption} />)}
         </div>
       )}
       {tab === "Reels" && (
-        <div className="free-grid">
+        <div className={`free-grid model-profile-content-${layout}`}>
           {reelPosts.map(({ media, post }) => <ProfileMediaTile key={media.id} media={media} name={c.displayName} caption={post.caption} />)}
         </div>
       )}
       {(tab === "Posts" && !profilePosts.length || tab === "Media" && !mediaPosts.length || tab === "Reels" && !reelPosts.length) &&
         <p className="model-profile-empty">No {tab.toLowerCase()} yet.</p>}
+      {(c.bio || c.tags.length > 0 || c.telegramUsername || c.telegramTitle || c.telegramDescription) && <details className="model-profile-about">
+        <summary>About {c.displayName}</summary>
+        {c.bio && <p>{c.bio}</p>}
+        {c.telegramUsername && <p>Telegram · @{c.telegramUsername}</p>}
+        {c.telegramTitle && c.telegramTitle !== c.displayName && <p>Telegram channel · {c.telegramTitle}</p>}
+        {c.telegramDescription && c.telegramDescription !== c.bio && <p>{c.telegramDescription}</p>}
+        {c.tags.length > 0 && <div className="model-profile-tags">{c.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>}
+      </details>}
       </div>
     </section>
   );
@@ -499,7 +504,7 @@ function ProfileMediaTile({ media, name, caption }: { media: PostDTO["media"][nu
   return <div className="model-profile-tile">
     {media.kind === "IMAGE"
       ? <img src={mediaUrl(media.readUrl)} alt={caption || `${name} post`} loading="lazy" />
-      : <video src={mediaUrl(media.readUrl)} muted playsInline preload="metadata" aria-label={caption || `${name} reel`} />}
+      : <><video src={mediaUrl(media.readUrl)} muted playsInline preload="metadata" aria-label={caption || `${name} reel`} /><span className="model-profile-video-mark" aria-hidden="true"><Play size={13} fill="currentColor" /> Reel</span></>}
   </div>;
 }
 function ProfilePostTile({ post }: { post: PostDTO }) {
@@ -1072,6 +1077,10 @@ function MyProfile({
           <Pencil size={17} strokeWidth={1.8} />
         </button>
       </div>
+      <section className="profile-premium-card" aria-label="GPoint Premium">
+        <span className="profile-premium-icon" aria-hidden="true"><Crown size={20} strokeWidth={1.8} /></span>
+        <div><strong>GPoint Premium</strong><span>Subscription status unavailable</span></div>
+      </section>
       {editing && <form className="profile-edit-form" onSubmit={saveIdentity}>
         <label>Display name<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
         <label>Username<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>
@@ -1527,9 +1536,8 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
       {screen !== "chat" && screen !== "stars" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
         onHome={creatorWorkspace ? undefined : () => navigate("for-you")}
-        logo={creatorWorkspace ? <GPointLogo variant="monogram" /> : undefined}
-        subtitle={screen === "for-you" ? "Curated for you" : undefined}
-        centered={creatorWorkspace}
+        logo={<GPointLogo variant="monogram" />}
+        centered
         left={creatorWorkspace ? <button type="button" className="creator-dashboard-back" aria-label="Back to profile" onClick={() => setAccountView("profile")}><ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" /></button> : undefined}
         right={messagesView || creatorWorkspace ? undefined : <button type="button" className="icon-button" aria-label="Explore creators" onClick={() => navigate("explore")}><Search size={18} strokeWidth={1.8} aria-hidden="true" /></button>}
       />}
@@ -1544,7 +1552,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
           <Explore tab={tab} setTab={setTab} open={open} />
         )}{" "}
         {screen === "profile" && (
-          <Profile slug={slug} back={backToFeed} explore={() => navigate("explore")} message={openChat} />
+          <Profile slug={slug} back={backToFeed} message={openChat} />
         )}{" "}
         {screen === "messages" && <MessagesInbox openChat={openChat} explore={() => navigate("explore")} />}{" "}
         {screen === "chat" && <ModelChat slug={chatSlug} back={backToMessages} />}{" "}
@@ -1574,9 +1582,9 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         navigate(id as Screen);
       }} items={[
               { id: "for-you", label: "For You", icon: <House size={23} strokeWidth={1.8} /> },
-              { id: "reels", label: "Reels", icon: <Video size={23} strokeWidth={1.8} /> },
+              { id: "reels", label: "Reels", icon: <SquarePlay size={23} strokeWidth={1.8} /> },
               { id: "messages", label: "Messages", badgeCount: unread.total, icon: <MessageCircle size={23} strokeWidth={1.8} /> },
-              { id: "explore", label: "Explore", icon: <Search size={23} strokeWidth={1.8} /> },
+              { id: "explore", label: "Explore", icon: <Compass size={23} strokeWidth={1.8} /> },
               { id: "account", label: "Profile", icon: <UserRound size={23} strokeWidth={1.8} /> },
       ]} />}
     </div>

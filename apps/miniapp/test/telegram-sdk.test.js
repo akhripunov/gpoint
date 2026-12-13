@@ -85,7 +85,7 @@ test('connected creators get a dedicated workspace without moderation or recomme
   assert.notEqual(dashboardStart, -1);
   const dashboard = platform.slice(dashboardStart);
   assert.match(dashboard, /CreatorDashboardSummary/);
-  assert.match(dashboard, /'Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings'/);
+  assert.match(dashboard, /'Overview', 'Earnings', 'Content', 'Messages', 'My AI', 'Settings'/);
   assert.match(dashboard, /CreatorImportControls/);
   assert.match(dashboard, /tab === 'Settings'.*TelegramChannelControls/s);
   assert.match(dashboard, /CreatorEarningsPanel/);

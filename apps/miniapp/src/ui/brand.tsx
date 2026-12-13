@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export function GPointLogo({ variant = "wordmark" }: { variant?: "wordmark" | "monogram" }) {
   return variant === "monogram"
-    ? <span className="gpoint-logo gpoint-logo-monogram" aria-label="GPoint">g<span aria-hidden="true">.</span></span>
+    ? <span className="gpoint-logo gpoint-logo-monogram" role="img" aria-label="GPoint"><img src="/brand/gpoint-monogram-v3.png" alt="" aria-hidden="true" /></span>
     : <span className="gpoint-logo" aria-label="GPoint">GPoint<span aria-hidden="true">•</span></span>;
 }
 
