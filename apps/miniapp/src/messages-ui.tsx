@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUp, MessageCircle, Plus, Search, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ArrowUp, MessageCircle, Search, ShieldAlert } from "lucide-react";
 import { AuiIf, AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, type ThreadMessageLike, useAuiState, useExternalStoreRuntime } from "@assistant-ui/react";
 import { ApiError, creator, creatorMessages, messages, messagesState, sendCreatorMessage } from "./api/client";
 import type { ChatMessageDTO, MessageThreadDTO } from "../../../packages/contracts/src/index.js";
@@ -60,7 +60,7 @@ export function MessagesInbox({ openChat, explore }: { openChat: (slug: string) 
   if (inbox.isError) return <div className="messages-state"><MessageCircle size={32} /><h2>Couldn't load messages</h2><p>Your conversations are safe. Try again.</p><Button variant="secondary" onClick={() => void inbox.refetch()}>Retry</Button></div>;
 
   return <section className="messages-inbox" aria-label="Messages">
-    <header className="messages-page-heading"><div><p className="eyebrow">YOUR CONVERSATIONS</p><h1>Messages</h1></div><button type="button" className="messages-compose" aria-label="Explore models to start a conversation" title="Explore models to start a conversation" onClick={explore}><Plus size={20} /></button></header>
+    <header className="messages-page-heading"><div><p className="eyebrow">YOUR CONVERSATIONS</p><h1>Messages</h1></div></header>
     <label className="messages-search"><Search size={19} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages…" aria-label="Search messages" /><span className="sr-only">Searches loaded conversations by creator and last message.</span></label>
     {inbox.isLoading ? <div className="messages-state"><span className="messages-spinner" /><p>Loading conversations…</p></div> : filteredItems.length ? <div className="messages-thread-list">
       {filteredItems.map((item) => <button type="button" className={`messages-thread${unreadCount(item) > 0 ? " unread" : ""}`} aria-label={`${item.creator.displayName}${unreadCount(item) > 0 ? `, ${unreadCount(item)} unread messages` : ""}`} key={item.creator.id} onClick={() => openChat(item.creator.slug)}>

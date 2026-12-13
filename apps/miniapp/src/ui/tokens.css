@@ -50,10 +50,9 @@
 .gpoint-header-brand,.gpoint-header-center{min-width:0}
 .gpoint-app-home,.gpoint-app-brand{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:44px;min-height:44px;padding:0;border:0;background:none;text-align:left}
 .gpoint-app-subtitle{color:var(--gpoint-accent-primary);font:500 9px/12px Inter,system-ui,sans-serif;letter-spacing:.19em;text-transform:none}
-.gpoint-header-right{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:40px}
-.gpoint-app-header-centered{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}
-.gpoint-header-left,.gpoint-header-center,.gpoint-header-right{display:flex;align-items:center;min-width:0}
-.gpoint-header-left{justify-content:flex-start}.gpoint-header-center{justify-content:center}.gpoint-app-header-centered .gpoint-app-home,.gpoint-app-header-centered .gpoint-app-brand{align-items:center}
+.gpoint-app-header-centered{position:relative;display:flex;align-items:center;justify-content:center}
+.gpoint-header-center{display:flex;align-items:center;justify-content:center;min-width:0}
+.gpoint-app-header-centered .gpoint-app-home,.gpoint-app-header-centered .gpoint-app-brand{align-items:center}
 .gpoint-app-header-centered .gpoint-logo{font-size:32px}
 .topbar.gpoint-app-header{padding-left:16px;padding-right:16px;background:rgba(5,6,7,.92);border-color:rgba(232,178,166,.11)}
 .topbar .gpoint-app-home,.topbar .gpoint-app-brand{min-height:44px}
@@ -115,7 +114,6 @@
 .messages-page-heading{padding:18px 0 16px;border:0}
 .messages-page-heading h1{font:500 34px/1.05 'Cormorant Garamond',Georgia,serif;letter-spacing:-.02em}
 .messages-page-heading .eyebrow{font:600 10px/14px Inter,system-ui,sans-serif;letter-spacing:.2em}
-.messages-compose{width:44px;height:44px;border-color:rgba(232,178,166,.7);background:transparent}
 .messages-search{height:54px;margin:2px 0 16px;padding:0 16px}
 .messages-thread{min-height:92px;margin:0 0 10px;padding:12px 13px;border:1px solid rgba(232,178,166,.18);border-radius:22px;background:#101114;gap:12px}
 .messages-avatar{width:62px;height:62px;background:#19191c;font-size:19px}
@@ -139,7 +137,7 @@
 .profile-setting-row:disabled .setting-chevron{visibility:hidden}
 
 /* Shared GPoint typography and touch targets across the six synchronized screens. */
-.feed-tabs button,.segmented button,.content-tabs button,.model-profile-controls button,.messages-thread,.messages-compose,.profile-action-card,.profile-setting-row,.icon-button{min-height:44px}
+.feed-tabs button,.segmented button,.content-tabs button,.model-profile-controls button,.messages-thread,.profile-action-card,.profile-setting-row{min-height:44px}
 .model-profile-details h1,.messages-empty h2,.messages-state h2,.chat-welcome h2{font-family:'Cormorant Garamond',Georgia,serif}
 .model-profile-details h1{font-weight:600}
 .model-profile-overview{display:flex;flex-direction:column;align-items:center;gap:0;padding:26px 6px 14px;text-align:center}
@@ -334,7 +332,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 
 .messages-screen .topbar.gpoint-app-header{height:72px;padding:8px 22px}
 .messages-screen .topbar.gpoint-app-header .gpoint-logo{font-size:47px}
-.messages-screen .messages-compose{top:calc(12px + var(--safe-top));right:max(19px,calc((100vw - 640px)/2 + 19px));width:54px;height:54px;border-width:1px}
 .messages-screen .messages-page{padding-top:0}
 .messages-screen .messages-page-heading{padding:16px 0 20px}
 .messages-screen .messages-page-heading h1{font:500 48px/1.02 'Cormorant Garamond',Georgia,serif}
@@ -608,12 +605,10 @@ body:has(.my-ai-test-chat-active) .gpoint-bottom-nav{display:none!important}
 }
 
 /* Creator Dashboard V2 Overview: align the live React surface with its approved Pen frame. */
-.creator-topbar.gpoint-app-header-centered{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;height:62px;padding:4px 16px;border:0;background:transparent;backdrop-filter:none}
-.creator-topbar.gpoint-app-header-centered .gpoint-header-left,.creator-topbar.gpoint-app-header-centered .gpoint-header-right{display:flex;align-items:center;justify-content:center}
+.creator-topbar.gpoint-app-header-centered{display:flex;justify-content:center;height:62px;padding:4px 16px;border:0;background:transparent;backdrop-filter:none}
 .creator-topbar.gpoint-app-header-centered .gpoint-header-center{display:flex;align-items:center;justify-content:center;min-width:0}
 .creator-topbar.gpoint-app-header-centered .gpoint-logo-monogram{color:#ffd4a3;font:500 42px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:-.08em}
 .creator-topbar.gpoint-app-header-centered .gpoint-logo-monogram>span{color:#f2b9aa}
-.creator-dashboard-back{width:40px;height:40px;display:grid;place-items:center;border:1px solid rgba(232,178,166,.4);border-radius:50%;background:rgba(242,185,170,.06);color:#ffd4a3}
 .creator-dashboard{padding-top:2px!important}
 .creator-dashboard .dashboard-heading{padding:3px 0 8px!important}
 .creator-dashboard .dashboard-heading .gpoint-section-eyebrow{display:block;margin:0 0 2px;color:#ffd4a3;font:600 10px/14px Inter,system-ui,sans-serif;letter-spacing:.2em}
@@ -725,9 +720,8 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 }
 .messages-screen .page{padding-left:16px;padding-right:16px}
 .messages-page-heading{padding:28px 0 29px}
-.messages-screen .messages-compose{position:fixed;top:calc(15px + var(--safe-top));right:max(16px,calc((100vw - 640px)/2 + 16px));z-index:7;width:52px;height:52px}
 .messages-thread{gap:8px}
-@media(max-width:380px){.messages-screen .page{padding-left:14px;padding-right:14px}.messages-screen .messages-compose{right:14px}}
+@media(max-width:380px){.messages-screen .page{padding-left:14px;padding-right:14px}}
 .my-profile{padding-top:10px}
 .profile-identity-header{min-height:132px;padding:16px;border-color:rgba(232,178,166,.17);border-radius:20px;background:#101114;box-shadow:none}
 .profile-avatar{width:84px;height:84px;background:var(--gpoint-accent-primary);color:#101114;box-shadow:none;font-size:36px}
@@ -840,8 +834,8 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 html,body{background:#050505}
 body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.16),transparent 76%),#050505;color:#f5f2f0}
 .app-shell{background:radial-gradient(ellipse 220px 260px at 100% 32%,rgba(106,59,42,.12),transparent 78%),radial-gradient(ellipse 200px 180px at 0% 86%,rgba(106,59,42,.12),transparent 74%),#050505;padding-bottom:calc(112px + var(--gpoint-safe-bottom))}
-.topbar.gpoint-app-header,.messages-screen .topbar.gpoint-app-header,.profile-screen .topbar.gpoint-app-header,.creator-topbar.gpoint-app-header,.model-profile-header.gpoint-app-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;height:calc(68px + var(--safe-top));padding:calc(8px + var(--safe-top)) 16px 4px;border:0;background:transparent;backdrop-filter:none}
-.gpoint-app-header-centered .gpoint-header-left{justify-content:flex-start}
+.topbar.gpoint-app-header,.messages-screen .topbar.gpoint-app-header,.profile-screen .topbar.gpoint-app-header,.creator-topbar.gpoint-app-header,.model-profile-header.gpoint-app-header{display:flex;align-items:center;justify-content:center;height:calc(68px + var(--safe-top));padding:calc(8px + var(--safe-top)) 16px 4px;border:0;background:transparent;backdrop-filter:none}
+
 .gpoint-app-header-centered .gpoint-header-center{justify-content:center}
 .gpoint-app-header-centered .gpoint-app-home,.gpoint-app-header-centered .gpoint-app-brand{align-items:center;justify-content:center;min-height:44px}
 .gpoint-logo-monogram{position:relative;width:48px;height:48px;display:block;flex:none;overflow:hidden;color:transparent;font-size:0;line-height:0}
@@ -849,10 +843,6 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .topbar.gpoint-app-header .gpoint-logo-monogram,.model-profile-header.gpoint-app-header .gpoint-logo-monogram{width:48px;height:48px}
 .model-profile-screen>.topbar.gpoint-app-header{display:none!important}
 .model-profile-header.gpoint-app-header{height:64px;padding:8px 16px}
-.model-profile-header .gpoint-header-right .preference-menu{position:relative;top:auto;right:auto;margin:0;padding:0;background:transparent}
-.model-profile-header .gpoint-header-right .preference-menu summary{width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(205,199,196,.24);border-radius:50%;background:#151618;color:#f2b9aa;font-size:0}
-.model-profile-header .gpoint-header-right .preference-menu summary::after{content:'•••';font:700 15px/1 Inter,system-ui,sans-serif;letter-spacing:1px}
-.model-profile-header .gpoint-header-right .preference-menu details[open]{top:44px;right:0;bottom:auto}
 .gpoint-bottom-nav,.profile-screen>.gpoint-bottom-nav,.stars-activity-screen>.gpoint-bottom-nav,body:has(.creator-workspace) .gpoint-bottom-nav{position:fixed!important;left:50%!important;bottom:calc(12px + var(--gpoint-safe-bottom))!important;z-index:20!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;width:min(640px,calc(100vw - 24px - var(--gpoint-safe-left) - var(--gpoint-safe-right)))!important;height:76px!important;margin:0!important;padding:5px 8px!important;gap:2px!important;transform:translateX(-50%)!important;border:1px solid rgba(216,210,207,.24)!important;border-radius:999px!important;background:linear-gradient(120deg,rgba(28,28,30,.96),rgba(17,17,19,.96))!important;box-shadow:0 8px 26px rgba(0,0,0,.42)!important;backdrop-filter:blur(20px)!important}
 .gpoint-bottom-nav::after,body:has(.creator-workspace) .gpoint-bottom-nav::after{display:none!important}
 .gpoint-bottom-nav .gpoint-nav-item,body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item{position:relative;z-index:0;display:flex;width:100%;min-width:0;min-height:56px;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 1px;border:0!important;border-radius:999px!important;background:transparent!important;color:#92939b!important;font:500 10px/13px Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:none!important;filter:none}

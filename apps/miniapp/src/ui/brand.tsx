@@ -9,16 +9,12 @@ export function GPointLogo({ variant = "wordmark" }: { variant?: "wordmark" | "m
 export function GPointAppHeader({
   onHome,
   logo: logoOverride,
-  left,
-  right,
   subtitle,
   centered = false,
   className = "",
 }: {
   onHome?: () => void;
   logo?: ReactNode;
-  left?: ReactNode;
-  right?: ReactNode;
   subtitle?: string;
   centered?: boolean;
   className?: string;
@@ -29,7 +25,7 @@ export function GPointAppHeader({
     : <div className="gpoint-app-brand">{logo}{subtitle && <span className="gpoint-app-subtitle">{subtitle}</span>}</div>;
 
   if (centered) {
-    return <header className={`gpoint-app-header gpoint-app-header-centered ${className}`}><div className="gpoint-header-left">{left}</div><div className="gpoint-header-center">{brand}</div><div className="gpoint-header-right">{right}</div></header>;
+    return <header className={`gpoint-app-header gpoint-app-header-centered ${className}`}><div className="gpoint-header-center">{brand}</div></header>;
   }
-  return <header className={`gpoint-app-header ${className}`}><div className="gpoint-header-brand">{brand}</div><div className="gpoint-header-right">{right}</div></header>;
+  return <header className={`gpoint-app-header ${className}`}><div className="gpoint-header-brand">{brand}</div></header>;
 }

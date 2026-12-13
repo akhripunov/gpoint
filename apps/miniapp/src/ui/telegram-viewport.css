@@ -145,10 +145,7 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
 :root[data-telegram-fullscreen] .app-shell:not(.profile-screen, .chat-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) > .topbar:not(.creator-topbar) {
   top: var(--gpoint-device-safe-top);
 }
-:root[data-telegram-fullscreen] .messages-screen .messages-compose {
-  top: calc(15px + var(--gpoint-safe-top));
-  right: max(calc(16px + var(--gpoint-safe-right)), calc((100vw - 640px) / 2 + 16px));
-}
+
 :root[data-telegram-fullscreen] :is(.gpoint-dialog-viewport, .gpoint-drawer-viewport, .gpoint-toast-viewport) {
   left: var(--gpoint-safe-left);
   right: var(--gpoint-safe-right);

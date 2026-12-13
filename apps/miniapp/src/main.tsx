@@ -430,7 +430,7 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
   };
   return (
     <section className="profile-view model-profile" aria-label={`${c.displayName} model profile`}>
-      <GPointAppHeader centered logo={<GPointLogo variant="monogram" />} className="model-profile-header" left={<button type="button" className="model-profile-icon" onClick={back} aria-label="Back to feed"><ChevronLeft size={25} strokeWidth={1.6} aria-hidden="true" /></button>} right={<PreferenceMenu entityType="CREATOR" entityId={c.id} creatorId={c.id} />} />
+      <GPointAppHeader centered onHome={back} logo={<GPointLogo variant="monogram" />} className="model-profile-header" />
       <div className="model-profile-main">
         <div className="model-profile-overview">
           <span className="model-profile-avatar">
@@ -1538,8 +1538,6 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         onHome={creatorWorkspace ? undefined : () => navigate("for-you")}
         logo={<GPointLogo variant="monogram" />}
         centered
-        left={creatorWorkspace ? <button type="button" className="creator-dashboard-back" aria-label="Back to profile" onClick={() => setAccountView("profile")}><ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" /></button> : undefined}
-        right={messagesView || creatorWorkspace || screen === "explore" ? undefined : <button type="button" className="icon-button" aria-label="Explore creators" onClick={() => navigate("explore")}><Search size={18} strokeWidth={1.8} aria-hidden="true" /></button>}
       />}
       <main className={`page${messagesView ? " messages-page" : ""}`}>
         {screen === "for-you" && (
