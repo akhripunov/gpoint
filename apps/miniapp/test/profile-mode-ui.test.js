@@ -27,7 +27,9 @@ test("connected creators do not see a duplicate Become a creator entry, ordinary
 
 test("a verified channel disconnect returns the existing creator view to My Profile", async () => {
   const main = await source("../src/main.tsx");
-  assert.match(main, /returnToProfileOnDisconnect\.current && creatorAccessQuery\.isSuccess/);
-  assert.match(main, /telegramChannelQuery\.isSuccess && telegramChannelQuery\.data\?\.status !== "CONNECTED"/);
-  assert.match(main, /setAccountView\("profile"\)/);
+  assert.match(main, /resolveCreatorModeDisconnect\(\{/);
+  assert.match(main, /creatorConfirmed: creatorAccessQuery\.isSuccess/);
+  assert.match(main, /channelConfirmed: telegramChannelQuery\.isSuccess/);
+  assert.match(main, /returnToProfileOnDisconnect\.current = transition\.wasConnected/);
+  assert.match(main, /transition\.disconnected && accountView === "creator"\) setAccountView\("profile"\)/);
 });

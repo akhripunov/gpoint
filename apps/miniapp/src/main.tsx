@@ -81,7 +81,7 @@ import { MessagesInbox, ModelChat } from "./messages-ui";
 import { MessagesUnreadProvider, useMessagesUnread } from "./messages-unread";
 import { GPointAppHeader, GPointLogo } from "./ui/brand";
 import { userProfileCounts } from "./user-profile-data.js";
-import { hasCreatorModeAccess } from "./profile-mode.js";
+import { hasCreatorModeAccess, resolveCreatorModeDisconnect } from "./profile-mode.js";
 import { messagesPath, messagesRouteFromLocation } from "./messages-routing";
 import {
   canonicalModelProfileUrl,
@@ -1468,16 +1468,19 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const [accountView, setAccountView] = useState<"profile" | "creator">(
     creatorRoute ? "creator" : "profile",
   );
-  const returnToProfileOnDisconnect = useRef(creatorRoute);
+  const returnToProfileOnDisconnect = useRef(false);
   useEffect(() => {
-    if (creatorModeAvailable) {
-      returnToProfileOnDisconnect.current = true;
-      return;
-    }
-    if (screen === "account" && accountView === "creator" && returnToProfileOnDisconnect.current && creatorAccessQuery.isSuccess && creatorAccessQuery.data?.creator && telegramChannelQuery.isSuccess && telegramChannelQuery.data?.status !== "CONNECTED") {
-      setAccountView("profile");
-    }
-  }, [screen, accountView, creatorModeAvailable, creatorAccessQuery.isSuccess, creatorAccessQuery.data?.creator, telegramChannelQuery.isSuccess, telegramChannelQuery.data?.status]);
+    if (screen !== "account") return;
+    const transition = resolveCreatorModeDisconnect({
+      wasConnected: returnToProfileOnDisconnect.current,
+      available: creatorModeAvailable,
+      creatorConfirmed: creatorAccessQuery.isSuccess,
+      hasCreator: Boolean(creatorAccessQuery.data?.creator),
+      channelConfirmed: telegramChannelQuery.isSuccess,
+    });
+    returnToProfileOnDisconnect.current = transition.wasConnected;
+    if (transition.disconnected && accountView === "creator") setAccountView("profile");
+  }, [screen, accountView, creatorModeAvailable, creatorAccessQuery.isSuccess, creatorAccessQuery.data?.creator, telegramChannelQuery.isSuccess]);
   const initialStartHandle = modelHandleFromStartParam(launchStartParam);
   useEffect(() => {
     if (initialRoute.screen !== "profile" || !initialStartHandle) return;

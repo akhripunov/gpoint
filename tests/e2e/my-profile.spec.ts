@@ -26,7 +26,8 @@ test('consumer My Profile uses its GPoint pseudonym and keeps existing profile s
   await expect(page.getByRole('button', { name: /Payment history/ })).toHaveCount(1);
   await expect(page.getByRole('button', { name: /Wallet/ })).toHaveCount(0);
   await expect(page.getByText('Settings', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Creator tools/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Become a creator/ })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Profile mode' })).toHaveCount(0);
   await expect(page.getByText('Preferences', { exact: true })).toHaveCount(0);
   await expect(page.getByText('GPoint creator', { exact: true })).toHaveCount(0);
 });

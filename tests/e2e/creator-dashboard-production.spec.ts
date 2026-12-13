@@ -40,6 +40,15 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByRole('region', { name: 'Creator analytics overview' })).toBeVisible();
   await expect(page.getByText('EARNINGS THIS MONTH', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Creator Dashboard' })).toBeVisible();
+  const profileModes = page.getByRole('tablist', { name: 'Profile mode' });
+  await expect(profileModes.getByRole('tab', { name: 'Creator Dashboard' })).toHaveAttribute('aria-selected', 'true');
+  await profileModes.getByRole('tab', { name: 'My Profile' }).click();
+  await expect(page.getByText('MY PROFILE', { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Become a creator/ })).toHaveCount(0);
+  await expect(profileModes.getByRole('tab', { name: 'My Profile' })).toHaveAttribute('aria-selected', 'true');
+  await profileModes.getByRole('tab', { name: 'Creator Dashboard' }).click();
+  await expect(page.getByRole('heading', { name: 'Creator Dashboard' })).toBeVisible();
+
   await expect(page.getByText('CREATOR TOOLS', { exact: true })).toBeVisible();
   await expect(page.getByText('Followers', { exact: true })).toBeVisible();
   await expect(page.getByText('Profile views', { exact: true })).toBeVisible();
@@ -150,4 +159,16 @@ test('default creator dashboard route renders live metrics and never exposes pre
   }
   await dashboard.getByRole('tab', { name: 'Overview', exact: true }).click();
   await expect(page.locator('.creator-dashboard-ai-card')).toHaveCount(0);
+  // A confirmed disconnect exits creator mode once; reconnect remains reachable.
+  await dashboard.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await disconnectTrigger.click();
+  await disconnectDialog.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await expect.poll(() => channelConnected).toBe(false);
+  await expect(profileModes).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Become a creator/ })).toBeVisible();
+  await page.getByRole('button', { name: /Become a creator/ }).click();
+  await expect(dashboard).toBeVisible();
+  await dashboard.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Connect your Telegram channel' })).toBeVisible();
+
 });
