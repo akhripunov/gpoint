@@ -111,9 +111,6 @@
 
 /* Messages list and search states. */
 .messages-screen .page{padding-top:0}
-.messages-page-heading{padding:18px 0 16px;border:0}
-.messages-page-heading h1{font:500 34px/1.05 'Cormorant Garamond',Georgia,serif;letter-spacing:-.02em}
-.messages-page-heading .eyebrow{font:600 10px/14px Inter,system-ui,sans-serif;letter-spacing:.2em}
 .messages-search{height:54px;margin:2px 0 16px;padding:0 16px}
 .messages-thread{min-height:92px;margin:0 0 10px;padding:12px 13px;border:1px solid rgba(232,178,166,.18);border-radius:22px;background:#101114;gap:12px}
 .messages-avatar{width:62px;height:62px;background:#19191c;font-size:19px}
@@ -333,9 +330,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .messages-screen .topbar.gpoint-app-header{height:72px;padding:8px 22px}
 .messages-screen .topbar.gpoint-app-header .gpoint-logo{font-size:47px}
 .messages-screen .messages-page{padding-top:0}
-.messages-screen .messages-page-heading{padding:16px 0 20px}
-.messages-screen .messages-page-heading h1{font:500 48px/1.02 'Cormorant Garamond',Georgia,serif}
-.messages-screen .messages-page-heading .eyebrow{font:600 10px/14px Inter,system-ui,sans-serif;letter-spacing:.22em}
 .messages-screen .messages-search{height:56px;margin:0 0 18px;border-color:rgba(163,167,177,.24);background:#101114}
 .messages-screen .messages-thread{min-height:98px;padding:13px 14px;border-color:rgba(163,167,177,.15);border-radius:23px;background:linear-gradient(115deg,#111317,#0c0e11);gap:13px}
 .messages-screen .messages-avatar{width:62px;height:62px;border:1px solid rgba(232,178,166,.52);border-radius:50%;background:#17191d;color:var(--gpoint-accent-primary);font:600 23px/1 Inter,system-ui,sans-serif}
@@ -589,7 +583,6 @@ body:has(.my-ai-test-chat-active) .gpoint-bottom-nav{display:none!important}
 
 @media(max-width:380px){
   .messages-screen .topbar.gpoint-app-header .gpoint-logo{font-size:43px}
-  .messages-screen .messages-page-heading h1{font-size:44px}
   .creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-heading h1{font-size:27px}
   .creator-workspace:is(.visual-fixture, .creator-dashboard) .content-tabs button{font-size:10px;padding-right:0;padding-left:0}
   .creator-dashboard-tabs button{font-size:8px!important;letter-spacing:-.025em}
@@ -719,7 +712,6 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
   .creator-dashboard-metric-card{min-height:96px!important}
 }
 .messages-screen .page{padding-left:16px;padding-right:16px}
-.messages-page-heading{padding:28px 0 29px}
 .messages-thread{gap:8px}
 @media(max-width:380px){.messages-screen .page{padding-left:14px;padding-right:14px}}
 .my-profile{padding-top:10px}

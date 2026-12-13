@@ -607,9 +607,6 @@ body:has(.creator-workspace) { background: #050b16; }
 .messages-screen .topbar,.chat-screen .topbar{display:none}
 .messages-screen .page,.chat-screen .page{width:100%;max-width:none;margin:0;padding:0 18px calc(var(--nav) + env(safe-area-inset-bottom) + 18px)}
 .messages-screen .messages-inbox{max-width:600px;margin:0 auto}
-.messages-page-heading{display:flex;align-items:center;justify-content:space-between;padding:18px 0 20px;border-bottom:1px solid var(--gpoint-border-subtle)}
-.messages-page-heading h1{margin:5px 0 0;font:500 32px/1.1 'Playfair Display',Georgia,serif;letter-spacing:-.035em}
-.messages-page-heading .eyebrow{font-size:10px}
 
 .messages-thread-list{display:grid}
 .messages-thread{display:flex;align-items:center;gap:12px;width:100%;min-height:78px;padding:12px 2px;border:0;border-bottom:1px solid rgba(39,50,71,.62);background:none;text-align:left}
@@ -675,7 +672,7 @@ body:has(.creator-workspace) { background: #050b16; }
 .chat-composer-meta{position:absolute;right:68px;bottom:calc(60px + env(safe-area-inset-bottom));color:var(--gpoint-text-muted);font-size:9px}
 body:has(.chat-screen) .bottom-nav{display:none}
 body:has(.messages-screen) .bottom-nav{display:grid}
-@media(max-width:560px){.messages-screen .page{padding-left:18px;padding-right:18px}.messages-page-heading{padding-top:17px}.chat-header{padding-left:12px}.chat-history{padding-left:11px;padding-right:11px}.chat-composer{padding-left:10px;padding-right:10px}}
+@media(max-width:560px){.messages-screen .page{padding-left:18px;padding-right:18px}.chat-header{padding-left:12px}.chat-history{padding-left:11px;padding-right:11px}.chat-composer{padding-left:10px;padding-right:10px}}
 @media(max-width:375px){.model-profile-overview{grid-template-columns:104px minmax(0,1fr);gap:12px}.model-profile-avatar{width:104px;height:104px}.model-profile-details h1{font-size:23px}}
 .post-card[tabindex="0"]{cursor:pointer}
 .age-assurance-gate{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px;background:#080d18;color:#f7f2ef}.age-assurance-gate h1{font-family:var(--font-display,Georgia,serif);font-size:36px;line-height:1.08;margin:0}.age-assurance-gate p:not(.eyebrow){max-width:34rem;color:#b7becd;font-size:16px;line-height:1.55}.age-assurance-gate button{align-self:flex-start;min-height:50px;padding:0 28px;border:0;border-radius:16px;background:#e9b1a6;color:#201614;font-family:inherit;font-size:16px;font-weight:700}

@@ -15,15 +15,21 @@ test("shared GPointAppHeader exposes only the centered logo", async () => {
   assert.match(main, /aria-label="Search creators"/);
 });
 
-test("Messages compose button is removed while Messages and Explore search remain", async () => {
-  const [messages, main, tokens, viewport] = await Promise.all([
+test("Messages omits title headings, keeps its accessible search, and starts 14px below the shared header", async () => {
+  const [messages, main, tokens, viewport, styles] = await Promise.all([
     source("../src/messages-ui.tsx"),
     source("../src/main.tsx"),
     source("../src/ui/tokens.css"),
     source("../src/ui/telegram-viewport.css"),
+    source("../src/style.css"),
   ]);
   assert.doesNotMatch(messages, /messages-compose|<Plus\b/);
+  assert.doesNotMatch(messages, /messages-page-heading|YOUR CONVERSATIONS|<h1>Messages/);
+  assert.match(messages, /<section className="messages-inbox" aria-label="Messages">/);
   assert.match(messages, /aria-label="Search messages"/);
   assert.match(main, /aria-label="Search creators"/);
   assert.doesNotMatch(`${tokens}\n${viewport}`, /messages-compose|icon-button/);
+  assert.doesNotMatch(`${tokens}\n${styles}`, /messages-page-heading/);
+  assert.match(tokens, /\.messages-inbox\{padding-top:14px\}/);
+  assert.match(tokens, /\.messages-screen \.messages-search\{height:56px;margin:0 0 18px/);
 });
