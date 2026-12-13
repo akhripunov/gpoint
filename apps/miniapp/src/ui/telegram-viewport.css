@@ -5,12 +5,40 @@
   --gpoint-viewport-height: 100vh;
   --gpoint-viewport-stable-height: 100vh;
   --gpoint-visual-top: 0px;
+  --gpoint-device-safe-top: max(env(safe-area-inset-top, 0px), var(--gpoint-device-inset-top, 0px));
+  --gpoint-header-control-band: max(56px, var(--gpoint-content-inset-top, 0px));
   /* CSS env and native device insets describe the same boundary.
    * Telegram fullscreen controls add their own content inset. */
   --gpoint-chat-safe-top: calc(max(env(safe-area-inset-top, 0px), var(--gpoint-device-inset-top, 0px)) + var(--gpoint-content-inset-top, 0px));
   --gpoint-chat-safe-right: calc(max(env(safe-area-inset-right, 0px), var(--gpoint-device-inset-right, 0px)) + var(--gpoint-content-inset-right, 0px));
   --gpoint-chat-safe-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--gpoint-device-inset-bottom, 0px)) + var(--gpoint-content-inset-bottom, 0px));
   --gpoint-chat-safe-left: calc(max(env(safe-area-inset-left, 0px), var(--gpoint-device-inset-left, 0px)) + var(--gpoint-content-inset-left, 0px));
+}
+
+/* Reserve the device inset once, then use Telegram's content inset as the
+ * native-control row in which the shared brand is centered. */
+.app-shell:not(.chat-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) {
+  padding-top: var(--gpoint-device-safe-top);
+}
+.app-shell:not(.chat-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) .gpoint-app-header {
+  --safe-top: 0px;
+  box-sizing: border-box;
+  height: var(--gpoint-header-control-band);
+  min-height: var(--gpoint-header-control-band);
+  padding: 0 16px;
+}
+.gpoint-app-header-centered .gpoint-header-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.model-profile-screen .model-profile-header.gpoint-app-header {
+  position: relative;
+  box-sizing: border-box;
+  height: var(--gpoint-header-control-band);
+  min-height: var(--gpoint-header-control-band);
+  padding: 0 16px;
 }
 @supports (height: 100dvh) {
   :root {
@@ -101,14 +129,14 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
 }
 :root[data-telegram-fullscreen] .app-shell:not(.chat-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) {
   --safe-bottom: var(--gpoint-safe-bottom);
-  padding-top: var(--gpoint-safe-top);
+  padding-top: var(--gpoint-device-safe-top);
   padding-inline: var(--gpoint-safe-left) var(--gpoint-safe-right);
 }
 :root[data-telegram-fullscreen] .app-shell > .topbar {
   --safe-top: 0px;
 }
 :root[data-telegram-fullscreen] .app-shell:not(.profile-screen, .chat-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) > .topbar:not(.creator-topbar) {
-  top: var(--gpoint-safe-top);
+  top: var(--gpoint-device-safe-top);
 }
 :root[data-telegram-fullscreen] .messages-screen .messages-compose {
   top: calc(15px + var(--gpoint-safe-top));
