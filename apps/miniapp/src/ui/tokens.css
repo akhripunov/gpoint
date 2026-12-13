@@ -50,21 +50,13 @@
 .gpoint-header-brand,.gpoint-header-center{min-width:0}
 .gpoint-app-home,.gpoint-app-brand{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:44px;min-height:44px;padding:0;border:0;background:none;text-align:left}
 .gpoint-app-subtitle{color:var(--gpoint-accent-primary);font:500 9px/12px Inter,system-ui,sans-serif;letter-spacing:.19em;text-transform:none}
-.gpoint-app-header-centered{position:relative;display:flex;align-items:center;justify-content:center}
+.gpoint-app-header-centered{display:flex;align-items:center;justify-content:center}
 .gpoint-header-center{display:flex;align-items:center;justify-content:center;min-width:0}
 .gpoint-app-header-centered .gpoint-app-home,.gpoint-app-header-centered .gpoint-app-brand{align-items:center}
 .gpoint-app-header-centered .gpoint-logo{font-size:32px}
-.topbar.gpoint-app-header{padding-left:16px;padding-right:16px;background:rgba(5,6,7,.92);border-color:rgba(232,178,166,.11)}
+.topbar.gpoint-app-header{background:rgba(5,6,7,.92);border-color:rgba(232,178,166,.11)}
 .topbar .gpoint-app-home,.topbar .gpoint-app-brand{min-height:44px}
-.messages-screen .topbar.gpoint-app-header{display:flex;height:60px;padding-top:max(4px,var(--safe-top));padding-bottom:4px;border:0;background:transparent;backdrop-filter:none}
-.messages-screen .topbar.gpoint-app-header .gpoint-logo{font-size:32px}
-.profile-screen .topbar.gpoint-app-header{display:flex}
-.creator-topbar.gpoint-app-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;height:56px;padding:4px 16px}
-.creator-topbar .gpoint-app-home,.creator-topbar .gpoint-app-brand{align-items:center}
-.creator-topbar .gpoint-logo{font-size:32px}
-.model-profile-header.gpoint-app-header{height:64px;padding:8px 16px;background:var(--gpoint-background-primary)}
 .model-profile-header .gpoint-app-home,.model-profile-header .gpoint-app-brand{min-height:44px;align-items:center}
-.model-profile-header .gpoint-logo{font-size:32px}
 
 /* Fixed shared destination bar with one equal-width target per route. */
 .gpoint-bottom-nav{position:fixed;height:calc(76px + var(--safe-bottom));padding:6px 10px calc(6px + var(--safe-bottom));gap:3px;border:1px solid rgba(232,178,166,.32);border-radius:28px;background:rgba(20,21,25,.97);box-shadow:0 -8px 28px rgba(0,0,0,.22);backdrop-filter:blur(20px);bottom:calc(12px + var(--safe-bottom));width:min(calc(var(--content) - 24px),calc(100% - 24px));}
@@ -76,7 +68,7 @@
 .gpoint-nav-label{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:13px}
 .gpoint-nav-item .nav-icon-with-badge{width:24px;height:24px}
 .gpoint-nav-item .nav-icon-with-badge .messages-unread-badge{top:-5px;left:14px}
-@media(min-width:700px){.gpoint-bottom-nav{height:76px;bottom:18px;padding:7px 10px;border-bottom:1px solid rgba(232,178,166,.32);border-radius:28px;width:min(calc(var(--content) - 24px),calc(100% - 24px))}.topbar.gpoint-app-header{padding-left:20px;padding-right:20px}}
+@media(min-width:700px){.gpoint-bottom-nav{height:76px;bottom:18px;padding:7px 10px;border-bottom:1px solid rgba(232,178,166,.32);border-radius:28px;width:min(calc(var(--content) - 24px),calc(100% - 24px))}}
 
 /* Explore uses real creator media; filtering is limited to fetched API pages. */
 .explore-heading{padding:18px 0 8px}
@@ -218,8 +210,6 @@ body{background:radial-gradient(900px 500px at 50% -180px,#111316 0%,#050607 70%
 
 /* Preserve the explicitly approved V5 dashboard surface until a new dashboard
    Golden receives OWNER approval. */
-.creator-topbar .gpoint-dashboard-mark{display:inline-flex;align-items:baseline;color:var(--gpoint-text-primary);font:600 32px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:-.055em;white-space:nowrap}
-.creator-topbar .gpoint-dashboard-mark>span{color:var(--gpoint-accent-primary)}
 .creator-workspace .gpoint-workspace-status{grid-template-columns:68px minmax(0,1fr);gap:22px;min-height:127px;padding:14px;border:0;border-radius:22px;background:#35231f;box-shadow:none}
 .creator-workspace .gpoint-workspace-status h2{font-size:19px;line-height:24px;white-space:nowrap}
 .creator-workspace .gpoint-workspace-chevron{position:absolute;top:52px;right:14px;align-self:auto}
@@ -245,7 +235,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .explore-filters button:nth-child(3){width:82px}
 
 /* Reference-led final mobile alignment: preserve shared app behavior and tokens. */
-.profile-screen .topbar.gpoint-app-header{display:flex;position:relative;height:64px;padding:8px 20px;border:0;background:transparent;backdrop-filter:none}
 .profile-screen .page{padding:0 16px calc(110px + var(--safe-bottom))}
 .profile-screen .my-profile{padding:8px 0 28px;min-height:0;background:none}
 .profile-screen .profile-identity-header{min-height:132px;padding:16px;border-color:rgba(232,178,166,.22);border-radius:20px;background:linear-gradient(145deg,#111214,#08090a);}
@@ -298,8 +287,7 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 @media(min-width:700px){.app-shell.profile-screen,.app-shell.stars-activity-screen{height:calc(var(--gpoint-viewport-height) - 36px)}}
 
 .feed-screen .page{padding-top:10px}
-.feed-screen .topbar.gpoint-app-header{height:68px;padding:8px 22px;border:0;background:radial-gradient(ellipse 250px 120px at 88% -35px,rgba(232,178,166,.2),transparent 75%),transparent;backdrop-filter:none}
-.feed-screen .gpoint-logo{font-size:40px}
+.feed-screen .topbar.gpoint-app-header{border:0;background:radial-gradient(ellipse 250px 120px at 88% -35px,rgba(232,178,166,.2),transparent 75%),transparent;backdrop-filter:none}
 .feed-screen .gpoint-app-home{gap:1px}
 .feed-screen .gpoint-app-subtitle{font-size:10px;line-height:13px;letter-spacing:.22em}
 .feed-screen .feed>.feed-tabs{margin-top:16px}
@@ -307,7 +295,7 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .feed-screen .post-card .post-media img,.feed-screen .post-card .post-media video{aspect-ratio:350/438}
 
 .explore-screen .page{padding-top:4px}
-.explore-screen .topbar.gpoint-app-header{height:66px;padding:8px 20px;border:0;background:transparent;backdrop-filter:none}
+.explore-screen .topbar.gpoint-app-header{border:0;background:transparent;backdrop-filter:none}
 .explore-screen .explore-heading{padding:8px 0 5px}
 .explore-screen .explore-heading h1{font:700 38px/1.04 Inter,system-ui,sans-serif;letter-spacing:-.045em}
 .explore-screen .explore-controls{margin:4px 0 12px}
@@ -326,8 +314,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .explore-screen .creator-card .preference-menu{top:7px;right:7px}
 
 .model-profile-screen .page{padding-bottom:calc(110px + var(--safe-bottom))}
-.model-profile .model-profile-header{height:68px;padding:7px 17px}
-.model-profile .model-profile-header .gpoint-logo{font-size:39px}
 .model-profile-overview{padding:22px 6px 13px}
 .model-profile-avatar{width:76px;height:76px;border:1px solid var(--gpoint-accent-primary);background:#101114;color:var(--gpoint-accent-primary);font:700 20px/1 Inter,system-ui,sans-serif}
 .model-profile-details h1{font:600 27px/32px 'Cormorant Garamond',Georgia,serif;margin-top:9px}
@@ -339,8 +325,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .model-profile .free-grid{gap:5px;margin-top:8px}
 .model-profile-tile{aspect-ratio:1;overflow:hidden;border-radius:5px}
 
-.messages-screen .topbar.gpoint-app-header{height:72px;padding:8px 22px}
-.messages-screen .topbar.gpoint-app-header .gpoint-logo{font-size:47px}
 .messages-screen .messages-page{padding-top:0}
 .messages-screen .messages-search{height:56px;margin:0 0 18px;border-color:rgba(163,167,177,.24);background:#101114}
 .messages-screen .messages-thread{min-height:98px;padding:13px 14px;border-color:rgba(163,167,177,.15);border-radius:23px;background:linear-gradient(115deg,#111317,#0c0e11);gap:13px}
@@ -356,10 +340,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .messages-screen .messages-thread-meta{min-width:40px}
 .messages-screen .messages-thread-meta time{font-size:9px;letter-spacing:.04em}
 
-.creator-topbar.gpoint-app-header{grid-template-columns:minmax(0,1fr) 44px;height:68px;padding:8px 20px;border:0;background:transparent;backdrop-filter:none}
-.creator-topbar .gpoint-app-home{align-items:flex-start}
-.creator-topbar .gpoint-logo{font-size:39px}
-.creator-topbar .creator-settings-control{width:44px;height:44px;border-radius:50%}
 .creator-workspace:is(.visual-fixture, .creator-dashboard){padding-top:5px}
 .app-shell:has(.creator-workspace:is(.visual-fixture, .creator-dashboard)),.app-shell:has(.creator-workspace:is(.visual-fixture, .creator-dashboard)) .page{background:#050607}
 .creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-heading{padding:10px 0 12px}
@@ -594,7 +574,6 @@ body:has(.my-ai-test-chat-active) .gpoint-bottom-nav{display:none!important}
 @media(max-width:380px){.creator-my-ai-test-card{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:12px}.creator-my-ai-test-icon{width:40px;height:40px}.creator-my-ai-test-button{grid-column:1/-1;width:100%}.creator-my-ai-test-status{grid-column:1/-1}.my-ai-test-chat-footer{align-items:flex-start}.my-ai-test-chat-footer span{max-width:58%}.my-ai-test-message{max-width:92%}}
 
 @media(max-width:380px){
-  .messages-screen .topbar.gpoint-app-header .gpoint-logo{font-size:43px}
   .creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-heading h1{font-size:27px}
   .creator-workspace:is(.visual-fixture, .creator-dashboard) .content-tabs button{font-size:10px;padding-right:0;padding-left:0}
   .creator-dashboard-tabs button{font-size:8px!important;letter-spacing:-.025em}
@@ -610,10 +589,6 @@ body:has(.my-ai-test-chat-active) .gpoint-bottom-nav{display:none!important}
 }
 
 /* Creator Dashboard V2 Overview: align the live React surface with its approved Pen frame. */
-.creator-topbar.gpoint-app-header-centered{display:flex;justify-content:center;height:62px;padding:4px 16px;border:0;background:transparent;backdrop-filter:none}
-.creator-topbar.gpoint-app-header-centered .gpoint-header-center{display:flex;align-items:center;justify-content:center;min-width:0}
-.creator-topbar.gpoint-app-header-centered .gpoint-logo-monogram{color:#ffd4a3;font:500 42px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:-.08em}
-.creator-topbar.gpoint-app-header-centered .gpoint-logo-monogram>span{color:#f2b9aa}
 .creator-dashboard{padding-top:2px!important}
 .creator-dashboard .dashboard-heading{padding:3px 0 8px!important}
 .creator-dashboard .dashboard-heading .gpoint-section-eyebrow{display:block;margin:0 0 2px;color:#ffd4a3;font:600 10px/14px Inter,system-ui,sans-serif;letter-spacing:.2em}
@@ -666,10 +641,6 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 .creator-card .handle{grid-column:2;grid-row:2;font:400 12px/16px Inter,system-ui,sans-serif;color:var(--gpoint-text-secondary)}
 
 /* Creator Dashboard Overview: latest owner reference, with live-data states. */
-.creator-topbar.gpoint-app-header-centered{
-  height:calc(62px + var(--safe-top));
-  padding:calc(4px + var(--safe-top)) 16px 4px;
-}
 .creator-dashboard-profile-copy strong{
   font:700 26px/31px Inter,system-ui,sans-serif!important;
 }
@@ -838,15 +809,12 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 html,body{background:#050505}
 body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.16),transparent 76%),#050505;color:#f5f2f0}
 .app-shell{background:radial-gradient(ellipse 220px 260px at 100% 32%,rgba(106,59,42,.12),transparent 78%),radial-gradient(ellipse 200px 180px at 0% 86%,rgba(106,59,42,.12),transparent 74%),#050505;padding-bottom:calc(112px + var(--gpoint-safe-bottom))}
-.topbar.gpoint-app-header,.messages-screen .topbar.gpoint-app-header,.profile-screen .topbar.gpoint-app-header,.creator-topbar.gpoint-app-header,.model-profile-header.gpoint-app-header{display:flex;align-items:center;justify-content:center;height:calc(68px + var(--safe-top));padding:calc(8px + var(--safe-top)) 16px 4px;border:0;background:transparent;backdrop-filter:none}
-
 .gpoint-app-header-centered .gpoint-header-center{justify-content:center}
 .gpoint-app-header-centered .gpoint-app-home,.gpoint-app-header-centered .gpoint-app-brand{align-items:center;justify-content:center;min-height:44px}
 .gpoint-logo-monogram{position:relative;width:48px;height:48px;display:block;flex:none;overflow:hidden;color:transparent;font-size:0;line-height:0}
 .gpoint-logo-monogram img{position:absolute;top:50%;left:50%;width:46px;height:auto;max-width:none;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none}
 .topbar.gpoint-app-header .gpoint-logo-monogram,.model-profile-header.gpoint-app-header .gpoint-logo-monogram{width:48px;height:48px}
 .model-profile-screen>.topbar.gpoint-app-header{display:none!important}
-.model-profile-header.gpoint-app-header{height:64px;padding:8px 16px}
 .gpoint-bottom-nav,.profile-screen>.gpoint-bottom-nav,.stars-activity-screen>.gpoint-bottom-nav,body:has(.creator-workspace) .gpoint-bottom-nav{position:fixed!important;left:50%!important;bottom:calc(12px + var(--gpoint-safe-bottom))!important;z-index:20!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;width:min(640px,calc(100vw - 24px - var(--gpoint-safe-left) - var(--gpoint-safe-right)))!important;height:76px!important;margin:0!important;padding:5px 8px!important;gap:2px!important;transform:translateX(-50%)!important;border:1px solid rgba(216,210,207,.24)!important;border-radius:999px!important;background:linear-gradient(120deg,rgba(28,28,30,.96),rgba(17,17,19,.96))!important;box-shadow:0 8px 26px rgba(0,0,0,.42)!important;backdrop-filter:blur(20px)!important}
 .gpoint-bottom-nav::after,body:has(.creator-workspace) .gpoint-bottom-nav::after{display:none!important}
 .gpoint-bottom-nav .gpoint-nav-item,body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item{position:relative;z-index:0;display:flex;width:100%;min-width:0;min-height:56px;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 1px;border:0!important;border-radius:999px!important;background:transparent!important;color:#92939b!important;font:500 10px/13px Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:none!important;filter:none}

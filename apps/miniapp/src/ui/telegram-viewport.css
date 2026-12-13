@@ -23,10 +23,25 @@
 }
 .app-shell:not(.chat-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) .gpoint-app-header {
   --safe-top: 0px;
+  display: flex;
   box-sizing: border-box;
   height: var(--gpoint-header-control-band);
   min-height: var(--gpoint-header-control-band);
   padding: 0 16px;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+.app-shell:not(.chat-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) > .gpoint-app-header {
+  position: sticky;
+  top: var(--gpoint-device-safe-top);
+  z-index: 10;
+  flex: none;
+}
+/* Profile owns a nested scrolling main area. Keep its shell from becoming a
+ * second sticky scrollport, so the shared header uses the same viewport edge. */
+.app-shell.profile-screen {
+  overflow: clip;
 }
 .gpoint-app-header-centered .gpoint-header-center {
   position: absolute;
@@ -40,6 +55,9 @@
   height: var(--gpoint-header-control-band);
   min-height: var(--gpoint-header-control-band);
   padding: 0 16px;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
 }
 .model-profile-screen .model-profile-header.gpoint-app-header .gpoint-header-center {
   position: absolute;
@@ -109,7 +127,8 @@ body:has(.chat-screen) {
 /* Creator messages use the common Telegram viewport; actual flex siblings
  * (header, dashboard tabs, navigation) reserve space, not guessed pixel offsets. */
 html:has(.creator-messages-active),body:has(.creator-messages-active){overflow:hidden;overscroll-behavior:none}
-.app-shell:has(.creator-messages-active){position:fixed;top:var(--gpoint-visual-top);left:0;right:0;margin:0 auto;height:var(--gpoint-viewport-height);min-height:0;max-height:var(--gpoint-viewport-height);padding:var(--gpoint-chat-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);display:flex;flex-direction:column;overflow:hidden}
+.app-shell:has(.creator-messages-active){position:fixed;top:var(--gpoint-visual-top);left:0;right:0;margin:0 auto;height:var(--gpoint-viewport-height);min-height:0;max-height:var(--gpoint-viewport-height);padding:var(--gpoint-device-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);display:flex;flex-direction:column;overflow:hidden}
+.app-shell:has(.creator-messages-active)>.gpoint-app-header{position:relative;top:auto;z-index:10;box-sizing:border-box;height:var(--gpoint-header-control-band);min-height:var(--gpoint-header-control-band);padding:0 16px;border:0;background:transparent;backdrop-filter:none;flex:none}
 .app-shell:has(.creator-messages-active)>.topbar{flex:none}
 .app-shell:has(.creator-messages-active)>main.page{flex:1;min-height:0;width:100%;padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}
 .creator-workspace.creator-dashboard.creator-messages-active{flex:1;min-height:0;padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}
@@ -142,8 +161,27 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
 :root[data-telegram-fullscreen] .app-shell > .topbar {
   --safe-top: 0px;
 }
-:root[data-telegram-fullscreen] .app-shell:not(.profile-screen, .chat-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) > .topbar:not(.creator-topbar) {
+:root[data-telegram-fullscreen] .app-shell:not(.profile-screen, .chat-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) > .topbar {
   top: var(--gpoint-device-safe-top);
+}
+
+/* In the AI test conversation the shell reserves only the device edge; the
+ * common header owns the Telegram control band just like every other screen. */
+.app-shell:has(.my-ai-test-chat-active) {
+  padding-top: var(--gpoint-device-safe-top);
+}
+.app-shell:has(.my-ai-test-chat-active) > .gpoint-app-header {
+  position: relative;
+  top: auto;
+  z-index: 10;
+  box-sizing: border-box;
+  height: var(--gpoint-header-control-band);
+  min-height: var(--gpoint-header-control-band);
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  flex: none;
 }
 
 :root[data-telegram-fullscreen] :is(.gpoint-dialog-viewport, .gpoint-drawer-viewport, .gpoint-toast-viewport) {

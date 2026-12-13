@@ -33,3 +33,20 @@ test("Messages omits title headings, keeps its accessible search, and starts 14p
   assert.match(tokens, /\.messages-inbox\{padding-top:14px\}/);
   assert.match(tokens, /\.messages-screen \.messages-search\{height:56px;margin:0 0 18px/);
 });
+
+test("all screen headers share one Telegram inset geometry without creator-specific offsets", async () => {
+  const [tokens, viewport, styles] = await Promise.all([
+    source("../src/ui/tokens.css"),
+    source("../src/ui/telegram-viewport.css"),
+    source("../src/style.css"),
+  ]);
+  assert.doesNotMatch(tokens, /\.gpoint-app-header-centered\{[^}]*position:\s*relative/);
+  assert.doesNotMatch(tokens, /\.(?:creator-topbar|messages-screen \.topbar)\.gpoint-app-header[^}]*height:/);
+  assert.doesNotMatch(styles, /\.model-profile-header\s*\{[^}]*height:/);
+  assert.match(viewport, /\.app-shell:not\([^{}]+\) > \.gpoint-app-header\s*\{[^}]*position:\s*sticky;[^}]*top:\s*var\(--gpoint-device-safe-top\)/);
+  assert.doesNotMatch(viewport, /\.topbar:not\(\.creator-topbar\)/);
+  assert.match(viewport, /\.app-shell\.profile-screen\s*\{\s*overflow:\s*clip;/);
+  assert.match(viewport, /\.app-shell:has\(\.creator-messages-active\)\s*\{[^}]*padding:var\(--gpoint-device-safe-top\)/);
+  assert.match(viewport, /\.app-shell:has\(\.creator-messages-active\)>\.gpoint-app-header\s*\{[^}]*height:var\(--gpoint-header-control-band\)/);
+  assert.match(viewport, /\.app-shell:has\(\.my-ai-test-chat-active\)\s*\{\s*padding-top:\s*var\(--gpoint-device-safe-top\)/);
+});
