@@ -39,6 +39,7 @@ import {
   startTelegramChannelConnection,
   selfAttest18Plus,
   telegramChannelConnectionStatus,
+  telegramChannel,
   openTelegramStartChannel,
   updateUserProfile,
   myStarsTransactions,
@@ -74,12 +75,13 @@ import {
   AdminPanel,
   CreatorWorkspaceDashboard,
 } from "./platform-ui";
-import { AvatarImage, BackButton, BottomNav, GPointMenu } from "./ui";
+import { AvatarImage, BackButton, BottomNav, GPointMenu, ProfileModeSwitch } from "./ui";
 import { creatorChannelAvatarSource } from "./avatar-display.js";
 import { MessagesInbox, ModelChat } from "./messages-ui";
 import { MessagesUnreadProvider, useMessagesUnread } from "./messages-unread";
 import { GPointAppHeader, GPointLogo } from "./ui/brand";
 import { userProfileCounts } from "./user-profile-data.js";
+import { hasCreatorModeAccess } from "./profile-mode.js";
 import { messagesPath, messagesRouteFromLocation } from "./messages-routing";
 import {
   canonicalModelProfileUrl,
@@ -1039,11 +1041,13 @@ function ProfileStatCard({ label, value, icon: Icon }: { label: string; value: n
 function MyProfile({
   user,
   onBecomeCreator,
+  creatorModeAvailable,
   onUserUpdate,
   onOpenStars,
 }: {
   user: any;
   onBecomeCreator: () => void;
+  creatorModeAvailable: boolean;
   onUserUpdate: (user: any) => void;
   onOpenStars: () => void;
 }) {
@@ -1121,17 +1125,17 @@ function MyProfile({
           />
         </div>
       </div>
-      <div className="profile-recommendations">
+      {!creatorModeAvailable && <div className="profile-recommendations">
         <p className="eyebrow">RECOMMENDATIONS</p>
         <button className="profile-action-card creator-action" onClick={onBecomeCreator} type="button">
           <span className="action-glyph" aria-hidden="true"><Sparkles size={22} strokeWidth={1.7} /></span>
           <span>
-            <strong>Creator tools</strong>
-            <small>Manage your creator space</small>
+            <strong>Become a creator</strong>
+            <small>Create content and start earning</small>
           </span>
           <ChevronRight size={21} strokeWidth={1.8} aria-hidden="true" />
         </button>
-      </div>
+      </div>}
     </section>
   );
 }
@@ -1458,9 +1462,22 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const [chatSlug, setChatSlug] = useState(initialMessagesRoute?.screen === "chat" ? initialMessagesRoute.slug : "");
   const user = initialUser;
   const unread = useMessagesUnread();
+  const creatorAccessQuery = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe, enabled: screen === "account", retry: false });
+  const telegramChannelQuery = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel, enabled: screen === "account" && Boolean(creatorAccessQuery.data?.creator), retry: false });
+  const creatorModeAvailable = hasCreatorModeAccess(creatorAccessQuery.data, telegramChannelQuery.data);
   const [accountView, setAccountView] = useState<"profile" | "creator">(
     creatorRoute ? "creator" : "profile",
   );
+  const returnToProfileOnDisconnect = useRef(creatorRoute);
+  useEffect(() => {
+    if (creatorModeAvailable) {
+      returnToProfileOnDisconnect.current = true;
+      return;
+    }
+    if (screen === "account" && accountView === "creator" && returnToProfileOnDisconnect.current && creatorAccessQuery.isSuccess && creatorAccessQuery.data?.creator && telegramChannelQuery.isSuccess && telegramChannelQuery.data?.status !== "CONNECTED") {
+      setAccountView("profile");
+    }
+  }, [screen, accountView, creatorModeAvailable, creatorAccessQuery.isSuccess, creatorAccessQuery.data?.creator, telegramChannelQuery.isSuccess, telegramChannelQuery.data?.status]);
   const initialStartHandle = modelHandleFromStartParam(launchStartParam);
   useEffect(() => {
     if (initialRoute.screen !== "profile" || !initialStartHandle) return;
@@ -1539,6 +1556,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         logo={<GPointLogo variant="monogram" />}
         centered
       />}
+      {screen === "account" && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={(mode) => setAccountView(mode)} />}
       <main className={`page${messagesView ? " messages-page" : ""}`}>
         {screen === "for-you" && (
           <Feed mode="for-you" open={open} go={navigate} />
@@ -1561,6 +1579,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
           ) : (
             <MyProfile
               user={user}
+              creatorModeAvailable={creatorModeAvailable}
               onUserUpdate={onUserUpdate}
               onBecomeCreator={() => setAccountView("creator")}
               onOpenStars={() => navigate("stars")}

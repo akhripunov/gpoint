@@ -8,7 +8,7 @@ import { Select as BaseSelect } from "@base-ui/react/select";
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { Toast as BaseToast } from "@base-ui/react/toast";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Send, X } from "lucide-react";
+import { BarChart3, Check, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Send, UserRound, X } from "lucide-react";
 import { mediaUrl } from "../api/client";
 import { avatarFallbackText, shouldShowAvatarImage } from "../avatar-display.js";
 
@@ -45,6 +45,17 @@ export function Tabs({ items, active, onChange, className = "", children }: { it
       {items.map((item) => <BaseTabs.Tab type="button" value={item} className={active === item ? "selected" : ""} key={item}>{item}</BaseTabs.Tab>)}
     </BaseTabs.List>
     <BaseTabs.Panel className="gpoint-tabs-panel" value={active}>{children}</BaseTabs.Panel>
+  </BaseTabs.Root>;
+}
+
+export function ProfileModeSwitch({ active, onChange }: { active: "profile" | "creator"; onChange: (mode: "profile" | "creator") => void }) {
+  return <BaseTabs.Root className="gpoint-profile-mode-switch" value={active} onValueChange={(value) => {
+    if (value === "profile" || value === "creator") onChange(value);
+  }}>
+    <BaseTabs.List className="gpoint-profile-mode-switch-list" aria-label="Profile mode">
+      <BaseTabs.Tab type="button" value="profile" className={active === "profile" ? "selected" : ""}><UserRound size={20} strokeWidth={1.8} aria-hidden="true" /><span>My Profile</span></BaseTabs.Tab>
+      <BaseTabs.Tab type="button" value="creator" className={active === "creator" ? "selected" : ""}><BarChart3 size={20} strokeWidth={1.8} aria-hidden="true" /><span>Creator Dashboard</span></BaseTabs.Tab>
+    </BaseTabs.List>
   </BaseTabs.Root>;
 }
 
