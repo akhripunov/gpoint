@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exploreCreatorDto } from '../src/explore-dto.js';
+import { exploreCreatorDto, exploreProfileMediaUrls } from '../src/explore-dto.js';
 import { creatorSearchHits, creatorSearchWhere } from '../src/creator-search.js';
 import { reconcileTelegramChannelMetadata } from '../src/telegram-channel-metadata.js';
 import { connectedChannelUpsertData } from '../src/telegram-channel-write.js';
@@ -95,18 +95,48 @@ test('Explore cards receive the synchronized Telegram title, username, and descr
     telegramTitle: 'Models Hub Official',
     telegramUsername: 'models_hub_official',
     telegramDescription: 'Latest Telegram description',
-  }, '/media/assets/avatar'), {
+  }, '/media/assets/avatar', '/media/assets/creator-cover'), {
     id: 'creator-a',
     slug: 'models-hub',
     displayName: 'Models Hub Official',
     bio: 'Independent GPoint bio',
     avatarUrl: '/media/assets/avatar',
-    coverUrl: null,
+    coverUrl: '/media/assets/creator-cover',
     verified: false,
     vipPriceStars: null,
     telegramTitle: 'Models Hub Official',
     telegramUsername: 'models_hub_official',
     telegramDescription: 'Latest Telegram description',
+  });
+});
+
+test('Explore exposes only READY profile images owned by the creator that references them', async () => {
+  let query: any;
+  const media = await exploreProfileMediaUrls([
+    { id: 'creator-a', avatarMediaId: 'avatar-a', coverMediaId: 'cover-a' },
+    { id: 'creator-b', coverMediaId: 'cover-b' },
+    { id: 'creator-c', coverMediaId: null },
+  ], {
+    mediaAsset: {
+      findMany: async (args) => {
+        query = args;
+        return [
+          { id: 'avatar-a', creatorId: 'creator-a' },
+          { id: 'cover-a', creatorId: 'creator-a' },
+          // Defensive check: even if a query adapter returns it, mismatched ownership is rejected.
+          { id: 'cover-b', creatorId: 'creator-a' },
+        ];
+      },
+    },
+  });
+
+  assert.deepEqual(media.avatars, new Map([['creator-a', '/media/assets/avatar-a']]));
+  assert.deepEqual(media.covers, new Map([['creator-a', '/media/assets/cover-a']]));
+  assert.deepEqual(query.where, {
+    id: { in: ['avatar-a', 'cover-a', 'cover-b'] },
+    creatorId: { in: ['creator-a', 'creator-b'] },
+    status: 'READY',
+    kind: 'IMAGE',
   });
 });
 

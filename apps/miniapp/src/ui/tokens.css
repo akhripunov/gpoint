@@ -878,6 +878,29 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .explore-screen .creator-card .creator-avatar{width:28px;height:28px}
 .explore-screen .creator-card .name-line strong{font-size:13px;line-height:17px}
 
+/* Explore follows the reference's two-column portrait tiles and short name plate.
+   Extra discovery modes remain available in the Base UI overflow menu. */
+.explore-screen .explore-heading,.explore-screen .explore-controls,.explore-screen .creator-grid{margin-left:0;margin-right:0}
+.explore-screen .explore-controls{gap:6px;margin:4px 0 12px;overflow:visible}
+.explore-screen .explore-filters{flex:1;max-width:none;min-width:0;gap:6px;overflow:visible}
+.explore-screen .explore-filters>button:nth-child(1){width:92px;min-width:92px;padding:0 8px}
+.explore-screen .explore-filters>button:nth-child(2){width:82px;min-width:82px;padding:0 8px}
+.explore-screen .explore-filters>button:nth-child(3){width:70px;min-width:70px;padding:0 8px}
+.explore-screen .explore-filter-more{width:34px;min-width:34px;height:44px;min-height:44px;padding:0;border:1px solid rgba(232,178,166,.2);border-radius:999px;background:#17181c;color:var(--gpoint-text-secondary);font:500 11px/14px Inter,system-ui,sans-serif;white-space:nowrap}
+.explore-screen .explore-filter-more.selected{border-color:rgba(232,178,166,.48);background:rgba(232,178,166,.12);color:var(--gpoint-accent-primary)}
+.explore-screen .creator-grid{gap:8px}
+.explore-screen .explore-creator-card{border-radius:14px}
+.explore-screen .explore-creator-card .cover{aspect-ratio:.94;border-radius:13px;background:#141518!important}
+.explore-screen .explore-creator-card .cover[data-has-cover="false"]{background:radial-gradient(ellipse at 68% 18%,rgba(139,83,67,.3),transparent 54%),linear-gradient(145deg,#21191a,#111216 72%)!important}
+.explore-screen .explore-creator-card .cover-fallback{display:none}
+.explore-screen .explore-creator-card .card-copy{right:auto;bottom:7px;left:7px;width:max-content;max-width:calc(100% - 14px);min-height:0;grid-template-columns:28px minmax(0,1fr);grid-template-rows:1fr;column-gap:7px;padding:4px 10px 4px 4px;border:1px solid rgba(232,178,166,.2);border-radius:999px;background:rgba(79,48,41,.78);backdrop-filter:blur(12px)}
+.explore-screen .explore-creator-card .creator-avatar{grid-column:1;grid-row:1;width:28px;height:28px}
+.explore-screen .explore-creator-card .name-line{grid-column:2;grid-row:1}
+.explore-screen .explore-creator-card .name-line strong{font:600 12px/16px Inter,system-ui,sans-serif}
+.explore-screen .explore-creator-card .handle,.explore-screen .explore-creator-card .card-copy p{display:none}
+.explore-screen .explore-creator-card .preference-menu{top:7px;right:7px}
+@media(max-width:380px){.explore-screen .explore-controls{gap:5px}.explore-screen .explore-filters{gap:5px}.explore-screen .explore-search{width:40px;height:40px}.explore-screen .explore-filters>button:nth-child(1){width:84px;min-width:84px}.explore-screen .explore-filters>button:nth-child(2){width:76px;min-width:76px}.explore-screen .explore-filters>button:nth-child(3){width:64px;min-width:64px}.explore-screen .explore-filter-more{width:32px;min-width:32px;height:40px;min-height:40px}}
+
 /* Messages search and conversation cards use the shared graphite and peach surfaces. */
 .messages-inbox{padding-top:14px}
 .messages-search{height:52px;margin:6px 0 16px;border:1px solid rgba(205,199,196,.24);border-radius:999px;background:linear-gradient(135deg,#171719,#0d0d0f);padding:0 18px}

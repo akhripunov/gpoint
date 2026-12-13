@@ -54,6 +54,7 @@ import {
   Flame,
   Grid3X3,
   House,
+  MoreHorizontal,
   List,
   MessageCircle,
   Pencil,
@@ -147,11 +148,14 @@ function Card({
   c,
   open,
   surface,
+  compact = false,
 }: {
   c: any;
   open: (c: any) => void;
   surface?: string;
+  compact?: boolean;
 }) {
+  const isExploreCard = compact;
   const ref = useRef<HTMLElement>(null);
   const [coverFailed, setCoverFailed] = useState(false);
   useEffect(() => {
@@ -172,7 +176,7 @@ function Card({
   return (
     <article
       ref={ref}
-      className="creator-card"
+      className={`creator-card${isExploreCard ? " explore-creator-card" : ""}`}
       role="button"
       tabIndex={0}
       onClick={() => {
@@ -193,6 +197,7 @@ function Card({
     >
       <div
         className="cover"
+        data-has-cover={Boolean(c.coverUrl || c.avatarUrl)}
         style={{ background: "linear-gradient(145deg, #322b35, #121821)" }}
       >
         {(c.coverUrl || c.avatarUrl) && !coverFailed ? <img src={mediaUrl(c.coverUrl || c.avatarUrl)} alt={`${c.displayName} creator profile`} loading="lazy" onError={() => setCoverFailed(true)} /> : <span className="cover-fallback" aria-hidden="true">{c.displayName.slice(0, 2).toUpperCase()}</span>}
@@ -203,11 +208,13 @@ function Card({
           <strong>{c.displayName}</strong>
           <V on={c.verified} />
         </div>
-        <span className="handle">@{c.slug}</span>
-        {c.telegramUsername && <span className="handle telegram-channel-handle">Telegram · @{c.telegramUsername}</span>}
-        {c.telegramTitle && c.telegramTitle !== c.displayName && <span className="handle telegram-channel-title">Telegram channel · {c.telegramTitle}</span>}
-        {c.bio && <p>{c.bio}</p>}
-        {c.telegramDescription && c.telegramDescription !== c.bio && <p className="telegram-channel-description">{c.telegramDescription}</p>}
+        {!isExploreCard && <>
+          <span className="handle">@{c.slug}</span>
+          {c.telegramUsername && <span className="handle telegram-channel-handle">Telegram · @{c.telegramUsername}</span>}
+          {c.telegramTitle && c.telegramTitle !== c.displayName && <span className="handle telegram-channel-title">Telegram channel · {c.telegramTitle}</span>}
+          {c.bio && <p>{c.bio}</p>}
+          {c.telegramDescription && c.telegramDescription !== c.bio && <p className="telegram-channel-description">{c.telegramDescription}</p>}
+        </>}
       </div>
       <PreferenceMenu entityType="CREATOR" entityId={c.id} creatorId={c.id} />
     </article>
@@ -259,6 +266,7 @@ function Explore({
   const [search, setSearch] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const isFollowing = tab === "Following";
+  const overflowTab = tab === "For You" || tab === "Following";
   const q = useInfiniteQuery({
     queryKey: ["explore", tab],
     queryFn: ({ pageParam }) => explore(tab, pageParam),
@@ -283,7 +291,7 @@ function Explore({
           <input tabIndex={searchExpanded ? 0 : -1} value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search loaded creators" placeholder="Search creators" />
         </label>}
         <div className="segmented explore-filters">
-          {["Trending", "Popular", "New", "For You", "Following"].map((x) => (
+          {["Trending", "Popular", "New"].map((x) => (
             <button
               className={tab === x ? "selected" : ""}
               onClick={() => setTab(x)}
@@ -293,6 +301,10 @@ function Explore({
               {x}
             </button>
           ))}
+          <GPointMenu
+            trigger={<button type="button" className={`explore-filter-more${overflowTab ? " selected" : ""}`} aria-label={overflowTab ? `More explore filters, ${tab} selected` : "More explore filters"}><MoreHorizontal size={18} strokeWidth={2} aria-hidden="true" /></button>}
+            items={["For You", "Following"].map((label) => ({ label, onSelect: () => setTab(label) }))}
+          />
         </div>
       </div>
       {isFollowing ? (
@@ -324,6 +336,7 @@ function Explore({
                     c={c}
                     open={open}
                     surface={tab === "For You" ? "FOR_YOU" : undefined}
+                    compact
                     key={c.id}
                   />
                 ))}
