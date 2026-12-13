@@ -99,7 +99,7 @@ test('Profile identity fits narrow screens, keeps edit target reachable, and pre
   }
 
   const rows = await page.locator('.profile-settings .profile-setting-row strong').allTextContents();
-  expect(rows).toEqual(['My Subscription', 'Telegram Stars', 'Wallet', 'Settings']);
+  expect(rows).toEqual(['My Subscription', 'Payment history', 'Settings']);
   await page.getByRole('button', { name: 'Edit Profile' }).click();
   await expect(page.getByLabel('Display name')).toHaveValue(profile.displayName);
   await expect(page.getByLabel('Username')).toHaveValue(profile.username);
@@ -112,8 +112,8 @@ test('Stars activity shows confirmed purchase and refund entries with pagination
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Profile', exact: true }).click();
-  await page.getByRole('button', { name: /Telegram Stars/ }).click();
-  await expect(page.getByRole('heading', { name: 'Telegram Stars' })).toBeVisible();
+  await page.getByRole('button', { name: /Payment history/ }).click();
+  await expect(page.getByRole('heading', { name: 'Payment history' })).toBeVisible();
   await expect(page.getByText('Telegram Stars payments are currently unavailable.')).toBeVisible();
   await expect(page.getByText('−3 Stars')).toBeVisible();
   await page.getByRole('button', { name: 'Load more' }).click();
@@ -134,7 +134,7 @@ test('Stars activity provides an explicit empty state when payments are unavaila
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Profile', exact: true }).click();
-  await page.getByRole('button', { name: /Telegram Stars/ }).click();
+  await page.getByRole('button', { name: /Payment history/ }).click();
   await expect(page.getByText('Telegram Stars payments are currently unavailable.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'No transactions yet' })).toBeVisible();
   await expect(page.getByText('Your Stars activity in GPoint will appear here.')).toBeVisible();
@@ -155,7 +155,7 @@ test('Stars activity exposes loading and retry states', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Profile', exact: true }).click();
-  await page.getByRole('button', { name: /Telegram Stars/ }).click();
+  await page.getByRole('button', { name: /Payment history/ }).click();
   await expect(page.getByText('Loading activity…')).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('We couldn’t load your Stars activity.', { timeout: 15000 });
   await page.getByRole('button', { name: 'Retry' }).click();

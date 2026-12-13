@@ -68,7 +68,6 @@ import {
   UserRound,
   Users,
   Video,
-  WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import type { PostDTO, StarsActivityItemDTO } from "../../../packages/contracts/src/index.js";
@@ -1077,10 +1076,6 @@ function MyProfile({
           <Pencil size={17} strokeWidth={1.8} />
         </button>
       </div>
-      <section className="profile-premium-card" aria-label="GPoint Premium">
-        <span className="profile-premium-icon" aria-hidden="true"><Crown size={20} strokeWidth={1.8} /></span>
-        <div><strong>GPoint Premium</strong><span>Subscription status unavailable</span></div>
-      </section>
       {editing && <form className="profile-edit-form" onSubmit={saveIdentity}>
         <label>Display name<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
         <label>Username<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>
@@ -1105,14 +1100,9 @@ function MyProfile({
           />
           <ProfileSettingsRow
             icon={Star}
-            title="Telegram Stars"
+            title="Payment history"
             subtitle="Transaction history"
             onClick={onOpenStars}
-          />
-          <ProfileSettingsRow
-            icon={WalletCards}
-            title="Wallet"
-            subtitle="Wallet is not available yet"
           />
           <ProfileSettingsRow
             icon={Settings2}
@@ -1164,13 +1154,13 @@ function TelegramStarsActivity({ back }: { back: () => void }) {
   const items = activity.data?.pages.flatMap((page) => page.items) ?? [];
   const paymentsEnabled = activity.data?.pages[0]?.paymentsEnabled;
   return (
-    <section className="stars-activity" aria-label="Telegram Stars activity">
+    <section className="stars-activity" aria-label="Payment history">
       <header className="stars-activity-header">
         <button className="gpoint-back-button" type="button" aria-label="Back to profile" onClick={back}>
           <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
         </button>
         <div>
-          <h1>Telegram Stars</h1>
+          <h1>Payment history</h1>
           <p>Your Stars activity in GPoint.</p>
         </div>
       </header>
