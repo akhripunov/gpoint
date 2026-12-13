@@ -1076,6 +1076,10 @@ function MyProfile({
           <Pencil size={17} strokeWidth={1.8} />
         </button>
       </div>
+      <section className="profile-premium-card" aria-label="GPoint Premium">
+        <span className="profile-premium-icon" aria-hidden="true"><Crown size={20} strokeWidth={1.8} /></span>
+        <div><strong>GPoint Premium</strong><span>Subscription status unavailable</span></div>
+      </section>
       {editing && <form className="profile-edit-form" onSubmit={saveIdentity}>
         <label>Display name<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
         <label>Username<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>
@@ -1093,11 +1097,6 @@ function MyProfile({
       <div className="profile-space-block">
         <p className="eyebrow">YOUR SPACE</p>
         <div className="profile-settings">
-          <ProfileSettingsRow
-            icon={Crown}
-            title="My Subscription"
-            subtitle="Subscriptions are not available yet"
-          />
           <ProfileSettingsRow
             icon={Star}
             title="Payment history"
