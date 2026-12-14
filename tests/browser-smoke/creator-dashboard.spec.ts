@@ -26,8 +26,23 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
   });
 
   await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
-  const dashboard = page.getByRole("region", { name: "Creator tools" });
-  await expect(page.getByRole("heading", { name: "Creator Dashboard" })).toBeVisible();
+  const dashboard = page.getByRole("region", { name: "Creator Dashboard" });
+  await expect(dashboard).toBeVisible();
+  await expect(dashboard.locator(".dashboard-heading")).toHaveCount(0);
+  await expect(dashboard.getByText("CREATOR TOOLS", { exact: true })).toHaveCount(0);
+  await expect(dashboard.getByText("Manage your audience, earnings, AI and content.", { exact: true })).toHaveCount(0);
+  const switchBottom = await page.locator(".gpoint-profile-mode-switch").evaluate((element) => element.getBoundingClientRect().bottom);
+  const tabsTop = await dashboard.locator(".creator-dashboard-tabs").evaluate((element) => element.getBoundingClientRect().top);
+  expect(tabsTop - switchBottom).toBeCloseTo(14, 0);
+  for (const width of [360, 390, 393, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const responsiveGap = await page.locator(".gpoint-profile-mode-switch").evaluate((element) => {
+      const tabs = document.querySelector(".creator-dashboard-tabs")!;
+      return tabs.getBoundingClientRect().top - element.getBoundingClientRect().bottom;
+    });
+    expect(responsiveGap).toBeCloseTo(14, 0);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("tab", { name: "My AI", exact: true })).toBeVisible();
   await expect(dashboard.getByRole("region", { name: "Creator analytics overview" })).toBeVisible();
   await expect(dashboard.locator(".creator-dashboard-import-card")).toBeVisible();
@@ -82,7 +97,7 @@ test("Creator Messages renders synthetic history, follows shared viewport and hi
     await route.fulfill({ status, headers:{"access-control-allow-origin":"http://127.0.0.1:5189","access-control-allow-credentials":"true"}, json:data });
   });
   await page.goto("/creator/dashboard");
-  const dashboard = page.getByRole("region", {name:"Creator tools"});
+  const dashboard = page.getByRole("region", {name:"Creator Dashboard"});
   await dashboard.getByRole("tab",{name:"Messages",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Creator messages are not available yet"})).toBeVisible();
   expect(historyRequests).toBe(0);

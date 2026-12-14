@@ -78,7 +78,7 @@ for (const viewport of viewports) {
         const rect = logo.getBoundingClientRect();
         const imageRect = image.getBoundingClientRect();
         const headerRect = header.getBoundingClientRect();
-        const firstSelectors = [".feed-tabs", ".explore-heading", ".messages-search", ".gpoint-profile-mode-switch", ".dashboard-heading", ".creator-messages-heading", ".my-ai-test-chat-header", ".model-profile-main"];
+        const firstSelectors = [".feed-tabs", ".explore-heading", ".messages-search", ".gpoint-profile-mode-switch", ".creator-dashboard-tabs", ".creator-messages-heading", ".my-ai-test-chat-header", ".model-profile-main"];
         const firstContent = firstSelectors.map((selector) => document.querySelector(selector)).find((element) => element && element.getBoundingClientRect().height > 0);
         const content = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gpoint-content-inset-top")) || 0;
         const device = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gpoint-device-inset-top")) || 0;

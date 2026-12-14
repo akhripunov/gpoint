@@ -31,7 +31,7 @@ test("Creator Settings manages only its Telegram channel and overview import set
   });
 
   await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
-  const dashboard = page.getByRole("region", { name: "Creator tools" });
+  const dashboard = page.getByRole("region", { name: "Creator Dashboard" });
   const importCard = dashboard.locator(".creator-dashboard-import-card");
   await expect(importCard).toHaveCount(1);
   await expect(importCard.getByRole("switch", { name: "Telegram import" })).not.toBeChecked();

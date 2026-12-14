@@ -5,7 +5,7 @@ import { creatorPage, expectEmptyImportedContent } from './helpers';
 import type { Page } from '@playwright/test';
 
 async function captureCreatorDashboard(page: Page, shot: (name: string) => Promise<Buffer>) {
-  const dashboard = page.getByRole('region', { name: 'Creator tools' });
+  const dashboard = page.getByRole('region', { name: 'Creator Dashboard' });
   await expect(page.getByRole('region', { name: 'Creator analytics overview' })).toBeVisible();
   await shot('creator-overview');
   await dashboard.getByRole('tab', { name: 'Settings', exact: true }).click();

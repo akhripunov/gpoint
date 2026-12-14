@@ -26,8 +26,8 @@ test("Creator Earnings follows the approved gold reference without invented bala
   });
 
   await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
-  const dashboard = page.getByRole("region", { name: "Creator tools" });
-  await expect(page.getByRole("heading", { name: "Creator Dashboard" })).toBeVisible();
+  const dashboard = page.getByRole("region", { name: "Creator Dashboard" });
+  await expect(dashboard).toBeVisible();
   await expect(dashboard.getByRole("tab", { name: "Earnings", exact: true })).toBeVisible();
   await dashboard.getByRole("tab", { name: "Earnings", exact: true }).click();
   await expect(page.getByRole("region", { name: "Creator earnings" })).toBeVisible();
@@ -48,7 +48,7 @@ test("Creator Earnings follows the approved gold reference without invented bala
     await expect(page.getByRole("region", { name: "Creator earnings" })).toBeVisible();
     await page.screenshot({ path: join(screenshotDir, `creator-earnings-${width}x${height}.png`) });
   }
-  await expect(page.getByRole("heading", { name: "Creator Dashboard" })).toBeVisible();
+  await expect(dashboard).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -70,7 +70,7 @@ test("Creator Earnings reports API failures and offers a retry without showing a
   });
 
   await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
-  const dashboard = page.getByRole("region", { name: "Creator tools" });
+  const dashboard = page.getByRole("region", { name: "Creator Dashboard" });
   await dashboard.getByRole("tab", { name: "Earnings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Earnings are temporarily unavailable" })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();

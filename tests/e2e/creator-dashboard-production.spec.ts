@@ -39,7 +39,18 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.locator('.creator-dashboard')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Creator analytics overview' })).toBeVisible();
   await expect(page.getByText('EARNINGS THIS MONTH', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Creator Dashboard' })).toBeVisible();
+  const dashboard = page.getByRole('region', { name: 'Creator Dashboard' });
+  await expect(dashboard).toBeVisible();
+  await expect(dashboard.locator('.dashboard-heading')).toHaveCount(0);
+  await expect(dashboard.getByText('CREATOR TOOLS', { exact: true })).toHaveCount(0);
+  await expect(dashboard.getByText('Manage your audience, earnings, AI and content.', { exact: true })).toHaveCount(0);
+  const modeSwitch = page.locator('.gpoint-profile-mode-switch');
+  const spacing = await modeSwitch.evaluate((element) => {
+    const switchRect = element.getBoundingClientRect();
+    const tabsRect = document.querySelector('.creator-dashboard-tabs')!.getBoundingClientRect();
+    return tabsRect.top - switchRect.bottom;
+  });
+  expect(spacing).toBeCloseTo(14, 0);
   const profileModes = page.getByRole('tablist', { name: 'Profile mode' });
   await expect(profileModes.getByRole('tab', { name: 'Creator Dashboard' })).toHaveAttribute('aria-selected', 'true');
   await profileModes.getByRole('tab', { name: 'My Profile' }).click();
@@ -47,9 +58,8 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByRole('button', { name: /Become a creator/ })).toHaveCount(0);
   await expect(profileModes.getByRole('tab', { name: 'My Profile' })).toHaveAttribute('aria-selected', 'true');
   await profileModes.getByRole('tab', { name: 'Creator Dashboard' }).click();
-  await expect(page.getByRole('heading', { name: 'Creator Dashboard' })).toBeVisible();
+  await expect(dashboard).toBeVisible();
 
-  await expect(page.getByText('CREATOR TOOLS', { exact: true })).toBeVisible();
   await expect(page.getByText('Followers', { exact: true })).toBeVisible();
   await expect(page.getByText('Profile views', { exact: true })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Telegram import' })).toBeChecked();
@@ -58,7 +68,6 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByRole('link', { name: 'View profile' })).toHaveAttribute('href', /\/model\/e2e-creator-/);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-overview-without-ai-assistant-390.png', scale: 'css' });
-  const dashboard = page.getByRole('region', { name: 'Creator tools' });
   await expect(dashboard.locator('.creator-dashboard-import-card')).toHaveCount(1);
   const overviewImportMode = page.getByRole('combobox', { name: 'Import mode' });
   await expect(overviewImportMode).toBeVisible();

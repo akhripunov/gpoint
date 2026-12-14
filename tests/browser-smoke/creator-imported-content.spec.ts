@@ -14,7 +14,7 @@ const stats = { totalImported: 4, posts: 3, reels: 1 };
 
 async function openContent(page: Parameters<typeof installMiniAppBrowserMocks>[0]) {
   await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
-  const dashboard = page.getByRole("region", { name: "Creator tools" });
+  const dashboard = page.getByRole("region", { name: "Creator Dashboard" });
   await dashboard.getByRole("tab", { name: "Content", exact: true }).click();
   return dashboard;
 }
@@ -86,7 +86,7 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
 
   empty = true;
   await page.reload({ waitUntil: "domcontentloaded" });
-  const emptyDashboard = page.getByRole("region", { name: "Creator tools" });
+  const emptyDashboard = page.getByRole("region", { name: "Creator Dashboard" });
   await emptyDashboard.getByRole("tab", { name: "Content", exact: true }).click();
   await expect(page.getByText("No imported content yet.")).toBeVisible();
   await expect(page.getByText("0", { exact: true }).first()).toBeVisible();
@@ -96,7 +96,7 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   for (const width of [320, 360, 390, 430, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.reload({ waitUntil: "domcontentloaded" });
-    const root = page.getByRole("region", { name: "Creator tools" });
+    const root = page.getByRole("region", { name: "Creator Dashboard" });
     await root.getByRole("tab", { name: "Content", exact: true }).click();
     await expect(page.getByText("A new photo from the Telegram channel")).toBeVisible();
     const widths = await page.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth }));

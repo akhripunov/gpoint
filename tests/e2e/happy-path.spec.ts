@@ -3,7 +3,7 @@ import { adminPage, creatorPage, expectEmptyImportedContent } from './helpers';
 
 test('creator dashboard exposes the canonical workspace surface', async ({ page }) => {
   await creatorPage(page, 'happy');
-  const dashboard = page.getByRole('region', { name: 'Creator tools' });
+  const dashboard = page.getByRole('region', { name: 'Creator Dashboard' });
   for (const name of ['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']) {
     await expect(dashboard.getByRole('tab', { name, exact: true })).toBeVisible();
   }

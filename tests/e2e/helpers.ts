@@ -69,7 +69,7 @@ export async function creatorPage(page: Page, scenario = `run-${Date.now()}`) {
     await expect(page.getByRole('button', { name: 'Profile', exact: true })).toBeVisible();
     await page.goto(creatorRoute);
   }
-  await expect(page.getByRole('heading', { name: 'Creator Dashboard' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Creator Dashboard' })).toBeVisible();
 }
 
 /** Newly onboarded creators have an empty, real Telegram-only library. */

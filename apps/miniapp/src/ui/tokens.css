@@ -342,10 +342,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 
 .creator-workspace:is(.visual-fixture, .creator-dashboard){padding-top:5px}
 .app-shell:has(.creator-workspace:is(.visual-fixture, .creator-dashboard)),.app-shell:has(.creator-workspace:is(.visual-fixture, .creator-dashboard)) .page{background:#050607}
-.creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-heading{padding:10px 0 12px}
-.creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-heading h1{font:700 30px/36px Inter,system-ui,sans-serif;letter-spacing:-.045em}
-.creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-heading h1 span{color:var(--gpoint-accent-primary)}
-.creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-heading>p:last-child{font:400 13px/19px Inter,system-ui,sans-serif}
 .creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-eyebrow{display:block}
 .creator-workspace:is(.visual-fixture, .creator-dashboard) .content-tabs{height:45px;margin-bottom:14px}
 .creator-workspace:is(.visual-fixture, .creator-dashboard) .content-tabs{width:100%;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -555,7 +551,7 @@ main.page:has(.creator-dashboard){padding-bottom:calc(118px + var(--safe-bottom)
 html:has(.my-ai-test-chat-active),body:has(.my-ai-test-chat-active){overflow:hidden;overscroll-behavior:none}
 .app-shell:has(.my-ai-test-chat-active){position:fixed;top:var(--gpoint-visual-top);left:0;right:0;margin:0 auto;height:var(--gpoint-viewport-height);min-height:0;max-height:var(--gpoint-viewport-height);padding:var(--gpoint-chat-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);display:flex;flex-direction:column;overflow:hidden}
 .app-shell:has(.my-ai-test-chat-active)>main.page{flex:1;min-height:0;width:100%;padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}
-.my-ai-test-chat-active{flex:1;min-height:0;padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}.my-ai-test-chat-active>.dashboard-heading,.my-ai-test-chat-active>.gpoint-tabs-list{display:none!important}.my-ai-test-chat-active .gpoint-tabs-root,.my-ai-test-chat-active .gpoint-tabs-panel{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.my-ai-test-chat-active{flex:1;min-height:0;padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}.my-ai-test-chat-active>.gpoint-tabs-list{display:none!important}.my-ai-test-chat-active .gpoint-tabs-root,.my-ai-test-chat-active .gpoint-tabs-panel{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 body:has(.my-ai-test-chat-active) .gpoint-bottom-nav{display:none!important}
 .my-ai-test-chat{flex:1;width:100%;height:100%;padding:0;min-height:0;background:var(--gpoint-background-primary);color:var(--gpoint-text-primary)}
 .my-ai-test-chat-header{display:flex;align-items:center;gap:11px;flex:none;min-height:58px;padding:5px 2px 10px;border-bottom:1px solid var(--gpoint-border-subtle)}
@@ -574,7 +570,6 @@ body:has(.my-ai-test-chat-active) .gpoint-bottom-nav{display:none!important}
 @media(max-width:380px){.creator-my-ai-test-card{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:12px}.creator-my-ai-test-icon{width:40px;height:40px}.creator-my-ai-test-button{grid-column:1/-1;width:100%}.creator-my-ai-test-status{grid-column:1/-1}.my-ai-test-chat-footer{align-items:flex-start}.my-ai-test-chat-footer span{max-width:58%}.my-ai-test-message{max-width:92%}}
 
 @media(max-width:380px){
-  .creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-heading h1{font-size:27px}
   .creator-workspace:is(.visual-fixture, .creator-dashboard) .content-tabs button{font-size:10px;padding-right:0;padding-left:0}
   .creator-dashboard-tabs button{font-size:8px!important;letter-spacing:-.025em}
   .explore-screen .explore-filters button:nth-child(1){width:90px}
@@ -589,11 +584,7 @@ body:has(.my-ai-test-chat-active) .gpoint-bottom-nav{display:none!important}
 }
 
 /* Creator Dashboard V2 Overview: align the live React surface with its approved Pen frame. */
-.creator-dashboard{padding-top:2px!important}
-.creator-dashboard .dashboard-heading{padding:3px 0 8px!important}
-.creator-dashboard .dashboard-heading .gpoint-section-eyebrow{display:block;margin:0 0 2px;color:#ffd4a3;font:600 10px/14px Inter,system-ui,sans-serif;letter-spacing:.2em}
-.creator-dashboard .dashboard-heading h1{margin:0;color:#f8f4f1;font:650 34px/38px Inter,system-ui,sans-serif;letter-spacing:-.045em}
-.creator-dashboard .dashboard-heading>p:last-child{margin:1px 0 0;color:#e3e1e2;font:400 13px/18px Inter,system-ui,sans-serif}
+.creator-workspace.creator-dashboard{padding-top:0!important}
 .creator-dashboard-tabs{height:44px!important;margin-bottom:8px!important;border-bottom:1px solid rgba(220,208,198,.25)}
 .creator-dashboard-tabs button{height:44px;display:flex;align-items:center;justify-content:center;padding:0!important;color:#dedde0!important;font:400 11px/16px Inter,system-ui,sans-serif!important;letter-spacing:-.015em!important}
 .creator-dashboard-tabs button.selected{border-bottom:3px solid #ffd4a3;color:#f7f4f2!important;font-weight:600!important}
@@ -628,7 +619,7 @@ body:has(.my-ai-test-chat-active) .gpoint-bottom-nav{display:none!important}
 .app-shell:has(.creator-dashboard){background:radial-gradient(ellipse 180px 230px at 96% 21%,rgba(109,62,47,.23),transparent 75%),#050607!important}
 .app-shell:has(.creator-dashboard) .page{background:transparent!important}
 body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1px solid rgba(255,192,132,.72);border-radius:22px;background:linear-gradient(145deg,rgba(108,69,42,.6),rgba(28,25,26,.96));box-shadow:0 0 17px rgba(245,165,94,.2);color:#ffd493}
-@media(max-width:380px){.creator-dashboard .dashboard-heading h1{font-size:31px}.creator-dashboard-profile-copy strong{font-size:24px!important}.creator-dashboard-view-profile{padding:0 8px;font-size:10px}}
+@media(max-width:380px){.creator-dashboard-profile-copy strong{font-size:24px!important}.creator-dashboard-view-profile{padding:0 8px;font-size:10px}}
 .explore-filters{scroll-snap-type:x proximity}
 .explore-filters button{scroll-snap-align:start}
 .creator-card{position:relative;overflow:hidden;border:1px solid rgba(232,178,166,.16);border-radius:18px;background:#101114}
@@ -689,7 +680,6 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 .creator-dashboard-import-card .gpoint-switch{width:48px;height:28px}
 .creator-dashboard-import-card .gpoint-switch[data-checked]{border-color:#42c771;background:#2eb960}
 @media(max-width:380px){
-  .creator-dashboard .dashboard-heading h1{font-size:31px}
   .creator-dashboard-profile-copy strong{font-size:24px!important}
   .creator-dashboard-view-profile{min-width:108px;padding:0 10px;font-size:11px}
   .creator-dashboard-metric-card{min-height:96px!important}
@@ -925,8 +915,8 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .model-profile-about .model-profile-tags{justify-content:flex-start;margin:10px 0 0!important}
 
 /* Creator Dashboard uses the same brand system and keeps API-driven empty values honest. */
-.creator-dashboard .dashboard-heading h1{color:#f5f2f0;font:700 28px/34px Inter,system-ui,sans-serif;letter-spacing:-.04em}
-.creator-dashboard-tabs{grid-template-columns:repeat(6,minmax(0,1fr))!important;width:100%;margin-bottom:10px!important}
+.creator-dashboard-tabs{grid-template-columns:repeat(6,minmax(0,1fr))!important;width:100%;margin-top:14px!important;margin-bottom:10px!important}
+.page:has(> .creator-dashboard){padding-top:0!important}
 .creator-dashboard-tabs button{min-width:0;padding:0 2px!important;font-size:10px!important;letter-spacing:-.02em;white-space:nowrap}
 .creator-dashboard-tabs button.selected{color:#f7f4f2!important;border-bottom-color:#f2b9aa!important}
 .creator-dashboard-summary-hero.creator-dashboard-earnings-unavailable{border-color:rgba(242,185,170,.58)!important;background:radial-gradient(ellipse at 90% 85%,rgba(154,95,67,.3),transparent 48%),linear-gradient(118deg,#2c201c,#684638 54%,#211b1b)!important}

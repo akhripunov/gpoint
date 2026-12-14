@@ -75,7 +75,7 @@ async function installCreatorGenomeMocks(page: Page, initialPersonas = [{ id: 'f
 
 async function openMyAi(page: Page) {
   await page.goto('/creator/dashboard');
-  await expect(page.getByRole('heading', { name: 'Creator Dashboard' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Creator Dashboard' })).toBeVisible();
   await page.getByRole('tab', { name: 'My AI', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Personalize your AI' })).toBeVisible();
 }
