@@ -602,7 +602,7 @@ body:has(.my-ai-test-chat-active) .gpoint-bottom-nav{display:none!important}
 .creator-dashboard-earnings-unavailable>strong{font:700 29px/33px Inter,system-ui,sans-serif!important;letter-spacing:-.035em;color:#fff0df}
 .creator-dashboard-earnings-unavailable .creator-dashboard-summary-caption{font:400 11px/15px Inter,system-ui,sans-serif!important;color:#e3dfdf}
 .creator-dashboard-summary-hero.creator-dashboard-earnings-unavailable>svg{top:19px!important;right:14px!important;width:38px!important;height:38px!important;border:0!important;padding:3px!important;background:transparent!important;color:#ffd493!important}
-.creator-dashboard-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important;margin:0 0 10px!important}
+.creator-dashboard-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important;margin:12px 0 10px!important}
 .creator-dashboard-metric-card{min-height:86px!important;display:flex!important;flex-direction:column;justify-content:center;align-items:center!important;gap:2px!important;padding:7px 5px!important;border-color:rgba(224,167,119,.32)!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(34,28,27,.94),rgba(15,17,20,.96))!important}
 .creator-dashboard-metric-main{display:flex;align-items:center;justify-content:center;gap:6px}
 .creator-dashboard-metric-icon{width:auto!important;height:auto!important;display:grid!important;place-items:center;flex:none;border:0!important;border-radius:0!important;background:transparent!important;color:#ffc77f!important}

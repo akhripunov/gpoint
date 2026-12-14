@@ -18,7 +18,7 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
       importedPosts: [],
     };
     else if (path === "/creator/me/telegram-channel") data = {
-      id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false,
+      id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", avatarUrl: "/media/assets/fixture-avatar", importMode: "AUTO", importPaused: false,
     };
     else if (path === "/creator/me/analytics") data = { followers: 124, profileViews: 560, activeChats: 38 };
     else { await route.fallback(); return; }
@@ -28,6 +28,10 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
   await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
   const dashboard = page.getByRole("region", { name: "Creator Dashboard" });
   await expect(dashboard).toBeVisible();
+  const channelAvatar = dashboard.locator(".creator-dashboard-profile-image");
+  await expect(channelAvatar).toHaveAttribute("src", /\/media\/assets\/fixture-avatar$/);
+  await expect.poll(() => channelAvatar.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expect(dashboard.locator(".creator-dashboard-profile-fallback")).toHaveCount(0);
   await expect(dashboard.locator(".dashboard-heading")).toHaveCount(0);
   await expect(dashboard.getByText("CREATOR TOOLS", { exact: true })).toHaveCount(0);
   await expect(dashboard.getByText("Manage your audience, earnings, AI and content.", { exact: true })).toHaveCount(0);
@@ -41,6 +45,11 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
       return tabs.getBoundingClientRect().top - element.getBoundingClientRect().bottom;
     });
     expect(responsiveGap).toBeCloseTo(14, 0);
+    const metricGap = await dashboard.locator(".creator-dashboard-metric-grid").evaluate((grid) => {
+      const earnings = document.querySelector(".creator-dashboard-earnings-unavailable")!;
+      return grid.getBoundingClientRect().top - earnings.getBoundingClientRect().bottom;
+    });
+    expect(metricGap).toBeCloseTo(12, 0);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("tab", { name: "My AI", exact: true })).toBeVisible();

@@ -66,6 +66,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import { modelProfilePath } from "./model-routing.js";
+import { creatorChannelAvatarSource } from "./avatar-display.js";
 import {
   AlertConfirmation,
   BaseDialog,
@@ -1398,7 +1399,7 @@ function CreatorWorkspaceDashboardContent() {
       <Tabs items={['Overview', 'Earnings', 'Content', 'Messages', 'My AI', 'Settings']} active={tab} onChange={changeDashboardTab} className="content-tabs creator-dashboard-tabs">
       {tab === 'Overview' && <>
         <section className="creator-dashboard-profile-row" aria-label="Creator profile">
-          <div className="creator-dashboard-profile-avatar"><AvatarImage src={creator.avatarUrl ?? creator.photoUrl ?? creator.avatarReadUrl ?? null} name={creator.displayName} imageClassName="creator-dashboard-profile-image" fallbackClassName="creator-dashboard-profile-fallback" alt="" /></div>
+          <div className="creator-dashboard-profile-avatar"><AvatarImage src={creatorChannelAvatarSource({ channelAvatarUrl: creatorChannel.data?.avatarUrl ?? null })} name={creator.displayName} imageClassName="creator-dashboard-profile-image" fallbackClassName="creator-dashboard-profile-fallback" alt="" /></div>
           <div className="creator-dashboard-profile-copy"><strong>{creator.displayName}</strong><span className={creatorChannel.data?.status === "CONNECTED" ? "is-connected" : "is-neutral"}>{creatorChannel.isLoading ? "Checking Telegram connection…" : creatorChannel.isError ? "Telegram status unavailable" : creatorChannel.data?.status === "CONNECTED" ? <><Check size={16} aria-hidden="true" />Telegram connected</> : "Telegram not connected"}</span></div>
           {creator.slug && <a className="creator-dashboard-view-profile" href={modelProfilePath(creator.slug)}><Eye size={18} aria-hidden="true" />View profile</a>}
         </section>
