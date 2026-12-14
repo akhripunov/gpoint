@@ -98,3 +98,7 @@ Official 3c6c080698c5662d5d060879fe8a78d3f1a83226 keeps repetition.rs blob 535f7
 ## v3.1.1 candidate (2026-12-14)
 
 Official e57890ea4b8ff45a5bd52c8f1a723b833f051c39 keeps repetition.rs blob 535f7c317e8293ab80bd0444c73a7ffdae4fe228 unchanged relative to v2.11.3. Preserve exact active patch 0005 (Git blob ede9e997c6eee0fbe83a1d157d682e8229cdfc68); hosted patch application, Rust regressions and stock E2E remain mandatory.
+
+## v3.1.2 candidate (2026-12-14)
+
+The active patch 0005 target crates/eros-engine-server/src/repetition.rs has identical Git blob 535f7c317e8293ab80bd0444c73a7ffdae4fe228 at v3.1.1 and v3.1.2. Patch itself unchanged; hosted application and regression remain mandatory.

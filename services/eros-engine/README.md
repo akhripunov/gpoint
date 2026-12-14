@@ -2,8 +2,8 @@
 
 ## Upstream and patch policy
 
-Use the official `etherfunlab/eros-engine` v3.1.1 source at
-`e57890ea4b8ff45a5bd52c8f1a723b833f051c39` as the immutable base. Keep that
+Use the official `etherfunlab/eros-engine` v3.1.2 source at
+`a829848d99fec031979fb767088e9e6984e13295` as the immutable base. Keep that
 upstream repository unchanged and do not create a fork. For V10.10 only, the
 existing GPoint Native Release Build applies
 [`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)
@@ -278,3 +278,7 @@ Official upstream 3c6c080698c5662d5d060879fe8a78d3f1a83226. Native relationship 
 ## Downstream compatibility review: Eros 3.1.1 / Character 1.7.3 (ME-90)
 
 Exact official pin e57890ea4b8ff45a5bd52c8f1a723b833f051c39; patch 0005 and production model/config unchanged. Character envelope accepts all earlier versions and 1.7–1.7.3; native authoring supports the official 82 world keys (57 places, 25 premises), composite settings, four added boolean fields and six taste fields. Existing guided editor, unknown metadata and stable Genome IDs remain intact. No bulk rewrite. Upstream changes world semantics and goodwill; protected preflight blocks the identified incompatible stored world cases. Migrations 0098–0099 require exact ledger, backup/restore and stock rehearsal. See MIGRATION_AUDIT.md and upstream migration guides. No runtime success claim until canonical Verify.
+
+## v3.1.2 candidate (2026-12-14)
+
+Official a829848d99fec031979fb767088e9e6984e13295: the outdoor action group expands and honors the existing outdoorsy preference, after action-specific tastes. Genome stays 1.7.3; no wire or migration changes. All 23 SQLx migration blobs and the source of patch 0005 match v3.1.1. Production LLM configuration and existing cards are unchanged. Exact live ledger head 99 and zero pending migrations required; hosted Eros preflight and Runtime Verify remain mandatory.
