@@ -1,0 +1,184 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-v311-genome173-20261214-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-14_ME90_EROS311_GITHUB_ONLY",
+  "owner_task_reference": "OWNER requested Eros update and explicitly replied «Обновляй , мак не имползуй только гитзаб» after proposal naming Eros 3.1.1, Genome 1.7.3, migrations 0098–0099, backup and checks; repeated «делай» and requested prior GitHub-only path. Bounded ME-90 release, no separate checksum approval claimed.",
+  "task": "ME-90: upgrade stock Eros to v3.1.1 and native Genome 1.7.3, exact migrations 0098–0099",
+  "production_baseline_sha": "0967b8b335c9b8149a75be3b247932338b7499dd",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-eros-v311-genome173-20261214-001.json",
+    "apps/api/src/eros-adapter.ts",
+    "apps/api/test/eros-adapter.test.ts",
+    "apps/api/test/eros-genome-provisioning.test.ts",
+    "packages/contracts/src/index.ts",
+    "packages/contracts/src/persona-genome.ts",
+    "packages/contracts/test/eros-character.test.ts",
+    "packages/gpoint-codex-mcp/src/index.ts",
+    "scripts/eros-native-database.py",
+    "scripts/eros-world-writer.py",
+    "services/eros-engine/MIGRATION_AUDIT.md",
+    "services/eros-engine/README.md",
+    "services/eros-engine/local-test-e2e.mjs",
+    "services/eros-engine/patches/README.md",
+    "services/eros-engine/upstream.sha",
+    "tests/browser-smoke/persona-genome.spec.ts",
+    "tests/test_eros_native_database.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact main, verified prior successful Native deployment 49211117671 and fresh protected live inventory before mutation; no concurrent production release. GitHub-only route as documented in ME-79; no Mac.",
+    "Official Eros v3.1.1 exact upstream, 21 unchanged prior SQLx blobs, exactly two new migrations 0098 and 0099; patch 0005 and production LLM/Worker settings unchanged. Hosted Rust regression and stock synthetic E2E.",
+    "Native Genome 1.7.3 accepts previous card versions, exact 82 worlds, composite settings with at most five places and eight premises, new native preference fields; preserve unknown and explicit values and stable IDs. No bulk rewrite or change to guided UI.",
+    "Fail closed before Apply for unknown/corrupt ledger, world enrollments with absent/blank worldview or existing Genome using removed formerly recognized world keys; verify exact 0,78–97 -> 99 ledger with protected encrypted backup, isolated restore and stock migration rehearsal. Recheck live before apply. No automatic world resets or database downgrade.",
+    "Retain all existing Native First V3 gates, workflow, immutable images, protected Kamal Deploy and Runtime Verify; no unrelated Earnings, payments or other changes."
+  ],
+  "exclusions": [
+    "No Mac, unrelated Earnings/UI, payment, model/config/patch changes, data reset, credentials, permissions, workflow or branch-rule changes, manual VPS edits or other projects."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v311-genome173-20261214-001.json",
+        "apps/api/src/eros-adapter.ts",
+        "apps/api/test/eros-adapter.test.ts",
+        "apps/api/test/eros-genome-provisioning.test.ts",
+        "packages/contracts/src/index.ts",
+        "packages/contracts/src/persona-genome.ts",
+        "packages/contracts/test/eros-character.test.ts",
+        "packages/gpoint-codex-mcp/src/index.ts",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/README.md",
+        "services/eros-engine/local-test-e2e.mjs",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/upstream.sha",
+        "tests/browser-smoke/persona-genome.spec.ts",
+        "tests/test_eros_native_database.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "0967b8b335c9b8149a75be3b247932338b7499dd",
+      "risk_description": "Official additive SQLx migrations 0098 and 0099 with 3s lock_timeout, new served_model and goodwill. 3.x changes world semantics and may activate previously idle owners. Native card version changes require compatible Core and Eros. Existing backup and rollback protections retained; no new workflow or guard weakening.",
+      "required_gates": [
+        "Exact main, verified prior successful Native deployment 49211117671 and fresh protected live inventory before mutation; no concurrent production release. GitHub-only route as documented in ME-79; no Mac.",
+        "Official Eros v3.1.1 exact upstream, 21 unchanged prior SQLx blobs, exactly two new migrations 0098 and 0099; patch 0005 and production LLM/Worker settings unchanged. Hosted Rust regression and stock synthetic E2E.",
+        "Native Genome 1.7.3 accepts previous card versions, exact 82 worlds, composite settings with at most five places and eight premises, new native preference fields; preserve unknown and explicit values and stable IDs. No bulk rewrite or change to guided UI.",
+        "Fail closed before Apply for unknown/corrupt ledger, world enrollments with absent/blank worldview or existing Genome using removed formerly recognized world keys; verify exact 0,78–97 -> 99 ledger with protected encrypted backup, isolated restore and stock migration rehearsal. Recheck live before apply. No automatic world resets or database downgrade.",
+        "Retain all existing Native First V3 gates, workflow, immutable images, protected Kamal Deploy and Runtime Verify; no unrelated Earnings, payments or other changes."
+      ],
+      "backup_plan": "Canonical encrypted Eros backup, isolated restore, exact SQLx migration rehearsal and ledger readback before live Apply.",
+      "rollback_plan": "Retain prior immutable component images/config and data. Never run old migrator against ledger 99 or downgrade DB. Recover only through separately authorized compatible path; old Core/Eros cannot consume new 1.7.x authored cards. No automatic card rewrites.",
+      "stop_conditions": [
+        "Changed baseline, unknown paths, concurrent release or unresolved scope",
+        "Any failed CI, E2E, patch, provider, backup/restore, ledger or world compatibility gate",
+        "Ambiguous Apply, unverified health or incompatible rollback"
+      ]
+    },
+    "database_migration": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v311-genome173-20261214-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/upstream.sha",
+        "tests/test_eros_native_database.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "0967b8b335c9b8149a75be3b247932338b7499dd",
+      "risk_description": "Official additive SQLx migrations 0098 and 0099 with 3s lock_timeout, new served_model and goodwill. 3.x changes world semantics and may activate previously idle owners. Native card version changes require compatible Core and Eros. Existing backup and rollback protections retained; no new workflow or guard weakening.",
+      "required_gates": [
+        "Exact main, verified prior successful Native deployment 49211117671 and fresh protected live inventory before mutation; no concurrent production release. GitHub-only route as documented in ME-79; no Mac.",
+        "Official Eros v3.1.1 exact upstream, 21 unchanged prior SQLx blobs, exactly two new migrations 0098 and 0099; patch 0005 and production LLM/Worker settings unchanged. Hosted Rust regression and stock synthetic E2E.",
+        "Native Genome 1.7.3 accepts previous card versions, exact 82 worlds, composite settings with at most five places and eight premises, new native preference fields; preserve unknown and explicit values and stable IDs. No bulk rewrite or change to guided UI.",
+        "Fail closed before Apply for unknown/corrupt ledger, world enrollments with absent/blank worldview or existing Genome using removed formerly recognized world keys; verify exact 0,78–97 -> 99 ledger with protected encrypted backup, isolated restore and stock migration rehearsal. Recheck live before apply. No automatic world resets or database downgrade.",
+        "Retain all existing Native First V3 gates, workflow, immutable images, protected Kamal Deploy and Runtime Verify; no unrelated Earnings, payments or other changes."
+      ],
+      "backup_plan": "Canonical encrypted Eros backup, isolated restore, exact SQLx migration rehearsal and ledger readback before live Apply.",
+      "rollback_plan": "Retain prior immutable component images/config and data. Never run old migrator against ledger 99 or downgrade DB. Recover only through separately authorized compatible path; old Core/Eros cannot consume new 1.7.x authored cards. No automatic card rewrites.",
+      "stop_conditions": [
+        "Changed baseline, unknown paths, concurrent release or unresolved scope",
+        "Any failed CI, E2E, patch, provider, backup/restore, ledger or world compatibility gate",
+        "Ambiguous Apply, unverified health or incompatible rollback"
+      ],
+      "production_database_baselines": [
+        {
+          "database": "eros",
+          "upstream_sha": "3c6c080698c5662d5d060879fe8a78d3f1a83226",
+          "sqlx_versions": [
+            0,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97
+          ],
+          "head": 97,
+          "successful": 21,
+          "failed": 0,
+          "history_sha256": "03dea4afc90db04832b655948e739e5d4d6ed0970b91682489aeb3b312887ede"
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "Eros SQLx",
+          "upstream_version": "3.1.1",
+          "upstream_sha": "e57890ea4b8ff45a5bd52c8f1a723b833f051c39",
+          "head": 99,
+          "history_sha256": "15151a60af1ae2597532480423b4c6109081e1de985eda93318771b07ede06da",
+          "migrations_sha384": {
+            "0098_llm_generations_served_model.sql": "fce069432d4dc9182fb2a04a8f3f4cbe5db0d1c645204af41fe7eff20244f7e67a2a52275fb26fd959b2cab6a83af15b",
+            "0099_affinity_goodwill.sql": "be4371df81dca29cb86384e69189dff24702464592899fde638324d6333ebaf00bff2663600edd403734daf6c7a57f82"
+          },
+          "expected_pending": 2
+        }
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "517db10f7bc3dfe7a6b5158d13a2f4bf622a1ede70958e0f4f8f1a9a39be05ea"
+}
