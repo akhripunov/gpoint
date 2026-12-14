@@ -1215,8 +1215,8 @@ function CreatorReferralsEarningsDetails({ onBack }: { onBack: () => void }) {
   const metrics = [
     { label: "Invited creators", value: "—" },
     { label: "Active creators", value: "—" },
-    { label: "Referral earnings", value: "—", stars: true },
-    { label: "Commission rate", value: "5%" },
+    { label: "Referral link clicks", value: "—" },
+    { label: "Commission rate", value: "5%", accent: true },
   ];
   return <section className="creator-conversation-earnings creator-referrals-earnings" aria-label="Creator referral details">
     <header className="creator-conversation-heading creator-conversation-earnings-heading">
@@ -1237,11 +1237,11 @@ function CreatorReferralsEarningsDetails({ onBack }: { onBack: () => void }) {
     </section>
     <section className="creator-conversation-distribution" aria-label="Referral statistics">
       <div className="creator-conversation-section-heading"><h3>Referral statistics</h3><span>This month</span></div>
-      <div className="creator-conversation-metrics">{metrics.map(({ label, value, stars }) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong>{value}{stars && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
+      <div className="creator-conversation-metrics">{metrics.map(({ label, value, accent }) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong className={accent ? "is-accent" : undefined}>{value}</strong></article>)}</div>
     </section>
     <section className="creator-conversation-estimate" aria-label="Your earnings this month">
       <div><h3>Your earnings this month</h3><span>Referral rewards</span></div>
-      <strong aria-label="Referral earnings unavailable">— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+      <strong aria-label="Referral rewards unavailable">— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
     </section>
     <section className="creator-conversation-history" aria-label="Invited creators">
       <h3>Invited creators</h3>

@@ -156,19 +156,52 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
   await expect(referrals.getByRole("link")).toHaveCount(0);
   await expect(referrals.getByText("This month", { exact: true })).toBeVisible();
   const referralStats = referrals.getByRole("region", { name: "Referral statistics" });
-  for (const label of ["Invited creators", "Active creators", "Referral earnings", "Commission rate"]) await expect(referralStats.getByText(label, { exact: true })).toBeVisible();
+  for (const label of ["Invited creators", "Active creators", "Referral link clicks", "Commission rate"]) await expect(referralStats.getByText(label, { exact: true })).toBeVisible();
   for (const label of ["Your earnings this month", "Referral rewards", "No invited creators yet", "No earnings history yet"]) await expect(referrals.getByText(label, { exact: true })).toBeVisible();
   const referralMetricValues = await referrals.locator(".creator-conversation-metric strong").allTextContents();
   expect(referralMetricValues.map(text => text.trim())).toEqual(["—", "—", "—", "5%"]);
+  await expect(referralStats.locator(".creator-conversation-metric").filter({ hasText: "Referral link clicks" }).locator("svg")).toHaveCount(0);
+  const commissionRate = referralStats.locator(".creator-conversation-metric").filter({ hasText: "Commission rate" }).locator("strong");
+  await expect(commissionRate).toHaveClass(/is-accent/);
+  await expect(commissionRate).toHaveCSS("color", "rgb(232, 178, 166)");
   await expect(referrals.getByText("Coming soon")).toHaveCount(0);
   const referralStars = await referrals.locator(".creator-conversation-stars").evaluateAll(nodes => nodes.map(node => getComputedStyle(node).color));
-  expect(referralStars.length).toBe(2);
+  expect(referralStars.length).toBe(1);
   expect(referralStars.every(color => color === "rgb(245, 191, 54)")).toBe(true);
   expect(page.url()).toBe(originalUrl);
 
   for (const [width, height] of [[360, 800], [390, 844], [393, 852], [430, 932]] as const) {
     await page.setViewportSize({ width, height });
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const referralGeometry = await page.evaluate(() => {
+      const detail = document.querySelector<HTMLElement>(".creator-referrals-earnings")!;
+      const how = document.querySelector<HTMLElement>(".creator-referrals-earnings .creator-conversation-how")!.getBoundingClientRect();
+      const link = document.querySelector<HTMLElement>(".creator-referral-link-card")!.getBoundingClientRect();
+      const statistics = document.querySelector<HTMLElement>(".creator-referrals-earnings .creator-conversation-distribution")!.getBoundingClientRect();
+      const period = document.querySelector<HTMLElement>(".creator-referrals-earnings .creator-conversation-section-heading span")!;
+      const field = document.querySelector<HTMLElement>(".creator-referral-link-status")!;
+      const actions = [...document.querySelectorAll<HTMLElement>(".creator-referral-link-actions button")];
+      return {
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        viewportWidth: window.innerWidth,
+        detail: detail.getBoundingClientRect().toJSON(),
+        how: how.toJSON(), link: link.toJSON(), statistics: statistics.toJSON(),
+        periodFits: period.scrollWidth <= period.clientWidth,
+        fieldHeight: field.getBoundingClientRect().height,
+        buttonHeights: actions.map(action => action.getBoundingClientRect().height),
+      };
+    });
+    expect(referralGeometry.documentWidth).toBeLessThanOrEqual(width);
+    expect(referralGeometry.bodyWidth).toBeLessThanOrEqual(width);
+    expect(referralGeometry.viewportWidth).toBe(width);
+    expect(referralGeometry.periodFits).toBe(true);
+    expect(referralGeometry.fieldHeight).toBe(40);
+    expect(referralGeometry.buttonHeights).toEqual([40, 40]);
+    for (const box of [referralGeometry.how, referralGeometry.link, referralGeometry.statistics]) {
+      expect(Math.abs(box.x - referralGeometry.detail.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.right - referralGeometry.detail.right)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.x - (width - box.right))).toBeLessThanOrEqual(1);
+    }
     const backBox = await referralsBack.boundingBox();
     const headingBox = await referralsHeading.boundingBox();
     expect(backBox).not.toBeNull();
