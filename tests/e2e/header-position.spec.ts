@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { chromium } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
 
-const baseURL = process.env.GPOINT_HEADER_TEST_URL ?? "http://127.0.0.1:5187";
-const outputDir = process.env.GPOINT_HEADER_SCREENSHOT_DIR ?? "/tmp/gpoint-header-qa-2026-12-13";
+const apiBase = process.env.GPOINT_E2E_API_URL ?? "http://127.0.0.1:3013";
 const viewports = [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 393, height: 852 }, { width: 430, height: 932 }];
 const initialInsets = { device: 59, content: 46 };
 
-const apiResponse = (url) => {
+const apiResponse = (url: string) => {
   const pathname = new URL(url).pathname.replace(/^\/__mock-api/, "");
+  if (pathname === "/age-assurance/state") return { required: false, eligible: true, status: "verified", method: "e2e", selfAttestationAllowed: false };
   if (pathname === "/auth/browser") return { accessToken: "header-geometry-test-token" };
   if (pathname === "/me") return { id: "header-test-user", displayName: "Test User", username: "test", initials: "TU", avatarColor: 1 };
   if (pathname === "/messages/unread") return { items: [], totalUnread: 0 };
@@ -25,19 +25,31 @@ const apiResponse = (url) => {
   return { items: [], posts: [], reels: [], following: [], preferences: [], stats: null };
 };
 
-await mkdir(outputDir, { recursive: true });
-const browser = await chromium.launch({ headless: true });
-const results = [];
-try {
-  for (const viewport of viewports) {
+async function mockApi(page: Page) {
+  await page.route(apiBase + "/**", async (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+    body: JSON.stringify(apiResponse(route.request().url())),
+  }));
+}
+
+// Both desktop and mobile CI projects exist. This contract explicitly creates
+// its own mobile contexts at all target sizes; run it once, not twice.
+for (const viewport of viewports) {
+  test("Telegram header geometry " + viewport.width + "x" + viewport.height, async ({ browser, baseURL }, testInfo) => {
+    test.skip(testInfo.project.name === "chromium-mobile", "explicit mobile contexts cover all target widths");
+    assert.ok(baseURL);
+    const outputDir = testInfo.outputPath("header-geometry");
+    await mkdir(outputDir, { recursive: true });
     const { width, height } = viewport;
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     const page = await context.newPage();
-    await page.addInitScript(({ device, content }) => {
+    await page.addInitScript(({ device, content, height }) => {
       const listeners = new Map();
       const app = {
         version: "8.0", platform: "ios", isFullscreen: true,
-        viewportHeight: 844, viewportStableHeight: 844,
+        viewportHeight: height, viewportStableHeight: height,
         safeAreaInset: { top: device, right: 0, bottom: 34, left: 0 },
         contentSafeAreaInset: { top: content, right: 0, bottom: 0, left: 0 },
         initData: "geometry-test", initDataUnsafe: { user: { id: 1 } },
@@ -51,15 +63,15 @@ try {
           for (const fn of listeners.get("safeAreaChanged") ?? []) fn();
         },
       };
-      window.Telegram = { WebApp: app };
-      window.__gpointTelegram = app;
-    }, initialInsets);
+      (window as any).Telegram = { WebApp: app };
+      (window as any).__gpointTelegram = app;
+    }, { ...initialInsets, height });
     await page.route("https://telegram.org/js/telegram-web-app.js", (route) => route.abort());
-    await page.route("**/__mock-api/**", async (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(apiResponse(route.request().url())) }));
+    await mockApi(page);
     await page.goto(baseURL, { waitUntil: "networkidle" });
     await page.waitForSelector(".gpoint-logo-monogram img:visible", { state: "visible" });
 
-    const check = async (label, screenshot = false) => {
+    const check = async (label: string, screenshot = false) => {
       const measurement = await page.locator(".gpoint-logo-monogram img:visible").first().evaluate((image) => {
         const logo = image.closest(".gpoint-logo-monogram");
         const header = logo.closest(".gpoint-app-header");
@@ -93,7 +105,7 @@ try {
       assert.ok(Math.abs(measurement.imageWidth - 46) <= 0.5, `${label}: logo image width ${measurement.imageWidth}`);
       assert.ok(measurement.firstContentY === null || measurement.firstContentY >= measurement.expectedCenterY + 24 - 1, `${label} ${width}px: content overlaps logo: ${JSON.stringify(measurement)}`);
       if (screenshot) await page.screenshot({ path: path.join(outputDir, `${label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}-${width}x${height}.png`), fullPage: false });
-      results.push({ label, width, ...measurement });
+      console.log("HEADER_GEOMETRY", label, width, JSON.stringify(measurement));
       return measurement;
     };
 
@@ -111,27 +123,33 @@ try {
     await page.waitForTimeout(100);
     const messages = await check("messages", width === 390);
     const searchRect = await page.locator(".messages-search").boundingBox();
-    if (searchRect) assert.ok(Math.abs(searchRect.y - (messages.headerY + messages.headerHeight + 14)) <= 1, `Messages search gap ${searchRect.y - (messages.headerY + messages.headerHeight)}px`);
+    assert.ok(searchRect, "Messages search is required");
+    assert.ok(Math.abs(searchRect.y - (messages.headerY + messages.headerHeight + 14)) <= 1, `Messages search gap ${searchRect.y - (messages.headerY + messages.headerHeight)}px`);
     await page.getByRole("button", { name: /^Profile$/ }).click();
     await page.waitForTimeout(150);
     const profile = await check("my-profile", width === 390);
-    if (profile.modeSwitchY !== null) assert.ok(profile.modeSwitchY >= profile.headerY + profile.headerHeight, "Profile mode switch overlaps header");
+    assert.ok(profile.modeSwitchY !== null && profile.modeSwitchY >= profile.headerY + profile.headerHeight, "Profile mode switch missing or overlaps header");
     const creatorToggle = page.getByRole("tab", { name: /Creator Dashboard/ });
-    if (await creatorToggle.count()) {
+    await creatorToggle.waitFor({ state: "visible" });
+    {
       await creatorToggle.click();
       await page.waitForTimeout(180);
       const dashboard = await check("creator-dashboard", width === 390);
       for (const key of ["headerY", "headerHeight", "position", "top", "headerPadding"]) {
         assert.equal(dashboard[key], rootHeader[key], `Creator Dashboard and root header differ in ${key} at ${width}px`);
       }
-      if (dashboard.modeSwitchY !== null) assert.ok(dashboard.modeSwitchY >= dashboard.headerY + dashboard.headerHeight, "Creator mode switch overlaps header");
+      assert.ok(dashboard.modeSwitchY !== null && dashboard.modeSwitchY >= dashboard.headerY + dashboard.headerHeight, "Creator mode switch missing or overlaps header");
+      await page.getByRole("tab", { name: "My Profile", exact: true }).click();
+      await check("my-profile-return");
+      await creatorToggle.click();
       await page.getByRole("tab", { name: "Messages", exact: true }).click();
       await page.waitForTimeout(150);
       await check("creator-messages", width === 390);
       await page.getByRole("tab", { name: "My AI", exact: true }).click();
       await page.waitForTimeout(150);
       const startChat = page.getByRole("button", { name: /Start test chat/ });
-      if (await startChat.count()) {
+      await startChat.waitFor({ state: "visible" });
+      {
         await startChat.click();
         await page.waitForTimeout(150);
         await check("my-ai-test-chat", width === 390);
@@ -142,18 +160,22 @@ try {
     await check("model-profile", width === 390);
 
     if (width === 390) {
-      await page.evaluate(() => window.__gpointTelegram.__setInsets(61, 54));
+      await page.evaluate(() => (window as any).__gpointTelegram.__setInsets(61, 54));
       await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--gpoint-content-inset-top").trim() === "54px");
       const changed = await check("model-profile-inset-update");
       assert.ok(Math.abs(changed.expectedCenterY - (61 + 27)) <= 0.01, "inset update did not use device + half content inset");
     }
     await context.close();
-  }
+  });
+}
 
+test("ordinary browser header geometry without Telegram SDK", async ({ browser, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name === "chromium-mobile", "ordinary fallback verified once");
+  assert.ok(baseURL);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   await page.route("https://telegram.org/js/telegram-web-app.js", (route) => route.abort());
-  await page.route("**/__mock-api/**", async (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(apiResponse(route.request().url())) }));
+  await mockApi(page);
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await page.waitForSelector(".gpoint-logo-monogram img:visible", { state: "visible" });
   const ordinary = await page.locator(".gpoint-logo-monogram img:visible").first().evaluate((image) => {
@@ -164,20 +186,6 @@ try {
   assert.equal(ordinary.fullscreen, false);
   assert.ok(Math.abs(ordinary.centerX - 195) <= 1);
   assert.ok(Math.abs(ordinary.centerY - ordinary.headerCenterY) <= 1, "ordinary browser logo should use centered header fallback");
-  results.push({ label: "ordinary-browser", width: 390, ...ordinary });
+  console.log("HEADER_GEOMETRY ordinary-browser", JSON.stringify(ordinary));
   await context.close();
-  const measured = results.filter((item) => item.width === 390 && item.expectedCenterY !== undefined);
-  console.log(JSON.stringify({
-    result: "PASS",
-    viewports: viewports.map(({ width, height }) => `${width}x${height}`),
-    statesPerViewport: [...new Set(results.filter((item) => item.expectedCenterY !== undefined).map((item) => item.label))],
-    maxCenterErrorPx: Math.max(...measured.map((item) => Math.abs(item.centerY - item.expectedCenterY))),
-    centerY390: [...new Set(measured.map((item) => item.centerY))],
-    imageWidthPx: [...new Set(measured.map((item) => item.imageWidth))],
-    screenshotFiles: results.filter((item) => item.width === 390 && item.expectedCenterY !== undefined && item.label !== "model-profile-inset-update").map((item) => `${item.label}-390x844.png`),
-    screenshots: outputDir,
-    ordinaryBrowser: results.find((item) => item.label === "ordinary-browser"),
-  }, null, 2));
-} finally {
-  await browser.close();
-}
+});
