@@ -77,6 +77,7 @@ export async function installMiniAppBrowserMocks(
     }
     else if (apiPath === "/me") data = { id: "browser-smoke-user", telegramUsername: "smoke", firstName: "Smoke", isPremium: false };
     else if (apiPath === "/feed/for-you") data = { items: [modelPost(1)], nextCursor: null };
+    else if (apiPath === "/reels") data = { items: [], nextCursor: null };
     else if (apiPath === "/explore") data = { items: [], nextCursor: null };
     else if (apiPath === "/events") data = { recorded: true };
     else if (apiPath === "/creators/models_hub") data = creator;

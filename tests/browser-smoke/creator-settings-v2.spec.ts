@@ -103,6 +103,11 @@ test("Creator Settings manages only its Telegram channel and overview import set
   await disconnect.click();
   await page.getByRole("alertdialog", { name: "Disconnect this channel?" }).getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect.poll(() => connected).toBe(false);
+  await expect(page.getByText("MY PROFILE", { exact: true }).last()).toBeVisible();
+  await expect(page.locator(".gpoint-profile-mode-switch")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Creator Dashboard" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Become a creator/ }).click();
+  await page.getByRole("region", { name: "Creator Dashboard" }).getByRole("tab", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Connect your Telegram channel", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Select Telegram Channel" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("creator-settings-v2-not-connected-390.png") });

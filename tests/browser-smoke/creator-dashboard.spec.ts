@@ -60,7 +60,48 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
   await expect(dashboard.getByText("AI Assistant", { exact: true })).toHaveCount(0);
   await expect(dashboard.getByRole("switch", { name: /AI Assistant/ })).toHaveCount(0);
   await page.screenshot({ path: "test-results/browser-smoke/creator-dashboard-overview-without-ai-assistant-390.png" });
+  const profileModes = page.getByRole("tablist", { name: "Profile mode" });
+  const profileNavigation = page.getByRole("button", { name: "Profile", exact: true });
+  for (let index = 0; index < 3; index += 1) {
+    await profileNavigation.click();
+    await expect(page.getByText("MY PROFILE", { exact: true }).last()).toBeVisible();
+    await expect(profileModes.getByRole("tab", { name: "My Profile" })).toHaveAttribute("aria-selected", "true");
+    await profileNavigation.click();
+    await expect(dashboard).toBeVisible();
+    await expect(profileModes.getByRole("tab", { name: "Creator Dashboard" })).toHaveAttribute("aria-selected", "true");
+  }
+  for (const section of ["For You", "Reels", "Messages", "Explore"]) {
+    await page.getByRole("button", { name: section, exact: true }).click();
+    await profileNavigation.click();
+    await expect(page.getByText("MY PROFILE", { exact: true }).last()).toBeVisible();
+    await expect(profileModes.getByRole("tab", { name: "My Profile" })).toHaveAttribute("aria-selected", "true");
+  }
   expect(errors).toEqual([]);
+});
+
+test("Profile remains in My Profile when the creator has no connected Telegram channel", async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  const creator = { id: "disconnected-fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" };
+  await page.route("http://127.0.0.1:5199/creator/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/creator/me") {
+      await route.fulfill({ json: { creator, vip: null } });
+    } else if (path === "/creator/me/telegram-channel") {
+      await route.fulfill({ json: { id: "disconnected-channel", title: "Maya Channel", status: "DISCONNECTED" } });
+    } else {
+      await route.fulfill({ status: 404, json: { message: "Not available" } });
+    }
+  });
+
+  await page.goto("/");
+  const profileNavigation = page.getByRole("button", { name: "Profile", exact: true });
+  await profileNavigation.click();
+  await expect(page.getByText("MY PROFILE", { exact: true }).last()).toBeVisible();
+  await expect(page.locator(".gpoint-profile-mode-switch")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Become a creator/ })).toBeVisible();
+  await profileNavigation.click();
+  await expect(page.getByText("MY PROFILE", { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Creator Dashboard" })).toHaveCount(0);
 });
 
 test("Creator Messages renders synthetic history, follows shared viewport and hides revoked access", async ({ page }) => {

@@ -1548,6 +1548,21 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     window.history.pushState({ gpoint: true, modelHandle: s }, "", modelProfilePath(s));
     setScreen("profile");
   };
+  const handleBottomNavigation = (id: string) => {
+    if (id === "account") {
+      if (screen === "account") {
+        setAccountView((current) => {
+          if (!creatorModeAvailable) return "profile";
+          return current === "creator" ? "profile" : "creator";
+        });
+      } else {
+        setAccountView("profile");
+        navigate("account");
+      }
+      return;
+    }
+    navigate(id as Screen);
+  };
   const creatorWorkspace = screen === "account" && accountView === "creator";
   const messagesView = screen === "messages" || screen === "chat";
   const activeNavigation = screen === "profile" || screen === "stars" ? "account" : screen === "following" ? "for-you" : screen;
@@ -1597,10 +1612,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
           </div>
         )}
       </main>
-      {screen !== "chat" && <BottomNav active={activeNavigation} onChange={(id) => {
-        if (creatorWorkspace && id === "account") { setAccountView("profile"); return; }
-        navigate(id as Screen);
-      }} items={[
+      {screen !== "chat" && <BottomNav active={activeNavigation} onChange={handleBottomNavigation} items={[
               { id: "for-you", label: "For You", icon: <House size={23} strokeWidth={1.8} /> },
               { id: "reels", label: "Reels", icon: <SquarePlay size={23} strokeWidth={1.8} /> },
               { id: "messages", label: "Messages", badgeCount: unread.total, icon: <MessageCircle size={23} strokeWidth={1.8} /> },
