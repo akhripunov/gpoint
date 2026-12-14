@@ -62,9 +62,9 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
   });
   expect(headerGeometry.width).toBeGreaterThanOrEqual(44);
   expect(headerGeometry.height).toBeGreaterThanOrEqual(44);
-  expect(Math.abs(headerGeometry.gap - 8)).toBeLessThanOrEqual(1);
+  expect(Math.abs(headerGeometry.gap - 4)).toBeLessThanOrEqual(1);
   expect(headerGeometry.headingFontSize).toBe("20px");
-  expect(Math.abs(headerGeometry.sectionGap - 12)).toBeLessThanOrEqual(1);
+  expect(Math.abs(headerGeometry.sectionGap - 8)).toBeLessThanOrEqual(1);
   expect(headerGeometry.text).toBe("");
   expect(headerGeometry.background).toBe("rgba(0, 0, 0, 0)");
   expect(headerGeometry.border).toBe("0px");
@@ -84,10 +84,11 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
     estimateBorder: getComputedStyle(document.querySelector<HTMLElement>(".creator-conversation-estimate")!).borderTopColor,
     estimateBackground: getComputedStyle(document.querySelector<HTMLElement>(".creator-conversation-estimate")!).backgroundImage,
   }));
-  expect(goldStyles.poolStar).toBe("rgb(231, 199, 149)");
-  expect(goldStyles.estimateStar).toBe("rgb(231, 199, 149)");
-  expect(goldStyles.estimateBorder).toContain("0.905882");
+  expect(goldStyles.poolStar).toBe("rgb(245, 191, 54)");
+  expect(goldStyles.estimateStar).toBe("rgb(245, 191, 54)");
+  expect(goldStyles.estimateBorder).toContain("0.72");
   expect(goldStyles.estimateBackground).toContain("radial-gradient");
+  expect(goldStyles.estimateBackground).toContain("245, 191, 54");
   expect((await detail.locator(".creator-conversation-metric strong").allTextContents()).map(text => text.trim())).toEqual(["—", "—", "—", "—%"]);
   await expect(detail.getByRole("heading", { name: "Your earnings this month" })).toBeVisible();
   await expect(detail.getByText("Estimated earnings")).toBeVisible();
@@ -109,14 +110,14 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
     expect(headingBox).not.toBeNull();
     expect(backBox!.width).toBeGreaterThanOrEqual(44);
     expect(backBox!.height).toBeGreaterThanOrEqual(44);
-    expect(Math.abs(headingBox!.x - backBox!.x - backBox!.width - 8)).toBeLessThanOrEqual(1);
+    expect(Math.abs(headingBox!.x - backBox!.x - backBox!.width - 4)).toBeLessThanOrEqual(1);
     await expect(conversationsHeading).toHaveCSS("font-size", "20px");
     const sectionGap = await page.evaluate(() => {
       const header = document.querySelector<HTMLElement>(".creator-conversation-earnings-heading")!;
       const how = document.querySelector<HTMLElement>(".creator-conversation-how")!;
       return how.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
     });
-    expect(Math.abs(sectionGap - 12)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sectionGap - 8)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: join(screenshotDir, `creator-conversations-earnings-${width}x${height}.png`) });
   }
   await page.setViewportSize({ width: 390, height: 844 });
