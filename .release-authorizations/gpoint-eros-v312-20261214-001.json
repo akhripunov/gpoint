@@ -1,0 +1,161 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-v312-20261214-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-14_EROS312_UPDATE",
+  "owner_task_reference": "OWNER requested «Обнови Eрос до последней версии, которая сегодня вышла» after review of official v3.1.2 (14 Dec 2026). Prior Eros-only instruction: GitHub, no Mac. Scope is the ordinary schema-identical version update; no authorization for DDL or infrastructure changes beyond exact pin recognition.",
+  "task": "Update stock Eros 3.1.1 to 3.1.2, unchanged Genome and SQLx ledger",
+  "production_baseline_sha": "0155693330cf26e5d8bcf1a156f698c5ecc6bec5",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-eros-v312-20261214-001.json",
+    "scripts/eros-native-database.py",
+    "scripts/eros-world-writer.py",
+    "tests/test_eros_native_database.py",
+    "services/eros-engine/upstream.sha",
+    "services/eros-engine/README.md",
+    "services/eros-engine/MIGRATION_AUDIT.md",
+    "services/eros-engine/patches/README.md"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact main and successful protected deployment 49344089700 / 8542807462, Eros and Core on e5433ba2 (49255224653); fresh protected live inventory before mutation. No concurrent release.",
+    "Official Eros v3.1.2 exact upstream; all 23 SQLx migration blobs identical to v3.1.1; expected live pending migrations zero. Existing Genome 1.7.3, patch 0005, LLM and configs unchanged.",
+    "No live schema change or reset; exact SQLx ledger 0,78–99 and digest before and after; retain canonical backup/restore, rehearsal and World Writer exact validation. Isolated bootstrap allowed only for fresh test database.",
+    "Existing hosted Tests, immutable Build/GHCR, protected stock Eros E2E and Kamal Runtime Verify. Stop on any failed gate. GitHub-only, no Mac."
+  ],
+  "exclusions": [
+    "No new migrations, data resets, model/config/patch changes, workflow or branch-rule edits, credential or ACL changes, payments, UI, unrelated work or manual VPS changes."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v312-20261214-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "tests/test_eros_native_database.py",
+        "services/eros-engine/upstream.sha",
+        "services/eros-engine/README.md",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/patches/README.md"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "0155693330cf26e5d8bcf1a156f698c5ecc6bec5",
+      "risk_description": "Exact upstream pin recognition for a schema-identical Eros patch release; no weakening of guards, no workflow or database change.",
+      "required_gates": [
+        "Exact main and successful protected deployment 49344089700 / 8542807462, Eros and Core on e5433ba2 (49255224653); fresh protected live inventory before mutation. No concurrent release.",
+        "Official Eros v3.1.2 exact upstream; all 23 SQLx migration blobs identical to v3.1.1; expected live pending migrations zero. Existing Genome 1.7.3, patch 0005, LLM and configs unchanged.",
+        "No live schema change or reset; exact SQLx ledger 0,78–99 and digest before and after; retain canonical backup/restore, rehearsal and World Writer exact validation. Isolated bootstrap allowed only for fresh test database.",
+        "Existing hosted Tests, immutable Build/GHCR, protected stock Eros E2E and Kamal Runtime Verify. Stop on any failed gate. GitHub-only, no Mac."
+      ],
+      "backup_plan": "Existing canonical encrypted backup and isolated restore/rehearsal, with zero pending migrations on installed Eros.",
+      "rollback_plan": "Retain previous immutable v3.1.1 image and config; same SQLx ledger and card version. No automatic rollback or schema downgrade; use existing separately authorized recovery if required.",
+      "stop_conditions": [
+        "Changed baseline or scope, concurrent release",
+        "Unexpected pending migration or mismatched history; any failed required test, patch, backup, rehearsal or runtime gate",
+        "Ambiguous production state"
+      ]
+    },
+    "database_migration": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-eros-v312-20261214-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "tests/test_eros_native_database.py",
+        "services/eros-engine/upstream.sha",
+        "services/eros-engine/MIGRATION_AUDIT.md"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "0155693330cf26e5d8bcf1a156f698c5ecc6bec5",
+      "risk_description": "No schema migration authorized: all 23 SQL files identical, live ledger must already be exact.",
+      "required_gates": [
+        "Exact main and successful protected deployment 49344089700 / 8542807462, Eros and Core on e5433ba2 (49255224653); fresh protected live inventory before mutation. No concurrent release.",
+        "Official Eros v3.1.2 exact upstream; all 23 SQLx migration blobs identical to v3.1.1; expected live pending migrations zero. Existing Genome 1.7.3, patch 0005, LLM and configs unchanged.",
+        "No live schema change or reset; exact SQLx ledger 0,78–99 and digest before and after; retain canonical backup/restore, rehearsal and World Writer exact validation. Isolated bootstrap allowed only for fresh test database.",
+        "Existing hosted Tests, immutable Build/GHCR, protected stock Eros E2E and Kamal Runtime Verify. Stop on any failed gate. GitHub-only, no Mac."
+      ],
+      "backup_plan": "Existing canonical encrypted backup and isolated restore/rehearsal, with zero pending migrations on installed Eros.",
+      "rollback_plan": "Retain previous immutable v3.1.1 image and config; same SQLx ledger and card version. No automatic rollback or schema downgrade; use existing separately authorized recovery if required.",
+      "stop_conditions": [
+        "Changed baseline or scope, concurrent release",
+        "Unexpected pending migration or mismatched history; any failed required test, patch, backup, rehearsal or runtime gate",
+        "Ambiguous production state"
+      ],
+      "production_database_baselines": [
+        {
+          "database": "eros",
+          "upstream_sha": "e57890ea4b8ff45a5bd52c8f1a723b833f051c39",
+          "sqlx_versions": [
+            0,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99
+          ],
+          "head": 99,
+          "successful": 23,
+          "failed": 0,
+          "history_sha256": "15151a60af1ae2597532480423b4c6109081e1de985eda93318771b07ede06da"
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "Eros SQLx",
+          "upstream_version": "3.1.2",
+          "upstream_sha": "a829848d99fec031979fb767088e9e6984e13295",
+          "head": 99,
+          "history_sha256": "15151a60af1ae2597532480423b4c6109081e1de985eda93318771b07ede06da",
+          "expected_pending": 0
+        }
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "a88f701f663e794a93cfd4948fff6464b6365afc78a153081948bf49ecbd16d1"
+}
