@@ -1184,9 +1184,9 @@ function CreatorConversationsEarningsDetails({ onBack }: { onBack: () => void })
     "Your effective share",
   ];
   return <section className="creator-conversation-earnings" aria-label="Conversation earnings details">
-    <header className="creator-conversation-earnings-header">
-      <button className="creator-conversation-earnings-back" type="button" onClick={onBack}><ArrowLeft size={17} aria-hidden="true" />Back to revenue sources</button>
-      <div className="creator-conversation-earnings-title-row"><h2>Conversations</h2><span className="creator-conversation-earnings-status">Coming soon</span></div>
+    <header className="creator-conversation-heading creator-conversation-earnings-heading">
+      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label="Back to revenue sources"><ArrowLeft size={20} aria-hidden="true" /></button>
+      <h2>Conversations</h2>
     </header>
     <section className="creator-conversation-how" aria-label="How it works">
       <h3>How it works</h3>
@@ -1202,7 +1202,7 @@ function CreatorConversationsEarningsDetails({ onBack }: { onBack: () => void })
     </section>
     <section className="creator-conversation-history" aria-label="Earnings history">
       <h3>Earnings history</h3>
-      <div className="creator-conversation-history-empty"><span>No earnings history yet</span><strong>Coming soon</strong></div>
+      <div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>
     </section>
   </section>;
 }

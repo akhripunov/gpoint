@@ -953,14 +953,13 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 
 /* Conversations earnings detail stays nested in the active Earnings tab. */
 .creator-earnings-source-button{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer}
-.creator-earnings-source-button:focus-visible,.creator-conversation-earnings-back:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:3px}
+.creator-earnings-source-button:focus-visible,.creator-conversation-earnings-heading>button:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:3px}
 .creator-conversation-earnings{display:grid;gap:14px;max-width:640px;margin:0;padding:8px 0 24px;color:var(--gpoint-text-primary)}
-.creator-conversation-earnings-header{display:grid;gap:10px}
-.creator-conversation-earnings-back{justify-self:start;min-height:40px;display:inline-flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--gpoint-border-subtle);border-radius:999px;background:var(--gpoint-surface-primary);color:var(--gpoint-text-secondary);font:500 13px/18px Inter,system-ui,sans-serif;cursor:pointer}
-.creator-conversation-earnings-back svg{color:var(--gpoint-accent-primary)}
-.creator-conversation-earnings-title-row,.creator-conversation-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
-.creator-conversation-earnings-title-row h2{margin:0;color:var(--gpoint-text-primary);font:600 23px/29px Inter,system-ui,sans-serif;letter-spacing:-.025em}
-.creator-conversation-earnings-status{flex:none;padding:5px 9px;border:1px solid rgba(232,178,166,.26);border-radius:999px;background:rgba(232,178,166,.08);color:var(--gpoint-accent-soft);font:500 10px/14px Inter,system-ui,sans-serif}
+.creator-conversation-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.creator-conversation-earnings-heading{min-height:60px;gap:8px;padding:4px 0;border:0;background:transparent}
+.creator-conversation-earnings-heading>button{width:44px;height:44px;min-width:44px;min-height:44px;display:grid;place-items:center;flex:none;padding:0;border:0;border-radius:0;background:transparent;color:var(--gpoint-text-primary);cursor:pointer}
+.creator-conversation-earnings-heading>button svg{width:20px;height:20px;color:var(--gpoint-accent-primary)}
+.creator-conversation-earnings-heading h2{margin:0;color:var(--gpoint-text-primary);font:600 22px/28px Inter,system-ui,sans-serif;letter-spacing:-.025em}
 .creator-conversation-how,.creator-conversation-metric,.creator-conversation-estimate,.creator-conversation-history-empty{border:1px solid var(--gpoint-border-subtle);border-radius:16px;background:linear-gradient(145deg,var(--gpoint-surface-primary),rgba(17,18,21,.96));box-shadow:inset 0 1px rgba(255,255,255,.025)}
 .creator-conversation-how{display:grid;gap:7px;padding:13px 14px}
 .creator-conversation-how h3,.creator-conversation-section-heading h3,.creator-conversation-estimate h3,.creator-conversation-history h3{margin:0;color:var(--gpoint-text-primary);font:600 14px/19px Inter,system-ui,sans-serif}
@@ -979,5 +978,4 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .creator-conversation-estimate>strong small{color:var(--gpoint-text-muted);font:400 10px/14px Inter,system-ui,sans-serif}
 .creator-conversation-history{display:grid;gap:8px}
 .creator-conversation-history-empty{min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;color:var(--gpoint-text-muted);font:400 11px/16px Inter,system-ui,sans-serif}
-.creator-conversation-history-empty strong{color:var(--gpoint-accent-soft);font:500 11px/15px Inter,system-ui,sans-serif}
 @media(max-width:380px){.creator-conversation-earnings{gap:12px}.creator-conversation-how{padding:12px}.creator-conversation-metric{min-height:74px;padding:10px}.creator-conversation-metric span{font-size:10px;line-height:14px}}

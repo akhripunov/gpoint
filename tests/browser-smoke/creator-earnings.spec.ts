@@ -46,6 +46,25 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
   await page.getByRole("button", { name: "Conversations, open earnings details" }).click();
   const detail = page.getByRole("region", { name: "Conversation earnings details" });
   await expect(detail).toBeVisible();
+  const backButton = detail.getByRole("button", { name: "Back to revenue sources" });
+  const conversationsHeading = detail.getByRole("heading", { name: "Conversations" });
+  await expect(backButton).toBeVisible();
+  await expect(conversationsHeading).toBeVisible();
+  const headerGeometry = await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>(".creator-conversation-earnings-back")!;
+    const heading = document.querySelector<HTMLElement>(".creator-conversation-earnings-heading h2")!;
+    const rect = button.getBoundingClientRect();
+    const headingRect = heading.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    return { width: rect.width, height: rect.height, gap: headingRect.left - rect.right, text: button.innerText.trim(), background: style.backgroundColor, border: style.borderTopWidth };
+  });
+  expect(headerGeometry.width).toBeGreaterThanOrEqual(44);
+  expect(headerGeometry.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(headerGeometry.gap - 8)).toBeLessThanOrEqual(1);
+  expect(headerGeometry.text).toBe("");
+  expect(headerGeometry.background).toBe("rgba(0, 0, 0, 0)");
+  expect(headerGeometry.border).toBe("0px");
+  await expect(detail.getByText("Coming soon")).toHaveCount(0);
   await expect(detail.getByRole("heading", { name: "How it works" })).toBeVisible();
   await expect(detail.getByText("GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.", { exact: true })).toBeVisible();
   await expect(detail.getByText("This month", { exact: true })).toBeVisible();
@@ -65,6 +84,13 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(detail).toBeVisible();
+    const backBox = await backButton.boundingBox();
+    const headingBox = await conversationsHeading.boundingBox();
+    expect(backBox).not.toBeNull();
+    expect(headingBox).not.toBeNull();
+    expect(backBox!.width).toBeGreaterThanOrEqual(44);
+    expect(backBox!.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(headingBox!.x - backBox!.x - backBox!.width - 8)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: join(screenshotDir, `creator-conversations-earnings-${width}x${height}.png`) });
   }
   await page.setViewportSize({ width: 390, height: 844 });
@@ -76,7 +102,7 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
   expect(navBox).not.toBeNull();
   expect(historyBox!.y + historyBox!.height).toBeLessThan(navBox!.y);
   await expect(detail.getByText("No earnings history yet")).toBeVisible();
-  await expect(detail.locator(".creator-conversation-history-empty").getByText("Coming soon", { exact: true })).toBeVisible();
+  await expect(detail.getByText("Coming soon")).toHaveCount(0);
   await page.screenshot({ path: join(screenshotDir, "creator-conversations-earnings-390x844-history.png") });
   await detail.getByRole("button", { name: "Back to revenue sources" }).click();
   await expect(page.getByRole("region", { name: "Creator earnings" })).toBeVisible();
