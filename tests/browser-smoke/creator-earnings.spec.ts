@@ -55,12 +55,16 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
     const heading = document.querySelector<HTMLElement>(".creator-conversation-earnings-heading h2")!;
     const rect = button.getBoundingClientRect();
     const headingRect = heading.getBoundingClientRect();
+    const header = document.querySelector<HTMLElement>(".creator-conversation-earnings-heading")!;
+    const how = document.querySelector<HTMLElement>(".creator-conversation-how")!;
     const style = getComputedStyle(button);
-    return { width: rect.width, height: rect.height, gap: headingRect.left - rect.right, text: button.innerText.trim(), background: style.backgroundColor, border: style.borderTopWidth };
+    return { width: rect.width, height: rect.height, gap: headingRect.left - rect.right, headingFontSize: getComputedStyle(heading).fontSize, sectionGap: how.getBoundingClientRect().top - header.getBoundingClientRect().bottom, text: button.innerText.trim(), background: style.backgroundColor, border: style.borderTopWidth };
   });
   expect(headerGeometry.width).toBeGreaterThanOrEqual(44);
   expect(headerGeometry.height).toBeGreaterThanOrEqual(44);
   expect(Math.abs(headerGeometry.gap - 8)).toBeLessThanOrEqual(1);
+  expect(headerGeometry.headingFontSize).toBe("20px");
+  expect(Math.abs(headerGeometry.sectionGap - 12)).toBeLessThanOrEqual(1);
   expect(headerGeometry.text).toBe("");
   expect(headerGeometry.background).toBe("rgba(0, 0, 0, 0)");
   expect(headerGeometry.border).toBe("0px");
@@ -69,6 +73,21 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
   await expect(detail.getByText("GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.", { exact: true })).toBeVisible();
   await expect(detail.getByText("This month", { exact: true })).toBeVisible();
   for (const label of ["GPoint creator pool", "Participating creators", "Subscribers chatting with your AI", "Your effective share"]) await expect(detail.getByText(label, { exact: true })).toBeVisible();
+  const creatorPool = detail.locator(".creator-conversation-metric").filter({ hasText: "GPoint creator pool" });
+  await expect(creatorPool.locator("strong")).toHaveText("—");
+  await expect(creatorPool.locator(".creator-conversation-stars")).toBeVisible();
+  const estimateCard = detail.locator(".creator-conversation-estimate");
+  await expect(estimateCard.locator(".creator-conversation-stars")).toBeVisible();
+  const goldStyles = await page.evaluate(() => ({
+    poolStar: getComputedStyle(document.querySelector<HTMLElement>(".creator-conversation-metric .creator-conversation-stars")!).color,
+    estimateStar: getComputedStyle(document.querySelector<HTMLElement>(".creator-conversation-estimate .creator-conversation-stars")!).color,
+    estimateBorder: getComputedStyle(document.querySelector<HTMLElement>(".creator-conversation-estimate")!).borderTopColor,
+    estimateBackground: getComputedStyle(document.querySelector<HTMLElement>(".creator-conversation-estimate")!).backgroundImage,
+  }));
+  expect(goldStyles.poolStar).toBe("rgb(231, 199, 149)");
+  expect(goldStyles.estimateStar).toBe("rgb(231, 199, 149)");
+  expect(goldStyles.estimateBorder).toContain("0.905882");
+  expect(goldStyles.estimateBackground).toContain("radial-gradient");
   expect((await detail.locator(".creator-conversation-metric strong").allTextContents()).map(text => text.trim())).toEqual(["—", "—", "—", "—%"]);
   await expect(detail.getByRole("heading", { name: "Your earnings this month" })).toBeVisible();
   await expect(detail.getByText("Estimated earnings")).toBeVisible();
@@ -91,6 +110,13 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
     expect(backBox!.width).toBeGreaterThanOrEqual(44);
     expect(backBox!.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs(headingBox!.x - backBox!.x - backBox!.width - 8)).toBeLessThanOrEqual(1);
+    await expect(conversationsHeading).toHaveCSS("font-size", "20px");
+    const sectionGap = await page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>(".creator-conversation-earnings-heading")!;
+      const how = document.querySelector<HTMLElement>(".creator-conversation-how")!;
+      return how.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+    });
+    expect(Math.abs(sectionGap - 12)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: join(screenshotDir, `creator-conversations-earnings-${width}x${height}.png`) });
   }
   await page.setViewportSize({ width: 390, height: 844 });

@@ -1194,11 +1194,11 @@ function CreatorConversationsEarningsDetails({ onBack }: { onBack: () => void })
     </section>
     <section className="creator-conversation-distribution" aria-label="Revenue distribution">
       <div className="creator-conversation-section-heading"><h3>Revenue distribution</h3><span>This month</span></div>
-      <div className="creator-conversation-metrics">{metrics.map((label) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong>{label === "Your effective share" ? "—%" : "—"}</strong></article>)}</div>
+      <div className="creator-conversation-metrics">{metrics.map((label) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong>{label === "Your effective share" ? "—%" : "—"}{label === "GPoint creator pool" && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
     </section>
     <section className="creator-conversation-estimate" aria-label="Your earnings this month">
       <div><h3>Your earnings this month</h3><span>Estimated earnings</span></div>
-      <strong aria-label="Estimated earnings unavailable">— <Star size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+      <strong aria-label="Estimated earnings unavailable">— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
     </section>
     <section className="creator-conversation-history" aria-label="Earnings history">
       <h3>Earnings history</h3>
