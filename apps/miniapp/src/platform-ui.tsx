@@ -45,6 +45,7 @@ import {
   Check,
   CheckCircle2,
   ArrowLeft,
+  Copy,
   ChevronRight,
   BarChart3,
   Eye,
@@ -60,6 +61,7 @@ import {
   Info,
   ReceiptText,
   Save,
+  Share2,
   Star,
   Video,
   UserRound,
@@ -1132,8 +1134,9 @@ function CreatorContentManager() {
 }
 
 function CreatorEarningsPanel() {
-  const [showConversationsDetails, setShowConversationsDetails] = useState(false);
+  const [earningsDetail, setEarningsDetail] = useState<"conversations" | "referrals" | null>(null);
   const query = useQuery({ queryKey: ["creator-earnings"], queryFn: creatorEarnings, staleTime: 30_000 });
+  useEffect(() => { window.scrollTo(0, 0); }, [earningsDetail]);
   if (query.isLoading) return <div className="creator-earnings-state" role="status">Loading earnings…</div>;
   if (query.isError) {
     const status = (query.error as { status?: number } | null)?.status;
@@ -1142,12 +1145,13 @@ function CreatorEarningsPanel() {
   }
   const summary = query.data;
   if (!summary || summary.screenStatus !== 'ready') return <div className="creator-earnings-state" role="alert">Earnings are temporarily unavailable.</div>;
-  if (showConversationsDetails) return <CreatorConversationsEarningsDetails onBack={() => setShowConversationsDetails(false)} />;
+  if (earningsDetail === "conversations") return <CreatorConversationsEarningsDetails onBack={() => setEarningsDetail(null)} />;
+  if (earningsDetail === "referrals") return <CreatorReferralsEarningsDetails onBack={() => setEarningsDetail(null)} />;
   const sources = [
     [MessageCircle, "Conversations", "Paid chats and AI interactions", summary.sources.conversations],
     [ImageIcon, "Paid content", "Photos, videos and exclusive posts", summary.sources.paidContent],
     [Gift, "Tips", "Direct support from your audience", summary.sources.tips],
-    [Users, "Referrals", "Earn from users you invite to GPoint", summary.sources.referrals],
+    [Users, "Referrals", "Earn from creators you invite to GPoint", summary.sources.referrals],
   ] as const;
   return <section className="creator-earnings" aria-label="Creator earnings">
     <section className="creator-earnings-hero" aria-label="Earnings summary">
@@ -1163,8 +1167,8 @@ function CreatorEarningsPanel() {
       <SectionEyebrow>REVENUE SOURCES</SectionEyebrow><h3 id="creator-earnings-sources" className="sr-only">Revenue sources</h3>
       <div className="creator-earnings-source-list">{sources.map(([Icon, label, description]) => {
         const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{label}</strong><small>{description}</small></span><strong className="creator-earnings-source-total" aria-label={`${label} amount unavailable`}>— <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
-        return label === "Conversations"
-          ? <button className="creator-earnings-source creator-earnings-source-button" type="button" aria-label="Conversations, open earnings details" onClick={() => setShowConversationsDetails(true)} key={label}>{content}</button>
+        return label === "Conversations" || label === "Referrals"
+          ? <button className="creator-earnings-source creator-earnings-source-button" type="button" aria-label={`${label}, open earnings details`} onClick={() => setEarningsDetail(label === "Conversations" ? "conversations" : "referrals")} key={label}>{content}</button>
           : <div className="creator-earnings-source" key={label}>{content}</div>;
       })}</div>
     </section>
@@ -1199,6 +1203,49 @@ function CreatorConversationsEarningsDetails({ onBack }: { onBack: () => void })
     <section className="creator-conversation-estimate" aria-label="Your earnings this month">
       <div><h3>Your earnings this month</h3><span>Estimated earnings</span></div>
       <strong aria-label="Estimated earnings unavailable">— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+    </section>
+    <section className="creator-conversation-history" aria-label="Earnings history">
+      <h3>Earnings history</h3>
+      <div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>
+    </section>
+  </section>;
+}
+
+function CreatorReferralsEarningsDetails({ onBack }: { onBack: () => void }) {
+  const metrics = [
+    { label: "Invited creators", value: "—" },
+    { label: "Active creators", value: "—" },
+    { label: "Referral earnings", value: "—", stars: true },
+    { label: "Commission rate", value: "5%" },
+  ];
+  return <section className="creator-conversation-earnings creator-referrals-earnings" aria-label="Creator referral details">
+    <header className="creator-conversation-heading creator-conversation-earnings-heading">
+      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label="Back to revenue sources"><ArrowLeft size={20} aria-hidden="true" /></button>
+      <h2>Referrals</h2>
+    </header>
+    <section className="creator-conversation-how" aria-label="How it works">
+      <h3>How it works</h3>
+      <p>Invite other creators to GPoint and earn 5% of their earnings for the first 12 months. Your rewards are paid by GPoint and do not reduce their income.</p>
+    </section>
+    <section className="creator-referral-link-card" aria-label="Your referral link">
+      <h3>Your referral link</h3>
+      <div className="creator-referral-link-status">Referral link unavailable</div>
+      <div className="creator-referral-link-actions">
+        <button type="button" disabled aria-disabled="true"><Copy size={16} aria-hidden="true" />Copy link</button>
+        <button type="button" disabled aria-disabled="true"><Share2 size={16} aria-hidden="true" />Share</button>
+      </div>
+    </section>
+    <section className="creator-conversation-distribution" aria-label="Referral statistics">
+      <div className="creator-conversation-section-heading"><h3>Referral statistics</h3><span>This month</span></div>
+      <div className="creator-conversation-metrics">{metrics.map(({ label, value, stars }) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong>{value}{stars && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
+    </section>
+    <section className="creator-conversation-estimate" aria-label="Your earnings this month">
+      <div><h3>Your earnings this month</h3><span>Referral rewards</span></div>
+      <strong aria-label="Referral earnings unavailable">— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+    </section>
+    <section className="creator-conversation-history" aria-label="Invited creators">
+      <h3>Invited creators</h3>
+      <div className="creator-conversation-history-empty"><span>No invited creators yet</span></div>
     </section>
     <section className="creator-conversation-history" aria-label="Earnings history">
       <h3>Earnings history</h3>
