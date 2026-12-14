@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 
-test("Creator Earnings follows the approved gold reference without invented balances", async ({ page }) => {
+test("Creator Earnings keeps unavailable balances honest and supports nested conversation details", async ({ page }) => {
   const { errors } = await installMiniAppBrowserMocks(page);
   const screenshotDir = process.env.CREATOR_EARNINGS_SCREENSHOT_DIR ?? "test-results/browser-smoke";
   await mkdir(screenshotDir, { recursive: true });
@@ -41,6 +41,47 @@ test("Creator Earnings follows the approved gold reference without invented bala
   await expect(page.locator(".creator-earnings-source-total")).toHaveCount(4);
   expect((await page.locator(".creator-earnings-source-total").allTextContents()).map(text => text.trim())).toEqual(["—", "—", "—", "—"]);
   await expect(page.locator(".creator-earnings-total")).toContainText("—");
+
+  const originalUrl = page.url();
+  await page.getByRole("button", { name: "Conversations, open earnings details" }).click();
+  const detail = page.getByRole("region", { name: "Conversation earnings details" });
+  await expect(detail).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "How it works" })).toBeVisible();
+  await expect(detail.getByText("GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.", { exact: true })).toBeVisible();
+  await expect(detail.getByText("This month", { exact: true })).toBeVisible();
+  for (const label of ["GPoint creator pool", "Participating creators", "Subscribers chatting with your AI", "Your effective share"]) await expect(detail.getByText(label, { exact: true })).toBeVisible();
+  expect((await detail.locator(".creator-conversation-metric strong").allTextContents()).map(text => text.trim())).toEqual(["—", "—", "—", "—%"]);
+  await expect(detail.getByRole("heading", { name: "Your earnings this month" })).toBeVisible();
+  await expect(detail.getByText("Estimated earnings")).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "Earnings history" })).toBeVisible();
+  await expect(detail.getByText("No earnings history yet")).toBeVisible();
+  await expect(page.locator(".gpoint-app-header")).toBeVisible();
+  await expect(page.locator(".gpoint-profile-mode-switch")).toBeVisible();
+  await expect(dashboard.getByRole("tab", { name: "Earnings", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Primary navigation" })).toBeVisible();
+  expect(page.url()).toBe(originalUrl);
+
+  for (const [width, height] of [[360, 800], [390, 844], [393, 852], [430, 932]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(detail).toBeVisible();
+    await page.screenshot({ path: join(screenshotDir, `creator-conversations-earnings-${width}x${height}.png`) });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollBy(0, 120));
+  const historyPanel = detail.locator(".creator-conversation-history-empty");
+  const historyBox = await historyPanel.boundingBox();
+  const navBox = await page.getByRole("navigation", { name: "Primary navigation" }).boundingBox();
+  expect(historyBox).not.toBeNull();
+  expect(navBox).not.toBeNull();
+  expect(historyBox!.y + historyBox!.height).toBeLessThan(navBox!.y);
+  await expect(detail.getByText("No earnings history yet")).toBeVisible();
+  await expect(detail.locator(".creator-conversation-history-empty").getByText("Coming soon", { exact: true })).toBeVisible();
+  await page.screenshot({ path: join(screenshotDir, "creator-conversations-earnings-390x844-history.png") });
+  await detail.getByRole("button", { name: "Back to revenue sources" }).click();
+  await expect(page.getByRole("region", { name: "Creator earnings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Conversations, open earnings details" })).toBeVisible();
+  expect(page.url()).toBe(originalUrl);
 
   for (const [width, height] of [[360, 800], [390, 844], [393, 852], [430, 932]] as const) {
     await page.setViewportSize({ width, height });

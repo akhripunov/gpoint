@@ -44,6 +44,7 @@ import {
 import {
   Check,
   CheckCircle2,
+  ArrowLeft,
   ChevronRight,
   BarChart3,
   Eye,
@@ -1131,6 +1132,7 @@ function CreatorContentManager() {
 }
 
 function CreatorEarningsPanel() {
+  const [showConversationsDetails, setShowConversationsDetails] = useState(false);
   const query = useQuery({ queryKey: ["creator-earnings"], queryFn: creatorEarnings, staleTime: 30_000 });
   if (query.isLoading) return <div className="creator-earnings-state" role="status">Loading earnings…</div>;
   if (query.isError) {
@@ -1140,6 +1142,7 @@ function CreatorEarningsPanel() {
   }
   const summary = query.data;
   if (!summary || summary.screenStatus !== 'ready') return <div className="creator-earnings-state" role="alert">Earnings are temporarily unavailable.</div>;
+  if (showConversationsDetails) return <CreatorConversationsEarningsDetails onBack={() => setShowConversationsDetails(false)} />;
   const sources = [
     [MessageCircle, "Conversations", "Paid chats and AI interactions", summary.sources.conversations],
     [ImageIcon, "Paid content", "Photos, videos and exclusive posts", summary.sources.paidContent],
@@ -1158,13 +1161,49 @@ function CreatorEarningsPanel() {
     </section>
     <section className="creator-earnings-section" aria-labelledby="creator-earnings-sources">
       <SectionEyebrow>REVENUE SOURCES</SectionEyebrow><h3 id="creator-earnings-sources" className="sr-only">Revenue sources</h3>
-      <div className="creator-earnings-source-list">{sources.map(([Icon, label, description]) => <div className="creator-earnings-source" key={label}><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{label}</strong><small>{description}</small></span><strong className="creator-earnings-source-total" aria-label={`${label} amount unavailable`}>— <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></div>)}</div>
+      <div className="creator-earnings-source-list">{sources.map(([Icon, label, description]) => {
+        const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{label}</strong><small>{description}</small></span><strong className="creator-earnings-source-total" aria-label={`${label} amount unavailable`}>— <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
+        return label === "Conversations"
+          ? <button className="creator-earnings-source creator-earnings-source-button" type="button" aria-label="Conversations, open earnings details" onClick={() => setShowConversationsDetails(true)} key={label}>{content}</button>
+          : <div className="creator-earnings-source" key={label}>{content}</div>;
+      })}</div>
     </section>
     <section className="creator-earnings-section" aria-labelledby="creator-earnings-activity">
       <div className="creator-earnings-activity-heading"><SectionEyebrow>RECENT TRANSACTIONS</SectionEyebrow><h3 id="creator-earnings-activity" className="sr-only">Recent transactions</h3></div>
       <div className="creator-earnings-empty"><ReceiptText size={31} aria-hidden="true" /><strong>No transactions yet</strong><p>Your earnings and transaction history will appear here<br className="creator-earnings-desktop-break" /> once monetization is activated.</p></div>
     </section>
     <div className="creator-earnings-withdraw"><button type="button" disabled aria-disabled="true"><WalletCards size={22} aria-hidden="true" />Withdraw funds</button></div>
+  </section>;
+}
+
+function CreatorConversationsEarningsDetails({ onBack }: { onBack: () => void }) {
+  const metrics = [
+    "GPoint creator pool",
+    "Participating creators",
+    "Subscribers chatting with your AI",
+    "Your effective share",
+  ];
+  return <section className="creator-conversation-earnings" aria-label="Conversation earnings details">
+    <header className="creator-conversation-earnings-header">
+      <button className="creator-conversation-earnings-back" type="button" onClick={onBack}><ArrowLeft size={17} aria-hidden="true" />Back to revenue sources</button>
+      <div className="creator-conversation-earnings-title-row"><h2>Conversations</h2><span className="creator-conversation-earnings-status">Coming soon</span></div>
+    </header>
+    <section className="creator-conversation-how" aria-label="How it works">
+      <h3>How it works</h3>
+      <p>GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.</p>
+    </section>
+    <section className="creator-conversation-distribution" aria-label="Revenue distribution">
+      <div className="creator-conversation-section-heading"><h3>Revenue distribution</h3><span>This month</span></div>
+      <div className="creator-conversation-metrics">{metrics.map((label) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong>{label === "Your effective share" ? "—%" : "—"}</strong></article>)}</div>
+    </section>
+    <section className="creator-conversation-estimate" aria-label="Your earnings this month">
+      <div><h3>Your earnings this month</h3><span>Estimated earnings</span></div>
+      <strong aria-label="Estimated earnings unavailable">— <Star size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+    </section>
+    <section className="creator-conversation-history" aria-label="Earnings history">
+      <h3>Earnings history</h3>
+      <div className="creator-conversation-history-empty"><span>No earnings history yet</span><strong>Coming soon</strong></div>
+    </section>
   </section>;
 }
 
