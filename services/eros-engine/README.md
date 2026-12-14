@@ -2,8 +2,8 @@
 
 ## Upstream and patch policy
 
-Use the official `etherfunlab/eros-engine` v2.11.3 source at
-`3c6c080698c5662d5d060879fe8a78d3f1a83226` as the immutable base. Keep that
+Use the official `etherfunlab/eros-engine` v3.1.1 source at
+`e57890ea4b8ff45a5bd52c8f1a723b833f051c39` as the immutable base. Keep that
 upstream repository unchanged and do not create a fork. For V10.10 only, the
 existing GPoint Native Release Build applies
 [`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)
@@ -274,3 +274,7 @@ Official references: [releases](https://github.com/etherfunlab/eros-engine/relea
 ## Downstream compatibility review: Eros 2.11.3 / Character 1.6.2 (ME-82)
 
 Official upstream 3c6c080698c5662d5d060879fe8a78d3f1a83226. Native relationship changes, actions and world classes run upstream without a GPoint behavioral fork. New authoring accepts all 65 official worlds and fighting/camping preferences; cards 1 through 1.6.1 remain readable, unknown metadata and stable genome IDs preserved. World classes and defaults are derived by Eros, not written to cards. No automatic card rewrites, model or config changes. No SQLx migration delta. The stock E2E and protected migration/ledger gates remain required.
+
+## Downstream compatibility review: Eros 3.1.1 / Character 1.7.3 (ME-90)
+
+Exact official pin e57890ea4b8ff45a5bd52c8f1a723b833f051c39; patch 0005 and production model/config unchanged. Character envelope accepts all earlier versions and 1.7–1.7.3; native authoring supports the official 82 world keys (57 places, 25 premises), composite settings, four added boolean fields and six taste fields. Existing guided editor, unknown metadata and stable Genome IDs remain intact. No bulk rewrite. Upstream changes world semantics and goodwill; protected preflight blocks the identified incompatible stored world cases. Migrations 0098–0099 require exact ledger, backup/restore and stock rehearsal. See MIGRATION_AUDIT.md and upstream migration guides. No runtime success claim until canonical Verify.

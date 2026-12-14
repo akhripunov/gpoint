@@ -152,7 +152,7 @@ test('My AI guided personalization maps and saves all three sections without exp
   const request = mocks.submitted();
   const card = request.card;
   expect(request.creatorId).toBe('fixture-maya');
-  expect(card.spec_version).toBe('1.6.2');
+  expect(card.spec_version).toBe('1.7.3');
   expect(card.data.art_metadata).toMatchObject({ age: 32, hometown: 'Bristol', extension: { preserve: true }, quirks: ['Keeps a planner'] });
   expect(card.data.art_metadata.topics).toEqual(['ceramics', 'old libraries', 'Travel', 'Synthwave']);
   expect(card.data.art_metadata.gpoint_guided_personalization_v2).toMatchObject({ interests: ['ceramics', 'old libraries', 'Travel', 'Synthwave'], traits: ['Friendly', 'Curious'], tone: 'warm', messageLength: 'short', emojis: 'sometimes' });

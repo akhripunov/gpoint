@@ -100,8 +100,8 @@ async function assertStockGenomeWriteIdempotency() {
   assert.equal(await client.createGenome(expected, erosGenomeCardFor('Synthetic Eros Persona')), expected);
   console.log('LOCAL_E2E_STOCK_GENOME_POST_IDEMPOTENCY=PASS exact_uuid=YES');
   const original = erosGenomeCardFor('Synthetic Eros Persona');
-  const upgraded = { ...original, data: { ...original.data, art_metadata: { empathy: false, avoidant: false, cooking: true, setting: 'wizard_school', species: 'angel', reading: 'love', fighting: 'dislike', camping: 'love' } } };
-  assert.equal(upgraded.spec_version, '1.6.2');
+  const upgraded = { ...original, data: { ...original.data, art_metadata: { empathy: false, avoidant: false, cooking: true, setting: ['wizard_school', 'ancient'], species: 'angel', reading: 'love', fighting: 'dislike', camping: 'love', lucky: false, water: 'love' } } };
+  assert.equal(upgraded.spec_version, '1.7.3');
   assert.equal(await client.updateGenome(expected, upgraded), expected);
   assert.equal(await client.updateGenome(expected, original), expected);
   console.log('LOCAL_E2E_STOCK_GENOME_162_PUT=PASS exact_uuid=YES synthetic_only=YES');

@@ -94,3 +94,7 @@ Exact upstream `fe3518e3633ff84c159ddc0c1362bca06af8aa8c`; repetition.rs blob `5
 ## v2.11.3 candidate (2026-12-10)
 
 Official 3c6c080698c5662d5d060879fe8a78d3f1a83226 keeps repetition.rs blob 535f7c317e8293ab80bd0444c73a7ffdae4fe228. Exact existing patch 0005 passes git apply --unidiff-zero --check against the tag. Hosted Rust regression and stock E2E still required; no new patch.
+
+## v3.1.1 candidate (2026-12-14)
+
+Official e57890ea4b8ff45a5bd52c8f1a723b833f051c39 keeps repetition.rs blob 535f7c317e8293ab80bd0444c73a7ffdae4fe228 unchanged relative to v2.11.3. Preserve exact active patch 0005 (Git blob ede9e997c6eee0fbe83a1d157d682e8229cdfc68); hosted patch application, Rust regressions and stock E2E remain mandatory.

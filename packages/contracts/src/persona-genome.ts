@@ -1,6 +1,6 @@
-export const EROS_CHARACTER_VERSIONS = ['1', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.6.1', '1.6.2'] as const;
+export const EROS_CHARACTER_VERSIONS = ['1', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.6.1', '1.6.2', '1.7', '1.7.1', '1.7.2', '1.7.3'] as const;
 export type ErosCharacterVersion = typeof EROS_CHARACTER_VERSIONS[number];
-export const CURRENT_EROS_CHARACTER_VERSION = '1.6.2' as const;
+export const CURRENT_EROS_CHARACTER_VERSION = '1.7.3' as const;
 export interface ErosCharacterCard {
   spec: 'eros-character';
   spec_version: ErosCharacterVersion;
@@ -16,7 +16,8 @@ export interface ErosCharacterCard {
 export type ErosCharacterV1_1 = ErosCharacterCard & { spec_version: '1.1' };
 export type ErosCharacterV1_4 = ErosCharacterCard & { spec_version: '1.4' };
 export type ErosCharacterV1_6_1 = ErosCharacterCard & { spec_version: '1.6.1' };
-export type ErosCharacterV1_6_2 = ErosCharacterCard & { spec_version: typeof CURRENT_EROS_CHARACTER_VERSION };
+export type ErosCharacterV1_6_2 = ErosCharacterCard & { spec_version: '1.6.2' };
+export type ErosCharacterV1_7_3 = ErosCharacterCard & { spec_version: typeof CURRENT_EROS_CHARACTER_VERSION };
 
 export interface PersonaGenomeAuthoring {
   name?: string;
@@ -63,7 +64,17 @@ export interface PersonaGenomeAuthoring {
   underwear?: string;
   fighting?: string;
   camping?: string;
-  setting?: string;
+  lucky?: string;
+  cute?: string;
+  loves_stealing?: string;
+  funny?: string;
+  sea_activities?: string;
+  water?: string;
+  charity?: string;
+  tv?: string;
+  radio?: string;
+  jewelry?: string;
+  setting?: string | string[];
   music_taste?: string;
   species?: string;
 }
@@ -123,9 +134,11 @@ function guidedCommunication(input: GuidedPersonalization): string {
   ].filter(Boolean).join('\n');
 }
 
-const NATIVE_PREFERENCE_KEYS = ['sugar', 'salty', 'spicy', 'hotpot', 'ice', 'milk_tea', 'traditional', 'loves_family', 'loves_money', 'fear_cold', 'fear_heat', 'narcissistic', 'cooking', 'empathy', 'carsick', 'avoidant', 'likes_butt', 'likes_chest', 'likes_legs'] as const;
+const NATIVE_PREFERENCE_KEYS = ['sugar', 'salty', 'spicy', 'hotpot', 'ice', 'milk_tea', 'traditional', 'loves_family', 'loves_money', 'fear_cold', 'fear_heat', 'narcissistic', 'cooking', 'empathy', 'carsick', 'avoidant', 'likes_butt', 'likes_chest', 'likes_legs', 'lucky', 'cute', 'loves_stealing', 'funny'] as const;
 
-// Exact upstream 1.6.2 authoring vocabulary. Missing values retain native defaults.
+// Exact upstream 1.7.3 authoring vocabulary. Missing values retain native defaults.
+export const EROS_GENOME_PLACE_VALUES = ['modern', 'monster_trainer', 'industrial_revolution', 'communist_utopia', 'dream', 'wartime_spy', 'upheaval', 'rebuilding', 'outbreak', 'boom_years', 'great_depression', 'beastfolk_town', 'fantasy', 'medieval', 'renaissance', 'age_of_discovery', 'mmorpg', 'ancient_rome', 'ancient_greece', 'ancient_egypt', 'paleolithic', 'shang', 'battle_maidens', 'wizard_school', 'dawn_of_creation', 'dark_age', 'rainforest', 'harmony', 'body_cult', 'arabian_nights', 'ninja_village', 'fairy_tale', 'vikings', 'vedic', 'mesopotamia', 'dinosaur_age', 'atlantis', 'slave_feudal', 'silk_road', 'mesoamerica', 'land_of_the_dead', 'wasteland', 'steampunk', 'space', 'last_train', 'atompunk', 'deep_space', 'mecha_war', 'cyberpunk', 'digital', 'video_game', 'steppe', 'drowned_world', 'frozen', 'seaside', 'remote_island', 'wild_west'] as const;
+export const EROS_GENOME_PREMISE_VALUES = ['ancient', 'unclothed', 'technocracy', 'alien_arrival', 'uncanny_powers', 'artists', 'philosophers', 'economists', 'eternal_night', 'eternal_day', 'survival_crisis', 'crime_city', 'nature', 'police_state', 'penguin_rule', 'time_currency', 'drinkers', 'eros_first', 'no_underwear', 'no_outerwear', 'leaf_clothes', 'no_firearms', 'always_raining', 'no_toilets', 'undersea'] as const;
 export const EROS_GENOME_CHOICE_VALUES = {
   reading: ['love', 'neutral', 'dislike'],
   bet: ['love', 'neutral', 'dislike'],
@@ -136,7 +149,13 @@ export const EROS_GENOME_CHOICE_VALUES = {
   underwear: ['love', 'neutral', 'dislike'],
   fighting: ['love', 'neutral', 'dislike'],
   camping: ['love', 'neutral', 'dislike'],
-  setting: ['modern', 'fantasy', 'cyberpunk', 'wasteland', 'steampunk', 'digital', 'monster_trainer', 'ancient', 'medieval', 'renaissance', 'age_of_discovery', 'industrial_revolution', 'mmorpg', 'racing', 'steppe', 'ancient_rome', 'ancient_greece', 'ancient_egypt', 'hellenistic', 'paleolithic', 'mythology', 'shang', 'space', 'communist_utopia', 'dream', 'wartime_spy', 'unclothed', 'battle_maidens', 'wizard_school', 'high_fantasy', 'technocracy', 'literati', 'upheaval', 'war_torn', 'rebuilding', 'alien_arrival', 'uploaded', 'dawn_of_creation', 'card_duelists', 'cooking_duels', 'drowned_world', 'agrarian', 'savanna', 'uncanny_powers', 'artists', 'philosophers', 'scientists', 'economists', 'dark_age', 'eternal_night', 'eternal_day', 'frozen', 'anime', 'rainforest', 'harmony_ru', 'harmony_dao', 'harmony_fo', 'outbreak', 'survival_crisis', 'body_cult', 'ai_rule', 'last_train', 'boom_years', 'simulation', 'arabian_nights'],
+  sea_activities: ['love', 'neutral', 'dislike'],
+  water: ['love', 'neutral', 'dislike'],
+  charity: ['love', 'neutral', 'dislike'],
+  tv: ['love', 'neutral', 'dislike'],
+  radio: ['love', 'neutral', 'dislike'],
+  jewelry: ['love', 'neutral', 'dislike'],
+  setting: [...EROS_GENOME_PLACE_VALUES, ...EROS_GENOME_PREMISE_VALUES],
 } as const;
 export const EROS_GENOME_SPECIES = ['human', 'alien', 'beastkin', 'elf', 'deity', 'cyborg', 'robot', 'android', 'zombie', 'angel', 'half_demon', 'half_demon_beast'] as const;
 type NativeChoiceKey = keyof typeof EROS_GENOME_CHOICE_VALUES;
@@ -144,6 +163,13 @@ type NativeChoiceKey = keyof typeof EROS_GENOME_CHOICE_VALUES;
 function nativeChoice(metadata: Record<string, unknown>, key: NativeChoiceKey): string {
   const value = metadata[key];
   return typeof value === 'string' && (EROS_GENOME_CHOICE_VALUES[key] as readonly string[]).includes(value) ? value : '';
+}
+
+function validNativeSettingArray(value: unknown): value is string[] {
+  if (!Array.isArray(value) || !value.length || value.length > 13 || new Set(value).size !== value.length) return false;
+  const places = value.filter(item => typeof item === 'string' && (EROS_GENOME_PLACE_VALUES as readonly string[]).includes(item)).length;
+  const premises = value.filter(item => typeof item === 'string' && (EROS_GENOME_PREMISE_VALUES as readonly string[]).includes(item)).length;
+  return places + premises === value.length && places <= 5 && premises <= 8;
 }
 
 const BACKSTORY_FIELDS: Array<[keyof PersonaGenomeAuthoring, string]> = [
@@ -284,7 +310,17 @@ export function personaGenomeAuthoringFromCard(card: ErosCharacterCard | null | 
     underwear: nativeChoice(metadata, 'underwear'),
     fighting: nativeChoice(metadata, 'fighting'),
     camping: nativeChoice(metadata, 'camping'),
-    setting: nativeChoice(metadata, 'setting'),
+    lucky: typeof metadata.lucky === 'boolean' ? String(metadata.lucky) : '',
+    cute: typeof metadata.cute === 'boolean' ? String(metadata.cute) : '',
+    loves_stealing: typeof metadata.loves_stealing === 'boolean' ? String(metadata.loves_stealing) : '',
+    funny: typeof metadata.funny === 'boolean' ? String(metadata.funny) : '',
+    sea_activities: nativeChoice(metadata, 'sea_activities'),
+    water: nativeChoice(metadata, 'water'),
+    charity: nativeChoice(metadata, 'charity'),
+    tv: nativeChoice(metadata, 'tv'),
+    radio: nativeChoice(metadata, 'radio'),
+    jewelry: nativeChoice(metadata, 'jewelry'),
+    setting: validNativeSettingArray(metadata.setting) ? [...metadata.setting] : nativeChoice(metadata, 'setting'),
     music_taste: typeof metadata.music_taste === 'string' ? metadata.music_taste : '',
     species: typeof metadata.species === 'string' ? metadata.species : '',
   };
@@ -293,7 +329,7 @@ export function personaGenomeAuthoringFromCard(card: ErosCharacterCard | null | 
 export function createErosCharacterFromAuthoring(
   input: PersonaGenomeAuthoring,
   existing?: ErosCharacterCard | null,
-): ErosCharacterV1_6_2 {
+): ErosCharacterV1_7_3 {
   const name = clean(input.name) || clean(existing?.data.name);
   if (!name) throw new Error('persona_genome_name_required');
   const previous = personaGenomeAuthoringFromCard(existing);
@@ -368,10 +404,17 @@ export function createErosCharacterFromAuthoring(
 
   for (const key of Object.keys(EROS_GENOME_CHOICE_VALUES) as NativeChoiceKey[]) {
     if (!Object.hasOwn(input, key)) continue;
+    if (key === 'setting' && Array.isArray(input.setting)) {
+      if (!input.setting.length) {
+        if (nativeChoice(metadata, key) || validNativeSettingArray(metadata.setting)) delete metadata.setting;
+      } else if (validNativeSettingArray(input.setting)) metadata.setting = [...input.setting];
+      else throw new Error('persona_genome_choice_invalid');
+      continue;
+    }
     const value = clean(input[key]);
     if (!value) {
       // Preserve an unrecognized legacy/extension value when the form cannot represent it.
-      if (nativeChoice(metadata, key)) delete metadata[key];
+      if (nativeChoice(metadata, key) || (key === 'setting' && validNativeSettingArray(metadata.setting))) delete metadata[key];
     } else if ((EROS_GENOME_CHOICE_VALUES[key] as readonly string[]).includes(value)) {
       metadata[key] = value;
     } else {
@@ -424,7 +467,7 @@ export function guidedPersonalizationFromCard(card: ErosCharacterCard | null | u
 export function createErosCharacterFromGuidedPersonalization(
   input: GuidedPersonalization,
   existing?: ErosCharacterCard | null,
-): ErosCharacterV1_6_2 {
+): ErosCharacterV1_7_3 {
   const previous = personaGenomeAuthoringFromCard(existing);
   const guided: GuidedPersonalization = {
     name: clean(input.name) || previous.name,

@@ -56,6 +56,7 @@ EROS_V292_SHA = "3b43f1ad51707876087cea5314b6ae037a0d1772"
 EROS_V2103_SHA = "4f24a7f870a2c452ddf0b35d8968f1756943671d"
 EROS_V2112_SHA = "fe3518e3633ff84c159ddc0c1362bca06af8aa8c"
 EROS_V2113_SHA = "3c6c080698c5662d5d060879fe8a78d3f1a83226"
+EROS_V311_SHA = "e57890ea4b8ff45a5bd52c8f1a723b833f051c39"
 EROS_V270_HISTORY = {
     0: ("baseline", "36dee22457e174da8003b5efe9730bd877745eef9334d275eb8ae40662863d9d02880c73185e5f672a5da8f589f141c2"),
     78: ("chat images events event", "e1d7b3a625212c58ec2c462a8f6e37685b52e38eb13bfb8b7655a9d516cefd4df30ef9876344b31908b5a8c37a50aba1"),
@@ -99,6 +100,14 @@ EROS_V2112_HISTORY = {
     **EROS_V2103_HISTORY,
     97: ("affinity negative lines", "2e02dcfbdacfa49d642e0c861187e394c912ad0a4a7b632520219dfd5b1c9e830189fffd3329369a111ce51f8a062fb8"),
 }
+
+EROS_V311_HISTORY = {
+    **EROS_V2112_HISTORY,
+    98: ("llm generations served model", "fce069432d4dc9182fb2a04a8f3f4cbe5db0d1c645204af41fe7eff20244f7e67a2a52275fb26fd959b2cab6a83af15b"),
+    99: ("affinity goodwill", "be4371df81dca29cb86384e69189dff24702464592899fde638324d6333ebaf00bff2663600edd403734daf6c7a57f82"),
+}
+# Previously recognized world keys removed by the official 3.x engine.
+EROS_V311_REMOVED_WORLDS = ("racing", "hellenistic", "mythology", "high_fantasy", "literati", "war_torn", "uploaded", "card_duelists", "cooking_duels", "agrarian", "savanna", "scientists", "anime", "harmony_ru", "harmony_dao", "harmony_fo", "ai_rule", "simulation",)
 
 
 def _run(argv: list[str], *, input: str | bytes | None = None, timeout: int = 180,
@@ -639,6 +648,14 @@ def _migration_stage_images(before: list[dict], image: str, *, rollback: bool = 
     if rollback:
         return [(image, "")]
     upstream_sha = _image_upstream_sha(image)
+    if upstream_sha == EROS_V311_SHA:
+        if versions == tuple(EROS_V2112_HISTORY):
+            _validate_exact_history(before, EROS_V2112_HISTORY)
+        elif versions == tuple(EROS_V311_HISTORY):
+            _validate_exact_history(before, EROS_V311_HISTORY)
+        elif versions != ():
+            raise RuntimeError("Eros v3.1.1 refuses an unknown or unsupported SQLx migration history")
+        return [(image, EROS_V311_SHA)]
     if upstream_sha == EROS_V2113_SHA:
         if versions == tuple(EROS_V2112_HISTORY):
             _validate_exact_history(before, EROS_V2112_HISTORY)
@@ -724,6 +741,13 @@ def _run_migration_chain(image: str, database: str, env: dict[str, str], before:
         elif upstream_sha == EROS_V270_SHA:
             delta = _migration_delta(prior, current)
             _validate_v270_history(current)
+            applied.extend(delta)
+        elif upstream_sha == EROS_V311_SHA:
+            delta = _migration_delta(prior, current)
+            _validate_exact_history(current, EROS_V311_HISTORY)
+            expected_delta = [98, 99] if _versions(prior) == tuple(EROS_V2112_HISTORY) else ([] if prior else list(EROS_V311_HISTORY))
+            if [row["version"] for row in delta] != expected_delta:
+                raise RuntimeError("Eros v3.1.1 did not apply the exact migration delta")
             applied.extend(delta)
         elif upstream_sha == EROS_V2113_SHA:
             delta = _migration_delta(prior, current)
@@ -1045,6 +1069,24 @@ def _validate_reset_plan(plan: dict, candidate: str, image: str, run_id: str,
     return baseline_inventory
 
 
+def _validate_v311_world_compatibility(database: str) -> None:
+    """Read-only pre-upgrade gate: do not activate/reset worlds or rewrite cards."""
+    missing = _docker_psql(database, """SELECT count(*) FROM engine.world_enrollments e
+        LEFT JOIN engine.world_worldviews w USING (owner_uid)
+        WHERE w.owner_uid IS NULL OR w.content IS NULL OR w.content !~ '[^[:space:]]'""")
+    if missing != "0":
+        raise RuntimeError("Eros v3.1.1 world compatibility blocked: enrolled owners without a nonblank worldview")
+    # The identifiers are exact, hardcoded upstream keys, not user input.
+    removed = ", ".join("'" + key + "'" for key in EROS_V311_REMOVED_WORLDS)
+    affected = _docker_psql(database, f"""SELECT count(*) FROM engine.persona_genomes
+        WHERE art_metadata->>'setting' = ANY(ARRAY[{removed}])
+           OR (jsonb_typeof(art_metadata->'setting') = 'array'
+               AND (art_metadata->'setting') ?| ARRAY[{removed}])""")
+    if affected != "0":
+        raise RuntimeError("Eros v3.1.1 world compatibility blocked: stored Genome uses a removed world key")
+    print("EROS_V311_WORLD_COMPATIBILITY=PASS")
+
+
 def lifecycle(mode: str, candidate: str, image: str, run_id: str, *, rollback: bool = False,
               test_memory_reset: bool = False) -> dict:
     if not SHA40.fullmatch(candidate or "") or not IMAGE.fullmatch(image or "") or not RUN_ID.fullmatch(run_id or ""):
@@ -1065,6 +1107,9 @@ def lifecycle(mode: str, candidate: str, image: str, run_id: str, *, rollback: b
         postgres_identity = _postgres_identity()
         facts = _database_facts(env["EROS_DATABASE_IDENTITY"])
         before = _ledger("eros")
+        if not rollback and _versions(before) == tuple(EROS_V2112_HISTORY) and _image_upstream_sha(image) == EROS_V311_SHA:
+            _validate_exact_history(before, EROS_V2112_HISTORY)
+            _validate_v311_world_compatibility("eros")
         prior_reset = _load_memory_reset_receipt(candidate, image) if test_memory_reset else None
         live_inventory = _memory_inventory("eros") if test_memory_reset else None
         memory_baseline = (prior_reset["baselineInventory"] if prior_reset else live_inventory)
@@ -1237,6 +1282,9 @@ def lifecycle(mode: str, candidate: str, image: str, run_id: str, *, rollback: b
         print("EROS_DATABASE_" + mode.removeprefix("verify-").upper() + "=PASS")
         return plan
     if plan["pendingMigrations"]:
+        if _versions(before) == tuple(EROS_V2112_HISTORY) and _image_upstream_sha(image) == EROS_V311_SHA:
+            _validate_exact_history(before, EROS_V2112_HISTORY)
+            _validate_v311_world_compatibility("eros")
         expected_stages = [{"image": stage_image, "upstreamSha": upstream_sha}
                            for stage_image, upstream_sha in _migration_stage_images(before, image)]
         planned_stages = [{"image": row.get("image"), "upstreamSha": row.get("upstreamSha")}
