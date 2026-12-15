@@ -2,7 +2,7 @@ import { Controller, Get, Headers, NotFoundException, UnauthorizedException } fr
 import { PrismaClient } from '@prisma/client';
 import type { CreatorEarningsSummaryDTO } from '../../../packages/contracts/src/index.js';
 import { resolveSession } from './session.js';
-import { telegramStarsCreatorEarningsAvailability } from './telegram-stars.js';
+import { authenticatedTelegramStarsTestUser, telegramStarsCreatorEarningsAvailability, telegramStarsTestMode, telegramStarsTestUserAllowed } from './telegram-stars.js';
 
 const prisma = new PrismaClient();
 type EarningsDatabase = { creatorOwner: { findFirst(args: unknown): Promise<{ creatorId: string } | null> } };
@@ -34,6 +34,19 @@ export async function creatorEarningsForSession(authorization: string | undefine
 export class CreatorEarningsController {
   @Get('me/earnings')
   async summary(@Headers() headers: Record<string, string | undefined>) {
-    return creatorEarningsForSession(headers.authorization);
+    const result = await creatorEarningsForSession(headers.authorization);
+    if (!telegramStarsTestMode()) return result;
+    const user = await authenticatedTelegramStarsTestUser(headers).catch(() => null);
+    if (!user || !telegramStarsTestUserAllowed(user.telegramUserId.toString())) return result;
+    const start = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+    const where = { creatorId: result.creatorId, environment: 'TEST', source: 'TIPS' };
+    const [month, lifetime, recent] = await Promise.all([
+      prisma.giftLedgerEntry.aggregate({ where: { ...where, createdAt: { gte: start } }, _sum: { amountStars: true } }),
+      prisma.giftLedgerEntry.aggregate({ where, _sum: { amountStars: true } }),
+      prisma.giftLedgerEntry.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 5,
+        select: { id: true, operation: true, amountStars: true, createdAt: true } }),
+    ]);
+    return { ...result, testTips: { thisMonthStars: month._sum.amountStars ?? 0, lifetimeStars: lifetime._sum.amountStars ?? 0,
+      recent: recent.map(e => ({ id: e.id, operation: e.operation, amountStars: e.amountStars, occurredAt: e.createdAt.toISOString() })) } };
   }
 }

@@ -100,6 +100,19 @@ test('test bot recovery paginates Telegram transactions and submits only invoice
   assert.deepEqual(result, { scanned: 2, submitted: 1, unmatched: 0, failed: 0, complete: true, nextOffset: 0 });
 });
 
+test('test bot recovery also submits invoice refunds', async () => {
+  const { reconcileTelegramStarsTransactions } = await import('../src/telegram-stars.js');
+  const refund = { id: 'charge-a', date: 1765200000, amount: 100,
+    receiver: { type: 'user', transaction_type: 'invoice_payment', user: { id: 42 } } };
+  const posted = [];
+  const result = await reconcileTelegramStarsTransactions({
+    getTransactions: async () => ({ transactions: [refund] }),
+    submitTransaction: async transaction => { posted.push(transaction); return true; },
+  });
+  assert.deepEqual(posted, [refund]);
+  assert.equal(result.submitted, 1);
+});
+
 test('test invoice command accepts only private-chat invoices from the protected Core API', async () => {
   const helper = (await import('../src/telegram-stars.js')).createTelegramStarsTestInvoice;
   let sent;

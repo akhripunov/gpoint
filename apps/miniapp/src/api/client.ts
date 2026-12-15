@@ -12,7 +12,7 @@ export const mediaUrl=(path:string)=>new URL(path,window.location.origin).toStri
 export class ApiError extends Error{constructor(public status:number,message:string,public code?:string){super(message)}}
 let token=localStorage.getItem('gpoint.session'); export const getToken=()=>token;
 async function request<T>(path:string,init:RequestInit={},timeoutMs=15000){const headers=new Headers(init.headers);if(init.body!==undefined&&!(init.body instanceof FormData)&&!headers.has('content-type'))headers.set('content-type','application/json');if(token)headers.set('authorization',`Bearer ${token}`);const controller=new AbortController();const externalSignal=init.signal;if(externalSignal){if(externalSignal.aborted)controller.abort();else externalSignal.addEventListener('abort',()=>controller.abort(),{once:true})}const started=Date.now();const timeout=setTimeout(()=>controller.abort(),timeoutMs);const stage=path==='/me'?'ME':path.startsWith('/feed/for-you')?'FEED':null;if(stage==='ME')markBootStage('ME_REQUEST_STARTED');if(stage==='FEED')markBootStage('FEED_REQUEST_STARTED');try{const r=await fetch(`${apiBase}${path}`,{...init,headers,cache:'no-store',credentials:'same-origin',signal:controller.signal});let data:unknown;try{data=await r.json()}catch{data=null}console.info('[GPoint] API response',{path,status:r.status,latencyMs:Date.now()-started});if(!r.ok){const payload=data as {message?:string;code?:string;detail?:{message?:string;code?:string}}|null;throw new ApiError(r.status,payload?.message??payload?.detail?.message??'Request failed',payload?.code??payload?.detail?.code)}if(stage==='ME')markBootStage('ME_SUCCESS');if(stage==='FEED')markBootStage('FEED_SUCCESS',{itemCount:Array.isArray((data as any)?.items)?(data as any).items.length:undefined});return data as T}catch(error){if(error instanceof DOMException&&error.name==='AbortError')throw new ApiError(408,'Request timed out');throw error}finally{clearTimeout(timeout)}}
-type TelegramWebApp={initData?:string;initDataUnsafe?:{user?:unknown};ready?:()=>void;version?:string;platform?:string;requestChat?:(requestId:string,callback?:(success:boolean)=>void)=>void;openTelegramLink?:(url:string)=>void};
+type TelegramWebApp={initData?:string;initDataUnsafe?:{user?:unknown};ready?:()=>void;version?:string;platform?:string;requestChat?:(requestId:string,callback?:(success:boolean)=>void)=>void;openTelegramLink?:(url:string)=>void;openInvoice?:(url:string,callback:(status:'paid'|'pending'|'cancelled'|'failed')=>void)=>void};
 function telegramWebApp(){return (window as Window&{Telegram?:{WebApp?:TelegramWebApp}}).Telegram?.WebApp}
 let telegramReadyNotified=false;
 function notifyTelegramReady(webApp:TelegramWebApp|undefined){if(telegramReadyNotified||typeof webApp?.ready!=='function')return;try{webApp.ready();telegramReadyNotified=true}catch{ /* A transient Telegram SDK bridge failure must not abort authentication. */ }}
@@ -78,6 +78,22 @@ export const creatorOnboarding=(body:any)=>request<{creator:any}>('/creator/onbo
 export const creatorSubmit=()=>request<{status:string}>('/creator/me/submit',{method:'POST'});
 export const creatorAnalytics=()=>request<any>('/creator/me/analytics');
 export const creatorEarnings=()=>request<CreatorEarningsSummaryDTO>('/creator/me/earnings');
+export type GiftCatalogItem={id:string;iconId:string;name:string;amountStars:number|null;available:boolean;sortOrder:number;priceVersion:string};
+export type GiftOrderDTO={id:string;paymentId:string;giftId:string;giftName:string;amountStars:number;status:string;deliveryStatus:string;invoiceUrl:string|null;createdAt:string;environment:'TEST'};
+export type GiftEventDTO={id:string;giftId:string;giftName:string;amountStars:number;occurredAt:string;status:'confirmed'|'refunded'};
+export type GiftTipsDTO={environment:'TEST';thisMonthStars:number;lifetimeStars:number;withdrawableStars:null;giftsReceived:number;uniqueSupporters:number;averageGiftValue:number|null;received:{id:string;giftId:string;giftName:string;amountStars:number;creatorStars:number;occurredAt:string;status:string}[];items:{id:string;operation:string;amountStars:number;occurredAt:string}[];nextCursor:string|null};
+export const giftCatalog=()=>request<{environment:'TEST';maxStars:number;stepStars:number;items:GiftCatalogItem[]}>('/gifts/catalog');
+export const createGiftOrder=(body:{requestId:string;recipientCreatorId:string;giftId:string;customAmount?:number;source:'chat'|'profile'})=>request<GiftOrderDTO>('/gifts/orders',{method:'POST',body:JSON.stringify(body)});
+export const giftOrder=(id:string)=>request<GiftOrderDTO>(`/gifts/orders/${encodeURIComponent(id)}`);
+export const cancelGiftPayment=(paymentId:string)=>request<{status:string}>('/telegram-stars/test-cancel',{method:'POST',body:JSON.stringify({paymentId})});
+export const giftEvents=(creatorId:string,cursor?:string)=>request<{items:GiftEventDTO[];nextCursor:string|null}>(`/gifts/events?creatorId=${encodeURIComponent(creatorId)}${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`);
+export const giftTips=(cursor?:string)=>request<GiftTipsDTO>(`/gifts/creator-tips${cursor?`?cursor=${encodeURIComponent(cursor)}`:''}`);
+export function openGiftInvoice(url:string,callback:(status:'paid'|'pending'|'cancelled'|'failed')=>void) {
+  const parsed=new URL(url);
+  if(parsed.protocol!=='https:'||!['t.me','telegram.me'].includes(parsed.hostname)||!telegramWebApp()?.openInvoice)return false;
+  telegramWebApp()!.openInvoice!(url,callback);
+  return true;
+}
 export const creatorDashboard=()=>request<{creator:any;channel:any;stats:{importedPostCount:number;publishedCount:number;pendingCount:number;failedCount:number;followersCount:number}|null;importedPosts:any[]}>('/creator/me/dashboard');
 export type CreatorImportedContentFilter='ALL'|'POSTS'|'REELS';
 export type CreatorImportedContentPage={stats:{totalImported:number;posts:number;reels:number};items:Array<{id:string;type:'POST'|'REEL';caption:string|null;status:string;publishedAt:string;telegramUrl:string|null;media:Array<{id:string;kind:'IMAGE'|'VIDEO';readUrl:string}>}>;nextCursor:string|null};

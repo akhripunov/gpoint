@@ -47,8 +47,13 @@ export async function forwardTelegramStarsPayment({ updateId, message, url, secr
   return (await postProtectedJson({ url, secret, body: payload, fetchImpl, timeoutMs, retries, retryDelayMs })) !== null;
 }
 
+function isInvoiceTransaction(transaction) {
+  const partner = transaction?.source ?? transaction?.receiver;
+  return partner?.type === 'user' && partner.transaction_type === 'invoice_payment';
+}
+
 export async function submitTelegramStarsTransaction({ transaction, url, secret, fetchImpl = fetch, timeoutMs = PAYMENT_API_TIMEOUT_MS, retries = 3, retryDelayMs = 250 }) {
-  if (transaction?.source?.type !== 'user' || transaction.source.transaction_type !== 'invoice_payment') return false;
+  if (!isInvoiceTransaction(transaction)) return false;
   const result = await postProtectedJson({ url, secret, body: { transaction }, fetchImpl, timeoutMs, retries, retryDelayMs });
   if (result?.matched === true) return true;
   if (result?.matched === false) return 'unmatched';
@@ -67,7 +72,7 @@ export async function reconcileTelegramStarsTransactions({ getTransactions, subm
     scanned += transactions.length;
     let pageFailed = 0;
     for (const transaction of transactions) {
-      if (transaction?.source?.type === 'user' && transaction.source.transaction_type === 'invoice_payment') {
+      if (isInvoiceTransaction(transaction)) {
         const result = await submitTransaction(transaction);
         if (result === true) submitted += 1;
         else if (result === 'unmatched') unmatched += 1;

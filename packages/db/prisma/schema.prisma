@@ -532,8 +532,72 @@ model TelegramStarsPayment {
   refundedAt DateTime?
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  giftOrder GiftOrder?
   @@index([userId, createdAt])
   @@index([status, createdAt])
+}
+
+// Test-only gift accounting. Financial records use restricted relations and survive account deletion.
+model GiftOrder {
+  id String @id @default(cuid())
+  requestId String
+  invoiceUrl String?
+  paymentId String @unique
+  senderId String
+  recipientCreatorId String
+  payerTelegramUserId BigInt
+  giftId String
+  iconId String
+  giftName String
+  amountStars Int
+  creatorStars Int
+  platformStars Int
+  priceVersion String
+  contractVersion String
+  source String
+  conversationRef String?
+  environment String
+  botIdentity String
+  deliveryStatus String @default("PENDING")
+  createdAt DateTime @default(now())
+  deliveredAt DateTime?
+  payment TelegramStarsPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  entries GiftLedgerEntry[]
+  issues GiftReconciliationIssue[]
+  @@unique([senderId, requestId])
+  @@index([recipientCreatorId, createdAt, id])
+  @@index([senderId, createdAt, id])
+}
+
+model GiftLedgerEntry {
+  id String @id @default(cuid())
+  orderId String
+  recipientKind String
+  creatorId String?
+  operation String
+  source String @default("TIPS")
+  amountStars Int
+  currency String @default("XTR")
+  contractVersion String
+  environment String
+  reversesId String? @unique
+  createdAt DateTime @default(now())
+  order GiftOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  reverses GiftLedgerEntry? @relation("GiftReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversal GiftLedgerEntry? @relation("GiftReversal")
+  @@unique([orderId, operation, recipientKind])
+  @@index([creatorId, createdAt, id])
+}
+
+model GiftReconciliationIssue {
+  id String @id @default(cuid())
+  dedupeKey String @unique
+  reason String
+  orderId String?
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  order GiftOrder? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  @@index([resolvedAt, createdAt])
 }
 model AffiliateClick {
   id String @id @default(cuid())

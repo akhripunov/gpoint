@@ -126,8 +126,8 @@ export function GPointDialog({ trigger, title, description, children, className 
   </BaseDialog.Root>;
 }
 
-export function GPointDrawer({ trigger, title, description, children, className = "" }: { trigger: React.ReactElement; title: string; description?: string; children: ReactNode; className?: string }) {
-  return <BaseDrawer.Root>
+export function GPointDrawer({ trigger, title, description, children, className = "", onOpenChange }: { trigger: React.ReactElement; title: string; description?: string; children: ReactNode; className?: string; onOpenChange?: (open: boolean) => void }) {
+  return <BaseDrawer.Root onOpenChange={onOpenChange}>
     <BaseDrawer.Trigger render={trigger} />
     <BaseDrawer.Portal>
       <BaseDrawer.Backdrop className="gpoint-dialog-backdrop" />

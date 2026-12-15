@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Headers, HttpException, NotFoundException, Param, Patch, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { validateTelegramInitData } from './telegram-init-data.js';
-import { createSession, resolveSession } from './session.js';
+import { createSession, createVerifiedTelegramTestSession, resolveSession, resolveVerifiedTelegramTestSession } from './session.js';
 import { browserDevAuthAllowed } from './auth.js';
 import { validateApprovedVipUrl } from './security.js';
 import { diversifyCandidates } from './discovery-ranking.js';
@@ -9,7 +9,7 @@ import { notificationProvider } from './notifications.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
 import { ensurePublicIdentity, IdentityValidationError, isIdentityUniqueViolation, normalizeDisplayName, normalizePublicUsername } from './user-identity.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
-import { parseTelegramStarsActivityLimit, telegramStarsActivityPage } from './telegram-stars.js';
+import { parseTelegramStarsActivityLimit, telegramStarsActivityPage, telegramStarsTestMode, telegramStarsTestUserAllowed } from './telegram-stars.js';
 const prisma=new PrismaClient();
 const identityEditLimiter = new FixedWindowRateLimiter(5, 15 * 60_000);
 const eventSelect = () => true;
@@ -39,7 +39,9 @@ export class AuthController {
     const bootstrap = (h['x-gpoint-telegram-bootstrap'] ?? '').slice(0, 160);
     console.info('[GPoint] Telegram auth received', { initDataPresent: Boolean(body?.initData), bootstrap: bootstrap || null });
     if (!body?.initData) throw new BadRequestException('initData required');
-    const token = process.env.TELEGRAM_BOT_TOKEN;
+    const testMode = telegramStarsTestMode();
+    const token = testMode ? process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN : process.env.TELEGRAM_BOT_TOKEN;
+    if (testMode && !token) throw new UnauthorizedException('Telegram test authentication is unavailable');
     if (!token) {
       if (process.env.NODE_ENV === 'production' || process.env.DEV_AUTH_MODE !== 'true') throw new UnauthorizedException('Telegram auth is not configured');
       const telegramUserId = BigInt(body.devTelegramUserId ?? process.env.DEV_AUTH_TELEGRAM_ID ?? '999999999');
@@ -59,6 +61,7 @@ export class AuthController {
       throw new UnauthorizedException('Invalid Telegram initData');
     }
     const raw = JSON.parse(values.user ?? '{}');
+    if (testMode && (!Number.isSafeInteger(raw.id) || !telegramStarsTestUserAllowed(String(raw.id)))) throw new UnauthorizedException('Telegram test account unavailable');
     const user = await prisma.user.upsert({
       where: { telegramUserId: BigInt(raw.id) },
       update: { telegramUsername: raw.username, lastSeenAt: new Date() },
@@ -66,7 +69,7 @@ export class AuthController {
     });
     await ensurePublicIdentity(prisma, user.id);
     console.info('[GPoint] Telegram auth verified');
-    return { accessToken: createSession(user.id) };
+    return { accessToken: testMode ? createVerifiedTelegramTestSession(user.id) : createSession(user.id) };
   }
 }
 @Controller('me')
@@ -83,7 +86,8 @@ export class MeController {
   @Get('stars/transactions')
   async starsTransactions(@Headers() h: Record<string, string | undefined>, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
     const id = userId(h);
-    return telegramStarsActivityPage(id, cursor, parseTelegramStarsActivityLimit(limit));
+    const verified = telegramStarsTestMode() && resolveVerifiedTelegramTestSession(h.authorization?.replace(/^Bearer\s+/i, '')) === id;
+    return telegramStarsActivityPage(id, cursor, parseTelegramStarsActivityLimit(limit), undefined, verified);
   }
 
   @Patch('profile')

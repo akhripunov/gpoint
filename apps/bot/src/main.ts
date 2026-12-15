@@ -35,7 +35,9 @@ if (!token) {
   let pollingStarted = false;
   startBotReadinessServer(() => pollingStarted && bot.isRunning());
   const launchUrl = miniAppLaunchUrl(mainMiniAppUrl);
-  const openKeyboard = new InlineKeyboard().url('Open GPoint', launchUrl);
+  const openKeyboard = starsTestMode
+    ? new InlineKeyboard().webApp('Open GPoint', miniAppLaunchUrl(publicAppUrl))
+    : new InlineKeyboard().url('Open GPoint', launchUrl);
 
   const menuLaunchUrl = miniAppLaunchUrl(publicAppUrl);
   void bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Open GPoint', web_app: { url: menuLaunchUrl } } })

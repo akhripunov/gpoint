@@ -11,6 +11,7 @@ import { decodeErosCursor, encodeErosCursor, ErosAdapterError, createErosEngineC
 import { creatorServiceNotice, acceptCreatorServiceNotice } from './creator-messages.js';
 import { withOptionalCreatorPolicyNotice } from './creator-policy-notice.js';
 import { isGpointMessageAgeEligible, loadGpointAgeAssurance, loadGpointChatState, recordGpointChatConsent, recordGpointSelfAttestation, revokeGpointChatConsent } from './gpoint-chat-store.js';
+import { authenticatedTelegramStarsTestUser, telegramStarsTestMode } from './telegram-stars.js';
 
 const prisma = new PrismaClient();
 const sendLimiter = new FixedWindowRateLimiter(30, 60_000);
@@ -295,7 +296,10 @@ export class MessagesController {
   @Get('state')
   async state(@Headers() headers: Record<string, string | undefined>) {
     const userId = authenticatedUser(headers);
-    return loadGpointChatState(prisma, userId);
+    const state = await loadGpointChatState(prisma, userId);
+    if (!telegramStarsTestMode() || !process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN) return state;
+    const testUser = await authenticatedTelegramStarsTestUser(headers).catch(() => null);
+    return testUser ? { ...state, giftTestEnabled: true } : state;
   }
 
   @Post('consent')

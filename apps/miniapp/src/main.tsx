@@ -465,7 +465,7 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
             <Share2 size={20} strokeWidth={1.7} aria-hidden="true" />
           </button>
         </div>
-        {canSendGift && <GiftSheet creatorName={c.displayName} triggerClassName="model-profile-gift" />}
+        {canSendGift && <GiftSheet creatorName={c.displayName} creatorId={c.id} source="profile" triggerClassName="model-profile-gift" />}
         {shareStatus && <small className="model-profile-share-status" role="status">{shareStatus}</small>}
         <div className="model-profile-stats">
           <span><strong>{postCount}</strong><small>Posts</small></span>
