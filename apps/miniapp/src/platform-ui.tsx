@@ -1136,7 +1136,7 @@ function CreatorContentManager() {
 }
 
 function CreatorEarningsPanel() {
-  const [earningsDetail, setEarningsDetail] = useState<"conversations" | "referrals" | "tips" | null>(null);
+  const [earningsDetail, setEarningsDetail] = useState<"conversations" | "referrals" | "tips" | "paid-content" | null>(null);
   const query = useQuery({ queryKey: ["creator-earnings"], queryFn: creatorEarnings, staleTime: 30_000 });
   useEffect(() => { window.scrollTo(0, 0); }, [earningsDetail]);
   if (query.isLoading) return <div className="creator-earnings-state" role="status">Loading earnings…</div>;
@@ -1150,6 +1150,7 @@ function CreatorEarningsPanel() {
   if (earningsDetail === "conversations") return <CreatorConversationsEarningsDetails onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "referrals") return <CreatorReferralsEarningsDetails onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "tips") return <CreatorTipsEarningsDetails testEnabled={Boolean(summary.testTips)} onBack={() => setEarningsDetail(null)} />;
+  if (earningsDetail === "paid-content") return <CreatorPaidContentEarningsDetails onBack={() => setEarningsDetail(null)} />;
   const sources = [
     [MessageCircle, "Conversations", "Paid chats and AI interactions", summary.sources.conversations],
     [ImageIcon, "Paid content", "Photos, videos and exclusive posts", summary.sources.paidContent],
@@ -1171,9 +1172,7 @@ function CreatorEarningsPanel() {
       <SectionEyebrow>REVENUE SOURCES</SectionEyebrow><h3 id="creator-earnings-sources" className="sr-only">Revenue sources</h3>
       <div className="creator-earnings-source-list">{sources.map(([Icon, label, description]) => {
         const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{label}</strong><small>{description}</small></span><strong className="creator-earnings-source-total" aria-label={label === "Tips" && summary.testTips ? "Tips test amount" : `${label} amount unavailable`}>{label === "Tips" && summary.testTips ? summary.testTips.lifetimeStars.toLocaleString() : "—"} <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
-        return label === "Conversations" || label === "Referrals" || label === "Tips"
-          ? <button className="creator-earnings-source creator-earnings-source-button" type="button" aria-label={`${label}, open earnings details`} onClick={() => setEarningsDetail(label === "Conversations" ? "conversations" : label === "Referrals" ? "referrals" : "tips")} key={label}>{content}</button>
-          : <div className="creator-earnings-source" key={label}>{content}</div>;
+        return <button className="creator-earnings-source creator-earnings-source-button" type="button" aria-label={`${label}, open earnings details`} onClick={() => setEarningsDetail(label === "Conversations" ? "conversations" : label === "Referrals" ? "referrals" : label === "Paid content" ? "paid-content" : "tips")} key={label}>{content}</button>;
       })}</div>
     </section>
     <section className="creator-earnings-section" aria-labelledby="creator-earnings-activity">
@@ -1211,6 +1210,39 @@ function CreatorConversationsEarningsDetails({ onBack }: { onBack: () => void })
     <section className="creator-conversation-history" aria-label="Earnings history">
       <h3>Earnings history</h3>
       <div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>
+    </section>
+  </section>;
+}
+
+function CreatorPaidContentEarningsDetails({ onBack }: { onBack: () => void }) {
+  const metrics = [
+    { label: "Content sold", value: "—" },
+    { label: "Unique buyers", value: "—" },
+    { label: "Average purchase", value: "—", stars: true },
+    { label: "Your revenue share", value: "80%", accent: true },
+  ];
+  return <section className="creator-conversation-earnings" aria-label="Paid content earnings details">
+    <header className="creator-conversation-heading creator-conversation-earnings-heading">
+      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label="Back to revenue sources"><ArrowLeft size={20} aria-hidden="true" /></button>
+      <h2>Paid content</h2>
+    </header>
+    <section className="creator-conversation-how" aria-label="How it works">
+      <h3>How it works</h3>
+      <p>Sell exclusive photos and videos to your audience. You earn 80% of eligible content sales, while GPoint retains a 20% platform fee.</p>
+    </section>
+    <section className="creator-conversation-distribution" aria-label="Paid content statistics">
+      <div className="creator-conversation-section-heading"><h3>Paid content statistics</h3><span>This month</span></div>
+      <div className="creator-conversation-metrics">{metrics.map(({ label, value, stars, accent }) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong className={accent ? "is-accent" : undefined}>{value}{stars && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
+    </section>
+    <section className="creator-conversation-estimate" aria-label="Your earnings this month">
+      <div><h3>Your earnings this month</h3><span>Paid content</span></div>
+      <strong aria-label="Paid content earnings unavailable">— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+    </section>
+    <section className="creator-conversation-history" aria-label="Content sales">
+      <h3>Content sales</h3><div className="creator-conversation-history-empty"><span>No content sales yet</span></div>
+    </section>
+    <section className="creator-conversation-history" aria-label="Earnings history">
+      <h3>Earnings history</h3><div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>
     </section>
   </section>;
 }
