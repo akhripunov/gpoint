@@ -78,6 +78,7 @@ import {
 import { AvatarImage, BackButton, BottomNav, GPointMenu, ProfileModeSwitch } from "./ui";
 import { creatorChannelAvatarSource } from "./avatar-display.js";
 import { MessagesInbox, ModelChat } from "./messages-ui";
+import { GiftSheet } from "./gifts-ui";
 import { MessagesUnreadProvider, useMessagesUnread } from "./messages-unread";
 import { GPointAppHeader, GPointLogo } from "./ui/brand";
 import { userProfileCounts } from "./user-profile-data.js";
@@ -368,6 +369,13 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
     refetchInterval: 5 * 60_000,
     refetchIntervalInBackground: false,
   });
+  const viewerCreator = useQuery({
+    queryKey: ["creator-me"],
+    queryFn: creatorMe,
+    enabled: Boolean(q.data),
+    retry: false,
+    staleTime: 30_000,
+  });
   const [tab, setTab] = useState("Posts");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const f = useMutation({
@@ -395,6 +403,10 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
       </div>
     );
   const c = q.data;
+  const viewerCreatorStatus = (viewerCreator.error as { status?: number } | null)?.status;
+  const canSendGift = viewerCreator.data
+    ? viewerCreator.data.creator.id !== c.id
+    : viewerCreator.isError && viewerCreatorStatus === 404;
   const profilePosts = p.data?.items ?? c.posts;
   const fixturePostCount = (c as typeof c & { postsCount?: number }).postsCount;
   const postCount = isReferenceVisualFixture
@@ -453,6 +465,7 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
             <Share2 size={20} strokeWidth={1.7} aria-hidden="true" />
           </button>
         </div>
+        {canSendGift && <GiftSheet creatorName={c.displayName} triggerClassName="model-profile-gift" />}
         {shareStatus && <small className="model-profile-share-status" role="status">{shareStatus}</small>}
         <div className="model-profile-stats">
           <span><strong>{postCount}</strong><small>Posts</small></span>

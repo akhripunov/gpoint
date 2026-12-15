@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUp, MessageCircle, Search, ShieldAlert } from "lucide-react";
 import { AuiIf, AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, type ThreadMessageLike, useAuiState, useExternalStoreRuntime } from "@assistant-ui/react";
-import { ApiError, creator, creatorMessages, messages, messagesState, sendCreatorMessage } from "./api/client";
+import { ApiError, creator, creatorMe, creatorMessages, messages, messagesState, sendCreatorMessage } from "./api/client";
 import type { ChatMessageDTO, MessageThreadDTO } from "../../../packages/contracts/src/index.js";
 import { mergePendingMessages } from "./messages-pending.js";
 import { messageChannelAvatarSource } from "./avatar-display.js";
@@ -10,15 +10,17 @@ import { AvatarImage, Button, UnreadBadge } from "./ui";
 import { filterMessageThreads } from "./messages-search.js";
 import { useMessagesUnread, useVisibleMessageReads } from "./messages-unread";
 import { chatMessagePresentation } from "./messages-unread-policy.js";
+import { GiftEventCard, GiftSheet, isGiftEventVisualFixture } from "./gifts-ui";
 
 function Avatar({ src, name, className = "" }: { src: string | null; name: string; className?: string }) {
   return <span className={`messages-avatar ${className}`}><AvatarImage src={src} name={name} /></span>;
 }
 
-function SubscriberComposer() {
+function SubscriberComposer({ creatorName, allowGift }: { creatorName: string; allowGift: boolean }) {
   const isEmpty = useAuiState((state) => state.composer.isEmpty);
   const isRunning = useAuiState((state) => state.thread.isRunning);
   return <ComposerPrimitive.Root className="chat-composer" data-empty={isEmpty} data-running={isRunning}>
+    {allowGift && <GiftSheet creatorName={creatorName} triggerLabel="" triggerClassName="chat-gift-trigger" />}
     <ComposerPrimitive.Input placeholder="Message…" aria-label="Message" rows={1} maxLength={4000} />
     <ComposerPrimitive.Send aria-label="Send message"><ArrowUp size={19} /></ComposerPrimitive.Send>
   </ComposerPrimitive.Root>;
@@ -83,8 +85,13 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
   const historyRoot = useRef<HTMLDivElement>(null);
   const { visible } = useMessagesUnread();
   const model = useQuery({ queryKey: ["creator", slug], queryFn: () => creator(slug), retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2 });
+  const viewerCreator = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe, enabled: Boolean(model.data), retry: false, staleTime: 30_000 });
   const state = useQuery({ queryKey: ["messages-state"], queryFn: messagesState });
   const creatorId = model.data?.id;
+  const viewerCreatorStatus = (viewerCreator.error as { status?: number } | null)?.status;
+  const canSendGift = viewerCreator.data
+    ? viewerCreator.data.creator.id !== creatorId
+    : viewerCreator.isError && viewerCreatorStatus === 404;
   const history = useInfiniteQuery({
     queryKey: ["creator-messages", creatorId],
     queryFn: ({ pageParam }) => creatorMessages(creatorId!, pageParam),
@@ -195,6 +202,7 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
         </AuiIf>
         <ThreadPrimitive.Viewport className="chat-history gpoint-chat-scroll" ref={historyRoot} aria-live="polite" turnAnchor="bottom" style={{ display: !displayItems.length && !history.isLoading && !history.isError && !aiUnavailable ? "none" : undefined }}>
         <AuiIf condition={(state) => !state.thread.isEmpty || history.isLoading || history.isError || aiUnavailable}>
+        {isGiftEventVisualFixture && <GiftEventCard giftName="Rose" emoji="🌹" amount={100} occurredAt="2026-01-15T12:00:00.000Z" status="confirmed" fixture />}
         {aiUnavailable && <div className="chat-provider-unavailable" role="status">Eros Engine is temporarily unavailable. Please try again later.</div>}
       {history.isError && <div className="chat-load-error" role="alert">Couldn't load chat history. <button type="button" onClick={() => void history.refetch()}>Retry</button></div>}
         {history.hasNextPage && <ThreadPrimitive.LoadEarlier className="chat-older">Load earlier messages</ThreadPrimitive.LoadEarlier>}
@@ -203,7 +211,7 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
         {!history.isLoading && <ThreadPrimitive.Messages>{({ message }) => { const item = displayById.get(message.id) as DisplayMessage | undefined; const presentation = chatMessagePresentation(message.role); return <div className={`chat-message-row ${presentation.side}`} data-incoming-message-id={presentation.incoming ? message.id : undefined}><article className={`chat-bubble ${presentation.side}`}><MessagePrimitive.Root><MessagePrimitive.Content /></MessagePrimitive.Root>{item?.reaction && <span className="chat-reaction" role="img" aria-label={`${item.role === "user" ? "Character reaction" : "Your reaction"}: ${item.reaction.emoji}`}>{item.reaction.emoji}</span>}{item?.status && <small className={item.status}>{item.status === "sending" ? "Sending…" : item.status === "waiting" ? "Агата отвечает…" : item.status === "accepted" ? "Sent" : <>Couldn't confirm · <button type="button" onClick={() => retry({ id: item.clientMessageId ?? item.id, text: item.text, status: "failed", createdAt: Date.now() })}>Retry</button></>}</small>}{message.createdAt && <time>{activityTime(message.createdAt.toISOString())}</time>}</article></div>; }}</ThreadPrimitive.Messages>}
         </AuiIf>
         </ThreadPrimitive.Viewport>
-        <SubscriberComposer />
+        <SubscriberComposer creatorName={model.data.displayName} allowGift={canSendGift} />
         </ThreadPrimitive.Root>
         </AssistantRuntimeProvider>
       {displayItems.some((item) => item.status === "failed") && <p className="chat-send-error" role="alert">Delivery couldn't be confirmed. Retrying uses the same message ID.</p>}
