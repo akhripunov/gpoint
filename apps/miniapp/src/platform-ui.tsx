@@ -1160,7 +1160,7 @@ function CreatorEarningsPanel() {
     <section className="creator-earnings-hero" aria-label="Earnings summary">
       <div className="creator-earnings-hero-content">
         <p className="creator-earnings-title">TOTAL EARNINGS <Info size={15} aria-label="Earnings information" /></p>
-        <strong className="creator-earnings-total">{summary.testTips ? summary.testTips.lifetimeStars.toLocaleString() : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
+        <strong className="creator-earnings-total" aria-label={summary.testTips ? "Total test earnings" : "Total earnings unavailable"}>{summary.testTips ? summary.testTips.lifetimeStars.toLocaleString() : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
         {summary.testTips && <small role="status">Test earnings · not available for withdrawal</small>}
         <div className="creator-earnings-divider" />
         <div className="creator-earnings-available"><span>Available for withdrawal <Info size={14} aria-hidden="true" /></span><strong aria-label="Available for withdrawal unavailable">— <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
@@ -1170,7 +1170,7 @@ function CreatorEarningsPanel() {
     <section className="creator-earnings-section" aria-labelledby="creator-earnings-sources">
       <SectionEyebrow>REVENUE SOURCES</SectionEyebrow><h3 id="creator-earnings-sources" className="sr-only">Revenue sources</h3>
       <div className="creator-earnings-source-list">{sources.map(([Icon, label, description]) => {
-        const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{label}</strong><small>{description}</small></span><strong className="creator-earnings-source-total">{label === "Tips" && summary.testTips ? summary.testTips.lifetimeStars.toLocaleString() : "—"} <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
+        const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{label}</strong><small>{description}</small></span><strong className="creator-earnings-source-total" aria-label={label === "Tips" && summary.testTips ? "Tips test amount" : `${label} amount unavailable`}>{label === "Tips" && summary.testTips ? summary.testTips.lifetimeStars.toLocaleString() : "—"} <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
         return label === "Conversations" || label === "Referrals" || label === "Tips"
           ? <button className="creator-earnings-source creator-earnings-source-button" type="button" aria-label={`${label}, open earnings details`} onClick={() => setEarningsDetail(label === "Conversations" ? "conversations" : label === "Referrals" ? "referrals" : "tips")} key={label}>{content}</button>
           : <div className="creator-earnings-source" key={label}>{content}</div>;
@@ -1242,7 +1242,7 @@ function CreatorTipsEarningsDetails({ onBack, testEnabled }: { onBack: () => voi
     </section>
     <section className="creator-conversation-estimate" aria-label="Your earnings this month">
       <div><h3>Your earnings this month</h3><span>Gifts and tips</span></div>
-      <strong>{data ? data.thisMonthStars.toLocaleString() : "—"} <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+      <strong aria-label={data ? "Test gift earnings" : "Gift earnings unavailable"}>{data ? data.thisMonthStars.toLocaleString() : "—"} <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
     </section>
     <section className="creator-conversation-history" aria-label="Received gifts">
       <h3>Received gifts</h3>
