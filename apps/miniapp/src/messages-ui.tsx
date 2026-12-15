@@ -178,6 +178,13 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
     content: item.text,
     createdAt: new Date(item.occurredAt),
   }));
+  // Development-only event participates in the same assistant-ui timeline as messages.
+  const giftFixtureId = "gift-event-visual-fixture";
+  const giftFixtureTime = "2026-10-02T10:00:30.000Z";
+  if (isGiftEventVisualFixture) {
+    runtimeMessages.push({ id: giftFixtureId, role: "user", content: "Rose gift (test fixture)", createdAt: new Date(giftFixtureTime) });
+    runtimeMessages.sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
+  }
   const runtime = useExternalStoreRuntime({
     messages: runtimeMessages,
     convertMessage: (message) => message,
@@ -197,18 +204,17 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
     {model.isLoading || state.isLoading ? <div className="messages-state"><span className="messages-spinner" /><p>Opening conversation…</p></div> : model.isError || !model.data ? <div className="messages-state"><h2>Model unavailable</h2><p>This model profile can't be opened right now.</p><Button variant="secondary" onClick={back}>Back to messages</Button></div> : state.isError || !state.data?.enabled ? <div className="messages-state"><h2>Messages unavailable</h2><p>Conversations are temporarily unavailable.</p></div> : ageBlocked ? <div className="messages-gate" role="alert"><ShieldAlert size={25} /><h2>Messages are unavailable</h2><p>Age assurance is required before you can send messages. Messages cannot collect or change your age status.</p></div> : <>
         <AssistantRuntimeProvider runtime={runtime}>
         <ThreadPrimitive.Root className="subscriber-assistant-thread">
-        <AuiIf condition={(state) => state.thread.isEmpty && !history.isLoading && !history.isError && !aiUnavailable}>
+        <AuiIf condition={(state) => state.thread.isEmpty && !isGiftEventVisualFixture && !history.isLoading && !history.isError && !aiUnavailable}>
           <div className="chat-welcome subscriber-grok-empty-state"><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} className="large" /><h2>{model.data.displayName}</h2><p>Start a conversation with this creator’s AI character. The creator may read the conversation.</p></div>
         </AuiIf>
         <ThreadPrimitive.Viewport className="chat-history gpoint-chat-scroll" ref={historyRoot} aria-live="polite" turnAnchor="bottom" style={{ display: !displayItems.length && !history.isLoading && !history.isError && !aiUnavailable ? "none" : undefined }}>
-        <AuiIf condition={(state) => !state.thread.isEmpty || history.isLoading || history.isError || aiUnavailable}>
-        {isGiftEventVisualFixture && <GiftEventCard giftId="rose" giftName="Rose" amount={100} occurredAt="2026-01-15T12:00:00.000Z" status="confirmed" fixture />}
+        <AuiIf condition={(state) => !state.thread.isEmpty || isGiftEventVisualFixture || history.isLoading || history.isError || aiUnavailable}>
         {aiUnavailable && <div className="chat-provider-unavailable" role="status">Eros Engine is temporarily unavailable. Please try again later.</div>}
       {history.isError && <div className="chat-load-error" role="alert">Couldn't load chat history. <button type="button" onClick={() => void history.refetch()}>Retry</button></div>}
         {history.hasNextPage && <ThreadPrimitive.LoadEarlier className="chat-older">Load earlier messages</ThreadPrimitive.LoadEarlier>}
         {history.isFetchingNextPage && <p className="chat-load-error" role="status">Loading earlier messages…</p>}
         {history.isLoading && <div className="messages-state"><span className="messages-spinner" /><p>Loading conversation…</p></div>}
-        {!history.isLoading && <ThreadPrimitive.Messages>{({ message }) => { const item = displayById.get(message.id) as DisplayMessage | undefined; const presentation = chatMessagePresentation(message.role); return <div className={`chat-message-row ${presentation.side}`} data-incoming-message-id={presentation.incoming ? message.id : undefined}><article className={`chat-bubble ${presentation.side}`}><MessagePrimitive.Root><MessagePrimitive.Content /></MessagePrimitive.Root>{item?.reaction && <span className="chat-reaction" role="img" aria-label={`${item.role === "user" ? "Character reaction" : "Your reaction"}: ${item.reaction.emoji}`}>{item.reaction.emoji}</span>}{item?.status && <small className={item.status}>{item.status === "sending" ? "Sending…" : item.status === "waiting" ? "Агата отвечает…" : item.status === "accepted" ? "Sent" : <>Couldn't confirm · <button type="button" onClick={() => retry({ id: item.clientMessageId ?? item.id, text: item.text, status: "failed", createdAt: Date.now() })}>Retry</button></>}</small>}{message.createdAt && <time>{activityTime(message.createdAt.toISOString())}</time>}</article></div>; }}</ThreadPrimitive.Messages>}
+        {!history.isLoading && <ThreadPrimitive.Messages>{({ message }) => { if (isGiftEventVisualFixture && message.id === giftFixtureId) return <div className="chat-message-row mine gift-event-row"><GiftEventCard giftId="rose" giftName="Rose" amount={100} occurredAt={giftFixtureTime} status="confirmed" fixture /></div>; const item = displayById.get(message.id) as DisplayMessage | undefined; const presentation = chatMessagePresentation(message.role); return <div className={`chat-message-row ${presentation.side}`} data-incoming-message-id={presentation.incoming ? message.id : undefined}><article className={`chat-bubble ${presentation.side}`}><MessagePrimitive.Root><MessagePrimitive.Content /></MessagePrimitive.Root>{item?.reaction && <span className="chat-reaction" role="img" aria-label={`${item.role === "user" ? "Character reaction" : "Your reaction"}: ${item.reaction.emoji}`}>{item.reaction.emoji}</span>}{item?.status && <small className={item.status}>{item.status === "sending" ? "Sending…" : item.status === "waiting" ? "Агата отвечает…" : item.status === "accepted" ? "Sent" : <>Couldn't confirm · <button type="button" onClick={() => retry({ id: item.clientMessageId ?? item.id, text: item.text, status: "failed", createdAt: Date.now() })}>Retry</button></>}</small>}{message.createdAt && <time>{activityTime(message.createdAt.toISOString())}</time>}</article></div>; }}</ThreadPrimitive.Messages>}
         </AuiIf>
         </ThreadPrimitive.Viewport>
         <SubscriberComposer creatorName={model.data.displayName} allowGift={canSendGift} />

@@ -97,6 +97,7 @@ test("Gift sheet preserves the message draft and shows a clearly marked confirme
   await expect(drawer.getByRole("heading", { name: "Send a gift" })).toBeVisible();
   await expect(drawer.getByText("Show your appreciation to Models Hub")).toBeVisible();
   await expect(drawer.getByRole("button", { name: /Rose/ })).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: join(screenshotDir, "gift-catalog-final-390x844.png") });
   for (const width of [360, 390, 393, 430]) {
     await page.setViewportSize({ width, height: 844 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -108,10 +109,20 @@ test("Gift sheet preserves the message draft and shows a clearly marked confirme
   await page.setViewportSize({ width: 390, height: 844 });
   await drawer.getByRole("button", { name: /Teddy/ }).click();
   await expect(drawer.getByRole("button", { name: "Send gift · 500 Stars" })).toBeDisabled();
-  const customAmount = drawer.getByRole("spinbutton", { name: "Custom amount in Stars" });
+  const customAmount = drawer.getByRole("textbox", { name: "Custom amount in Stars" });
+  await expect(customAmount).toHaveAttribute("inputmode", "numeric");
+  for (const invalid of ["0", "-1", "1.5", "100001", "abc"]) {
+    await customAmount.fill(invalid);
+    await expect(customAmount).toHaveValue("");
+  }
   await customAmount.fill("75");
+  await expect(customAmount).toBeFocused();
+  const focusColor = await customAmount.evaluate((input) => getComputedStyle(input).outlineColor);
+  expect(focusColor).not.toBe("rgb(0, 0, 0)");
+  expect(await customAmount.evaluate((input) => getComputedStyle(input).outlineWidth)).toBe("2px");
   await expect(drawer.getByRole("button", { name: "Send gift · 75 Stars" })).toBeDisabled();
   await page.screenshot({ path: join(screenshotDir, "gift-sheet-390x844.png"), fullPage: true });
+  await page.screenshot({ path: join(screenshotDir, "gift-custom-amount-focus-390x844.png") });
   await page.setViewportSize({ width: 390, height: 510 });
   await page.evaluate(() => document.documentElement.style.setProperty("--gpoint-safe-bottom", "24px"));
   await customAmount.focus();
@@ -125,6 +136,9 @@ test("Gift sheet preserves the message draft and shows a clearly marked confirme
   expect(keyboardLayout.bottomInset).toBe("24px");
   expect(keyboardLayout.panelHeight).toBeLessThanOrEqual(keyboardLayout.viewportHeight);
   expect(keyboardLayout.scrollHeight).toBeGreaterThan(keyboardLayout.clientHeight);
+  const closeBox = await drawer.getByRole("button", { name: "Close" }).boundingBox();
+  expect(closeBox!.y).toBeGreaterThanOrEqual(0);
+  expect(closeBox!.y + closeBox!.height).toBeLessThanOrEqual(keyboardLayout.viewportHeight);
   const drawerBeforeScroll = await page.locator(".gift-sheet").evaluate((panel) => panel.scrollTop);
   await page.locator(".gift-sheet").evaluate((panel) => panel.scrollTop = panel.scrollHeight);
   await expect.poll(() => page.locator(".gift-sheet").evaluate((panel) => panel.scrollTop)).toBeGreaterThan(drawerBeforeScroll);
@@ -137,6 +151,19 @@ test("Gift sheet preserves the message draft and shows a clearly marked confirme
   const event = page.getByRole("article", { name: /Rose gift, 100 Stars, Confirmed/ });
   await expect(event).toBeVisible();
   await expect(event.getByText("Confirmed fixture · not a real payment")).toBeVisible();
+  const eventRow = event.locator("..");
+  await expect(eventRow).toHaveClass(/mine/);
+  const chronology = await page.locator(".chat-message-row").evaluateAll((rows) => rows.map((row) => row.textContent));
+  expect(chronology.findIndex((text) => text?.includes("Previously saved message"))).toBeLessThan(chronology.findIndex((text) => text?.includes("Gift sent")));
+  expect(chronology.findIndex((text) => text?.includes("Gift sent"))).toBeLessThan(chronology.findIndex((text) => text?.includes("Previously saved reply")));
+  for (const width of [360, 390, 393, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const rowBox = await eventRow.boundingBox();
+    const cardBox = await event.boundingBox();
+    expect(cardBox!.x + cardBox!.width).toBeGreaterThan(rowBox!.x + rowBox!.width - 20);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: join(screenshotDir, "gift-event-test-fixture-390x844.png"), fullPage: true });
   expect(requests.some((request) => /gift|invoice|payment/i.test(request))).toBe(false);
 });
