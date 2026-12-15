@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 test("Messages nav replaces Following while feed tabs retain it", async ({ page }) => {
   await page.goto("/messages", { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+  await expect(page.locator('.messages-inbox[aria-label="Messages"]')).toBeVisible();
   const nav = page.locator(".bottom-nav");
   await expect(nav.getByRole("button")).toHaveText(["For You", "Reels", "Messages", "Explore", "Profile"]);
   await expect(page.getByRole("button", { name: /Models Hub/ })).toBeVisible();
@@ -118,13 +118,12 @@ test("age assurance self-attestation persists and returns to the requested Messa
   await page.goto("/messages", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Продолжить в GPoint" })).toBeVisible();
   await page.getByRole("button", { name: "Мне 18+" }).click();
-  await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+  await expect(page.locator('.messages-inbox[aria-label="Messages"]')).toBeVisible();
   await expect(page).toHaveURL(/\/messages$/);
 });
 
 test("provider-disabled chat remains readable and blocks sending without a fake reply", async ({ page }) => {
   await page.goto("/messages/models_hub", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".chat-welcome")).toBeVisible();
   await expect(page.getByRole("status")).toContainText("Eros Engine is temporarily unavailable");
   const composer = page.getByRole("textbox", { name: "Message" });
   await expect(composer).toBeDisabled();

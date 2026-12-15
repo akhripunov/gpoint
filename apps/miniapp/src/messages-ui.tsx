@@ -202,7 +202,7 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
         </AuiIf>
         <ThreadPrimitive.Viewport className="chat-history gpoint-chat-scroll" ref={historyRoot} aria-live="polite" turnAnchor="bottom" style={{ display: !displayItems.length && !history.isLoading && !history.isError && !aiUnavailable ? "none" : undefined }}>
         <AuiIf condition={(state) => !state.thread.isEmpty || history.isLoading || history.isError || aiUnavailable}>
-        {isGiftEventVisualFixture && <GiftEventCard giftName="Rose" emoji="🌹" amount={100} occurredAt="2026-01-15T12:00:00.000Z" status="confirmed" fixture />}
+        {isGiftEventVisualFixture && <GiftEventCard giftId="rose" giftName="Rose" amount={100} occurredAt="2026-01-15T12:00:00.000Z" status="confirmed" fixture />}
         {aiUnavailable && <div className="chat-provider-unavailable" role="status">Eros Engine is temporarily unavailable. Please try again later.</div>}
       {history.isError && <div className="chat-load-error" role="alert">Couldn't load chat history. <button type="button" onClick={() => void history.refetch()}>Retry</button></div>}
         {history.hasNextPage && <ThreadPrimitive.LoadEarlier className="chat-older">Load earlier messages</ThreadPrimitive.LoadEarlier>}

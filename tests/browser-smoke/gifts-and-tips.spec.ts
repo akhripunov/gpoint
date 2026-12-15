@@ -78,18 +78,60 @@ test("Gift sheet preserves the message draft and shows a clearly marked confirme
   await page.goto("/messages/models_hub?giftFixture=1&giftEventFixture=1", { waitUntil: "domcontentloaded" });
   const composer = page.getByRole("textbox", { name: "Message" });
   await expect(composer).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send a gift" })).toBeVisible();
+  const giftTrigger = page.getByRole("button", { name: "Send a gift" });
+  await expect(giftTrigger).toBeVisible();
+  await page.screenshot({ path: join(screenshotDir, "chat-gift-button-390x844.png"), fullPage: true });
   await composer.fill("Draft stays here");
-  await page.getByRole("button", { name: "Send a gift" }).click();
+  const composerHeight = (await page.locator(".chat-composer").boundingBox())!.height;
+  expect(composerHeight).toBeGreaterThanOrEqual(68);
+  for (const width of [360, 390, 393, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const triggerBox = await giftTrigger.boundingBox();
+    expect(triggerBox?.width).toBeGreaterThanOrEqual(44);
+    expect(triggerBox?.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await giftTrigger.click();
   const drawer = page.getByRole("dialog");
   await expect(drawer.getByRole("heading", { name: "Send a gift" })).toBeVisible();
   await expect(drawer.getByText("Show your appreciation to Models Hub")).toBeVisible();
   await expect(drawer.getByRole("button", { name: /Rose/ })).toHaveAttribute("aria-pressed", "true");
+  for (const width of [360, 390, 393, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const sheetBox = await page.locator(".gift-sheet").boundingBox();
+    expect(sheetBox?.x).toBeGreaterThanOrEqual(0);
+    expect(sheetBox!.x + sheetBox!.width).toBeLessThanOrEqual(width + 1);
+    await expect(drawer.locator(".gift-catalog-item")).toHaveCount(4);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await drawer.getByRole("button", { name: /Teddy/ }).click();
   await expect(drawer.getByRole("button", { name: "Send gift · 500 Stars" })).toBeDisabled();
-  await drawer.getByRole("spinbutton", { name: "Custom amount in Stars" }).fill("75");
+  const customAmount = drawer.getByRole("spinbutton", { name: "Custom amount in Stars" });
+  await customAmount.fill("75");
   await expect(drawer.getByRole("button", { name: "Send gift · 75 Stars" })).toBeDisabled();
   await page.screenshot({ path: join(screenshotDir, "gift-sheet-390x844.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 510 });
+  await page.evaluate(() => document.documentElement.style.setProperty("--gpoint-safe-bottom", "24px"));
+  await customAmount.focus();
+  const keyboardLayout = await page.locator(".gpoint-drawer-viewport").evaluate((viewport) => ({
+    bottomInset: getComputedStyle(viewport).paddingBottom,
+    panelHeight: viewport.querySelector<HTMLElement>(".gift-sheet")!.getBoundingClientRect().height,
+    scrollHeight: viewport.querySelector<HTMLElement>(".gift-sheet")!.scrollHeight,
+    clientHeight: viewport.querySelector<HTMLElement>(".gift-sheet")!.clientHeight,
+    viewportHeight: innerHeight,
+  }));
+  expect(keyboardLayout.bottomInset).toBe("24px");
+  expect(keyboardLayout.panelHeight).toBeLessThanOrEqual(keyboardLayout.viewportHeight);
+  expect(keyboardLayout.scrollHeight).toBeGreaterThan(keyboardLayout.clientHeight);
+  const drawerBeforeScroll = await page.locator(".gift-sheet").evaluate((panel) => panel.scrollTop);
+  await page.locator(".gift-sheet").evaluate((panel) => panel.scrollTop = panel.scrollHeight);
+  await expect.poll(() => page.locator(".gift-sheet").evaluate((panel) => panel.scrollTop)).toBeGreaterThan(drawerBeforeScroll);
+  await page.locator(".gift-sheet").evaluate((panel) => panel.scrollTop = 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: join(screenshotDir, "gift-sheet-keyboard-emulated-390x510.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
   await drawer.getByRole("button", { name: "Close" }).click();
   await expect(composer).toHaveValue("Draft stays here");
   const event = page.getByRole("article", { name: /Rose gift, 100 Stars, Confirmed/ });
@@ -106,6 +148,14 @@ test("public model profile uses the shared gift sheet and hides self-gifting", a
   await expect(page.getByRole("heading", { name: "Models Hub" })).toBeVisible();
   const giftButton = page.getByRole("button", { name: "Send a gift" });
   await expect(giftButton).toBeVisible();
+  for (const width of [360, 390, 393, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const buttonBox = await giftButton.boundingBox();
+    expect(buttonBox?.width).toBeGreaterThanOrEqual(44);
+    expect(buttonBox?.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: join(screenshotDir, "public-model-profile-390x844.png"), fullPage: true });
   await giftButton.click();
   const fixtureDrawer = page.getByRole("dialog");
