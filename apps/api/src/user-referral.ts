@@ -136,11 +136,29 @@ export async function recordCompletedExchange(db: PrismaClient, userId: string, 
 // Persist the request before calling Eros. Only identifiers are stored, never message bodies.
 export async function stageReferralExchange(db: PrismaClient, userId: string, erosUserId: string, sessionId: string, clientMessageId: string, now = new Date()) {
   const flags = referralFlags();
-  if (!flags.attribution || !flags.rewards) return;
+  if (!flags.attribution || !flags.rewards) return false;
   const referral = await db.userReferral.findUnique({ where: { referredId: userId }, select: { status: true } });
-  if (!referral || !['PENDING', 'QUALIFYING'].includes(referral.status)) return;
+  if (!referral || !['PENDING', 'QUALIFYING'].includes(referral.status)) return false;
   await db.referralExchangeIntent.upsert({ where: { userId_clientMessageId: { userId, clientMessageId } },
     create: { userId, erosUserId, sessionId, clientMessageId, createdAt: now }, update: {} });
+  return true;
+}
+
+// Referral tracking is best effort and must never prevent an ordinary chat send.
+export async function beginReferralTracking(db: PrismaClient, userId: string, erosUserId: string, sessionId: string, messageId: string) {
+  const flags = referralFlags();
+  if (!flags.attribution || !flags.rewards) return false;
+  try { return await stageReferralExchange(db, userId, erosUserId, sessionId, messageId); }
+  catch { log('REFERRAL_INTENT_WRITE_FAILED'); return false; }
+}
+
+export async function finishReferralTracking(db: PrismaClient, tracked: boolean, userId: string, messageId: string, responseId: string) {
+  const flags = referralFlags();
+  if (!tracked || !flags.attribution || !flags.rewards) return;
+  try {
+    await recordCompletedExchange(db, userId, messageId, responseId);
+    await db.referralExchangeIntent.deleteMany({ where: { userId, clientMessageId: messageId } });
+  } catch { log('REFERRAL_PROCESSING_FAILED'); }
 }
 
 // The next message must be an assistant response to this exact client request.

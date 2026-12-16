@@ -34,3 +34,38 @@ test('only signed-start namespace shape is accepted and production flags fail cl
   assert.equal(referralFlags({ ...env, NODE_ENV: 'test', DATABASE_URL: 'postgresql://remote.example/test' }).enforcement, false);
   assert.equal(referralFlags({ ...env, NODE_ENV: 'test' }).enforcement, true);
 });
+
+test('disabled referral tracking never accesses referral storage, including cleanup', async () => {
+  const { beginReferralTracking, finishReferralTracking, assertChatAccess } = await import('../src/user-referral.js');
+  const previous = process.env.GPOINT_REFERRAL_TEST_MODE;
+  process.env.GPOINT_REFERRAL_TEST_MODE = 'false';
+  let accesses = 0;
+  const db = new Proxy({}, { get() { accesses++; throw new Error('unexpected database access'); } }) as any;
+  try {
+    assert.equal(await assertChatAccess(db, 'user'), true);
+    assert.equal(await beginReferralTracking(db, 'user', 'eros', 'session', 'message'), false);
+    await finishReferralTracking(db, false, 'user', 'message', 'response');
+    await finishReferralTracking(db, true, 'user', 'message', 'response');
+    assert.equal(accesses, 0);
+  } finally {
+    if (previous === undefined) delete process.env.GPOINT_REFERRAL_TEST_MODE;
+    else process.env.GPOINT_REFERRAL_TEST_MODE = previous;
+  }
+});
+
+test('referral storage failures do not reject chat tracking hooks', async () => {
+  const { beginReferralTracking, finishReferralTracking } = await import('../src/user-referral.js');
+  const keys = ['NODE_ENV', 'DATABASE_URL', 'GPOINT_REFERRAL_TEST_MODE', 'GPOINT_REFERRAL_ATTRIBUTION', 'GPOINT_REFERRAL_REWARDS'];
+  const previous = keys.map(key => process.env[key]);
+  Object.assign(process.env, { NODE_ENV: 'test', DATABASE_URL: 'postgresql://localhost/referral_test',
+    GPOINT_REFERRAL_TEST_MODE: 'true', GPOINT_REFERRAL_ATTRIBUTION: 'true', GPOINT_REFERRAL_REWARDS: 'true' });
+  const db = new Proxy({}, { get() { throw new Error('storage unavailable'); } }) as any;
+  try {
+    assert.equal(await beginReferralTracking(db, 'user', 'eros', 'session', 'message'), false);
+    await assert.doesNotReject(() => finishReferralTracking(db, true, 'user', 'message', 'response'));
+  } finally {
+    keys.forEach((key, index) => {
+      if (previous[index] === undefined) delete process.env[key]; else process.env[key] = previous[index];
+    });
+  }
+});
