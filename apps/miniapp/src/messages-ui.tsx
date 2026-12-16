@@ -11,6 +11,7 @@ import { filterMessageThreads } from "./messages-search.js";
 import { useMessagesUnread, useVisibleMessageReads } from "./messages-unread";
 import { chatMessagePresentation } from "./messages-unread-policy.js";
 import { GiftEventCard, GiftSheet, isGiftEventVisualFixture } from "./gifts-ui";
+import { TrialEndedPanel } from "./premium-referral-ui";
 
 function Avatar({ src, name, className = "" }: { src: string | null; name: string; className?: string }) {
   return <span className={`messages-avatar ${className}`}><AvatarImage src={src} name={name} /></span>;
@@ -77,7 +78,7 @@ export function MessagesInbox({ openChat, explore }: { openChat: (slug: string) 
 type PendingMessage = { id: string; text: string; status: "sending" | "waiting" | "failed"; createdAt: number };
 type DisplayMessage = ChatMessageDTO & { status?: PendingMessage["status"] | "accepted" };
 
-export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
+export function ModelChat({ slug, back, onInviteFriends = () => undefined, showTrialEndedPreview = false }: { slug: string; back: () => void; onInviteFriends?: () => void; showTrialEndedPreview?: boolean }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [ageRequired, setAgeRequired] = useState(false);
@@ -228,6 +229,7 @@ export function ModelChat({ slug, back }: { slug: string; back: () => void }) {
         {!history.isLoading && <ThreadPrimitive.Messages>{({ message }) => { if (isGiftEventVisualFixture && message.id === giftFixtureId) return <div className="chat-message-row mine gift-event-row"><GiftEventCard giftId="rose" giftName="Rose" amount={100} occurredAt={giftFixtureTime} status="confirmed" fixture /></div>; const gift = giftById.get(message.id); if (gift) return <div className="chat-message-row mine gift-event-row"><GiftEventCard giftId={gift.giftId as "heart" | "rose" | "teddy" | "diamond"} giftName={gift.giftName} amount={gift.amountStars} occurredAt={gift.occurredAt} status={gift.status} /></div>; const item = displayById.get(message.id) as DisplayMessage | undefined; const presentation = chatMessagePresentation(message.role); return <div className={`chat-message-row ${presentation.side}`} data-incoming-message-id={presentation.incoming ? message.id : undefined}><article className={`chat-bubble ${presentation.side}`}><MessagePrimitive.Root><MessagePrimitive.Content /></MessagePrimitive.Root>{item?.reaction && <span className="chat-reaction" role="img" aria-label={`${item.role === "user" ? "Character reaction" : "Your reaction"}: ${item.reaction.emoji}`}>{item.reaction.emoji}</span>}{item?.status && <small className={item.status}>{item.status === "sending" ? "Sending…" : item.status === "waiting" ? "Агата отвечает…" : item.status === "accepted" ? "Sent" : <>Couldn't confirm · <button type="button" onClick={() => retry({ id: item.clientMessageId ?? item.id, text: item.text, status: "failed", createdAt: Date.now() })}>Retry</button></>}</small>}{message.createdAt && <time>{activityTime(message.createdAt.toISOString())}</time>}</article></div>; }}</ThreadPrimitive.Messages>}
         </AuiIf>
         </ThreadPrimitive.Viewport>
+        {showTrialEndedPreview && <TrialEndedPanel onInviteFriends={onInviteFriends} />}
         <SubscriberComposer creatorName={model.data.displayName} creatorId={model.data.id} allowGift={canSendGift} />
         </ThreadPrimitive.Root>
         </AssistantRuntimeProvider>

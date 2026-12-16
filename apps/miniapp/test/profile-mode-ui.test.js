@@ -13,7 +13,7 @@ test("profile mode switch uses server access, stays above both existing views, a
   assert.match(main, /queryKey: \["telegram-channel"\], queryFn: telegramChannel/);
   assert.match(main, /screen === "account" && creatorModeAvailable && <ProfileModeSwitch/);
   assert.ok(main.indexOf("<ProfileModeSwitch") < main.indexOf("<main className={`page"));
-  assert.match(main, /const activeNavigation = screen === "profile" \|\| screen === "stars" \? "account"/);
+  assert.match(main, /const activeNavigation = screen === "profile" \|\| screen === "stars" \|\| screen === "invite-friends" \? "account"/);
   assert.match(main, /const handleBottomNavigation = \(id: string\) => \{[\s\S]*?if \(screen === "account"\) \{[\s\S]*?setAccountView\(\(current\) => \{[\s\S]*?if \(!creatorModeAvailable\) return "profile";[\s\S]*?return current === "creator" \? "profile" : "creator";[\s\S]*?setAccountView\("profile"\);[\s\S]*?navigate\("account"\);/);
   assert.match(main, /<BottomNav active=\{activeNavigation\} onChange=\{handleBottomNavigation\}/);
   assert.match(components, /BaseTabs\.Root className="gpoint-profile-mode-switch"/);

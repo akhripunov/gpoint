@@ -51,7 +51,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
-  Crown,
   Grid3X3,
   House,
   List,
@@ -84,6 +83,8 @@ import { GPointAppHeader, GPointLogo } from "./ui/brand";
 import { userProfileCounts } from "./user-profile-data.js";
 import { hasCreatorModeAccess, resolveCreatorModeDisconnect } from "./profile-mode.js";
 import { messagesPath, messagesRouteFromLocation } from "./messages-routing";
+import { readPremiumReferralPreview } from "./premium-referral-fixtures.js";
+import { PremiumCard, UserReferralScreen } from "./premium-referral-ui";
 import {
   canonicalModelProfileUrl,
   modelHandleFromStartParam,
@@ -114,7 +115,8 @@ type Screen =
   | "following"
   | "messages"
   | "chat"
-  | "stars";
+  | "stars"
+  | "invite-friends";
 const isReferenceVisualFixture = import.meta.env.DEV && new URLSearchParams(window.location.search).get("referenceFixture") === "1";
 const V = ({ on }: { on?: boolean }) =>
   on ? <span className="verified">✓</span> : null;
@@ -1057,12 +1059,16 @@ function MyProfile({
   creatorModeAvailable,
   onUserUpdate,
   onOpenStars,
+  onOpenReferrals,
+  premiumPreview,
 }: {
   user: any;
   onBecomeCreator: () => void;
   creatorModeAvailable: boolean;
   onUserUpdate: (user: any) => void;
   onOpenStars: () => void;
+  onOpenReferrals: () => void;
+  premiumPreview: ReturnType<typeof readPremiumReferralPreview>;
 }) {
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
@@ -1104,10 +1110,7 @@ function MyProfile({
           <Pencil size={17} strokeWidth={1.8} />
         </button>
       </div>
-      <section className="profile-premium-card" aria-label="GPoint Premium">
-        <span className="profile-premium-icon" aria-hidden="true"><Crown size={20} strokeWidth={1.8} /></span>
-        <div><strong>GPoint Premium</strong><span>Subscription status unavailable</span></div>
-      </section>
+      <PremiumCard previewState={premiumPreview.premiumState} onInviteFriends={onOpenReferrals} />
       {editing && <form className="profile-edit-form" onSubmit={saveIdentity}>
         <label>Display name<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
         <label>Username<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>
@@ -1130,6 +1133,12 @@ function MyProfile({
             title="Payment history"
             subtitle="Transaction history"
             onClick={onOpenStars}
+          />
+          <ProfileSettingsRow
+            icon={Users}
+            title="Invite friends"
+            subtitle="Earn extra free chat time"
+            onClick={onOpenReferrals}
           />
           <ProfileSettingsRow
             icon={Settings2}
@@ -1456,6 +1465,7 @@ function Feed({
 }
 function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (user: any) => void }) {
   const [launchStartParam] = useState(() => telegramModelStartParam());
+  const [premiumPreview] = useState(() => readPremiumReferralPreview(window.location.search, import.meta.env.DEV));
   const [initialMessagesRoute] = useState(() => messagesRouteFromLocation(window.location.pathname));
   const [initialRoute] = useState(() =>
     modelRouteFromLocation(window.location.pathname, launchStartParam),
@@ -1481,6 +1491,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const [accountView, setAccountView] = useState<"profile" | "creator">(
     creatorRoute ? "creator" : "profile",
   );
+  const [referralReturn, setReferralReturn] = useState<{ screen: Screen; accountView: "profile" | "creator" }>({ screen: "account", accountView: "profile" });
   const returnToProfileOnDisconnect = useRef(false);
   useEffect(() => {
     if (screen !== "account") return;
@@ -1533,6 +1544,14 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     if (next !== "stars" && window.location.pathname !== path) window.history.pushState({ gpoint: true }, "", path);
     setScreen(next);
   };
+  const openReferralScreen = (returnScreen: Screen = screen) => {
+    setReferralReturn({ screen: returnScreen, accountView: returnScreen === "account" ? "profile" : accountView });
+    setScreen("invite-friends");
+  };
+  const closeReferralScreen = () => {
+    setAccountView(referralReturn.accountView);
+    setScreen(referralReturn.screen);
+  };
   const openChat = (handle: string) => {
     setChatSlug(handle);
     const path = messagesPath(handle);
@@ -1578,10 +1597,10 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   };
   const creatorWorkspace = screen === "account" && accountView === "creator";
   const messagesView = screen === "messages" || screen === "chat";
-  const activeNavigation = screen === "profile" || screen === "stars" ? "account" : screen === "following" ? "for-you" : screen;
+  const activeNavigation = screen === "profile" || screen === "stars" || screen === "invite-friends" ? "account" : screen === "following" ? "for-you" : screen;
   return (
-    <div className={`app-shell${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" || screen === "following" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}`}>
-      {screen !== "chat" && screen !== "stars" && <GPointAppHeader
+    <div className={`app-shell${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" || screen === "following" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}${screen === "invite-friends" ? " invite-friends-screen" : ""}`}>
+      {screen !== "chat" && screen !== "stars" && screen !== "invite-friends" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
         onHome={creatorWorkspace ? undefined : () => navigate("for-you")}
         logo={<GPointLogo variant="monogram" />}
@@ -1602,7 +1621,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
           <Profile slug={slug} back={backToFeed} message={openChat} />
         )}{" "}
         {screen === "messages" && <MessagesInbox openChat={openChat} explore={() => navigate("explore")} />}{" "}
-        {screen === "chat" && <ModelChat slug={chatSlug} back={backToMessages} />}{" "}
+        {(screen === "chat" || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><ModelChat slug={chatSlug} back={backToMessages} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></div>}{" "}
         {screen === "reels" && <RealReels open={clickReel} />}{" "}
         {screen === "account" &&
           (accountView === "creator" ? (
@@ -1614,9 +1633,12 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
               onUserUpdate={onUserUpdate}
               onBecomeCreator={() => setAccountView("creator")}
               onOpenStars={() => navigate("stars")}
+              onOpenReferrals={() => openReferralScreen("account")}
+              premiumPreview={premiumPreview}
             />
           ))}{" "}
         {screen === "stars" && <TelegramStarsActivity back={() => navigate("account")} />} {" "}
+        {screen === "invite-friends" && <UserReferralScreen onBack={closeReferralScreen} historyPreview={premiumPreview.referralHistory} />} {" "}
         {screen === "admin" && <AdminPanel />}{" "}
         {screen === "vip" && (
           <div className="empty">
