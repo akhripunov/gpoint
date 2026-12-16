@@ -24,3 +24,15 @@ No provider tariff was changed or verified. For a 72-hour grant, at 1, 5 or 20 e
 The referral and entitlement relations restrict hard deletion of referenced users, consistent with the existing gift financial journal's restricted ownership. The ledger is append-only. No application account-deletion endpoint was found in the current API. A future erasure workflow must explicitly resolve retention and pseudonymization before activation; deleting users directly is not supported. The integration test verifies the restriction and ledger preservation.
 
 The recovery queue stores request, session and identity identifiers, never message text. Recovery queries the existing Eros history and requires an exact client message ID followed by an assistant response. Missing or ambiguous history is not rewarded. The queue is removed after successful processing; unresolved entries are retried. Eros history retention and client ID availability are prerequisites for recovery.
+
+## OWNER-approved disabled infrastructure release (2026-12-16)
+
+OWNER instruction: «В общем, проверяй всё и выкатывай.» This authorizes the reviewed Stage B candidate 344f3727c3430a6f589e8a90b78bf7ea542f95e4 and the exact two additive migrations, with test-only isolation, production attribution, rewards, trial tracking, enforcement and payments remaining disabled. No Stage C activation is authorized.
+
+Verified main and Mini App baseline: 4a7ffe5e5479bd96f822e99e5199206f4c586773 (successful release 49718302012). Live Core source 82170c10d288e5aeb146f159e6087de628fa8487; Eros 2f2d08e251024141dfdf0805198a1fbc03e270e9. Read-only production inspection: 34 completed Prisma migrations, no unfinished migrations, head 20261215120000_gifts_tips_test_ledger (5e2dc8a19081fc479aa01641ce0603507ae9d6b2d4b4543f4097795d8939d50f), NODE_ENV=production, Stars test mode disabled.
+
+Exact migration checksums:
+- 20261216190000_user_referral_access: 006cd3f962a9fc5f2304de9b1170a54da46121b391e2f31f993ef2f3c0d07802
+- 20261216200000_referral_exchange_intent: 1ad168069c48f12130c12c1b04bd0b688800796bba2a84cce34a704bac473bc5
+
+Six empty tables, no existing row rewrites. Foreign keys acquire locks on referenced tables. Keep existing migration history unchanged. Canonical migration preflight, fresh encrypted backup and verified restore, exact pending inventory, post-apply checksums and runtime verification remain mandatory. No bypass or manual DDL. Stop on failure or uncertain apply. Known baseline integration failures in Stars test invoice and ME-86 test creator ID are recorded in ME-92; not repaired as part of this release. Eros history correlation/retention, account erasure policy and actual cost limits remain activation prerequisites. Separate the isolated signed referral browser test from the ordinary acceptance suite, retaining all assertions and the dedicated configuration.
