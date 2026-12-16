@@ -20,7 +20,11 @@ test('consumer My Profile uses its GPoint pseudonym and keeps existing profile s
   await expect(page.getByText('Following', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Following: unavailable')).toBeVisible();
   await expect(page.getByRole('region', { name: 'GPoint Premium' })).toBeVisible();
-  await expect(page.getByText('Subscription status unavailable')).toBeVisible();
+  const premium = page.getByRole('region', { name: 'GPoint Premium' });
+  await expect(premium).toHaveAttribute('data-premium-state', 'unavailable');
+  await expect(premium.getByText('Status unavailable', { exact: true })).toBeVisible();
+  await expect(premium.getByRole('button', { name: 'Subscribe' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Invite friends/ })).toBeVisible();
   await expect(page.getByText('My Subscription', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Payment history/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Payment history/ })).toHaveCount(1);
