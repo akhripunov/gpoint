@@ -1,3 +1,5 @@
+import { referralFlags } from './user-referral-policy.js';
+import { registerVerifiedTelegram } from './user-referral.js';
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Headers, HttpException, NotFoundException, Param, Patch, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { validateTelegramInitData } from './telegram-init-data.js';
@@ -62,11 +64,13 @@ export class AuthController {
     }
     const raw = JSON.parse(values.user ?? '{}');
     if (testMode && (!Number.isSafeInteger(raw.id) || !telegramStarsTestUserAllowed(String(raw.id)))) throw new UnauthorizedException('Telegram test account unavailable');
-    const user = await prisma.user.upsert({
+    if (!Number.isSafeInteger(raw.id) || raw.id <= 0) throw new UnauthorizedException('Invalid Telegram identity');
+    const flags = referralFlags();
+    const user = testMode || (!flags.trial && !flags.attribution) ? await prisma.user.upsert({
       where: { telegramUserId: BigInt(raw.id) },
       update: { telegramUsername: raw.username, lastSeenAt: new Date() },
       create: { telegramUserId: BigInt(raw.id), telegramUsername: raw.username, firstName: raw.first_name, lastName: raw.last_name, languageCode: raw.language_code, isPremium: raw.is_premium, lastSeenAt: new Date() },
-    });
+    }) : await registerVerifiedTelegram(prisma, raw, values.start_param);
     await ensurePublicIdentity(prisma, user.id);
     console.info('[GPoint] Telegram auth verified');
     return { accessToken: testMode ? createVerifiedTelegramTestSession(user.id) : createSession(user.id) };

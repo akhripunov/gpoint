@@ -1,3 +1,4 @@
+import { useUserAccess } from './user-referral-client';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUp, MessageCircle, Search, ShieldAlert } from "lucide-react";
@@ -83,6 +84,9 @@ export function ModelChat({ slug, back, onInviteFriends = () => undefined, showT
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [ageRequired, setAgeRequired] = useState(false);
   const [providerUnavailable, setProviderUnavailable] = useState(false);
+  const access = useUserAccess(true);
+  const accessExpired = access.data?.enforcementEnabled === true && access.data.status === "EXPIRED";
+
   const historyRoot = useRef<HTMLDivElement>(null);
   const { visible } = useMessagesUnread();
   const model = useQuery({ queryKey: ["creator", slug], queryFn: () => creator(slug), retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2 });
@@ -134,6 +138,11 @@ export function ModelChat({ slug, back, onInviteFriends = () => undefined, showT
       void queryClient.invalidateQueries({ queryKey: ["messages-inbox"] });
     },
     onError: (error, variables) => {
+      if (error instanceof ApiError && error.code === "FREE_ACCESS_EXPIRED") {
+        setPending(all => all.filter(item => item.id !== variables.id));
+        void queryClient.invalidateQueries({ queryKey: ["user-access"] });
+        return;
+      }
       if (error instanceof ApiError && error.code === "AGE_ASSURANCE_REQUIRED") {
         window.dispatchEvent(new Event("gpoint:age-assurance-required"));
         void queryClient.invalidateQueries({ queryKey: ["messages-state"] });
@@ -158,7 +167,7 @@ export function ModelChat({ slug, back, onInviteFriends = () => undefined, showT
     if (state.data?.ageAssuranceRequired) window.dispatchEvent(new Event("gpoint:age-assurance-required"));
   }, [state.data?.ageAssuranceRequired]);
   useVisibleMessageReads(creatorId, historyRoot, displayItems, Boolean(state.data?.enabled && !ageBlocked && !history.isLoading && !history.isError));
-  const canSend = Boolean(creatorId && state.data?.enabled && !ageBlocked && !aiUnavailable && !send.isPending);
+  const canSend = Boolean(!accessExpired && creatorId && state.data?.enabled && !ageBlocked && !aiUnavailable && !send.isPending);
 
   useEffect(() => {
     const persistedClientIds = new Set(historyItems.flatMap((item) => item.clientMessageId ? [item.clientMessageId] : []));
@@ -229,8 +238,8 @@ export function ModelChat({ slug, back, onInviteFriends = () => undefined, showT
         {!history.isLoading && <ThreadPrimitive.Messages>{({ message }) => { if (isGiftEventVisualFixture && message.id === giftFixtureId) return <div className="chat-message-row mine gift-event-row"><GiftEventCard giftId="rose" giftName="Rose" amount={100} occurredAt={giftFixtureTime} status="confirmed" fixture /></div>; const gift = giftById.get(message.id); if (gift) return <div className="chat-message-row mine gift-event-row"><GiftEventCard giftId={gift.giftId as "heart" | "rose" | "teddy" | "diamond"} giftName={gift.giftName} amount={gift.amountStars} occurredAt={gift.occurredAt} status={gift.status} /></div>; const item = displayById.get(message.id) as DisplayMessage | undefined; const presentation = chatMessagePresentation(message.role); return <div className={`chat-message-row ${presentation.side}`} data-incoming-message-id={presentation.incoming ? message.id : undefined}><article className={`chat-bubble ${presentation.side}`}><MessagePrimitive.Root><MessagePrimitive.Content /></MessagePrimitive.Root>{item?.reaction && <span className="chat-reaction" role="img" aria-label={`${item.role === "user" ? "Character reaction" : "Your reaction"}: ${item.reaction.emoji}`}>{item.reaction.emoji}</span>}{item?.status && <small className={item.status}>{item.status === "sending" ? "Sending…" : item.status === "waiting" ? "Агата отвечает…" : item.status === "accepted" ? "Sent" : <>Couldn't confirm · <button type="button" onClick={() => retry({ id: item.clientMessageId ?? item.id, text: item.text, status: "failed", createdAt: Date.now() })}>Retry</button></>}</small>}{message.createdAt && <time>{activityTime(message.createdAt.toISOString())}</time>}</article></div>; }}</ThreadPrimitive.Messages>}
         </AuiIf>
         </ThreadPrimitive.Viewport>
-        {showTrialEndedPreview && <TrialEndedPanel onInviteFriends={onInviteFriends} />}
-        <SubscriberComposer creatorName={model.data.displayName} creatorId={model.data.id} allowGift={canSendGift} />
+        {(showTrialEndedPreview || accessExpired) && <TrialEndedPanel onInviteFriends={onInviteFriends} preview={showTrialEndedPreview} />}
+        <div style={{ display: accessExpired ? "none" : "contents" }}><SubscriberComposer creatorName={model.data.displayName} creatorId={model.data.id} allowGift={canSendGift} /></div>
         </ThreadPrimitive.Root>
         </AssistantRuntimeProvider>
       {displayItems.some((item) => item.status === "failed") && <p className="chat-send-error" role="alert">Delivery couldn't be confirmed. Retrying uses the same message ID.</p>}

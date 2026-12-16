@@ -40,6 +40,12 @@ model User {
   chatConsents GpointChatConsent[]
   ageAssurances GpointAgeAssurance[]
   aiDisclosureReceipts GpointAiDisclosureReceipt[]
+  referralCode UserReferralCode?
+  sentReferrals UserReferral[] @relation("Inviter")
+  receivedReferral UserReferral? @relation("Referred")
+  accessEntitlement UserAccessEntitlement?
+  accessRewards AccessRewardLedger[]
+  qualificationEvents ReferralQualificationEvent[]
   telegramStarsPayments TelegramStarsPayment[]
 }
 model UserPreference {
@@ -753,4 +759,72 @@ model PostMedia {
   post Post @relation(fields: [postId], references: [id])
   media MediaAsset @relation(fields: [mediaAssetId], references: [id])
   @@id([postId, mediaAssetId])
+}
+
+// Stage B access time is independent of the Stars ledger.
+model UserReferralCode {
+  id String @id @default(cuid())
+  userId String @unique
+  code String @unique
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  referrals UserReferral[]
+}
+
+model UserReferral {
+  id String @id @default(cuid())
+  inviterId String
+  referredId String @unique
+  codeId String
+  status String @default("PENDING")
+  contractVersion String
+  reasonCode String?
+  attributedAt DateTime @default(now())
+  qualifiedAt DateTime?
+  rewardedAt DateTime?
+  inviter User @relation("Inviter", fields: [inviterId], references: [id], onDelete: Restrict)
+  referred User @relation("Referred", fields: [referredId], references: [id], onDelete: Restrict)
+  code UserReferralCode @relation(fields: [codeId], references: [id], onDelete: Restrict)
+  rewards AccessRewardLedger[]
+  @@index([inviterId, attributedAt])
+  @@index([status, attributedAt])
+}
+
+model ReferralQualificationEvent {
+  id String @id @default(cuid())
+  userId String
+  messageId String
+  responseId String
+  completedAt DateTime
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@unique([userId, messageId])
+  @@unique([userId, responseId])
+  @@index([userId, completedAt])
+}
+
+model UserAccessEntitlement {
+  userId String @id
+  freeSeconds Int @default(0)
+  referralSeconds Int @default(0)
+  accountedAt DateTime
+  subscriptionEndsAt DateTime?
+  intervalSeconds Int?
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model AccessRewardLedger {
+  id String @id @default(cuid())
+  userId String
+  referralId String?
+  entryType String
+  sourceEventId String @unique
+  durationSeconds Int
+  contractVersion String
+  createdAt DateTime @default(now())
+  effectiveAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  referral UserReferral? @relation(fields: [referralId], references: [id], onDelete: Restrict)
+  @@unique([referralId, entryType])
+  @@index([userId, createdAt])
 }

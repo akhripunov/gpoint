@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { canQualify, DAY_SECONDS, MAX_FREE_SECONDS, REWARD_SECONDS, TRIAL_SECONDS, referralCodeFromStart, referralFlags, settleAccess, utcMonthStart } from '../src/user-referral-policy.js';
+
+const at = (hours: number) => new Date(Date.UTC(2026, 11, 1) + hours * 3600000);
+const initial = { freeSeconds: TRIAL_SECONDS, referralSeconds: 0, accountedAt: at(0), subscriptionEndsAt: null, intervalSeconds: TRIAL_SECONDS };
+test('contract durations and UTC month boundaries', () => {
+  assert.equal(TRIAL_SECONDS, 72 * 3600); assert.equal(REWARD_SECONDS, 72 * 3600);
+  assert.equal(MAX_FREE_SECONDS, 720 * 3600);
+  assert.equal(utcMonthStart(new Date('2027-01-01T00:00:00Z')).toISOString(), '2027-01-01T00:00:00.000Z');
+  assert.equal(utcMonthStart(new Date('2026-12-31T23:59:59Z')).toISOString(), '2026-12-01T00:00:00.000Z');
+});
+test('calendar time expires, paid period preserves free time', () => {
+  assert.equal(settleAccess(initial, at(10)).freeSeconds, 62 * 3600);
+  assert.equal(settleAccess(initial, at(100)).freeSeconds, 0);
+  const paid = { ...initial, subscriptionEndsAt: at(48) };
+  assert.equal(settleAccess(paid, at(24)).freeSeconds, TRIAL_SECONDS);
+  assert.equal(settleAccess(paid, at(50)).freeSeconds, 70 * 3600);
+  assert.equal(settleAccess(paid, at(24)).expiresAt?.getTime(), at(120).getTime());
+});
+test('six distinct confirmed exchanges and a return after 24 hours are required', () => {
+  const events = (hours: number[]) => hours.map(h => ({ completedAt: at(h) }));
+  assert.equal(canQualify(events([0,1,2,3,24])), false);
+  assert.equal(canQualify(events([0,1,2,3,4,23.99])), false);
+  assert.equal(canQualify(events([0,1,2,3,4,24])), true);
+  assert.equal(canQualify(events([0,1,2,3,24,25])), true);
+});
+test('only signed-start namespace shape is accepted and production flags fail closed', () => {
+  assert.equal(referralCodeFromStart('model_abc'), null);
+  assert.equal(referralCodeFromStart('ref_' + 'a'.repeat(22)), 'a'.repeat(22));
+  assert.equal(referralCodeFromStart('ref_123'), null);
+  const env = { NODE_ENV: 'production', GPOINT_REFERRAL_TEST_MODE: 'true', GPOINT_AI_ACCESS_ENFORCEMENT: 'true', DATABASE_URL: 'postgresql://localhost/test' };
+  assert.equal(referralFlags(env).enforcement, false);
+  assert.equal(referralFlags({ ...env, NODE_ENV: 'test', DATABASE_URL: 'postgresql://remote.example/test' }).enforcement, false);
+  assert.equal(referralFlags({ ...env, NODE_ENV: 'test' }).enforcement, true);
+});

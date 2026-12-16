@@ -141,3 +141,10 @@ export type CreatorConversationPage={items:Array<{id:string;role:'user'|'assista
 export const creatorConversationHistory=(subscriberId:string,sessionId:string,before?:string)=>request<CreatorConversationPage>(`/creator/me/messages/${encodeURIComponent(subscriberId)}/${encodeURIComponent(sessionId)}${before?`?before=${encodeURIComponent(before)}`:''}`);
 export type CreatorSessionDTO={id:string;lastActiveAt:string};
 export const creatorConversationSessions=(subscriberId:string)=>request<{items:CreatorSessionDTO[]}>(`/creator/me/messages/${encodeURIComponent(subscriberId)}/sessions`);
+
+export type UserAccessDTO = { status: string; enforcementEnabled: boolean; serverNow: string; remainingFreeSeconds?: number; referralSeconds?: number; expiresAt?: string | null; intervalSeconds?: number | null; subscriptionStatus?: string };
+export type UserReferralSummaryDTO = { available: boolean; contractVersion: string; link: string | null; invited?: number; active?: number; earnedSeconds?: number; pending?: number; lastRewardId?: string | null; freeSeconds?: number | null };
+export type UserReferralHistoryDTO = { available: boolean; items: Array<{ key: string; label: string; joinedAt: string; status: string; rewardedAt: string | null; rewardSeconds: number | null }>; nextCursor: string | null };
+export const userAccess = () => request<UserAccessDTO>('/me/access');
+export const userReferralSummary = () => request<UserReferralSummaryDTO>('/me/referrals');
+export const userReferralHistory = (cursor?: string) => request<UserReferralHistoryDTO>('/me/referrals/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));

@@ -1,0 +1,204 @@
+import { randomBytes } from 'node:crypto';
+import { Controller, Get, Headers, Query, UnauthorizedException } from '@nestjs/common';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { resolveSession } from './session.js';
+import { canQualify, DAY_SECONDS, MAX_FREE_SECONDS, REFERRAL_CONTRACT, REWARD_SECONDS, TRIAL_SECONDS, referralCodeFromStart, referralFlags, settleAccess, utcMonthStart } from './user-referral-policy.js';
+
+type Tx = Prisma.TransactionClient;
+const log = (event: string, fields: Record<string, string | number> = {}) => console.info(JSON.stringify({ event, ...fields }));
+const serializable = async <T>(db: PrismaClient, fn: (tx: Tx) => Promise<T>): Promise<T> => {
+  for (let attempt = 0; ; attempt++) {
+    try { return await db.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }); }
+    catch (e) {
+      if (!e || typeof e !== 'object' || !('code' in e) || !['P2034', 'P2002'].includes(String(e.code)) || attempt >= 8) throw e;
+      await new Promise(resolve => setTimeout(resolve, 5 * (attempt + 1)));
+    }
+  }
+};
+async function ensureCode(tx: Tx, userId: string) {
+  const existing = await tx.userReferralCode.findUnique({ where: { userId } });
+  if (existing) return existing;
+  const code = await tx.userReferralCode.create({ data: { userId, code: randomBytes(16).toString('base64url') } });
+  log('REFERRAL_CODE_CREATED');
+  return code;
+}
+async function ensureTrial(tx: Tx, userId: string, now: Date) {
+  const current = await tx.userAccessEntitlement.findUnique({ where: { userId } });
+  if (current) return current;
+  const entitlement = await tx.userAccessEntitlement.create({ data: { userId, freeSeconds: TRIAL_SECONDS, accountedAt: now, intervalSeconds: TRIAL_SECONDS } });
+  await tx.accessRewardLedger.create({ data: { userId, entryType: 'INITIAL_TRIAL_GRANTED', sourceEventId: 'trial:' + userId, durationSeconds: TRIAL_SECONDS, contractVersion: REFERRAL_CONTRACT, effectiveAt: now } });
+  log('ACCESS_TRIAL_STARTED');
+  return entitlement;
+}
+async function settle(tx: Tx, userId: string, now: Date) {
+  const row = await tx.userAccessEntitlement.findUnique({ where: { userId } }) ??
+    (referralFlags().trial ? await ensureTrial(tx, userId, now) :
+      await tx.userAccessEntitlement.create({ data: { userId, freeSeconds: 0, accountedAt: now } }));
+  const value = settleAccess(row, now);
+  await tx.userAccessEntitlement.update({ where: { userId }, data: { freeSeconds: value.freeSeconds, referralSeconds: value.referralSeconds, accountedAt: value.accountedAt } });
+  return value;
+}
+// Called only within the transaction that creates the authenticated Telegram user.
+export async function attributeNewUser(tx: Tx, userId: string, start: string | undefined, now: Date) {
+  const flags = referralFlags();
+  if (flags.trial) await ensureTrial(tx, userId, now);
+  if (!flags.attribution) return;
+  const code = referralCodeFromStart(start);
+  if (!code) return;
+  const inviter = await tx.userReferralCode.findUnique({ where: { code } });
+  if (!inviter || inviter.userId === userId) { log('REFERRAL_ATTRIBUTION_REJECTED'); return; }
+  // Limit bursts per inviter without rejecting ordinary users. Suspicious referrals await review.
+  const configured = Number(process.env.GPOINT_REFERRAL_BURST_THRESHOLD ?? 20);
+  const threshold = Number.isSafeInteger(configured) && configured > 0 && configured <= 10000 ? configured : 20;
+  const recent = await tx.userReferral.count({ where: { inviterId: inviter.userId, attributedAt: { gte: new Date(now.getTime() - 3600000) } } });
+  await tx.userReferral.create({ data: { inviterId: inviter.userId, referredId: userId, codeId: inviter.id,
+    contractVersion: REFERRAL_CONTRACT, attributedAt: now, status: recent >= threshold ? 'UNDER_REVIEW' : 'PENDING',
+    reasonCode: recent >= threshold ? 'INVITER_REGISTRATION_BURST' : null } });
+  log(recent >= threshold ? 'REFERRAL_UNDER_REVIEW' : 'REFERRAL_ATTRIBUTED');
+}
+export async function registerVerifiedTelegram(db: PrismaClient, raw: { id: number; username?: string; first_name?: string; last_name?: string; language_code?: string; is_premium?: boolean }, start?: string, now = new Date()) {
+  return serializable(db, async tx => {
+    const telegramUserId = BigInt(raw.id);
+    const existing = await tx.user.findUnique({ where: { telegramUserId } });
+    if (existing) {
+      const user = await tx.user.update({ where: { id: existing.id }, data: { telegramUsername: raw.username, lastSeenAt: now } });
+      // Existing users can receive a test trial on first login, never a new attribution.
+      if (referralFlags().trial) await ensureTrial(tx, user.id, now);
+      return user;
+    }
+    const user = await tx.user.create({ data: { telegramUserId, telegramUsername: raw.username, firstName: raw.first_name,
+      lastName: raw.last_name, languageCode: raw.language_code, isPremium: raw.is_premium, lastSeenAt: now } });
+    await attributeNewUser(tx, user.id, start, now);
+    return user;
+  });
+}
+async function processPending(tx: Tx, inviterId: string, now: Date) {
+  let balance = await settle(tx, inviterId, now);
+  const pending = await tx.userReferral.findMany({ where: { inviterId, status: { in: ['QUALIFIED', 'REWARD_PENDING'] } }, orderBy: [{ qualifiedAt: 'asc' }, { id: 'asc' }] });
+  for (const referral of pending) {
+    if (balance.freeSeconds + REWARD_SECONDS > MAX_FREE_SECONDS) {
+      if (referral.status !== 'REWARD_PENDING') {
+        await tx.accessRewardLedger.create({ data: { userId: inviterId, referralId: referral.id, entryType: 'REWARD_DEFERRED', sourceEventId: 'defer:' + referral.id, durationSeconds: REWARD_SECONDS, contractVersion: referral.contractVersion } });
+        await tx.userReferral.update({ where: { id: referral.id }, data: { status: 'REWARD_PENDING' } });
+        log('REFERRAL_REWARD_DEFERRED');
+      }
+      continue;
+    }
+    const type = referral.status === 'REWARD_PENDING' ? 'REWARD_ACTIVATED' : 'REFERRAL_REWARD_GRANTED';
+    await tx.accessRewardLedger.create({ data: { userId: inviterId, referralId: referral.id, entryType: type, sourceEventId: 'reward:' + referral.id, durationSeconds: REWARD_SECONDS, contractVersion: referral.contractVersion, effectiveAt: now } });
+    await tx.userAccessEntitlement.update({ where: { userId: inviterId }, data: { freeSeconds: { increment: REWARD_SECONDS }, referralSeconds: { increment: REWARD_SECONDS }, intervalSeconds: balance.freeSeconds + REWARD_SECONDS } });
+    await tx.userReferral.update({ where: { id: referral.id }, data: { status: 'REWARDED', rewardedAt: now } });
+    balance = { ...balance, freeSeconds: balance.freeSeconds + REWARD_SECONDS, referralSeconds: balance.referralSeconds + REWARD_SECONDS };
+    log('REFERRAL_REWARD_GRANTED');
+  }
+  return balance;
+}
+async function qualifyReferral(db: PrismaClient, userId: string, now: Date) {
+  return serializable(db, async tx => {
+    const referral = await tx.userReferral.findUnique({ where: { referredId: userId } });
+    if (!referral || !['PENDING', 'QUALIFYING'].includes(referral.status)) return;
+    const events = await tx.referralQualificationEvent.findMany({ where: { userId }, orderBy: [{ completedAt: 'asc' }, { id: 'asc' }] });
+    if (!canQualify(events)) {
+      if (events.length) await tx.userReferral.update({ where: { id: referral.id }, data: { status: 'QUALIFYING' } });
+      log('REFERRAL_QUALIFICATION_PROGRESS', { exchanges: events.length });
+      return;
+    }
+    await tx.userReferral.update({ where: { id: referral.id }, data: { status: 'QUALIFIED', qualifiedAt: now } });
+    log('REFERRAL_QUALIFIED');
+    await processPending(tx, referral.inviterId, now);
+  });
+}
+export async function recordCompletedExchange(db: PrismaClient, userId: string, messageId: string, responseId: string, now = new Date()) {
+  const flags = referralFlags();
+  if (!flags.attribution || !flags.rewards) return;
+  await serializable(db, async tx => {
+    const referral = await tx.userReferral.findUnique({ where: { referredId: userId } });
+    if (!referral || !['PENDING', 'QUALIFYING'].includes(referral.status)) return;
+    const seenResponse = await tx.referralQualificationEvent.findUnique({ where: { userId_responseId: { userId, responseId } } });
+    if (seenResponse && seenResponse.messageId !== messageId) { log('REFERRAL_REWARD_DUPLICATE'); return; }
+    const previous = await tx.referralQualificationEvent.findUnique({ where: { userId_messageId: { userId, messageId } } });
+    if (previous) { await tx.referralQualificationEvent.update({ where: { id: previous.id }, data: {} }); return; }
+    const recent = await tx.referralQualificationEvent.count({ where: { userId, completedAt: { gte: new Date(now.getTime() - 60_000) } } });
+    const configured = Number(process.env.GPOINT_REFERRAL_EXCHANGES_PER_MINUTE ?? 30);
+    const threshold = Number.isSafeInteger(configured) && configured > 0 && configured <= 1000 ? configured : 30;
+    if (recent >= threshold) {
+      await tx.userReferral.update({ where: { id: referral.id }, data: { status: 'UNDER_REVIEW', reasonCode: 'EXCHANGE_FREQUENCY' } });
+      log('REFERRAL_UNDER_REVIEW');
+      return;
+    }
+    await tx.referralQualificationEvent.upsert({ where: { userId_messageId: { userId, messageId } }, update: {}, create: { userId, messageId, responseId, completedAt: now } });
+  });
+  // Persist the evidence before processing so a failed qualification can be recovered.
+  await qualifyReferral(db, userId, now);
+}
+export async function recoverReferralRewards(db: PrismaClient, now = new Date()) {
+  if (!referralFlags().rewards) return;
+  const qualifying = await db.userReferral.findMany({ where: { status: { in: ['PENDING', 'QUALIFYING'] } }, select: { referredId: true } });
+  for (const row of qualifying) await qualifyReferral(db, row.referredId, now);
+  const rows = await db.userReferral.findMany({ where: { status: { in: ['QUALIFIED', 'REWARD_PENDING'] } }, distinct: ['inviterId'], select: { inviterId: true } });
+  for (const row of rows) await serializable(db, tx => processPending(tx, row.inviterId, now));
+}
+export async function accessState(db: PrismaClient, userId: string, now = new Date()) {
+  const flags = referralFlags();
+  if (!flags.trial) return { status: 'UNAVAILABLE', enforcementEnabled: false, serverNow: now.toISOString() };
+  return serializable(db, async tx => {
+    const balance = flags.rewards ? await processPending(tx, userId, now) : await settle(tx, userId, now);
+    const status = balance.subscriptionActive ? 'SUBSCRIPTION_ACTIVE' : balance.freeSeconds <= 0 ? 'EXPIRED' :
+      balance.referralSeconds > 0 ? 'BONUS_ACTIVE' : balance.freeSeconds < DAY_SECONDS ? 'ENDING_SOON' : 'FREE_TRIAL';
+    return { status, remainingFreeSeconds: balance.freeSeconds, referralSeconds: balance.referralSeconds,
+      expiresAt: balance.expiresAt?.toISOString() ?? null, serverNow: now.toISOString(),
+      intervalSeconds: balance.intervalSeconds, subscriptionStatus: balance.subscriptionActive ? 'ACTIVE' : 'INACTIVE',
+      enforcementEnabled: flags.enforcement };
+  });
+}
+export async function assertChatAccess(db: PrismaClient, userId: string) {
+  if (!referralFlags().enforcement) return true;
+  const state = await accessState(db, userId);
+  const permitted = state.status !== 'EXPIRED' && state.status !== 'UNAVAILABLE';
+  if (!permitted) log('ACCESS_REQUEST_DENIED');
+  return permitted;
+}
+function linkFor(code: string) {
+  const bot = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '');
+  const app = process.env.TELEGRAM_MINIAPP_SHORT_NAME;
+  if (!bot || !/^[A-Za-z0-9_]{5,32}$/.test(bot) || (app && !/^[A-Za-z0-9_]{1,64}$/.test(app))) return null;
+  return 'https://t.me/' + bot + (app ? '/' + app : '') + '?startapp=ref_' + code;
+}
+export async function referralSummary(db: PrismaClient, userId: string, now = new Date()) {
+  const flags = referralFlags();
+  if (!flags.available) return { available: false, contractVersion: REFERRAL_CONTRACT, link: null };
+  return serializable(db, async tx => {
+    const code = await ensureCode(tx, userId);
+    if (flags.rewards) await processPending(tx, userId, now);
+    const month = utcMonthStart(now);
+    const [invited, active, earned, pending, access, lastReward] = await Promise.all([
+      tx.userReferral.count({ where: { inviterId: userId, attributedAt: { gte: month } } }),
+      tx.userReferral.count({ where: { inviterId: userId, qualifiedAt: { gte: month } } }),
+      tx.accessRewardLedger.aggregate({ where: { userId, entryType: { in: ['REFERRAL_REWARD_GRANTED','REWARD_ACTIVATED'] }, effectiveAt: { gte: month } }, _sum: { durationSeconds: true } }),
+      tx.userReferral.count({ where: { inviterId: userId, status: { in: ['REWARD_PENDING','UNDER_REVIEW'] } } }),
+      tx.userAccessEntitlement.findUnique({ where: { userId } }),
+      tx.accessRewardLedger.findFirst({ where: { userId, entryType: { in: ['REFERRAL_REWARD_GRANTED', 'REWARD_ACTIVATED'] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { id: true } }),
+    ]);
+    return { available: true, contractVersion: REFERRAL_CONTRACT, link: linkFor(code.code), invited, active,
+      earnedSeconds: earned._sum.durationSeconds ?? 0, pending, lastRewardId: lastReward?.id ?? null, freeSeconds: access ? settleAccess(access, now).freeSeconds : null };
+  });
+}
+export async function referralHistory(db: PrismaClient, userId: string, cursor?: string) {
+  if (!referralFlags().available) return { available: false, items: [], nextCursor: null };
+  const rows = await db.userReferral.findMany({ where: { inviterId: userId }, orderBy: [{ attributedAt: 'desc' }, { id: 'desc' }],
+    take: 21, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    select: { id: true, attributedAt: true, status: true, rewardedAt: true } });
+  return { available: true, items: rows.slice(0, 20).map((r, i) => ({ key: r.id, label: 'Friend', joinedAt: r.attributedAt.toISOString(), status: r.status, rewardedAt: r.rewardedAt?.toISOString() ?? null, rewardSeconds: r.rewardedAt ? REWARD_SECONDS : null })),
+    nextCursor: rows.length > 20 ? rows[19].id : null };
+}
+const db = new PrismaClient();
+@Controller('me') export class UserReferralController {
+  private uid(h: Record<string, string | undefined>) {
+    const id = resolveSession(h.authorization?.replace(/^Bearer\s+/i, ''));
+    if (!id) throw new UnauthorizedException();
+    return id;
+  }
+  @Get('access') access(@Headers() h: Record<string, string | undefined>) { return accessState(db, this.uid(h)); }
+  @Get('referrals') summary(@Headers() h: Record<string, string | undefined>) { return referralSummary(db, this.uid(h)); }
+  @Get('referrals/history') history(@Headers() h: Record<string, string | undefined>, @Query('cursor') cursor?: string) { return referralHistory(db, this.uid(h), cursor); }
+}

@@ -1,3 +1,4 @@
+import { assertChatAccess, recordCompletedExchange } from './user-referral.js';
 import { BadRequestException, Body, Controller, Get, Headers, HttpException, NotFoundException, Param, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -396,7 +397,15 @@ export class MessagesController {
       if (!isErosChatAllowed(userId, creatorId)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
       await requireMessageAgeAssurance(userId);
       if (!await canRouteErosChat(userId, creator)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
-      return await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text);
+      if (!testPersonaManagement && !creator.profile?.isTestPersona && !await assertChatAccess(prisma, userId)) {
+        throw new HttpException({ code: 'FREE_ACCESS_EXPIRED' }, 403);
+      }
+      const result = await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text);
+      if (!testPersonaManagement && !creator.profile?.isTestPersona) {
+        await recordCompletedExchange(prisma, userId, result.userMessageId, result.response.id)
+          .catch(() => console.warn(JSON.stringify({ event: 'REFERRAL_PROCESSING_FAILED' })));
+      }
+      return result;
     } catch (error) {
       if (error instanceof HttpException) throw error;
       throw mapErosError(error);
