@@ -12,7 +12,7 @@ const premiumStates = new Set([
  */
 export function readPremiumReferralPreview(search, development) {
   if (!development) {
-    return { premiumState: null, referralHistory: null, trialEndedChat: false };
+    return { premiumState: null, referralHistory: null, trialEndedChat: false, longTimerPreview: false };
   }
 
   const params = new URLSearchParams(search);
@@ -21,5 +21,6 @@ export function readPremiumReferralPreview(search, development) {
     premiumState: premiumStates.has(requestedPremiumState) ? requestedPremiumState : null,
     referralHistory: params.get("referralFixture") === "history-populated" ? "populated" : null,
     trialEndedChat: params.get("trialEnded") === "1",
+    longTimerPreview: requestedPremiumState === "bonus-active" && params.get("premiumTimerFixture") === "30-days",
   };
 }

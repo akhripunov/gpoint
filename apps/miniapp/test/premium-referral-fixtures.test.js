@@ -7,6 +7,7 @@ test("Premium and referral fixture query parameters are ignored outside developm
     premiumState: null,
     referralHistory: null,
     trialEndedChat: false,
+    longTimerPreview: false,
   });
 });
 
@@ -25,5 +26,12 @@ test("development fixtures expose referral history and chat preview without enab
     premiumState: null,
     referralHistory: null,
     trialEndedChat: false,
+    longTimerPreview: false,
   });
+});
+
+test("the 30-day timer is available only as an explicit bonus display fixture", () => {
+  assert.equal(readPremiumReferralPreview("?premiumFixture=bonus-active&premiumTimerFixture=30-days", true).longTimerPreview, true);
+  assert.equal(readPremiumReferralPreview("?premiumFixture=free-trial&premiumTimerFixture=30-days", true).longTimerPreview, false);
+  assert.equal(readPremiumReferralPreview("?premiumFixture=bonus-active&premiumTimerFixture=30-days", false).longTimerPreview, false);
 });

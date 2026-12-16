@@ -3,7 +3,7 @@ import {
   Check,
   ChevronLeft,
   Crown,
-  Gift,
+  Star,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -14,16 +14,17 @@ type PremiumDetails = {
   tone: "warm" | "success" | "neutral";
   remaining?: string;
   progress?: number;
+  progressText?: string;
   description?: string;
   reward?: string;
   renewal?: string;
 };
 
 const premiumDetails: Record<PremiumPreviewState, PremiumDetails> = {
-  "free-trial": { state: "Free trial", tone: "warm", remaining: "2 days 14 hours", progress: 86 },
-  "ending-soon": { state: "Ending soon", tone: "warm", remaining: "14 hours left", progress: 19, description: "Your free access ends soon." },
+  "free-trial": { state: "Free trial", tone: "warm", remaining: "2 days 14 hours", progress: 86, progressText: "2 days 14 hours remain in the 3-day free period." },
+  "ending-soon": { state: "Ending soon", tone: "warm", remaining: "14 hours left", progress: 19, progressText: "14 hours remain in the 3-day free period." },
   "trial-ended": { state: "Trial ended", tone: "neutral", description: "Subscribe or invite a friend to continue chatting with your favorite AI models." },
-  "bonus-active": { state: "Bonus active", tone: "success", remaining: "8 days 12 hours", progress: 28, reward: "Referral reward applied · +3 days" },
+  "bonus-active": { state: "Bonus active", tone: "success", remaining: "8 days 12 hours", progress: 71, progressText: "8 days 12 hours remain in this 12-day preview interval.", reward: "Referral reward applied · +3 days" },
   "subscription-active": { state: "Active", tone: "success", description: "Your subscription is active.", renewal: "Renews on January 12, 2027" },
 };
 
@@ -31,44 +32,47 @@ function DevPreviewNote() {
   return <span className="premium-referral-preview-note">Development preview fixture</span>;
 }
 
-function DisabledPurchaseButton({ children = "Subscribe" }: { children?: string }) {
-  return <button className="gpoint-button gpoint-button-primary premium-purchase-button" type="button" disabled title="Subscription management is not available in this UI stage">{children}</button>;
+function DisabledPurchaseButton({ children = "Subscribe", icon = false }: { children?: string; icon?: boolean }) {
+  return <button className="gpoint-button gpoint-button-primary premium-purchase-button" type="button" disabled title="Subscription management is not available in this UI stage">{icon && <Star size={15} strokeWidth={1.9} aria-hidden="true" />}<span>{children}</span></button>;
 }
 
-export function PremiumCard({ previewState, onInviteFriends }: { previewState: PremiumPreviewState | null; onInviteFriends: () => void }) {
+export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = false }: { previewState: PremiumPreviewState | null; onInviteFriends: () => void; longTimerPreview?: boolean }) {
   const details = previewState ? premiumDetails[previewState] : null;
-  return <section className={`profile-premium-card${details ? " is-preview" : " is-unavailable"}`} aria-label="GPoint Premium" data-premium-state={previewState ?? "unavailable"}>
-    <div className="premium-card-heading">
-      <span className="profile-premium-icon" aria-hidden="true"><Crown size={20} strokeWidth={1.8} /></span>
-      <div className="premium-card-title"><strong>GPoint Premium</strong><span className={`gpoint-status-badge gpoint-status-${details?.tone ?? "neutral"}`}>{details?.state ?? "Status unavailable"}</span></div>
-      {previewState && <DevPreviewNote />}
-    </div>
-    {!details && <div className="premium-unavailable-content"><p>Subscription status unavailable.</p><DisabledPurchaseButton /></div>}
-    {details?.remaining && <div className="premium-time-row">
-      <div className="premium-time-copy"><span>Free access ends in</span><strong>{details.remaining}</strong></div>
-      {previewState === "free-trial" && <DisabledPurchaseButton />}
-      {previewState === "bonus-active" && <span className="premium-reward-icon" aria-hidden="true"><Gift size={19} /></span>}
-    </div>}
-    {details?.description && <div className="premium-state-copy">
-      {previewState === "trial-ended" && <h2>Keep chatting</h2>}
-      <p>{details.description}</p>
-      {details.renewal && <span className="premium-renewal"><CalendarClock size={15} aria-hidden="true" />{details.renewal}</span>}
-    </div>}
-    {details?.progress !== undefined && <div className="premium-progress-track" role="progressbar" aria-label="Free access remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={details.progress}><span style={{ width: `${details.progress}%` }} /></div>}
-    {details?.reward && <p className="premium-referral-reward"><Check size={16} aria-hidden="true" />{details.reward}</p>}
-    {previewState === "ending-soon" && <div className="premium-card-actions">
-      <DisabledPurchaseButton />
-      <button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>Invite a friend</button>
-    </div>}
-    {previewState === "ending-soon" && <small className="premium-ending-note">Get +3 free days per active referral.</small>}
-    {previewState === "trial-ended" && <div className="premium-ended-actions">
-      <DisabledPurchaseButton />
-      <span>or</span>
-      <button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>Invite a friend</button>
-      <small>Get 3 extra free days per active referral.</small>
-    </div>}
-    {previewState === "subscription-active" && <div className="premium-card-actions"><DisabledPurchaseButton>Manage subscription</DisabledPurchaseButton></div>}
-  </section>;
+  const remaining = longTimerPreview && previewState === "bonus-active" ? "30 days" : details?.remaining;
+  return <div className="premium-card-frame">
+    <section className={`profile-premium-card${details ? " is-preview" : " is-unavailable"}`} aria-label="GPoint Premium" data-premium-state={previewState ?? "unavailable"}>
+      <header className="premium-card-heading">
+        <span className="profile-premium-icon" aria-hidden="true"><Crown size={20} strokeWidth={1.8} /></span>
+        <strong className="premium-card-title">GPoint Premium</strong>
+        <span className={`premium-state-indicator gpoint-status-${details?.tone ?? "neutral"}`}>{details?.state ?? "Status unavailable"}</span>
+      </header>
+      {!details && <div className="premium-unavailable-content"><p>Your Premium details will appear here.</p><DisabledPurchaseButton /></div>}
+      {remaining && <div className="premium-time-row">
+        <div className="premium-time-copy"><span>Free access ends in</span><strong>{remaining}</strong></div>
+        {previewState === "free-trial" && <DisabledPurchaseButton icon />}
+      </div>}
+      {details?.description && <div className="premium-state-copy">
+        {previewState === "trial-ended" && <h2>Keep chatting</h2>}
+        <p>{details.description}</p>
+        {details.renewal && <span className="premium-renewal"><CalendarClock size={15} aria-hidden="true" />{details.renewal}</span>}
+      </div>}
+      {details?.progress !== undefined && !longTimerPreview && <div className="premium-progress-track" role="progressbar" aria-label={previewState === "bonus-active" ? "Current free access interval remaining" : "Free trial remaining"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={details.progress} aria-valuetext={details.progressText}><span style={{ width: `${details.progress}%` }} /></div>}
+      {details?.reward && <p className="premium-referral-reward"><Check size={16} aria-hidden="true" />{details.reward}</p>}
+      {previewState === "ending-soon" && <div className="premium-card-actions">
+        <DisabledPurchaseButton icon />
+        <button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>Invite a friend</button>
+      </div>}
+      {previewState === "ending-soon" && <small className="premium-ending-note">Get +3 free days per active referral.</small>}
+      {previewState === "trial-ended" && <div className="premium-ended-actions">
+        <DisabledPurchaseButton icon />
+        <span>or</span>
+        <button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>Invite a friend</button>
+        <small>Get 3 extra free days per active referral.</small>
+      </div>}
+      {previewState === "subscription-active" && <div className="premium-card-actions"><DisabledPurchaseButton>Manage subscription</DisabledPurchaseButton></div>}
+    </section>
+    {previewState && <DevPreviewNote />}
+  </div>;
 }
 
 const referralPreviewRows = [

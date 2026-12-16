@@ -1110,7 +1110,7 @@ function MyProfile({
           <Pencil size={17} strokeWidth={1.8} />
         </button>
       </div>
-      <PremiumCard previewState={premiumPreview.premiumState} onInviteFriends={onOpenReferrals} />
+      <PremiumCard previewState={premiumPreview.premiumState} onInviteFriends={onOpenReferrals} longTimerPreview={premiumPreview.longTimerPreview} />
       {editing && <form className="profile-edit-form" onSubmit={saveIdentity}>
         <label>Display name<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
         <label>Username<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>

@@ -28,13 +28,32 @@ test("Premium fixtures render the five requested states responsively without add
       await openProfile(page, `?premiumFixture=${state}`);
       const card = page.getByRole("region", { name: "GPoint Premium" });
       await expect(card).toHaveAttribute("data-premium-state", state);
-      await expect(card.getByText("Development preview fixture", { exact: true })).toBeVisible();
-      if (state !== "bonus-active") await expect(card.getByRole("button", { name: /Subscribe|Manage subscription/ })).toBeDisabled();
+      await expect(page.getByText("Development preview fixture", { exact: true })).toBeVisible();
+      await expect(card.getByText("GPoint Premium", { exact: true })).toBeVisible();
+      await expect(card.locator(".premium-state-indicator")).toBeVisible();
+      const stateGeometry = await page.evaluate(() => {
+        const title = document.querySelector<HTMLElement>(".premium-card-title")!.getBoundingClientRect();
+        const stateIndicator = document.querySelector<HTMLElement>(".premium-state-indicator")!.getBoundingClientRect();
+        return { title, stateIndicator };
+      });
+      expect(stateGeometry.title.right).toBeLessThanOrEqual(stateGeometry.stateIndicator.left);
+      if (state !== "bonus-active") {
+        const purchaseAction = card.getByRole("button", { name: /Subscribe|Manage subscription/ });
+        await expect(purchaseAction).toBeDisabled();
+        if (state !== "subscription-active") {
+          expect(await purchaseAction.evaluate((button) => getComputedStyle(button).color)).toBe("rgb(23, 20, 22)");
+        }
+      }
+      if (state === "bonus-active") await expect(card.getByRole("button")).toHaveCount(0);
       if (state === "free-trial") await expect(card.getByText("2 days 14 hours", { exact: true })).toBeVisible();
       if (state === "ending-soon") await expect(card.getByText("14 hours left", { exact: true })).toBeVisible();
+      if (state === "ending-soon") await expect(card.getByText("Your free access ends soon.", { exact: true })).toHaveCount(0);
+      if (["free-trial", "ending-soon", "bonus-active"].includes(state)) await expect(card.locator(".premium-progress-track")).toBeVisible();
+      if (["trial-ended", "subscription-active"].includes(state)) await expect(card.locator(".premium-progress-track")).toHaveCount(0);
       if (state === "ending-soon") await expect(card.getByRole("button", { name: "Invite a friend" })).toBeVisible();
       if (state === "trial-ended") await expect(card.getByRole("button", { name: "Invite a friend" })).toBeVisible();
       if (state === "bonus-active") await expect(card.getByText("Referral reward applied · +3 days", { exact: true })).toBeVisible();
+      if (state === "bonus-active") await expect(card.locator(".premium-reward-icon")).toHaveCount(0);
       if (state === "subscription-active") await expect(card.getByText("Your subscription is active.", { exact: true })).toBeVisible();
       const dimensions = await page.evaluate(() => ({
         width: document.documentElement.scrollWidth,
@@ -46,6 +65,17 @@ test("Premium fixtures render the five requested states responsively without add
       expect(dimensions.card.right).toBeLessThanOrEqual(viewport.width + 1);
       await page.screenshot({ path: join(screenshotDir, `premium-${state}-${viewport.width}x${viewport.height}.png`), fullPage: true });
     }
+    await openProfile(page, "?premiumFixture=bonus-active&premiumTimerFixture=30-days");
+    const longTimerCard = page.getByRole("region", { name: "GPoint Premium" });
+    await expect(longTimerCard.getByText("30 days", { exact: true })).toBeVisible();
+    await expect(longTimerCard.locator(".premium-progress-track")).toHaveCount(0);
+    const longTimer = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      card: document.querySelector<HTMLElement>(".profile-premium-card")!.getBoundingClientRect().toJSON(),
+    }));
+    expect(longTimer.width).toBeLessThanOrEqual(viewport.width);
+    expect(longTimer.card.right).toBeLessThanOrEqual(viewport.width + 1);
+    await page.screenshot({ path: join(screenshotDir, `premium-bonus-30-days-${viewport.width}x${viewport.height}.png`), fullPage: true });
   }
   expect(errors).toEqual([]);
 });
@@ -53,6 +83,7 @@ test("Premium fixtures render the five requested states responsively without add
 test("Profile entry, disabled subscription state, referral history, and navigation work at all mobile widths", async ({ page }) => {
   const { errors } = await installMiniAppBrowserMocks(page);
   await page.route("http://127.0.0.1:5199/creator/me", (route) => route.fulfill({ json: { creator: null } }));
+  await page.route("http://127.0.0.1:5199/me/stars/transactions**", (route) => route.fulfill({ json: { paymentsEnabled: false, unit: "XTR", items: [], nextCursor: null } }));
   await mkdir(screenshotDir, { recursive: true });
 
   for (const viewport of viewports) {
@@ -61,8 +92,15 @@ test("Profile entry, disabled subscription state, referral history, and navigati
     await expect(page.locator(".profile-setting-row").filter({ hasText: "Payment history" })).toBeVisible();
     await expect(page.locator(".profile-setting-row").filter({ hasText: "Invite friends" })).toBeVisible();
     await expect(page.locator(".profile-setting-row").filter({ hasText: "Settings" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "GPoint Premium" })).toContainText("Subscription status unavailable.");
-    await page.screenshot({ path: join(screenshotDir, `my-profile-${viewport.width}x${viewport.height}.png`), fullPage: true });
+    await expect(page.getByRole("region", { name: "GPoint Premium" })).toContainText("Your Premium details will appear here.");
+    await page.screenshot({ path: join(screenshotDir, `premium-production-unavailable-${viewport.width}x${viewport.height}.png`), fullPage: true });
+
+    if (viewport.width === 390) {
+      await page.locator(".profile-setting-row").filter({ hasText: "Payment history" }).click();
+      await expect(page.getByRole("heading", { name: "Payment history" })).toBeVisible();
+      await page.getByRole("button", { name: "Back to profile" }).click();
+      await expect(page.getByText("MY PROFILE", { exact: true })).toBeVisible();
+    }
 
     await page.locator(".profile-space-block").scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(screenshotDir, `your-space-${viewport.width}x${viewport.height}.png`) });
@@ -157,5 +195,6 @@ test("unknown preview query values do not activate any state", async ({ page }) 
   await page.setViewportSize({ width: 390, height: 844 });
   await openProfile(page, "?premiumFixture=unknown&referralFixture=unknown&trialEnded=1");
   await expect(page.getByRole("region", { name: "GPoint Premium" })).toHaveAttribute("data-premium-state", "unavailable");
+  await expect(page.getByRole("region", { name: "GPoint Premium" }).getByText("Your Premium details will appear here.", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
