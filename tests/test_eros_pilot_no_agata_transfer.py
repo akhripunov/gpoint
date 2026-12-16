@@ -124,7 +124,14 @@ def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
     assert "sourceTenantId: tenantId" in store
     assert "GPOINT_CHAT_POLICY_TENANT_ID" in store
     assert "await requireMessageAgeAssurance(userId);" in source
-    assert "return await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text);" in source
+    send = source.split("@Post('creator/:creatorId')", 1)[1].split("@Controller('age-assurance')", 1)[0]
+    assert re.search(
+        r"const result = await sendErosMessage\(userId, creatorId, creator, body\.clientMessageId, text,"
+        r" !testPersonaManagement && !creator\.profile\?\.isTestPersona\);\s*return result;",
+        send,
+    )
+    assert send.index("await requireMessageAgeAssurance(userId);") < send.index("await sendErosMessage(")
+    assert send.index("await canRouteErosChat(userId, creator)") < send.index("await sendErosMessage(")
 
 
 def test_local_eros_queue_integration_uses_test_allowlist_mode():
