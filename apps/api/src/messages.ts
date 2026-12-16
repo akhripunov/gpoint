@@ -1,4 +1,4 @@
-import { assertChatAccess, recordCompletedExchange } from './user-referral.js';
+import { assertChatAccess, recordCompletedExchange, stageReferralExchange } from './user-referral.js';
 import { BadRequestException, Body, Controller, Get, Headers, HttpException, NotFoundException, Param, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -74,10 +74,11 @@ function gpointChatPolicyCreator(userId: string): string | null {
 async function sendErosMessage(userId: string, creatorId: string, creator: {
   id: string; displayName: string;
   profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null; isTestPersona?: boolean } | null;
-}, clientMessageId: string, text: string) {
+}, clientMessageId: string, text: string, trackReferral = false) {
   const { identity, session } = await prepareErosChat(userId, creator);
   const eros = createErosEngineClient();
   if (!eros) throw new ErosAdapterError('eros_disabled');
+  if (trackReferral) await stageReferralExchange(prisma, userId, identity.userId, session.sessionId, clientMessageId);
   const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text, {
     creatorId: identity.creatorId, instanceId: identity.relationshipId,
   });
@@ -400,9 +401,10 @@ export class MessagesController {
       if (!testPersonaManagement && !creator.profile?.isTestPersona && !await assertChatAccess(prisma, userId)) {
         throw new HttpException({ code: 'FREE_ACCESS_EXPIRED' }, 403);
       }
-      const result = await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text);
+      const result = await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona);
       if (!testPersonaManagement && !creator.profile?.isTestPersona) {
         await recordCompletedExchange(prisma, userId, result.userMessageId, result.response.id)
+          .then(() => prisma.referralExchangeIntent.deleteMany({ where: { userId, clientMessageId: result.userMessageId } }))
           .catch(() => console.warn(JSON.stringify({ event: 'REFERRAL_PROCESSING_FAILED' })));
       }
       return result;

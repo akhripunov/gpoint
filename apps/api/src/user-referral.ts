@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Controller, Get, Headers, Query, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
+import { createErosEngineClient, type ErosHistoryMessage } from './eros-adapter.js';
 import { canQualify, DAY_SECONDS, MAX_FREE_SECONDS, REFERRAL_CONTRACT, REWARD_SECONDS, TRIAL_SECONDS, referralCodeFromStart, referralFlags, settleAccess, utcMonthStart } from './user-referral-policy.js';
 
 type Tx = Prisma.TransactionClient;
@@ -88,7 +89,8 @@ async function processPending(tx: Tx, inviterId: string, now: Date) {
     await tx.accessRewardLedger.create({ data: { userId: inviterId, referralId: referral.id, entryType: type, sourceEventId: 'reward:' + referral.id, durationSeconds: REWARD_SECONDS, contractVersion: referral.contractVersion, effectiveAt: now } });
     await tx.userAccessEntitlement.update({ where: { userId: inviterId }, data: { freeSeconds: { increment: REWARD_SECONDS }, referralSeconds: { increment: REWARD_SECONDS }, intervalSeconds: balance.freeSeconds + REWARD_SECONDS } });
     await tx.userReferral.update({ where: { id: referral.id }, data: { status: 'REWARDED', rewardedAt: now } });
-    balance = { ...balance, freeSeconds: balance.freeSeconds + REWARD_SECONDS, referralSeconds: balance.referralSeconds + REWARD_SECONDS };
+    const updated = await tx.userAccessEntitlement.findUniqueOrThrow({ where: { userId: inviterId } });
+    balance = settleAccess(updated, now);
     log('REFERRAL_REWARD_GRANTED');
   }
   return balance;
@@ -131,8 +133,61 @@ export async function recordCompletedExchange(db: PrismaClient, userId: string, 
   // Persist the evidence before processing so a failed qualification can be recovered.
   await qualifyReferral(db, userId, now);
 }
+// Persist the request before calling Eros. Only identifiers are stored, never message bodies.
+export async function stageReferralExchange(db: PrismaClient, userId: string, erosUserId: string, sessionId: string, clientMessageId: string, now = new Date()) {
+  const flags = referralFlags();
+  if (!flags.attribution || !flags.rewards) return;
+  const referral = await db.userReferral.findUnique({ where: { referredId: userId }, select: { status: true } });
+  if (!referral || !['PENDING', 'QUALIFYING'].includes(referral.status)) return;
+  await db.referralExchangeIntent.upsert({ where: { userId_clientMessageId: { userId, clientMessageId } },
+    create: { userId, erosUserId, sessionId, clientMessageId, createdAt: now }, update: {} });
+}
+
+// The next message must be an assistant response to this exact client request.
+// Never infer completion from an uncorrelated or incomplete history page.
+export function completedReferralExchange(messages: ErosHistoryMessage[], clientMessageId: string) {
+  const index = messages.findIndex(m => m.role === 'user' && m.client_msg_id === clientMessageId);
+  if (index < 0 || (index > 0 && messages[index - 1].role !== 'assistant')) return null;
+  const next = messages[index + 1];
+  if (!next || next.role !== 'assistant' || !next.content.trim() ||
+      Date.parse(next.sent_at) < Date.parse(messages[index].sent_at)) return null;
+  return { responseId: next.id, completedAt: new Date(next.sent_at) };
+}
+
+export async function recoverReferralExchanges(db: PrismaClient, historyClient: Pick<NonNullable<ReturnType<typeof createErosEngineClient>>, 'history'> | null = createErosEngineClient()) {
+  const flags = referralFlags();
+  if (!flags.attribution || !flags.rewards) return;
+  const intents = await db.referralExchangeIntent.findMany({ orderBy: [{ lastCheckedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }], take: 100 });
+  const eros = historyClient;
+  if (!eros) return;
+  for (const intent of intents) {
+    try {
+      let before: string | undefined;
+      let nextPageFirst: ErosHistoryMessage | undefined;
+      // Search backward until the request is found or history predates the intent.
+      for (let page = 0; page < 20; page++) {
+        const history = await eros.history(intent.erosUserId, intent.sessionId, 50, before);
+        const messages = nextPageFirst ? [...history.messages, nextPageFirst] : history.messages;
+        const match = completedReferralExchange(messages, intent.clientMessageId);
+        if (match) {
+          await recordCompletedExchange(db, intent.userId, intent.clientMessageId, match.responseId, match.completedAt);
+          await db.referralExchangeIntent.delete({ where: { id: intent.id } });
+          break;
+        }
+        const first = history.messages[0];
+        if (!first || history.messages.length < 50 || first.id === before ||
+            Date.parse(first.sent_at) < intent.createdAt.getTime() - 60_000) break;
+        before = first.id;
+        nextPageFirst = first;
+      }
+    } catch { log('REFERRAL_EXCHANGE_RECOVERY_FAILED'); }
+    finally { await db.referralExchangeIntent.updateMany({ where: { id: intent.id }, data: { lastCheckedAt: new Date() } }); }
+  }
+}
+
 export async function recoverReferralRewards(db: PrismaClient, now = new Date()) {
   if (!referralFlags().rewards) return;
+  await recoverReferralExchanges(db);
   const qualifying = await db.userReferral.findMany({ where: { status: { in: ['PENDING', 'QUALIFYING'] } }, select: { referredId: true } });
   for (const row of qualifying) await qualifyReferral(db, row.referredId, now);
   const rows = await db.userReferral.findMany({ where: { status: { in: ['QUALIFIED', 'REWARD_PENDING'] } }, distinct: ['inviterId'], select: { inviterId: true } });

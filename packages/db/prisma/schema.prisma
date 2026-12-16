@@ -47,6 +47,7 @@ model User {
   accessRewards AccessRewardLedger[]
   qualificationEvents ReferralQualificationEvent[]
   telegramStarsPayments TelegramStarsPayment[]
+  referralExchangeIntents ReferralExchangeIntent[]
 }
 model UserPreference {
   id String @id @default(cuid())
@@ -788,6 +789,19 @@ model UserReferral {
   rewards AccessRewardLedger[]
   @@index([inviterId, attributedAt])
   @@index([status, attributedAt])
+}
+
+model ReferralExchangeIntent {
+  id String @id @default(cuid())
+  userId String
+  erosUserId String
+  sessionId String
+  clientMessageId String
+  createdAt DateTime @default(now())
+  lastCheckedAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, clientMessageId])
+  @@index([lastCheckedAt, createdAt])
 }
 
 model ReferralQualificationEvent {

@@ -214,6 +214,9 @@ jobs:
         run: |
           pnpm -r build
           pnpm -r typecheck
+      - name: Verify isolated user referral integration on CI PostgreSQL
+        if: matrix.suite == 'workspace'
+        run: NODE_ENV=test pnpm --filter @gpoint/api exec node --import tsx --test test/user-referral.integration.test.ts
       - name: Run workspace tests
         if: matrix.suite == 'workspace'
         run: pnpm -r --if-present test
