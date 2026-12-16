@@ -36,3 +36,8 @@ Exact migration checksums:
 - 20261216200000_referral_exchange_intent: 1ad168069c48f12130c12c1b04bd0b688800796bba2a84cce34a704bac473bc5
 
 Six empty tables, no existing row rewrites. Foreign keys acquire locks on referenced tables. Keep existing migration history unchanged. Canonical migration preflight, fresh encrypted backup and verified restore, exact pending inventory, post-apply checksums and runtime verification remain mandatory. No bypass or manual DDL. Stop on failure or uncertain apply. Known baseline integration failures in Stars test invoice and ME-86 test creator ID are recorded in ME-92; not repaired as part of this release. Eros history correlation/retention, account erasure policy and actual cost limits remain activation prerequisites. Separate the isolated signed referral browser test from the ordinary acceptance suite, retaining all assertions and the dedicated configuration.
+
+
+## Release admission recovery (2026-12-16)
+
+Run 49851337165 stopped in both Tests jobs at the event/path admission gate (exit 2); Build and Deploy were skipped. The single unrecognized path was playwright.user-referral-stage-b.config.ts. OWNER explicitly requested correcting the failure and releasing again. Admit only this exact test configuration as a non-runtime test input, in both push and cumulative component classifiers. Unknown root paths continue to block; no change to migration approval, actor, backup, runtime or deployment guards. Verify the failed event path set and cumulative live component baselines before publishing the replacement. No production mutation occurred in the failed run.

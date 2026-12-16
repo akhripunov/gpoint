@@ -43,6 +43,8 @@ OPERATIONAL_PREFIXES = (
 )
 SCHEMA_FILENAMES = frozenset({"schema.prisma"})
 TEST_DIRECTORY_NAMES = frozenset({"test", "tests"})
+# Exact standalone configuration for the isolated signed Telegram referral E2E.
+TEST_ROOT_FILES = frozenset({"playwright.user-referral-stage-b.config.ts"})
 PRISMA_MIGRATION = re.compile(
     r"^packages/db/prisma/migrations/[0-9]{14}_[a-z0-9_]+/migration\.sql$"
 )
@@ -296,7 +298,7 @@ def _path_kind(path: str) -> str:
         return "prisma_migration" if PRISMA_MIGRATION.fullmatch(normalized) else "schema"
     if "migrations" in parts or Path(normalized).name in SCHEMA_FILENAMES:
         return "schema"
-    if any(part in TEST_DIRECTORY_NAMES for part in parts):
+    if normalized in TEST_ROOT_FILES or any(part in TEST_DIRECTORY_NAMES for part in parts):
         return "test"
     if normalized == ".dockerignore":
         return "ops"
@@ -485,6 +487,7 @@ def _known_non_runtime_path(path: str) -> bool:
             or _existing_release_authorization_addendum(path)
             or path in EROS_MODEL_CONFIG_PATHS
             or path in KNOWN_NON_RUNTIME_FILES
+            or path in TEST_ROOT_FILES
             or PRISMA_MIGRATION.fullmatch(path) is not None
             or path.startswith("tests/")
             or (path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml")))

@@ -389,3 +389,29 @@ def test_mixed_core_rejects_worker_source_outside_candidate_history(tmp_path):
 
     with pytest.raises(ValueError, match="gpoint-core-worker.*not an ancestor"):
         MODULE.classify_component_scope(repo, candidate, inventory)
+
+
+def test_exact_referral_test_config_admitted_without_widening_unknown_root_paths(tmp_path):
+    path = "playwright.user-referral-stage-b.config.ts"
+    assert MODULE._path_kind(path) == "test"
+    assert MODULE._known_non_runtime_path(path)
+    assert MODULE._component_paths(path) == set()
+    assert MODULE.classify_push(
+        event_name="push", ref="refs/heads/main", changed_paths={path, "apps/api/src/main.ts"},
+    ) == "DEPLOY"
+    for unknown in ("playwright.unreviewed.config.ts", "unreviewed.config.ts"):
+        assert MODULE._path_kind(unknown) == "unknown"
+        assert not MODULE._known_non_runtime_path(unknown)
+        assert MODULE.classify_push(
+            event_name="push", ref="refs/heads/main", changed_paths={unknown, path},
+        ) == "BLOCK"
+    repo, baseline = component_repo(tmp_path)
+    test_only = commit_change(repo, path, "export default {};\n")
+    sources = dict.fromkeys(MODULE.ALL_COMPONENT_ROLES, baseline)
+    assert MODULE.classify_component_changes(repo, test_only, sources)["scope"] == "NONE"
+    candidate = commit_change(repo, "apps/api/src/main.ts", "export const api = 2;\n")
+    candidate = commit_change(repo, "apps/miniapp/src/main.tsx", "export const web = 2;\n")
+    assert MODULE.classify_component_changes(repo, candidate, sources)["scope"] == "CORE+MINIAPP"
+    unknown_candidate = commit_change(repo, "playwright.unreviewed.config.ts", "export default {};\n")
+    with pytest.raises(ValueError, match="unmapped or unsafe"):
+        MODULE.classify_component_changes(repo, unknown_candidate, sources)
