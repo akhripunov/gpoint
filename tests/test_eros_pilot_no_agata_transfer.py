@@ -132,6 +132,13 @@ def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
     )
     assert send.index("await requireMessageAgeAssurance(userId);") < send.index("await sendErosMessage(")
     assert send.index("await canRouteErosChat(userId, creator)") < send.index("await sendErosMessage(")
+    # Budget reservations must fail before generation and release in finally.
+    assert send.index("await requireMessageAgeAssurance(userId);") < send.index("await reserveAiBudget(userId)")
+    assert send.index("await assertChatAccess(prisma, userId)") < send.index("await reserveAiBudget(userId)")
+    assert send.index("await reserveAiBudget(userId)") < send.index("await sendErosMessage(")
+    assert re.search(r"if \(!releaseBudget\) throw new HttpException\(\{ code: 'AI_BUDGET_LIMITED' \}, 429\);", send)
+    assert re.search(r"try \{\s*const result = await sendErosMessage\([^;]+;\s*return result;\s*\} finally \{ await releaseBudget\(\); \}", send)
+
 
 
 def test_local_eros_queue_integration_uses_test_allowlist_mode():

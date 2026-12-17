@@ -408,7 +408,8 @@ export class MessagesController {
       const releaseBudget = await reserveAiBudget(userId);
       if (!releaseBudget) throw new HttpException({ code: 'AI_BUDGET_LIMITED' }, 429);
       try {
-        return await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona);
+        const result = await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona);
+        return result;
       } finally { await releaseBudget(); }
     } catch (error) {
       if (error instanceof HttpException) throw error;
