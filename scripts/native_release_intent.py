@@ -100,6 +100,8 @@ KNOWN_NON_RUNTIME_FILES = frozenset({
     "services/eros-engine/local-e2e.test.mjs",
     "services/eros-engine/eros-language-contract.test.mjs",
     "services/eros-engine/run-local-e2e.sh",
+    # Used only by compose.local-test.yml; production uses the Rust Dockerfile.
+    "services/eros-engine/Dockerfile.worker-local-test",
     "services/eros-engine/compose.release-test.yml",
     "services/eros-engine/local-test-api-entrypoint.mjs",
     "services/gsales/tests/test_shared_worker_http.py",
