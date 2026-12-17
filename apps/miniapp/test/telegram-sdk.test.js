@@ -43,7 +43,7 @@ test('onboarding and reconnection use the shared startchannel screen', async () 
   const main = await readFile(join(root, 'src', 'main.tsx'), 'utf8');
   const platform = await readFile(join(root, 'src', 'platform-ui.tsx'), 'utf8');
   assert.match(client, /https:\/\/t\.me\/gpointappbot\?startchannel&admin=post_messages/);
-  assert.match(screen, /startTelegramChannelConnection\(agreement.data.agreement.version\)/);
+  assert.match(screen, /startTelegramChannelConnection\(agreement.data\?\.agreement\?\.version\)/);
   assert.match(screen, /openTelegramStartChannel/);
   assert.match(screen, /creatorAgreement/);
   assert.match(main, /<ChannelConnection/);

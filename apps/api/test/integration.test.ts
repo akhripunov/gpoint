@@ -457,14 +457,15 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     assert.equal((await reinstalled.json() as { status: string }).status, 'CONNECTED');
     assert.equal((await prisma.creatorOwner.findUniqueOrThrow({ where: { id: owner.id } })).creatorId, creatorId);
     assert.equal((await prisma.telegramChannel.findUniqueOrThrow({ where: { creatorId } })).id, originalChannel.id);
-    await prisma.telegramChannel.update({ where: { id: originalChannel.id }, data: { importMode: 'HASHTAG', importHashtag: 'gpoint' } });
+    await prisma.telegramChannel.update({ where: { id: originalChannel.id }, data: { importMode: 'HASHTAG', importHashtag: 'gpoint', importPaused: true } });
     await call('/creator/me/telegram-channel', creatorToken, 'DELETE');
     const another = await call('/creator/channel/start', creatorToken, 'POST', { accepted: true, agreementVersion: 'test-v1' });
     created.push(another.data.challengeId); selectedChatId = 456;
     const switched = await fetch(`${base}/internal/telegram/my-chat-member`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'test-webhook-secret' }, body: JSON.stringify({ updateId: 9004, from: { id: actor }, chat: { id: 456, type: 'channel', title: 'Other channel' }, new_chat_member: { status: 'administrator', can_post_messages: true } }) });
     assert.equal((await switched.json() as { status: string }).status, 'CONNECTED');
     const nextChannel = await prisma.telegramChannel.findUniqueOrThrow({ where: { creatorId } });
-    assert.equal(nextChannel.telegramChatId, '456'); assert.equal(nextChannel.importMode, 'HASHTAG');
+    assert.equal(nextChannel.telegramChatId, '456'); assert.equal(nextChannel.importMode, 'HASHTAG'); assert.equal(nextChannel.importPaused, true); assert.equal(nextChannel.importHashtag, 'gpoint');
+    await prisma.telegramChannel.update({ where: { id: nextChannel.id }, data: { importPaused: false } });
     const { TelegramIngestionService } = await import('../src/telegram-ingestion.js');
     const importedNew = await new TelegramIngestionService().ingest({ channel_post: { chat: { id: 456 }, message_id: 7, text: 'New #gpoint' } });
     assert.equal(importedNew.status, 'CREATED');

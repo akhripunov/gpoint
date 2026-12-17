@@ -24,7 +24,7 @@ test("profile mode switch uses server access, stays above both existing views, a
 test("connected creators do not see a duplicate Become a creator entry, ordinary users retain it", async () => {
   const main = await source("../src/main.tsx");
   assert.match(main, /\{!creatorModeAvailable && <div className="profile-recommendations">/);
-  assert.match(main, /<strong>Become a creator<\/strong>/);
+  assert.match(main, /<strong>\{tr\("Become a creator"\)\}<\/strong>/);
 });
 
 test("channel disconnect does not force creator mode back to profile", async () => {

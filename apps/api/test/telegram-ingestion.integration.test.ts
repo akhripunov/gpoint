@@ -23,6 +23,19 @@ test('fixture channel post is idempotent and edited content updates one GPoint p
     const paused = await service.ingest({ channel_post: { chat: { id: channel.telegramChatId }, message_id: 78, date: 1700000200, caption: 'This matches #gpoint but import is paused' } });
     assert.deepEqual(paused, { status: 'IGNORED', reason: 'import-paused' });
     assert.equal(await prisma.post.count({ where: { telegramChannelId: channel.id } }), 1);
+    // A different Telegram channel can have the same message ID. Preserve both media objects.
+    const oldAsset = await prisma.mediaAsset.findFirstOrThrow({ where: { creatorId: creator.id, status: 'READY' } });
+    const nextChatId = `-100${stamp}`;
+    await prisma.telegramChannel.update({ where: { id: channel.id }, data: { telegramChatId: nextChatId, importPaused: false, importMode: 'AUTO' } });
+    const switched = await service.ingest({ channel_post: { chat: { id: nextChatId }, message_id: 77, caption: 'Different channel', photo: [{}], mediaBytesBase64: Buffer.from('second-fixture-image').toString('base64'), mediaMimeType: 'image/png' } });
+    assert.equal(switched.status, 'CREATED');
+    const newAsset = await prisma.mediaAsset.findFirstOrThrow({ where: { creatorId: creator.id, id: { not: oldAsset.id } } });
+    assert.notEqual(newAsset.storageKey, oldAsset.storageKey);
+    const { mediaStorageFromEnv } = await import('../src/media-storage.js');
+    const storage = mediaStorageFromEnv();
+    assert.equal((await storage.readBytes(oldAsset.storageKey)).toString(), 'fixture-image');
+    assert.equal((await storage.readBytes(newAsset.storageKey)).toString(), 'second-fixture-image');
+    assert.equal(await prisma.post.count({ where: { telegramChannelId: channel.id } }), 2);
   } finally {
     await prisma.postTranslation.deleteMany({ where: { post: { telegramChannelId: channel.id } } });
     const importedPosts = await prisma.post.findMany({ where: { telegramChannelId: channel.id }, select: { id: true } });

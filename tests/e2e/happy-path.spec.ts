@@ -15,9 +15,9 @@ test('creator dashboard exposes the canonical workspace surface', async ({ page 
   await expect(page.getByRole('button', { name: /Submit for Moderation|Under review/ })).toHaveCount(0);
 
   await dashboard.getByRole('tab', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('region', { name: 'Telegram channel settings' });
+  const settings = page.getByRole('region', { name: 'Connect Telegram channel' });
   await expect(settings.getByRole('heading', { name: 'Connect your Telegram channel' })).toBeVisible();
-  await expect(settings.getByRole('button', { name: 'Select Telegram Channel' })).toBeVisible();
+  await expect(settings.getByRole('button', { name: 'Connect channel' })).toBeVisible();
   await expect(dashboard.getByText('Public profile:', { exact: false })).toHaveCount(0);
   await expect(dashboard.getByLabel('Creator display name')).toHaveCount(0);
   await expect(dashboard.getByRole('combobox', { name: 'Import mode' })).toHaveCount(0);

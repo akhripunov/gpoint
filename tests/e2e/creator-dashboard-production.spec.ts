@@ -181,16 +181,16 @@ test('default creator dashboard route renders live metrics and never exposes pre
   }
   await dashboard.getByRole('tab', { name: 'Overview', exact: true }).click();
   await expect(page.locator('.creator-dashboard-ai-card')).toHaveCount(0);
-  // A confirmed disconnect exits creator mode once; reconnect remains reachable.
+  // Disconnect preserves creator mode and the existing dashboard.
   await dashboard.getByRole('tab', { name: 'Settings', exact: true }).click();
   await disconnectTrigger.click();
   await disconnectDialog.getByRole('button', { name: 'Disconnect', exact: true }).click();
   await expect.poll(() => channelConnected).toBe(false);
-  await expect(profileModes).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Become a creator/ })).toBeVisible();
-  await page.getByRole('button', { name: /Become a creator/ }).click();
+  await expect(profileModes).toBeVisible();
+  await expect(page.getByRole('button', { name: /Become a creator/ })).toHaveCount(0);
   await expect(dashboard).toBeVisible();
-  await dashboard.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Disconnect channel' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Connect channel', exact: true })).toBeEnabled();
   await expect(page.getByRole('heading', { name: 'Connect your Telegram channel' })).toBeVisible();
 
 });
