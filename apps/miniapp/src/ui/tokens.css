@@ -1122,3 +1122,6 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .premium-card-skeleton span:last-child{height:44px;border-radius:12px}
 .premium-card-skeleton{min-height:127px}
 .premium-refresh{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;color:var(--gpoint-text-secondary);font:400 12px/16px Inter,system-ui,sans-serif}
+
+/* The profile page scrolls independently below the mode switch. */
+.profile-screen .my-profile-editing .profile-edit-form{margin:8px 0 20px;scroll-margin-top:8px;outline:none}
