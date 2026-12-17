@@ -25,6 +25,19 @@ def test_release_filters_contain_only_active_application_components():
     assert "services/eros-engine/*.toml" in filters["eros_config"]
 
 
+def test_e2e_only_changes_select_browser_tests_without_changing_runtime_scope():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import native_release_intent as intent
+
+    path = "tests/e2e/preferences.spec.ts"
+    assert intent.paths_match_filter({path}, "integration_infrastructure")
+    assert intent._component_paths(path) == set()
+    steps = workflow()["jobs"]["tests"]["steps"]
+    for name in ("Prepare prebuilt Playwright Chromium environment", "Run Mini App end-to-end tests"):
+        step = next(step for step in steps if step.get("name") == name)
+        assert "steps.filter.outputs.integration_infrastructure == 'true'" in step["if"]
+
+
 def test_component_path_classifier_agrees_with_the_shared_filter_source():
     sys.path.insert(0, str(ROOT / "scripts"))
     import native_release_intent as intent

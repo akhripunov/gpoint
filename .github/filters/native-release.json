@@ -83,6 +83,7 @@
     ".release-authorizations/**"
   ],
   "integration_infrastructure": [
+    "tests/e2e/**",
     ".github/**",
     ".kamal/**",
     "config/deploy.yml",
