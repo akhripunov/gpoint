@@ -46,10 +46,10 @@ def _selected(paths):
     )
 
 
-def test_integration_filter_is_infrastructure_minus_only_reviewed_safe_paths():
+def test_integration_filter_is_infrastructure_and_e2e_minus_only_reviewed_safe_paths():
     canonical = intent.NATIVE_RELEASE_FILTERS["infrastructure"]
     selected = intent.NATIVE_RELEASE_FILTERS["integration_infrastructure"]
-    assert [p for p in selected if not p.startswith("!")] == canonical
+    assert [p for p in selected if not p.startswith("!")] == ["tests/e2e/**", *canonical]
     assert {p[1:] for p in selected if p.startswith("!")} == (
         REVIEWED_CI_EXEMPTIONS | AUTHORIZATION_METADATA_EXEMPTIONS
     )
@@ -71,6 +71,10 @@ def test_integration_filter_is_infrastructure_minus_only_reviewed_safe_paths():
     ({"scripts/verify-eros-runtime-labels.py"}, (False, False, False)),
     ({"scripts/check-kamal-configs.sh"}, (False, False, False)),
     ({"README.md"}, (False, False, False)),
+    ({"tests/e2e/preferences.spec.ts"}, (False, True, True)),
+    ({"tests/e2e/helpers.ts"}, (False, True, True)),
+    ({AUTHORIZATION_RECORD, "tests/e2e/ui-visual.spec.ts"}, (False, True, True)),
+    ({"tests/test_ci_integration_scope.py"}, (False, False, False)),
     ({AUTHORIZATION_RECORD}, (False, False, False)),
     ({AUTHORIZATION_ADDENDUM}, (False, False, False)),
     ({AUTHORIZATION_RECORD, AUTHORIZATION_ADDENDUM}, (False, False, False)),

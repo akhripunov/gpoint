@@ -51,7 +51,9 @@ test('recommendation controls work from For You and Reels; Profile retains Creat
   // creatorPage creates an already registered creator, even without a connected channel.
   const profileModes = page.getByRole('tablist', { name: 'Profile mode' });
   await expect(profileModes).toBeVisible();
-  expect((await apiRead<any>(page, '/creator/me')).creatorRegistered).toBe(true);
+  const creatorAfterNavigation = await apiRead<any>(page, '/creator/me');
+  expect(creatorAfterNavigation.creatorRegistered).toBe(true);
+  expect(creatorAfterNavigation.creator.id).toBe(creator.id);
   await expect(page.getByRole('button', { name: /Become a creator/ })).toHaveCount(0);
   await profileModes.getByRole('tab', { name: 'Creator Dashboard', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Creator Dashboard' })).toBeVisible();
