@@ -33,7 +33,7 @@ if (!token) {
   const starsRecoveryApi = starsTestMode ? new Api(token, { environment: 'test', timeoutSeconds: 10 }) : null;
   const starsCheckoutApi = starsTestMode ? new Api(token, { environment: 'test', timeoutSeconds: 4 }) : null;
   let pollingStarted = false;
-  startBotReadinessServer(() => pollingStarted && bot.isRunning());
+  const readinessServer = startBotReadinessServer(() => pollingStarted && bot.isRunning());
   const launchUrl = miniAppLaunchUrl(mainMiniAppUrl);
   const openKeyboard = starsTestMode
     ? new InlineKeyboard().webApp('Open GPoint', miniAppLaunchUrl(publicAppUrl))
@@ -136,7 +136,12 @@ if (!token) {
         url: telegramInternalUrl('stars/successful-payment', { baseUrl: process.env.GPOINT_INGEST_URL, production, testMode: starsTestMode })?.toString(),
         secret: webhookSecret,
       });
-      if (!delivered) console.error('[GPoint] Telegram Stars event pending transaction recovery', { updateId: ctx.update.update_id });
+      // Do not confirm the polling offset until Core has durably accepted the proof.
+      // A failed handler terminates polling without bot.stop(), which would confirm it.
+      if (!delivered) {
+        console.error('[GPoint] Telegram Stars proof delivery failed', { updateId: ctx.update.update_id });
+        throw new Error('STARS_PROOF_DELIVERY_FAILED');
+      }
     });
   }
   bot.on('my_chat_member', async ctx => {
@@ -184,8 +189,19 @@ if (!token) {
     const recoveryTimer = setInterval(() => { void reconcileStars(); }, 60_000);
     recoveryTimer.unref();
   }
+  bot.catch(error => {
+    // grammY's default handler calls stop(), which confirms the last attempted update.
+    // Reject the polling loop instead; Telegram can redeliver the unconfirmed update.
+    if (error.error instanceof Error && error.error.message === 'STARS_PROOF_DELIVERY_FAILED') throw error;
+    console.error('[GPoint] Telegram update handler failed', { updateId: error.ctx.update.update_id });
+  });
   bot.start({
     allowed_updates: allowedTelegramUpdates(),
     onStart: () => { pollingStarted = true; },
+  }).catch(() => {
+    pollingStarted = false;
+    console.error('[GPoint] Telegram polling stopped; restart required');
+    process.exitCode = 1;
+    readinessServer.close();
   });
 }

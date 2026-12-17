@@ -1,3 +1,4 @@
+import { MonetizationMonitorController } from './monetization-monitor.js';
 import { PremiumController, recoverPremiumPayments } from './premium-subscription.js';
 import { UserReferralController, recoverReferralRewards } from './user-referral.js';
 import { Controller, Get, Module } from '@nestjs/common';
@@ -31,8 +32,14 @@ import { startErosGenomeProvisioning } from './eros-genome-provisioning.js';
 import { TelegramStarsController } from './telegram-stars.js';
 import { GiftsController } from './gifts.js';
 import { MyAiTestChatController } from './my-ai-test-chat.js';
-@Module({ controllers: [PremiumController, UserReferralController, HealthController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, MessagesController, AgeAssuranceController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
-export async function bootstrap() { const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter()); app.enableCors({ origin: process.env.MINIAPP_ORIGIN?.split(',') ?? true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] });
+@Module({ controllers: [MonetizationMonitorController, PremiumController, UserReferralController, HealthController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, MessagesController, AgeAssuranceController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
+export async function bootstrap() {
+  // Log only rollout switches. Never emit credentials, account IDs or prices.
+  const switches = ['GPOINT_MONETIZATION_SHADOW', 'GPOINT_PREMIUM_PURCHASE', 'GPOINT_PREMIUM_ENTITLEMENT',
+    'GPOINT_PREMIUM_ENFORCEMENT', 'GPOINT_REFERRAL_AVAILABLE', 'GPOINT_REFERRAL_ATTRIBUTION',
+    'GPOINT_REFERRAL_REWARDS', 'GPOINT_AI_ACCESS_ENFORCEMENT', 'GPOINT_AI_COST_CONTROL'];
+  console.info(JSON.stringify({ event: 'MONETIZATION_CONFIGURATION', flags: Object.fromEntries(switches.map(key => [key, process.env[key] === 'true'])) }));
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter()); app.enableCors({ origin: process.env.MINIAPP_ORIGIN?.split(',') ?? true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] });
   if (referralFlags().rewards) {
     const db = new PrismaClient();
     const recover = () => void recoverReferralRewards(db).catch(() => console.warn(JSON.stringify({ event: 'REFERRAL_RECOVERY_FAILED' })));

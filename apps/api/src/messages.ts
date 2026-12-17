@@ -1,4 +1,4 @@
-import { reserveAiBudget } from './ai-cost-control.js';
+import { reserveAiBudget, type AiAccessTier } from './ai-cost-control.js';
 import { observeMonetizationAccess } from './monetization-readiness.js';
 import { assertChatAccess, beginReferralTracking, finishReferralTracking } from './user-referral.js';
 import { BadRequestException, Body, Controller, Get, Headers, HttpException, NotFoundException, Param, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
@@ -405,7 +405,14 @@ export class MessagesController {
         throw new HttpException({ code: 'FREE_ACCESS_EXPIRED' }, 403);
       }
       if (!testPersonaManagement && !creator.profile?.isTestPersona) await observeMonetizationAccess(prisma, userId);
-      const releaseBudget = await reserveAiBudget(userId);
+      let tier: AiAccessTier = 'free';
+      if (process.env.GPOINT_AI_COST_CONTROL === 'true') {
+        const now = new Date();
+        const paid = await prisma.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId }, refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { id: true } });
+        const referral = paid ? null : await prisma.userAccessEntitlement.findUnique({ where: { userId }, select: { referralSeconds: true } });
+        tier = paid ? 'plus' : referral && referral.referralSeconds > 0 ? 'referral' : 'free';
+      }
+      const releaseBudget = await reserveAiBudget(userId, tier);
       if (!releaseBudget) throw new HttpException({ code: 'AI_BUDGET_LIMITED' }, 429);
       try {
         const result = await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona);

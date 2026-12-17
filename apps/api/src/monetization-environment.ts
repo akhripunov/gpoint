@@ -22,6 +22,6 @@ export function telegramIdentityFingerprint(token: string) {
 export function productionEnforcementApproved(env: NodeJS.ProcessEnv = process.env) {
   const positive = (key: string) => /^[1-9]\d*$/.test(env[key] ?? '') && Number(env[key]) <= 1_000_000_000;
   return env.GPOINT_MONETIZATION_ENFORCEMENT_APPROVED === 'true' && env.GPOINT_AI_COST_CONTROL === 'true' &&
-    Boolean(env.REDIS_URL) && ['GPOINT_AI_DAILY_REQUEST_LIMIT', 'GPOINT_AI_DAILY_USER_BUDGET_MICROUSD',
+    Boolean(env.REDIS_URL) && (!env.GPOINT_AI_DAILY_REQUEST_LIMIT || positive('GPOINT_AI_DAILY_REQUEST_LIMIT')) && ['GPOINT_AI_DAILY_USER_BUDGET_MICROUSD',
       'GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD', 'GPOINT_AI_MAX_REQUEST_MICROUSD', 'GPOINT_AI_USER_CONCURRENCY'].every(positive);
 }

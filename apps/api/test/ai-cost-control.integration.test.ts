@@ -27,3 +27,20 @@ test('distributed reservations enforce global, per-user and concurrency limits a
     await redis.quit();
   }
 });
+
+test('settlement is idempotent and renews only live reservations', async () => {
+  const { RESERVE_SCRIPT, SETTLE_SCRIPT, RENEW_SCRIPT } = await import('../src/ai-cost-control.js');
+  const url = new URL(process.env.GPOINT_TEST_REDIS_URL ?? 'invalid:');
+  if (url.protocol !== 'redis:' || !['localhost','127.0.0.1'].includes(url.hostname) || process.env.NODE_ENV !== 'test') throw Error('Disposable loopback Redis required');
+  const redis = new Redis(url.toString());
+  const prefix = 'gpoint:test:' + randomUUID();
+  const keys = [prefix + ':user', prefix + ':global', prefix + ':lease', prefix + ':receipt'];
+  try {
+    assert.equal(await redis.eval(RESERVE_SCRIPT, 4, ...keys, 10, 10, 100, 2, 100, 'token'), 1);
+    assert.equal(await redis.eval(RENEW_SCRIPT, 2, keys[2], keys[3], 'token'), 1);
+    assert.equal(await redis.eval(SETTLE_SCRIPT, 4, ...keys, 'token', 4), 1);
+    assert.equal(await redis.eval(SETTLE_SCRIPT, 4, ...keys, 'token', 4), 0);
+    assert.equal(await redis.eval(RENEW_SCRIPT, 2, keys[2], keys[3], 'token'), 0);
+    assert.equal(await redis.get(keys[1] + ':' + Math.floor(Date.now()/86400000)), '4');
+  } finally { const found = await redis.keys(prefix + '*'); if (found.length) await redis.del(...found); await redis.quit(); }
+});

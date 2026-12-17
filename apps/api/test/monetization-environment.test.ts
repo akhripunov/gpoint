@@ -40,6 +40,9 @@ test('only Telegram-verified production sessions match the configured bot identi
 });
 test('AI budget requires all explicit limits and Redis', () => {
   assert.equal(aiCostPolicy({ GPOINT_AI_COST_CONTROL: 'true' }).valid, false);
+  const financial = { REDIS_URL: 'redis://localhost', GPOINT_AI_COST_CONTROL: 'true', GPOINT_AI_DAILY_USER_BUDGET_MICROUSD: '100', GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD: '1000', GPOINT_AI_MAX_REQUEST_MICROUSD: '10', GPOINT_AI_USER_CONCURRENCY: '1' };
+  assert.equal(aiCostPolicy(financial).valid, true);
+  assert.equal(aiCostPolicy({ ...financial, GPOINT_AI_DAILY_REQUEST_LIMIT: 'invalid' }).valid, false);
   assert.equal(aiCostPolicy({ REDIS_URL: 'redis://localhost', GPOINT_AI_COST_CONTROL: 'true',
     GPOINT_AI_DAILY_REQUEST_LIMIT: '10', GPOINT_AI_DAILY_USER_BUDGET_MICROUSD: '100',
     GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD: '1000', GPOINT_AI_MAX_REQUEST_MICROUSD: '10',

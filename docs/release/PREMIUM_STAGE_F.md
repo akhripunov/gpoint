@@ -1,0 +1,60 @@
+# Stage F — Commercial validation
+
+Status LOCAL_PENDING_RELEASE. Stage E is included in production source 58244cf258181742fc0bfe2ceeb9bb9550b75278. Read-only runtime: Core/Mini App 58244cf2, Eros 2f2d08e2, release 50075792583 successful, public health 200, PostgreSQL and Redis healthy. 38 Prisma migrations applied through 20261217150000. No new migration is introduced here. Production is unchanged.
+
+## Payment delivery
+
+The bot forwards the complete successful-payment proof to the authenticated Core inbox. If Core cannot acknowledge, polling fails without confirming the update offset. Restart permits Telegram redelivery. Core persists the proof before applying it and retries idempotently. Telegram retains pending updates for a limited time, so prolonged outages require operational escalation. A crash before Core persistence relies on Telegram redelivery. The local grammY test exercises offset behavior with a simulated Telegram API. Real Telegram E2E remains unverified. Transaction history alone lacks subscription expiry and recurring proof. Never grant from that history alone. A token rotation or legacy unbound order needs verified provenance review.
+
+## Price validation
+
+Plus reference 240 Stars / 30 days, Pro reserved and disabled. [Telegram payment documentation](https://core.telegram.org/bots/payments-stars) and [Stars terms](https://telegram.org/tos/stars) describe variable customer prices, taxes and payment-provider conversion. iOS and Android use app-store purchases, direct Android and desktop can use PremiumBot; Web/Desktop and alternative official channels may have different packages and fees. [Developer terms](https://telegram.org/tos/bot-developers#624-rewards-for-stars) state $0.013 per Star reward equivalent, subject to change and withholding. This is separate from customer cost.
+
+A universal $5 ceiling cannot be guaranteed from an invoice denominated in Stars. 240 Stars require an effective all-in price no greater than $0.020833 per Star. Actual checkout quotes by target country, currency, platform and package were unavailable. Some users must buy a larger package, so even prorated cost may understate cash outlay. Verify target-region checkout quotes and applicable taxes before activation. If the ceiling cannot be demonstrated, keep sales disabled and seek approval for a lower Stars price or narrower eligible markets. No production price is activated.
+
+## Illustrative monthly model
+
+All values below are hypothetical USD, not measured provider costs or realized profit. 240 × $0.013 = $3.12 gross reward equivalent. Provisional creator reserve 20% = $0.624. Variable costs include refunds, infrastructure, taxes/fees and free/referral usage allocated per paid subscriber. Fixed costs assumed $100/month. Tax/fee values are placeholders until verified. No paid inference budget or provider usage was available.
+
+| Scenario | Paid AI | Infra | Refunds | Tax/fees | Free + referral | Unit contribution |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Conservative | 1.50 | .25 | .15 | .15 | .60 | -.154 |
+| Base | .75 | .20 | .10 | .10 | .35 | .996 |
+| Optimistic | .40 | .15 | .05 | .05 | .15 | 1.696 |
+
+| Scenario | 100 | 500 | 1,000 | 5,000 | Break-even | $1,000 profit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Conservative | -115.40 | -177 | -254 | -870 | None | None |
+| Base | -0.40 | 398 | 896 | 4,880 | 101 | 1,105 |
+| Optimistic | 69.60 | 748 | 1,596 | 8,380 | 59 | 649 |
+
+Formula: subscribers × unit contribution − fixed costs. Break-even and target round up. Recalculate with provider invoices, tax advice and actual cohort usage. For 72-hour grants, multiply observed daily free-user cost by 3; referral rewards grant the same duration, with actual spend determined by usage and paid coverage.
+
+## Cost controls and evidence
+
+Redis reserves atomically against user/global budgets, renews live leases and supports idempotent settlement of trusted actual costs. Missing usage keeps the full reservation. Per-tier free/referral/Plus budgets are optional configuration; Pro has no active policy. No provider usage receipt is currently supplied by the existing Eros bridge. Therefore actual input/output/cached tokens, ancillary calls, retries, mean/median/P95 and monthly costs remain NOT_VERIFIED. The application cannot assert a hard cost ceiling from a fixed reservation. Verify all inference paths and provider billing before enabling enforcement. No production limits are recommended as measured. Candidate budgets must be approved after a capped isolated test.
+
+## Creator allocation and transition
+
+The existing immutable premium events record 2000 basis points. The existing allocation preview is tested with integer conservation, deterministic remainder ordering and full refund reversal. Posting and closed-period adjustments remain unimplemented pending OWNER approval of calculation base, activity unit, rounding, refunds and closure. Creator Dashboard must continue displaying unavailable values until backed by posted records. No automatic payout is enabled.
+
+Existing users retain access until the explicit UTC transition approval. First verified login after that time grants one 72-hour trial via a unique ledger key. Paid periods and referral balances remain intact. Users without an entitlement stay grandfathered. Validate pilot cohorts before enforcement.
+
+## Activation and rollback
+
+1. Shadow only. Rollback by disabling shadow observation.
+2. Closed test accounts. Rollback by removing the pilot allowlist while retaining payment recovery.
+3. Run real official Telegram test bot E2E on isolated DB and real Eros referral E2E in the authorized test environment. Rollback by stopping only test services.
+4. Verify regional pricing, provider usage and approved test budget. Stop tests if budget is exhausted.
+5. Approve financial limits, creator accounting rules and existing-user transition separately. Keep enforcement off.
+6. Enable Plus purchase only for approved production pilot, after separate OWNER approval. Disable new purchases on rollback and preserve bound obligations and paid periods.
+7. Enable referral attribution/rewards separately. Disable new attribution on rollback and retain pending rewards and ledger.
+8. Reconcile financial events and monitor `/admin/monetization/health` with an authenticated admin. Existing logs include recovery errors. Connect alerting to the existing monitoring channel before activation.
+9. Enable enforcement only after verified cost control and explicit transition approval. Disable enforcement immediately on rollback while preserving paid access.
+10. Expand to all users only with separate approval. Pro remains disabled.
+
+Keep authenticated payment intake and recovery running after rollback. Never delete ledger records or reverse applied additive migrations to undo obligations. Review pending refunds and unmatched proofs manually.
+
+## Required external evidence
+
+A separate Telegram test bot token, test accounts, isolated database and reachable authenticated test endpoint are needed for REAL Telegram E2E. Real Eros E2E requires an authorized isolated Eros/Worker environment and an explicit provider test budget. Do not use production credentials. Obtain target-region checkout quotes, provider model tariffs and usage receipts, and verify hosted security alert #83 (certifi). No production activation is authorized here.
