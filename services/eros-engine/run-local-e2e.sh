@@ -219,7 +219,7 @@ if [ -n "$release_core" ]; then
   docker_local run --rm --platform linux/amd64 --user "$(id -u):$(id -g)" -e HOME=/tmp \
     --mount "type=bind,src=$tmp/worker-deps,dst=/deps" "$worker_base" \
     python -m pip install --no-cache-dir --only-binary=:all: --target /deps \
-    httpx==0.28.1 certifi==2026.7.22 anyio==4.15.1 httpcore==1.0.9 \
+    httpx==0.28.1 certifi==2026.10.19 anyio==4.15.1 httpcore==1.0.9 \
     idna==3.20 h11==0.16.0 typing_extensions==4.16.0
   # Validate merged Compose configuration before starting services.
   compose --profile worker config --format json | python3 -c '
