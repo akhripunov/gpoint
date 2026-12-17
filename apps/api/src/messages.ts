@@ -1,3 +1,5 @@
+import { reserveAiBudget } from './ai-cost-control.js';
+import { observeMonetizationAccess } from './monetization-readiness.js';
 import { assertChatAccess, beginReferralTracking, finishReferralTracking } from './user-referral.js';
 import { BadRequestException, Body, Controller, Get, Headers, HttpException, NotFoundException, Param, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -402,8 +404,12 @@ export class MessagesController {
       if (!testPersonaManagement && !creator.profile?.isTestPersona && !await assertChatAccess(prisma, userId)) {
         throw new HttpException({ code: 'FREE_ACCESS_EXPIRED' }, 403);
       }
-      const result = await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona);
-      return result;
+      if (!testPersonaManagement && !creator.profile?.isTestPersona) await observeMonetizationAccess(prisma, userId);
+      const releaseBudget = await reserveAiBudget(userId);
+      if (!releaseBudget) throw new HttpException({ code: 'AI_BUDGET_LIMITED' }, 429);
+      try {
+        return await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona);
+      } finally { await releaseBudget(); }
     } catch (error) {
       if (error instanceof HttpException) throw error;
       throw mapErosError(error);

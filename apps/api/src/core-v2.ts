@@ -1,3 +1,5 @@
+import { productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
+import { createVerifiedTelegramProductionSession } from './session.js';
 import { referralFlags } from './user-referral-policy.js';
 import { registerVerifiedTelegram } from './user-referral.js';
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Headers, HttpException, NotFoundException, Param, Patch, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
@@ -73,7 +75,7 @@ export class AuthController {
     }) : await registerVerifiedTelegram(prisma, raw, values.start_param);
     await ensurePublicIdentity(prisma, user.id);
     console.info('[GPoint] Telegram auth verified');
-    return { accessToken: testMode ? createVerifiedTelegramTestSession(user.id) : createSession(user.id) };
+    return { accessToken: testMode ? createVerifiedTelegramTestSession(user.id) : productionMonetizationConfigured() ? createVerifiedTelegramProductionSession(user.id, telegramIdentityFingerprint(token)) : createSession(user.id) };
   }
 }
 @Controller('me')

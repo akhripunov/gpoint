@@ -89,7 +89,7 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
         </header>
         <p className="premium-card-description">{state === "trial-ended" ? "Your free access has ended." : active ? "Your subscription is active." : remaining ? remaining + " of free access remaining." : "Explore access to AI conversations and referral rewards."}</p>
         <button className="premium-explore-button" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Explore Premium <span aria-hidden="true">›</span></button>
-        {!previewState && (access.isError || data?.status === "UNAVAILABLE") && <div className="premium-refresh">
+        {!previewState && access.isError && <div className="premium-refresh">
           {access.isError && <span role="status">Couldn’t load your subscription details.</span>}
           <button className="premium-retry" type="button" disabled={access.isFetching} onClick={() => void access.refetch()}>{access.isFetching ? "Refreshing…" : "Refresh status"}</button>
         </div>}

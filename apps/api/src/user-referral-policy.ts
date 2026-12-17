@@ -1,3 +1,4 @@
+import { productionMonetizationConfigured, productionEnforcementApproved } from './monetization-environment.js';
 export const REFERRAL_CONTRACT = 'user-referral-v1';
 export const DAY_SECONDS = 86400;
 export const TRIAL_SECONDS = 3 * DAY_SECONDS;
@@ -6,17 +7,18 @@ export const MAX_FREE_SECONDS = 30 * DAY_SECONDS;
 export const RETURN_SECONDS = DAY_SECONDS;
 
 export function referralFlags(env: NodeJS.ProcessEnv = process.env) {
-  // Stage B is deliberately isolated from production, regardless of individual flags.
   let isolated = false;
   try {
     const url = new URL(env.DATABASE_URL ?? '');
     isolated = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && /(?:^|[_-])test(?:$|[_-])/i.test(url.pathname.slice(1));
   } catch { /* Missing or invalid database configuration fails closed. */ }
   const test = env.NODE_ENV === 'test' && env.GPOINT_REFERRAL_TEST_MODE === 'true' && isolated;
-  const flag = (name: string) => test && env[name] === 'true';
+  const production = productionMonetizationConfigured(env) && ['shadow','pilot','all'].includes(env.GPOINT_MONETIZATION_SCOPE ?? '');
+  const scope = env.GPOINT_MONETIZATION_SCOPE;
+  const flag = (name: string) => (test || (production && scope !== 'shadow')) && env[name] === 'true';
   return { available: flag('GPOINT_REFERRAL_AVAILABLE'), trial: flag('GPOINT_TRIAL_TRACKING'),
     attribution: flag('GPOINT_REFERRAL_ATTRIBUTION'), rewards: flag('GPOINT_REFERRAL_REWARDS'),
-    enforcement: flag('GPOINT_AI_ACCESS_ENFORCEMENT') };
+    enforcement: flag('GPOINT_AI_ACCESS_ENFORCEMENT') && (test || productionEnforcementApproved(env)) };
 }
 
 export function utcMonthStart(now: Date) {

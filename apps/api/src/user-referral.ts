@@ -1,7 +1,8 @@
+import { productionMonetizationConfigured, productionPilotAllowed, telegramIdentityFingerprint } from './monetization-environment.js';
 import { randomBytes } from 'node:crypto';
 import { Controller, Get, Headers, Query, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { resolveSession } from './session.js';
+import { resolveSession, resolveVerifiedTelegramProductionSession } from './session.js';
 import { premiumFlags } from './premium-subscription.js';
 import { createErosEngineClient, type ErosHistoryMessage } from './eros-adapter.js';
 import { canQualify, DAY_SECONDS, MAX_FREE_SECONDS, REFERRAL_CONTRACT, REWARD_SECONDS, TRIAL_SECONDS, referralCodeFromStart, referralFlags, settleAccess, utcMonthStart } from './user-referral-policy.js';
@@ -43,6 +44,10 @@ async function settle(tx: Tx, userId: string, now: Date) {
 // Called only within the transaction that creates the authenticated Telegram user.
 export async function attributeNewUser(tx: Tx, userId: string, start: string | undefined, now: Date) {
   const flags = referralFlags();
+  if (productionMonetizationConfigured()) {
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } });
+    if (!user || !productionPilotAllowed(user.telegramUserId.toString())) return;
+  }
   if (flags.trial) await ensureTrial(tx, userId, now);
   if (!flags.attribution) return;
   const code = referralCodeFromStart(start);
@@ -65,7 +70,7 @@ export async function registerVerifiedTelegram(db: PrismaClient, raw: { id: numb
     if (existing) {
       const user = await tx.user.update({ where: { id: existing.id }, data: { telegramUsername: raw.username, lastSeenAt: now } });
       // Existing users can receive a test trial on first login, never a new attribution.
-      if (referralFlags().trial) await ensureTrial(tx, user.id, now);
+      if (referralFlags().trial && !productionMonetizationConfigured()) await ensureTrial(tx, user.id, now);
       return user;
     }
     const user = await tx.user.create({ data: { telegramUserId, telegramUsername: raw.username, firstName: raw.first_name,
@@ -214,6 +219,12 @@ export async function recoverReferralRewards(db: PrismaClient, now = new Date())
 }
 export async function accessState(db: PrismaClient, userId: string, now = new Date()) {
   const flags = referralFlags();
+  if (productionMonetizationConfigured() && (flags.trial || premiumFlags().entitlement)) {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } });
+    const row = await db.userAccessEntitlement.findUnique({ where: { userId }, select: { userId: true } });
+    if (!user || !productionPilotAllowed(user.telegramUserId.toString()) || !row)
+      return { status: 'UNAVAILABLE', enforcementEnabled: false, serverNow: now.toISOString() };
+  }
   if (!flags.trial && !premiumFlags().entitlement) return { status: 'UNAVAILABLE', enforcementEnabled: false, serverNow: now.toISOString() };
   return serializable(db, async tx => {
     const balance = flags.rewards ? await processPending(tx, userId, now) : await settle(tx, userId, now);
@@ -227,6 +238,13 @@ export async function accessState(db: PrismaClient, userId: string, now = new Da
 }
 export async function assertChatAccess(db: PrismaClient, userId: string) {
   const premium = premiumFlags();
+  if (productionMonetizationConfigured() && (referralFlags().enforcement || premium.enforcement)) {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } });
+    if (!user || !productionPilotAllowed(user.telegramUserId.toString())) return true;
+    // Existing accounts without an approved transition remain grandfathered.
+    const entitlement = await db.userAccessEntitlement.findUnique({ where: { userId }, select: { userId: true } });
+    if (!entitlement) return true;
+  }
   if (!referralFlags().enforcement && !premium.enforcement) return true;
   if (premium.enforcement) {
     const paid = await db.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId }, refundedAt: null, startsAt: { lte: new Date() }, endsAt: { gt: new Date() } }, select: { id: true } });
@@ -254,6 +272,10 @@ function linkFor(code: string) {
 export async function referralSummary(db: PrismaClient, userId: string, now = new Date()) {
   const flags = referralFlags();
   if (!flags.available) return { available: false, contractVersion: REFERRAL_CONTRACT, link: null };
+  if (productionMonetizationConfigured()) {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } });
+    if (!user || !productionPilotAllowed(user.telegramUserId.toString())) return { available: false, contractVersion: REFERRAL_CONTRACT, link: null };
+  }
   return serializable(db, async tx => {
     const code = await ensureCode(tx, userId);
     if (flags.rewards) await processPending(tx, userId, now);
@@ -272,6 +294,10 @@ export async function referralSummary(db: PrismaClient, userId: string, now = ne
 }
 export async function referralHistory(db: PrismaClient, userId: string, cursor?: string) {
   if (!referralFlags().available) return { available: false, items: [], nextCursor: null };
+  if (productionMonetizationConfigured()) {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } });
+    if (!user || !productionPilotAllowed(user.telegramUserId.toString())) return { available: false, items: [], nextCursor: null };
+  }
   const rows = await db.userReferral.findMany({ where: { inviterId: userId }, orderBy: [{ attributedAt: 'desc' }, { id: 'desc' }],
     take: 21, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     select: { id: true, attributedAt: true, status: true, rewardedAt: true } });
@@ -281,7 +307,10 @@ export async function referralHistory(db: PrismaClient, userId: string, cursor?:
 const db = new PrismaClient();
 @Controller('me') export class UserReferralController {
   private uid(h: Record<string, string | undefined>) {
-    const id = resolveSession(h.authorization?.replace(/^Bearer\s+/i, ''));
+    const token = h.authorization?.replace(/^Bearer\s+/i, '');
+    const id = productionMonetizationConfigured()
+      ? resolveVerifiedTelegramProductionSession(token, telegramIdentityFingerprint(process.env.TELEGRAM_BOT_TOKEN!))
+      : resolveSession(token);
     if (!id) throw new UnauthorizedException();
     return id;
   }

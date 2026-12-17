@@ -104,7 +104,10 @@ if (!token) {
       body: JSON.stringify({ from: ctx.from, chat_shared: ctx.msg.chat_shared }),
     }).catch(() => undefined);
   });
-  if (starsTestMode) {
+  const productionPayments = production && process.env.GPOINT_MONETIZATION_ENV === 'production' && Boolean(webhookSecret);
+  if (starsTestMode || productionPayments) {
+    if (productionPayments) bot.command('paysupport', ctx => ctx.reply('For payment assistance, please contact GPoint support.'));
+    if (starsTestMode) {
     bot.command('paysupport', ctx => ctx.reply('GPoint Telegram Stars is in closed test mode. No real payment was taken. For test assistance, contact the person who provided your test access.'));
     bot.command('starstest', async ctx => {
       if (!ctx.from) return ctx.reply('A test invoice is unavailable for this account.');
@@ -116,12 +119,14 @@ if (!token) {
       if (!invoiceUrl) return ctx.reply('A test invoice is unavailable for this account.');
       return ctx.reply('Closed test purchase: 1 Telegram Star. No real payment is taken.', { reply_markup: new InlineKeyboard().url('Open test invoice', invoiceUrl) });
     });
+    }
+    const checkoutApi = starsCheckoutApi ?? bot.api;
     bot.on('pre_checkout_query', ctx => answerTelegramStarsPreCheckout({
       updateId: ctx.update.update_id,
       query: ctx.preCheckoutQuery,
       url: telegramInternalUrl('stars/pre-checkout', { baseUrl: process.env.GPOINT_INGEST_URL, production, testMode: starsTestMode })?.toString(),
       secret: webhookSecret,
-      answer: (ok, errorMessage) => starsCheckoutApi!.answerPreCheckoutQuery(ctx.preCheckoutQuery.id, ok, errorMessage ? { error_message: errorMessage } : {}),
+      answer: (ok, errorMessage) => checkoutApi.answerPreCheckoutQuery(ctx.preCheckoutQuery.id, ok, errorMessage ? { error_message: errorMessage } : {}),
       timeoutMs: 4000,
     }));
     bot.on('message:successful_payment', async ctx => {
@@ -151,7 +156,7 @@ if (!token) {
     }).catch(() => undefined);
     console.info('[GPoint] my_chat_member forwarded', { updateId: ctx.update.update_id, apiStatus: response?.status ?? 'NETWORK_ERROR' });
   });
-  if (starsTestMode) {
+  if (starsTestMode || productionPayments) {
     let reconcilingStars = false;
     let starsRecoveryOffset = 0;
     const reconcileStars = async () => {
@@ -160,7 +165,7 @@ if (!token) {
       try {
         const result = await reconcileTelegramStarsTransactions({
           offset: starsRecoveryOffset,
-          getTransactions: options => starsRecoveryApi!.getStarTransactions(options),
+          getTransactions: options => (starsRecoveryApi ?? bot.api).getStarTransactions(options),
           submitTransaction: transaction => submitTelegramStarsTransaction({
             transaction,
             url: telegramInternalUrl('stars/transaction', { baseUrl: process.env.GPOINT_INGEST_URL, production, testMode: starsTestMode })?.toString(),

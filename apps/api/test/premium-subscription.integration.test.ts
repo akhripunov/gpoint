@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { randomInt, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { createPremiumInvoice, premiumPreCheckout, recordPremiumPayment, refundPremiumPeriod, editPremiumRenewal, PREMIUM_PERIOD } from '../src/premium-subscription.js';
+import { createPremiumInvoice, premiumPreCheckout, recordPremiumPayment, refundPremiumPeriod, requestPremiumRefund, editPremiumRenewal, PREMIUM_PERIOD } from '../src/premium-subscription.js';
 import { registerVerifiedTelegram, accessState } from '../src/user-referral.js';
 const url = new URL(process.env.DATABASE_URL ?? 'invalid:');
 const canonicalCI = process.env.CI === 'true' && process.env.NODE_ENV === 'test' && url.hostname === '127.0.0.1' &&
@@ -52,7 +52,9 @@ test('purchase, duplicate, renewal, cancellation, refund preserve free access', 
   await editPremiumRenewal(db, user.id, false, async () => true, now);
   const next = { ...proof, telegramPaymentChargeId: 'renew-' + id, subscriptionExpirationDate: proof.subscriptionExpirationDate + PREMIUM_PERIOD, isFirstRecurring: false };
   assert.equal((await recordPremiumPayment(db, String(id), next, new Date(now.getTime()+PREMIUM_PERIOD*1000))).status, 'PAID');
-  assert.equal((await refundPremiumPeriod(db, proof.telegramPaymentChargeId, new Date(now.getTime()+PREMIUM_PERIOD*1000))).status, 'REFUNDED');
+  assert.equal((await requestPremiumRefund(db, proof.telegramPaymentChargeId, async (payer, charge) => {
+    assert.equal(payer, id); assert.equal(charge, proof.telegramPaymentChargeId); return true;
+  })).status, 'REFUNDED');
   assert.equal((await refundPremiumPeriod(db, proof.telegramPaymentChargeId, new Date(now.getTime()+PREMIUM_PERIOD*1000))).status, 'DUPLICATE');
   assert.equal(await db.premiumFinancialEvent.count({ where: { period: { subscriptionId: order.id } } }), 3);
   assert.equal((await db.userAccessEntitlement.findUniqueOrThrow({ where: { userId: user.id } })).freeSeconds, 259200);

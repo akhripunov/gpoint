@@ -1,0 +1,27 @@
+import { createHash } from 'node:crypto';
+
+export function productionMonetizationConfigured(env: NodeJS.ProcessEnv = process.env) {
+  return env.NODE_ENV === 'production' && env.GPOINT_MONETIZATION_ENV === 'production' &&
+    Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET) &&
+    env.GPOINT_TELEGRAM_STARS_TEST_MODE !== 'true' && env.GPOINT_PREMIUM_TEST_MODE !== 'true' &&
+    env.GPOINT_REFERRAL_TEST_MODE !== 'true';
+}
+
+export function productionPilotAllowed(id: string, env: NodeJS.ProcessEnv = process.env) {
+  if (!productionMonetizationConfigured(env) || !/^[1-9]\d*$/.test(id)) return false;
+  const scope = env.GPOINT_MONETIZATION_SCOPE;
+  if (scope === 'all') return env.GPOINT_MONETIZATION_ALL_APPROVED === 'true';
+  return scope === 'pilot' && (env.GPOINT_MONETIZATION_PILOT_IDS ?? '').split(',').map(s => s.trim()).includes(id);
+}
+
+export function telegramIdentityFingerprint(token: string) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+// Enforcement requires an explicitly configured distributed admission budget.
+export function productionEnforcementApproved(env: NodeJS.ProcessEnv = process.env) {
+  const positive = (key: string) => /^[1-9]\d*$/.test(env[key] ?? '') && Number(env[key]) <= 1_000_000_000;
+  return env.GPOINT_MONETIZATION_ENFORCEMENT_APPROVED === 'true' && env.GPOINT_AI_COST_CONTROL === 'true' &&
+    Boolean(env.REDIS_URL) && ['GPOINT_AI_DAILY_REQUEST_LIMIT', 'GPOINT_AI_DAILY_USER_BUDGET_MICROUSD',
+      'GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD', 'GPOINT_AI_MAX_REQUEST_MICROUSD', 'GPOINT_AI_USER_CONCURRENCY'].every(positive);
+}

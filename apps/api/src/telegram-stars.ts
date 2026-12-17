@@ -1,3 +1,4 @@
+import { productionMonetizationConfigured } from './monetization-environment.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -230,6 +231,25 @@ export async function telegramTestApi(method: string, body: Record<string, unkno
   } finally { clearTimeout(timeout); }
 }
 
+// Production calls use the production bot endpoint only. Test credentials never
+// fall back to production credentials, or vice versa.
+export async function telegramPremiumApi(method: string, body: Record<string, unknown>) {
+  if (!productionMonetizationConfigured()) return telegramTestApi(method, body);
+  const token = process.env.TELEGRAM_BOT_TOKEN!;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body), signal: controller.signal,
+    });
+    const result = await response.json() as { ok?: boolean; result?: unknown };
+    if (!response.ok || !result.ok) throw new Error('TELEGRAM_PAYMENT_API_FAILED');
+    return result.result;
+  } catch { throw new BadRequestException('Telegram payment request failed'); }
+  finally { clearTimeout(timeout); }
+}
+
 async function findTestRefund(order: { invoicePayload: string; payerTelegramUserId: bigint; expectedAmountStars: number; telegramPaymentChargeId?: string | null }) {
   let offset = 0;
   for (let page = 0; page < 5; page += 1) {
@@ -350,7 +370,8 @@ async function recordTelegramTransaction(transaction: unknown) {
   // Telegram's transaction feed omits subscription expiration and recurring proof.
   // Never synthesize entitlement from an incomplete transaction.
   if (source.invoice_payload.startsWith('premium_')) {
-    if (!premiumFlags().entitlement || !telegramStarsTestUserAllowed(telegramUserId)) return { matched: false };
+    const { premiumUserAllowed } = await import('./premium-subscription.js');
+    if (!premiumFlags().entitlement || !premiumUserAllowed(telegramUserId)) return { matched: false };
     const known = await prisma.premiumSubscriptionPeriod.findUnique({ where: { chargeId: transaction.id },
       include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } });
     if (known && known.subscription.invoicePayload === source.invoice_payload &&
@@ -398,7 +419,18 @@ export class TelegramStarsController {
 
   @Post('internal/reconcile-transaction')
   async reconcileTestTransaction(@Headers() headers: Record<string, string | undefined>, @Body() body: { transaction?: unknown }) {
-    if (!telegramStarsTestMode() || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
+    if ((!telegramStarsTestMode() && !productionMonetizationConfigured()) || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
+    if (!telegramStarsTestMode()) {
+      // Only reconcile a known Premium charge for an explicitly authorized pilot.
+      if (!isTelegramStarTransaction(body?.transaction)) return { matched: false };
+      const tx = body.transaction;
+      const payer = String((tx.source ?? tx.receiver)?.user?.id ?? '');
+      const { premiumUserAllowed } = await import('./premium-subscription.js');
+      if (!premiumUserAllowed(payer)) return { matched: false };
+      const known = await prisma.premiumSubscriptionPeriod.findUnique({ where: { chargeId: tx.id },
+        include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } });
+      if (!known || known.subscription.user.telegramUserId.toString() !== payer) return { matched: false };
+    }
     if (!body?.transaction) throw new BadRequestException('Telegram transaction required');
     return recordTelegramTransaction(body.transaction);
   }
@@ -472,7 +504,7 @@ export class TelegramStarsController {
 
   @Post('internal/pre-checkout')
   async preCheckout(@Headers() headers: Record<string, string | undefined>, @Body() body: { updateId?: number; query?: { id?: string; telegramUserId?: string; currency?: string; totalAmount?: number; invoicePayload?: string } }) {
-    if (!telegramStarsTestMode() || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
+    if ((!telegramStarsTestMode() && !productionMonetizationConfigured()) || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
     const query = body?.query;
     if (!query?.id || !query.invoicePayload || !query.telegramUserId || !query.currency) return { ok: false };
     const checkout = { id: query.id, invoicePayload: query.invoicePayload, telegramUserId: query.telegramUserId, currency: query.currency, totalAmount: query.totalAmount as number };
@@ -480,6 +512,7 @@ export class TelegramStarsController {
       const { premiumPreCheckout } = await import('./premium-subscription.js');
       return { ok: await premiumPreCheckout(prisma, checkout) };
     }
+    if (!telegramStarsTestMode()) return { ok: false };
     const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: query.invoicePayload } });
     if (!validateTelegramStarsPreCheckout(order, checkout)) return { ok: false };
     if (!order || !telegramStarsTestUserAllowed(checkout.telegramUserId) || !await giftCheckoutAllowed(order.id)) {
@@ -495,13 +528,14 @@ export class TelegramStarsController {
 
   @Post('internal/successful-payment')
   async successfulPayment(@Headers() headers: Record<string, string | undefined>, @Body() body: { updateId?: number; telegramUserId?: string; payment?: Omit<Payment, 'telegramUserId'> }) {
-    if (!telegramStarsTestMode() || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
+    if ((!telegramStarsTestMode() && !productionMonetizationConfigured()) || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
     if (!body?.payment || !body.telegramUserId) throw new BadRequestException('Payment proof required');
     if (body.payment.invoicePayload?.startsWith('premium_')) {
       if (!Number.isSafeInteger(body.updateId)) throw new BadRequestException('Invalid update');
       const { recordPremiumPayment } = await import('./premium-subscription.js');
       return recordPremiumPayment(prisma, body.telegramUserId, body.payment);
     }
+    if (!telegramStarsTestMode()) throw new UnauthorizedException();
     return recordSuccessfulPayment({ updateId: body.updateId as number, telegramUserId: body.telegramUserId, payment: body.payment });
   }
 }
