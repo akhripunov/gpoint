@@ -49,6 +49,8 @@ model User {
   telegramStarsPayments TelegramStarsPayment[]
   referralExchangeIntents ReferralExchangeIntent[]
   premiumSubscriptions PremiumSubscription[]
+  creatorRevenueIntents CreatorRevenueIntent[]
+  creatorRevenueActivity CreatorRevenueActivity[]
 }
 model UserPreference {
   id String @id @default(cuid())
@@ -875,6 +877,7 @@ model PremiumSubscriptionPeriod {
   subscription PremiumSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   payment TelegramStarsPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   events PremiumFinancialEvent[]
+  revenueActivity CreatorRevenueActivity[]
   @@unique([subscriptionId, endsAt])
   @@index([subscriptionId, endsAt])
 }
@@ -885,6 +888,9 @@ model PremiumFinancialEvent {
   kind String
   amountStars Int
   creatorPoolBasisPoints Int @default(2000)
+  amountNano BigInt?
+  recipientId String?
+  reversesKey String?
   createdAt DateTime @default(now())
   period PremiumSubscriptionPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
 }
@@ -898,4 +904,33 @@ model PremiumPaymentInbox {
   processedAt DateTime?
   lastAttemptAt DateTime?
   @@index([processedAt, receivedAt])
+}
+
+// Metadata only. Chat bodies remain in Eros.
+model CreatorRevenueIntent {
+  id String @id @default(cuid())
+  userId String
+  creatorId String
+  sessionId String
+  clientMessageId String
+  createdAt DateTime @default(now())
+  lastCheckedAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, clientMessageId])
+  @@index([lastCheckedAt, createdAt])
+}
+model CreatorRevenueActivity {
+  id String @id @default(cuid())
+  userId String
+  creatorId String
+  sessionId String
+  responseId String
+  clientMessageId String
+  periodId String
+  completedAt DateTime
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  period PremiumSubscriptionPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  @@unique([userId, clientMessageId])
+  @@unique([userId, responseId])
+  @@index([periodId, creatorId])
 }

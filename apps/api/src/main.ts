@@ -1,3 +1,4 @@
+import { recoverRevenueIntents, revenueEnabled, closeRevenuePeriod } from './creator-revenue.js';
 import { MonetizationMonitorController } from './monetization-monitor.js';
 import { PremiumController, recoverPremiumPayments } from './premium-subscription.js';
 import { UserReferralController, recoverReferralRewards } from './user-referral.js';
@@ -47,6 +48,19 @@ export async function bootstrap() {
     const timer = setInterval(recover, 60_000);
     timer.unref();
     app.enableShutdownHooks();
+    app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
+  }
+  if (revenueEnabled()) {
+    const db = new PrismaClient();
+    const recover = async () => {
+      await recoverRevenueIntents(db);
+      const { revenueStart } = await import('./creator-revenue.js');
+      const periods = await db.premiumSubscriptionPeriod.findMany({ where: { startsAt: { gte: revenueStart()! }, endsAt: { lte: new Date() }, refundedAt: null,
+        events: { some: { kind: 'RECEIPT' }, none: { kind: 'CLOSE' } } }, take: 100 });
+      for (const p of periods) await closeRevenuePeriod(db, p.id).catch(() => console.warn('CREATOR_REVENUE_CLOSE_PENDING'));
+    };
+    const run = () => void recover().catch(() => console.warn('CREATOR_REVENUE_RECOVERY_FAILED'));
+    run(); const timer = setInterval(run, 60_000); timer.unref();
     app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
   }
   {

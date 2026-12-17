@@ -1,3 +1,4 @@
+import { revenueEnabled, stageRevenueExchange, completeRevenueExchange } from './creator-revenue.js';
 import { reserveAiBudget, type AiAccessTier } from './ai-cost-control.js';
 import { observeMonetizationAccess } from './monetization-readiness.js';
 import { assertChatAccess, beginReferralTracking, finishReferralTracking } from './user-referral.js';
@@ -6,7 +7,8 @@ import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { publicCreator } from './core-v2.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
-import { resolveSession } from './session.js';
+import { resolveSession, resolveVerifiedTelegramProductionSession, resolveVerifiedTelegramTestSession } from './session.js';
+import { productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
 import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserIds, parseCodexTestCreatorIds, resolveCodexMessageSession, resolveCodexTestPersonaManagementSession } from './codex-chat-auth.js';
 import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
@@ -76,17 +78,29 @@ function gpointChatPolicyCreator(userId: string): string | null {
 async function sendErosMessage(userId: string, creatorId: string, creator: {
   id: string; displayName: string;
   profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null; isTestPersona?: boolean } | null;
-}, clientMessageId: string, text: string, trackReferral = false) {
+}, clientMessageId: string, text: string, trackReferral = false, verifiedRevenueUser = false) {
   const { identity, session } = await prepareErosChat(userId, creator);
   const eros = createErosEngineClient();
   if (!eros) throw new ErosAdapterError('eros_disabled');
   const tracked = trackReferral && await beginReferralTracking(prisma, userId, identity.userId, session.sessionId, clientMessageId);
+  const revenueTracked = verifiedRevenueUser && trackReferral && revenueEnabled() && !creator.profile?.isTestPersona &&
+    await stageRevenueExchange(prisma, userId, creatorId, session.sessionId, clientMessageId);
   const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text, {
     creatorId: identity.creatorId, instanceId: identity.relationshipId,
   });
   // Keep the existing relationship index ordered by recent activity; message bodies stay in Eros.
   await erosRelationshipStore.saveInstanceId(userId, creatorId, identity.relationshipId);
   await recordErosAssistantMessage(prisma, userId, creatorId, session.sessionId, response.id);
+  if (revenueTracked) {
+    // Eros timestamps are authoritative on retries; a replay must never move activity into a later period.
+    try {
+      const history = await eros.history(identity.userId, session.sessionId, 50);
+      const { completedReferralExchange } = await import('./user-referral.js');
+      const match = completedReferralExchange(history.messages, clientMessageId);
+      if (match && match.responseId === response.id)
+        await completeRevenueExchange(prisma, userId, creatorId, session.sessionId, clientMessageId, match.responseId, match.completedAt);
+    } catch { console.warn('CREATOR_REVENUE_WRITE_PENDING'); }
+  }
   if (tracked) await finishReferralTracking(prisma, tracked, userId, clientMessageId, response.id);
   return { status: 'completed' as const, userMessageId: clientMessageId,
     response: { id: response.id, role: 'assistant' as const, text: response.text, occurredAt: new Date().toISOString(), incomingReadAt: null } };
@@ -415,7 +429,11 @@ export class MessagesController {
       const releaseBudget = await reserveAiBudget(userId, tier);
       if (!releaseBudget) throw new HttpException({ code: 'AI_BUDGET_LIMITED' }, 429);
       try {
-        const result = await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona);
+        const token = headers.authorization?.replace(/^Bearer\s+/i, '');
+        const verifiedRevenueUser = revenueEnabled() && (productionMonetizationConfigured()
+          ? resolveVerifiedTelegramProductionSession(token, telegramIdentityFingerprint(process.env.TELEGRAM_BOT_TOKEN!)) === userId
+          : process.env.NODE_ENV === 'test' && resolveVerifiedTelegramTestSession(token) === userId);
+        const result = await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona, verifiedRevenueUser);
         return result;
       } finally { await releaseBudget(); }
     } catch (error) {

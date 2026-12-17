@@ -1,3 +1,4 @@
+import { creatorRevenueSummary, revenueEnabled } from './creator-revenue.js';
 import { Controller, Get, Headers, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import type { CreatorEarningsSummaryDTO } from '../../../packages/contracts/src/index.js';
@@ -35,6 +36,11 @@ export class CreatorEarningsController {
   @Get('me/earnings')
   async summary(@Headers() headers: Record<string, string | undefined>) {
     const result = await creatorEarningsForSession(headers.authorization);
+    if (revenueEnabled()) {
+      const conversationRevenue = await creatorRevenueSummary(prisma, result.creatorId);
+      if (!telegramStarsTestMode()) return { ...result, conversationRevenue };
+      // Test and live accounting must never be combined.
+    }
     if (!telegramStarsTestMode()) return result;
     const user = await authenticatedTelegramStarsTestUser(headers).catch(() => null);
     if (!user || !telegramStarsTestUserAllowed(user.telegramUserId.toString())) return result;

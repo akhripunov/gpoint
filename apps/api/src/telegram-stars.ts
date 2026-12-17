@@ -373,8 +373,16 @@ async function recordTelegramTransaction(transaction: unknown) {
       include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } });
     const { authorizedOrder } = await import('./premium-subscription.js');
     if (known && authorizedOrder(known.subscription) && known.subscription.invoicePayload === source.invoice_payload &&
-        known.subscription.user.telegramUserId.toString() === telegramUserId &&
-        known.subscription.priceStars === transaction.amount) return { matched: true, status: 'PAID', duplicate: true };
+        known.subscription.user.telegramUserId.toString() === telegramUserId && known.subscription.priceStars === transaction.amount) {
+      const { revenueEnabled, recordRevenueReceipt } = await import('./creator-revenue.js');
+      if (revenueEnabled()) {
+        const affiliate = source.affiliate;
+        const a = affiliate?.amount ?? 0, n = affiliate?.nanostar_amount ?? 0;
+        if (!Number.isSafeInteger(a) || a < 0 || !Number.isSafeInteger(n) || n < 0 || n >= 1e9) throw new BadRequestException('Invalid affiliate amount');
+        await recordRevenueReceipt(prisma, known.id, transaction.amount, transaction.nanostar_amount ?? 0, BigInt(a)*1000000000n + BigInt(n));
+      }
+      return { matched: true, status: 'PAID', duplicate: true };
+    }
     await reconciliationIssue(`premium-proof:${transaction.id}`, 'PREMIUM_PAYMENT_PROOF_REQUIRED');
     return { matched: false };
   }

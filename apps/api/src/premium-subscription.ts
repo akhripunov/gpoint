@@ -1,3 +1,4 @@
+import { reverseRevenuePeriod } from './creator-revenue.js';
 import { productionMonetizationConfigured, productionPilotAllowed, productionEnforcementApproved, telegramIdentityFingerprint } from './monetization-environment.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Post, UnauthorizedException } from '@nestjs/common';
@@ -216,6 +217,7 @@ export async function refundPremiumPeriod(db: PrismaClient, chargeId: string, no
     const period = await tx.premiumSubscriptionPeriod.findUnique({ where: { chargeId }, include: { subscription: true } });
     if (!period || !authorizedOrder(period.subscription)) throw new NotFoundException();
     if (period.refundedAt) return { status: 'DUPLICATE' };
+    await reverseRevenuePeriod(tx, period.id);
     await tx.premiumSubscriptionPeriod.update({ where: { id: period.id }, data: { refundedAt: now } });
     await tx.premiumFinancialEvent.create({ data: { periodId: period.id, sourceKey: 'refund:' + digest(chargeId),
       kind: 'REFUND', amountStars: -period.subscription.priceStars } });

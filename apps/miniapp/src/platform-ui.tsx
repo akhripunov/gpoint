@@ -1135,6 +1135,12 @@ function CreatorContentManager() {
   </section>;
 }
 
+function displayRevenueStars(value: string) {
+  const n = BigInt(value), a = n < 0n ? -n : n;
+  const fraction = (a % 1000000000n).toString().padStart(9, "0").replace(/0+$/, "");
+  return (n < 0n ? "-" : "") + (a / 1000000000n).toString() + (fraction ? "." + fraction : "");
+}
+
 function CreatorEarningsPanel() {
   const [earningsDetail, setEarningsDetail] = useState<"conversations" | "referrals" | "tips" | "paid-content" | null>(null);
   const query = useQuery({ queryKey: ["creator-earnings"], queryFn: creatorEarnings, staleTime: 30_000 });
@@ -1147,7 +1153,7 @@ function CreatorEarningsPanel() {
   }
   const summary = query.data;
   if (!summary || summary.screenStatus !== 'ready') return <div className="creator-earnings-state" role="alert">Earnings are temporarily unavailable.</div>;
-  if (earningsDetail === "conversations") return <CreatorConversationsEarningsDetails onBack={() => setEarningsDetail(null)} />;
+  if (earningsDetail === "conversations") return <CreatorConversationsEarningsDetails revenue={summary.conversationRevenue} onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "referrals") return <CreatorReferralsEarningsDetails onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "tips") return <CreatorTipsEarningsDetails testEnabled={Boolean(summary.testTips)} onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "paid-content") return <CreatorPaidContentEarningsDetails onBack={() => setEarningsDetail(null)} />;
@@ -1161,7 +1167,7 @@ function CreatorEarningsPanel() {
     <section className="creator-earnings-hero" aria-label="Earnings summary">
       <div className="creator-earnings-hero-content">
         <p className="creator-earnings-title">TOTAL EARNINGS <Info size={15} aria-label="Earnings information" /></p>
-        <strong className="creator-earnings-total" aria-label={summary.testTips ? "Total test earnings" : "Total earnings unavailable"}>{summary.testTips ? summary.testTips.lifetimeStars.toLocaleString() : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
+        <strong className="creator-earnings-total" aria-label={summary.conversationRevenue ? "Confirmed conversation earnings" : summary.testTips ? "Total test earnings" : "Total earnings unavailable"}>{summary.conversationRevenue ? displayRevenueStars(summary.conversationRevenue.balanceNanoStars) : summary.testTips ? summary.testTips.lifetimeStars.toLocaleString() : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
         {summary.testTips && <small role="status">Test earnings · not available for withdrawal</small>}
         <div className="creator-earnings-divider" />
         <div className="creator-earnings-available"><span>Available for withdrawal <Info size={14} aria-hidden="true" /></span><strong aria-label="Available for withdrawal unavailable">— <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
@@ -1183,7 +1189,7 @@ function CreatorEarningsPanel() {
   </section>;
 }
 
-function CreatorConversationsEarningsDetails({ onBack }: { onBack: () => void }) {
+function CreatorConversationsEarningsDetails({ onBack, revenue }: { onBack: () => void; revenue?: import("../../../packages/contracts/src/index.js").CreatorEarningsSummaryDTO["conversationRevenue"] }) {
   const metrics = [
     "GPoint creator pool",
     "Participating creators",
@@ -1205,11 +1211,16 @@ function CreatorConversationsEarningsDetails({ onBack }: { onBack: () => void })
     </section>
     <section className="creator-conversation-estimate" aria-label="Your earnings this month">
       <div><h3>Your earnings this month</h3><span>Estimated earnings</span></div>
-      <strong aria-label="Estimated earnings unavailable">— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+      <strong aria-label="Estimated earnings">{revenue?.estimatedNanoStars != null ? displayRevenueStars(revenue.estimatedNanoStars) : "—"} <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
     </section>
+    {revenue && <section className="creator-conversation-history" aria-label="Revenue ledger summary">
+      <h3>Revenue ledger</h3>
+      {([["Confirmed earnings", revenue.confirmedNanoStars], ["Adjustments", revenue.adjustmentsNanoStars], ["Ledger balance", revenue.balanceNanoStars]] as const).map(([label, amount]) =>
+        <div className="creator-conversation-history-empty" key={label}><span>{label}</span><strong>{displayRevenueStars(amount)} ★</strong></div>)}
+    </section>}
     <section className="creator-conversation-history" aria-label="Earnings history">
       <h3>Earnings history</h3>
-      <div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>
+      {revenue?.history.length ? revenue.history.map((entry, index) => <div className="creator-conversation-history-empty" key={entry.periodId + entry.kind + index}><span>{entry.kind === "CREATOR_REVERSAL" ? "Adjustment" : "Confirmed"} · {new Date(entry.occurredAt).toLocaleDateString()}</span><strong>{displayRevenueStars(entry.amountNanoStars)} ★</strong></div>) : <div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>}
     </section>
   </section>;
 }

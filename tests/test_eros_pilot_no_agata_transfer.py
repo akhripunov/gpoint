@@ -127,9 +127,10 @@ def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
     send = source.split("@Post('creator/:creatorId')", 1)[1].split("@Controller('age-assurance')", 1)[0]
     assert re.search(
         r"const result = await sendErosMessage\(userId, creatorId, creator, body\.clientMessageId, text,"
-        r" !testPersonaManagement && !creator\.profile\?\.isTestPersona\);\s*return result;",
+        r" !testPersonaManagement && !creator\.profile\?\.isTestPersona, verifiedRevenueUser\);\s*return result;",
         send,
     )
+    assert "resolveVerifiedTelegramProductionSession(token, telegramIdentityFingerprint(process.env.TELEGRAM_BOT_TOKEN!)) === userId" in send
     assert send.index("await requireMessageAgeAssurance(userId);") < send.index("await sendErosMessage(")
     assert send.index("await canRouteErosChat(userId, creator)") < send.index("await sendErosMessage(")
     # Budget reservations must fail before generation and release in finally.
@@ -137,7 +138,7 @@ def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
     assert send.index("await assertChatAccess(prisma, userId)") < send.index("await reserveAiBudget(userId, tier)")
     assert send.index("await reserveAiBudget(userId, tier)") < send.index("await sendErosMessage(")
     assert re.search(r"if \(!releaseBudget\) throw new HttpException\(\{ code: 'AI_BUDGET_LIMITED' \}, 429\);", send)
-    assert re.search(r"try \{\s*const result = await sendErosMessage\([^;]+;\s*return result;\s*\} finally \{ await releaseBudget\(\); \}", send)
+    assert re.search(r"try \{\s*const token = [^;]+;\s*const verifiedRevenueUser = [\s\S]*?;\s*const result = await sendErosMessage\([^;]+;\s*return result;\s*\} finally \{ await releaseBudget\(\); \}", send)
 
 
 
