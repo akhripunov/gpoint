@@ -1,3 +1,5 @@
+import { getLanguage } from "./i18n";
+import { tr } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Search } from "lucide-react";
@@ -21,7 +23,7 @@ import { AvatarImage, Button } from "./ui";
 
 function displayTime(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }).format(date);
+  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(getLanguage(), { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }).format(date);
 }
 
 function isAccessClosed(error: unknown): boolean {
@@ -54,20 +56,20 @@ function ConversationList({ onOpen }: { onOpen: (item: CreatorInboxMessageDTO) =
   }, [inbox.data, older.data]);
   const canLoadMore = Boolean(inbox.data?.nextCursor || older.hasNextPage);
 
-  return <section className="creator-messages gpoint-chat-layout" aria-label="Creator messages">
-    <header className="creator-messages-heading"><div><p className="eyebrow">CREATOR INBOX</p><h2>Messages</h2><p>Read-only conversations with your audience</p></div></header>
-    <label className="creator-messages-search"><Search size={18} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search subscribers…" aria-label="Search subscribers" /></label>
-    {inbox.isLoading ? <div className="creator-messages-state" role="status">Loading conversations…</div>
-      : isAccessClosed(inbox.error) ? <div className="creator-messages-state" role="status"><h3>Creator messages are not available yet</h3><p>Access will open after the service privacy policy is approved.</p></div>
-      : inbox.isError ? <div className="creator-messages-state" role="alert"><h3>Messages are unavailable</h3><p>Your conversations remain in EROS. Try again in a moment.</p><Button variant="secondary" onClick={() => void inbox.refetch()}>Retry</Button></div>
+  return <section className="creator-messages gpoint-chat-layout" aria-label={tr("Creator messages")}>
+    <header className="creator-messages-heading"><div><p className="eyebrow">{tr("CREATOR INBOX")}</p><h2>{tr("Messages")}</h2><p>{tr("Read-only conversations with your audience")}</p></div></header>
+    <label className="creator-messages-search"><Search size={18} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search subscribers…")} aria-label={tr("Search subscribers")} /></label>
+    {inbox.isLoading ? <div className="creator-messages-state" role="status">{tr("Loading conversations…")}</div>
+      : isAccessClosed(inbox.error) ? <div className="creator-messages-state" role="status"><h3>{tr("Creator messages are not available yet")}</h3><p>{tr("Access will open after the service privacy policy is approved.")}</p></div>
+      : inbox.isError ? <div className="creator-messages-state" role="alert"><h3>{tr("Messages are unavailable")}</h3><p>{tr("Your conversations remain in EROS. Try again in a moment.")}</p><Button variant="secondary" onClick={() => void inbox.refetch()}>{tr("Retry")}</Button></div>
         : items.length || canLoadMore ? <div className="creator-message-list gpoint-chat-scroll">
           {items.map((item) => <button key={item.id} type="button" className="creator-message-row" onClick={() => onOpen(item)}>
             <span className="creator-message-avatar"><AvatarImage src={null} name={item.subscriberName} /></span>
-            <span className="creator-message-copy"><strong>{item.subscriberName}</strong><span>{item.lastMessageRole === "subscriber" ? "Subscriber: " : "Character: "}{item.lastMessagePreview}</span></span>
+            <span className="creator-message-copy"><strong>{item.subscriberName}</strong><span>{item.lastMessageRole === "subscriber" ? tr("Subscriber: ") : tr("Character: ")}{item.lastMessagePreview}</span></span>
             <time dateTime={item.lastMessageAt}>{displayTime(item.lastMessageAt)}</time>
           </button>)}
-          {canLoadMore && <button className="creator-message-more" type="button" disabled={older.isFetchingNextPage} onClick={() => void older.fetchNextPage()}>{older.isFetchingNextPage ? "Loading…" : "Load more conversations"}</button>}
-        </div> : <div className="creator-messages-state"><h3>No conversations yet</h3><p>Text conversations with your AI character will appear here.</p></div>}
+          {canLoadMore && <button className="creator-message-more" type="button" disabled={older.isFetchingNextPage} onClick={() => void older.fetchNextPage()}>{tr(older.isFetchingNextPage ? "Loading…" : "Load more conversations")}</button>}
+        </div> : <div className="creator-messages-state"><h3>{tr("No conversations yet")}</h3><p>{tr("Text conversations with your AI character will appear here.")}</p></div>}
   </section>;
 }
 
@@ -129,20 +131,20 @@ function Conversation({ item, onBack }: { item: CreatorInboxMessageDTO; onBack: 
   });
 
   return <section className="creator-conversation gpoint-chat-layout" aria-label={`Conversation with ${item.subscriberName}`}>
-    <header className="creator-conversation-heading"><button type="button" onClick={onBack} aria-label="Back to messages"><ArrowLeft size={20} /></button><span className="creator-message-avatar"><AvatarImage src={null} name={item.subscriberName} /></span><div><h2>{item.subscriberName}</h2><p>Conversation history · Read only</p></div>{(sessions.data?.items.length ?? 0) > 1 && <label className="creator-session-select"><span className="sr-only">Choose text session</span><select aria-label="Choose text session" value={selectedSessionId} onChange={(event) => { setAccessRevoked(false); setSelectedSessionId(event.target.value); }}><option value="" disabled>Choose session</option>{sessions.data!.items.map((session, index) => <option key={session.id} value={session.id}>Conversation {sessions.data!.items.length - index} · {displayTime(session.lastActiveAt)}</option>)}</select></label>}</header>
+    <header className="creator-conversation-heading"><button type="button" onClick={onBack} aria-label={tr("Back to messages")}><ArrowLeft size={20} /></button><span className="creator-message-avatar"><AvatarImage src={null} name={item.subscriberName} /></span><div><h2>{item.subscriberName}</h2><p>{tr("Conversation history · Read only")}</p></div>{(sessions.data?.items.length ?? 0) > 1 && <label className="creator-session-select"><span className="sr-only">{tr("Choose text session")}</span><select aria-label={tr("Choose text session")} value={selectedSessionId} onChange={(event) => { setAccessRevoked(false); setSelectedSessionId(event.target.value); }}><option value="" disabled>{tr("Choose session")}</option>{sessions.data!.items.map((session, index) => <option key={session.id} value={session.id}>{tr("Conversation")} {sessions.data!.items.length - index} · {displayTime(session.lastActiveAt)}</option>)}</select></label>}</header>
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root className="creator-assistant-thread">
         <AuiIf condition={(state) => state.thread.isEmpty && !latest.isLoading && !history.isLoading && !history.isError && !latest.isError && !accessClosed}>
-          <div className="creator-messages-state creator-conversation-empty"><h3>No messages in this conversation yet</h3></div>
+          <div className="creator-messages-state creator-conversation-empty"><h3>{tr("No messages in this conversation yet")}</h3></div>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isEmpty || latest.isLoading || history.isLoading || history.isError || latest.isError || accessClosed}>
         <ThreadPrimitive.Viewport className="creator-assistant-viewport gpoint-chat-scroll" turnAnchor="bottom">
-          {accessClosed ? <div className="creator-messages-state" role="status"><h3>Conversation is no longer available</h3><p>Access to this conversation is not permitted.</p><Button variant="secondary" onClick={onBack}>Back to messages</Button></div>
-            : latest.isLoading ? <div className="creator-messages-state" role="status">Loading conversation…</div>
-            : history.isError && latest.isError ? <div className="creator-messages-state" role="alert"><h3>Couldn't load conversation</h3><p>The history remains in EROS.</p><Button variant="secondary" onClick={() => void Promise.all([history.refetch(), latest.refetch()])}>Retry</Button></div>
+          {accessClosed ? <div className="creator-messages-state" role="status"><h3>{tr("Conversation is no longer available")}</h3><p>{tr("Access to this conversation is not permitted.")}</p><Button variant="secondary" onClick={onBack}>{tr("Back to messages")}</Button></div>
+            : latest.isLoading ? <div className="creator-messages-state" role="status">{tr("Loading conversation…")}</div>
+            : history.isError && latest.isError ? <div className="creator-messages-state" role="alert"><h3>{tr("Couldn't load conversation")}</h3><p>{tr("The history remains in EROS.")}</p><Button variant="secondary" onClick={() => void Promise.all([history.refetch(), latest.refetch()])}>{tr("Retry")}</Button></div>
               : <>
-                {(history.hasNextPage || latest.data?.nextCursor) && <ThreadPrimitive.LoadEarlier className="creator-message-more">Load earlier messages</ThreadPrimitive.LoadEarlier>}
-                {history.isFetchingNextPage && <p className="creator-history-loading" role="status">Loading earlier messages…</p>}
+                {(history.hasNextPage || latest.data?.nextCursor) && <ThreadPrimitive.LoadEarlier className="creator-message-more">{tr("Load earlier messages")}</ThreadPrimitive.LoadEarlier>}
+                {history.isFetchingNextPage && <p className="creator-history-loading" role="status">{tr("Loading earlier messages…")}</p>}
                 <ThreadPrimitive.Messages>{({ message }) => <article className={`creator-chat-message ${message.role === "user" ? "from-subscriber" : "from-character"}`}>
                   <span>{message.role === "user" ? "Subscriber" : "AI character"}</span>
                   <MessagePrimitive.Root className="creator-message-bubble"><MessagePrimitive.Content /></MessagePrimitive.Root>

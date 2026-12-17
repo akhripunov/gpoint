@@ -1,3 +1,4 @@
+import { SUPPORTED_APP_LANGUAGES, type AppLanguage } from '../../../packages/contracts/src/index.js';
 import { productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
 import { createVerifiedTelegramProductionSession } from './session.js';
 import { referralFlags } from './user-referral-policy.js';
@@ -70,7 +71,7 @@ export class AuthController {
     const flags = referralFlags();
     const user = testMode || (!flags.trial && !flags.attribution) ? await prisma.user.upsert({
       where: { telegramUserId: BigInt(raw.id) },
-      update: { telegramUsername: raw.username, lastSeenAt: new Date() },
+      update: { telegramUsername: raw.username, languageCode: raw.language_code, lastSeenAt: new Date() },
       create: { telegramUserId: BigInt(raw.id), telegramUsername: raw.username, firstName: raw.first_name, lastName: raw.last_name, languageCode: raw.language_code, isPremium: raw.is_premium, lastSeenAt: new Date() },
     }) : await registerVerifiedTelegram(prisma, raw, values.start_param);
     await ensurePublicIdentity(prisma, user.id);
@@ -83,10 +84,10 @@ export class MeController {
   @Get()
   async me(@Headers() h: Record<string, string | undefined>) {
     const id = userId(h);
-    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, owners: { select: { id: true } } } });
+    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, languageCode: true, appLanguage: true, owners: { select: { id: true } } } });
     if (!user) throw new UnauthorizedException();
     const identity = await ensurePublicIdentity(prisma, id);
-    return { id, ...identity, creatorOwnershipState: user.owners.length ? 'OWNER' : 'NONE' };
+    return { id, ...identity, languageCode: user.languageCode, appLanguage: user.appLanguage, creatorOwnershipState: user.owners.length ? 'OWNER' : 'NONE' };
   }
 
   @Get('stars/transactions')
@@ -94,6 +95,14 @@ export class MeController {
     const id = userId(h);
     const verified = telegramStarsTestMode() && resolveVerifiedTelegramTestSession(h.authorization?.replace(/^Bearer\s+/i, '')) === id;
     return telegramStarsActivityPage(id, cursor, parseTelegramStarsActivityLimit(limit), undefined, verified);
+  }
+
+  @Patch('language')
+  async updateLanguage(@Headers() h: Record<string, string | undefined>, @Body() body: { language?: unknown }) {
+    const id = userId(h);
+    if (body?.language !== null && !SUPPORTED_APP_LANGUAGES.some(language => language === body?.language)) throw new BadRequestException({ code: 'invalid_language' });
+    const user = await prisma.user.update({ where: { id }, data: { appLanguage: body.language as AppLanguage | null }, select: { appLanguage: true } });
+    return { appLanguage: user.appLanguage };
   }
 
   @Patch('profile')

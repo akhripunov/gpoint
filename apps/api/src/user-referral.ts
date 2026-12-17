@@ -80,7 +80,7 @@ export async function registerVerifiedTelegram(db: PrismaClient, raw: { id: numb
     const telegramUserId = BigInt(raw.id);
     const existing = await tx.user.findUnique({ where: { telegramUserId } });
     if (existing) {
-      const user = await tx.user.update({ where: { id: existing.id }, data: { telegramUsername: raw.username, lastSeenAt: now } });
+      const user = await tx.user.update({ where: { id: existing.id }, data: { telegramUsername: raw.username, languageCode: raw.language_code, lastSeenAt: now } });
       const transition = approvedTransitionTime();
       if (referralFlags().trial && transition && transition <= now && user.createdAt < transition && productionPilotAllowed(telegramUserId.toString()))
         await ensureTrial(tx, user.id, now);

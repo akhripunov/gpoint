@@ -702,3 +702,11 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 @media(max-width:560px){.creator-assistant-viewport{padding:13px 10px}}
 
 .age-assurance-gate a{color:#e9b1a6;text-decoration:underline;text-underline-offset:3px}
+
+.profile-language-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+.profile-language-options [aria-pressed="true"] { border-color: var(--gpoint-accent, #efb6aa); }

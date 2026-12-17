@@ -17,8 +17,8 @@ test('an age-gate scenario can override the default E2E adult state', async ({ p
 
   await page.goto('/?e2eUserId=991234568');
 
-  await expect(page.getByRole('heading', { name: 'Продолжить в GPoint' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Мне 18+' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Continue to GPoint' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'I am 18+' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Profile', exact: true })).toHaveCount(0);
 });
 
@@ -52,20 +52,20 @@ test('one entry screen records age, current Terms and Privacy, and AI disclosure
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?e2eUserId=991234569');
-  await expect(page.getByRole('heading', { name: 'Продолжить в GPoint' })).toBeVisible();
-  await expect(page.getByText('Подтвердите, что вам исполнилось 18 лет.')).toBeVisible();
-  await expect(page.getByText(/ИИ-персонажем, который действует от имени создателя/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Continue to GPoint' })).toBeVisible();
+  await expect(page.getByText('Confirm that you are at least 18. This is self-attestation, not document verification.')).toBeVisible();
+  await expect(page.getByText(/AI character acting on behalf of its creator/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('href', notice.termsUrl);
   await expect(page.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', notice.privacyUrl);
   await expect(page.locator('.age-assurance-gate button')).toHaveCount(1);
   for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 393, height: 852 }, { width: 430, height: 932 }]) {
     await page.setViewportSize(viewport);
-    await expect(page.getByRole('button', { name: 'Мне 18+, принимаю условия' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'I am 18+, accept the terms' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: testInfo.outputPath('unified-onboarding.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Мне 18+, принимаю условия' }).click();
+  await page.getByRole('button', { name: 'I am 18+, accept the terms' }).click();
   await expect(page.locator('.age-assurance-gate')).toHaveCount(0);
   await expect(page.locator('.bottom-nav')).toBeVisible();
   expect(ageWrites).toBe(1);

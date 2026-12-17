@@ -1,0 +1,32 @@
+import { SUPPORTED_APP_LANGUAGES, type AppLanguage } from "../../../../packages/contracts/src/index.js";
+import en from "./en.json" with { type: "json" };
+import ru from "./ru.json" with { type: "json" };
+
+// Register additional dictionaries here to enable manual and Telegram detection.
+export const dictionaries: Record<string, Record<string, string>> = { en, ru };
+export type { AppLanguage };
+export type LanguagePreference = AppLanguage | null;
+export const supportedLanguages = SUPPORTED_APP_LANGUAGES;
+function isSupported(value: unknown): value is AppLanguage {
+  return typeof value === "string" && supportedLanguages.some(language => language === value);
+}
+export function resolveLanguage(preference: unknown, telegramCode: unknown): AppLanguage {
+  if (isSupported(preference)) return preference;
+  const code = typeof telegramCode === "string" ? telegramCode.toLowerCase().split(/[-_]/)[0] : null;
+  return isSupported(code) ? code : "en";
+}
+let current: AppLanguage = resolveLanguage(null, typeof window === "undefined" ? null : (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code);
+export function setLanguage(language: AppLanguage) {
+  current = language;
+  if (typeof document !== "undefined") document.documentElement.lang = language;
+}
+export function getLanguage() { return current; }
+export function tr(key: string, values?: Record<string, string | number>) {
+  const template = dictionaries[current][key] ?? dictionaries.en[key] ?? key;
+  return template.replace(/\{(\w+)\}/g, (match: string, name: string) => values?.[name] === undefined ? match : String(values[name]));
+}
+export function formatNumber(value: number) { return new Intl.NumberFormat(current).format(value); }
+export function formatDate(value: Date, options: Intl.DateTimeFormatOptions) { return new Intl.DateTimeFormat(current, options).format(value); }
+export function plural(count: number, forms: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }) {
+  return tr(forms[new Intl.PluralRules(current).select(count)] ?? forms.other, { count: formatNumber(count) });
+}

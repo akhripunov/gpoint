@@ -1,3 +1,5 @@
+import { getLanguage } from "./i18n";
+import { tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Flower2, Gem, Gift, Heart, Star } from "lucide-react";
@@ -46,7 +48,7 @@ export function GiftEventCard({ giftId, giftName, amount, occurredAt, status, fi
   return <article className={`gift-event-card${status === "refunded" ? " is-refunded" : ""}`} aria-label={`${giftName} gift, ${amount} Stars, ${statusLabel}${fixture ? ", test fixture, not a payment" : ""}`}>
     <span className="gift-event-icon" aria-hidden="true"><GiftGlyph id={giftId} size={22} /></span>
     <span className="gift-event-copy"><strong>{title}</strong><span>{giftName}</span><small>{fixture ? `${statusLabel} fixture · not a real payment` : statusLabel}</small></span>
-    <span className="gift-event-meta"><strong>{amount.toLocaleString()} <Star size={15} fill="currentColor" aria-hidden="true" /></strong><time dateTime={occurredAt}>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(occurredAt))}</time></span>
+    <span className="gift-event-meta"><strong>{amount.toLocaleString(getLanguage())} <Star size={15} fill="currentColor" aria-hidden="true" /></strong><time dateTime={occurredAt}>{new Intl.DateTimeFormat(getLanguage(), { hour: "numeric", minute: "2-digit" }).format(new Date(occurredAt))}</time></span>
   </article>;
 }
 
@@ -114,25 +116,25 @@ export function GiftSheet({ creatorName, creatorId, source, triggerLabel = "Send
 
   return <GPointDrawer
     trigger={<button type="button" className={triggerClassName} aria-label={triggerLabel || "Send a gift"}><Gift size={18} aria-hidden="true" />{triggerLabel}</button>}
-    title="Send a gift"
+    title={tr("Send a gift")}
     description={`Show your appreciation to ${creatorName}`}
     className="gift-sheet"
     onOpenChange={setOpened}
   >
-    {!fixture && catalog.isFetching && <p role="status">Loading test catalog…</p>}
+    {!fixture && catalog.isFetching && <p role="status">{tr("Loading test catalog…")}</p>}
     {(fixture || catalog.data) ? <>
-      <div className="gift-catalog" aria-label="Gift catalog">
+      <div className="gift-catalog" aria-label={tr("Gift catalog")}>
         {options.map((gift) => {
           return <button type="button" className={`gift-catalog-item${!customAmount && selectedId === gift.id ? " selected" : ""}`} aria-pressed={!customAmount && selectedId === gift.id} key={gift.id} onClick={() => { setCustomAmount(""); setSelectedId(gift.id); }}>
-            <span className="gift-catalog-icon" aria-hidden="true"><GiftGlyph id={gift.id} size={28} /></span><strong>{gift.name}</strong><span>{gift.price.toLocaleString()} <Star size={13} fill="currentColor" aria-hidden="true" /> Stars</span>
+            <span className="gift-catalog-icon" aria-hidden="true"><GiftGlyph id={gift.id} size={28} /></span><strong>{gift.name}</strong><span>{gift.price.toLocaleString(getLanguage())} <Star size={13} fill="currentColor" aria-hidden="true" />{tr("Stars")}</span>
           </button>;
         })}
       </div>
-      <label className="gift-custom-amount">Custom amount <span>Stars</span><input type="text" inputMode="numeric" pattern="[0-9]*" value={customAmount} onChange={(event) => { const value = event.target.value; if (value === "" || (/^[0-9]+$/.test(value) && Number(value) >= (fixture ? 1 : 0) && Number(value) <= (fixture ? maxFixtureStars : catalog.data?.maxStars ?? 10000))) setCustomAmount(value); }} placeholder="Enter amount" aria-label="Custom amount in Stars" /></label>
-      {!fixture && !validCustom && <small role="alert">Use multiples of 5 Stars, from 5 to 10,000.</small>}
-    </> : !catalog.isFetching && <div className="gift-unavailable" role="status"><Gift size={25} aria-hidden="true" /><strong>Gift catalog unavailable</strong><span>Gift payments are not available yet.</span></div>}
-    <button className="gift-payment-unavailable" type="button" disabled={fixture || !canPay || create.isPending} onClick={() => create.mutate()}>{create.isPending ? "Opening invoice…" : canPay || fixture ? `Send gift · ${amount.toLocaleString()} Stars` : "Payments unavailable"}</button>
-    <p className="gift-payment-note">{fixture || catalog.data ? "Test environment · no real earnings" : "Payments via Telegram Stars are not available yet."}</p>
+      <label className="gift-custom-amount">{tr("Custom amount")} <span>{tr("Stars")}</span><input type="text" inputMode="numeric" pattern="[0-9]*" value={customAmount} onChange={(event) => { const value = event.target.value; if (value === "" || (/^[0-9]+$/.test(value) && Number(value) >= (fixture ? 1 : 0) && Number(value) <= (fixture ? maxFixtureStars : catalog.data?.maxStars ?? 10000))) setCustomAmount(value); }} placeholder={tr("Enter amount")} aria-label={tr("Custom amount in Stars")} /></label>
+      {!fixture && !validCustom && <small role="alert">{tr("Use multiples of 5 Stars, from 5 to 10,000.")}</small>}
+    </> : !catalog.isFetching && <div className="gift-unavailable" role="status"><Gift size={25} aria-hidden="true" /><strong>{tr("Gift catalog unavailable")}</strong><span>{tr("Gift payments are not available yet.")}</span></div>}
+    <button className="gift-payment-unavailable" type="button" disabled={fixture || !canPay || create.isPending} onClick={() => create.mutate()}>{create.isPending ? tr("Opening invoice…") : canPay || fixture ? tr("Send gift · {amount} Stars", { amount: amount.toLocaleString(getLanguage()) }) : tr("Payments unavailable")}</button>
+    <p className="gift-payment-note">{fixture || catalog.data ? tr("Test environment · no real earnings") : tr("Payments via Telegram Stars are not available yet.")}</p>
     {notice && <p role="status">{notice}</p>}
   </GPointDrawer>;
 }

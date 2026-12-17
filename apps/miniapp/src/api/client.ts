@@ -1,3 +1,4 @@
+import type { AppLanguage } from '../../../../packages/contracts/src/index.js';
 import type { ErosCharacterCard, MessagesUnreadDTO, ChatHistoryDTO, CreatorProfileDTO, ExploreResponseDTO, CurrentUserDTO, MessageThreadListDTO, MessagesStateDTO, CreatorEarningsSummaryDTO, PaginatedResponse, PostDTO, ReelDTO, SendMessageDTO, StarsActivityPageDTO, VipClickResponseDTO, VipOfferDTO } from '../../../../packages/contracts/src/index.js';
 import { markBootStage } from '../boot-diagnostics';
 // Production serves the Mini App and API from one origin; Caddy reserves /api
@@ -158,3 +159,5 @@ export type PremiumState = {
 export const premiumState = () => request<PremiumState>('/premium/state');
 export const createPremiumInvoice = () => request<{ invoiceUrl: string; subscriptionId: string }>('/premium/invoice', { method: 'POST' });
 export const setPremiumRenewal = (canceled: boolean) => request<{ renewalStatus: 'ON' | 'OFF' }>('/premium/renewal', { method: 'POST', body: JSON.stringify({ canceled }) });
+
+export const updateAppLanguage = (language: AppLanguage | null) => request<{ appLanguage: AppLanguage | null }>('/me/language', { method: 'PATCH', body: JSON.stringify({ language }) });

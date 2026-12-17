@@ -1,3 +1,5 @@
+export const SUPPORTED_APP_LANGUAGES = ["en", "ru"] as const;
+export type AppLanguage = typeof SUPPORTED_APP_LANGUAGES[number];
 export type CreatorBotStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 export { createErosCharacterFromAuthoring, personaGenomeAuthoringFromCard, createErosCharacterFromGuidedPersonalization, guidedPersonalizationFromCard, GUIDED_PERSONALIZATION_INTERESTS, GUIDED_PERSONALITY_TRAITS, EROS_CHARACTER_VERSIONS, CURRENT_EROS_CHARACTER_VERSION, EROS_GENOME_CHOICE_VALUES, EROS_GENOME_SPECIES, EROS_GENOME_PLACE_VALUES, EROS_GENOME_PREMISE_VALUES } from './persona-genome.js';
 export type { ErosCharacterCard, ErosCharacterVersion, ErosCharacterV1_1, ErosCharacterV1_4, ErosCharacterV1_6_1, ErosCharacterV1_6_2, ErosCharacterV1_7_3, PersonaGenomeAuthoring, GuidedPersonalization } from './persona-genome.js';
@@ -6,7 +8,7 @@ export type AffiliateClickPlacement = 'EXPLORE_CARD' | 'CREATOR_PROFILE' | 'FREE
 
 export type ExploreTab = 'trending' | 'popular' | 'new' | 'following' | 'for-you';
 export type PostStatus = 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'HIDDEN';
-export interface CurrentUserDTO { id: string; displayName: string; username: string; initials: string; avatarColor: number; creatorOwnershipState?: 'OWNER' | 'NONE'; }
+export interface CurrentUserDTO { appLanguage?: AppLanguage | null; languageCode?: string | null; id: string; displayName: string; username: string; initials: string; avatarColor: number; creatorOwnershipState?: 'OWNER' | 'NONE'; }
 export type StarsActivityType = 'purchase' | 'refund';
 export type StarsActivityStatus = 'paid' | 'refund_pending' | 'refunded';
 export interface StarsActivityItemDTO { id: string; type: StarsActivityType; amountStars: number; status: StarsActivityStatus; occurredAt: string; description: string | null; }

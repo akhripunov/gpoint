@@ -1,3 +1,5 @@
+import { getLanguage } from "./i18n";
+import { tr } from "./i18n";
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createPremiumInvoice, openGiftInvoice, premiumState, setPremiumRenewal } from './api/client';
@@ -30,11 +32,11 @@ const premiumDetails: Record<PremiumPreviewState, PremiumDetails> = {
 };
 
 function DisabledPurchaseButton() {
-  return <button className="gpoint-button gpoint-button-primary premium-purchase-button" type="button" disabled>Subscribe</button>;
+  return <button className="gpoint-button gpoint-button-primary premium-purchase-button" type="button" disabled>{tr("Subscribe")}</button>;
 }
 
 function DevPreviewNote() {
-  return <span className="premium-referral-preview-note">Development preview fixture</span>;
+  return <span className="premium-referral-preview-note">{tr("Development preview fixture")}</span>;
 }
 
 function usePremiumPurchase(enabled: boolean) {
@@ -80,36 +82,36 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
   const remaining = previewState ? (longTimerPreview ? "30 days" : premiumDetails[previewState].remaining) : seconds !== undefined ? durationLabel(seconds) : undefined;
   const active = state === "subscription-active";
   return <div className="premium-card-frame">
-    <section className="profile-premium-card" aria-label="GPoint Premium" data-premium-state={loading ? "loading" : state ?? "unavailable"} aria-busy={loading}>
-      {loading ? <div className="premium-card-skeleton" aria-label="Loading Premium" role="status"><span/><span/><span/></div> : <>
+    <section className="profile-premium-card" aria-label={tr("GPoint Premium")} data-premium-state={loading ? "loading" : state ?? "unavailable"} aria-busy={loading}>
+      {loading ? <div className="premium-card-skeleton" aria-label={tr("Loading Premium")} role="status"><span/><span/><span/></div> : <>
         <header className="premium-card-heading">
           <span className="profile-premium-icon" aria-hidden="true"><Crown size={22} strokeWidth={1.8} /></span>
-          <div className="premium-card-intro"><strong className="premium-card-title">GPoint Premium</strong><span>An exclusive experience.</span></div>
-          {active && <span className="premium-state-indicator gpoint-status-success">Active</span>}
+          <div className="premium-card-intro"><strong className="premium-card-title">{tr("GPoint Premium")}</strong><span>{tr("An exclusive experience.")}</span></div>
+          {active && <span className="premium-state-indicator gpoint-status-success">{tr("Active")}</span>}
         </header>
-        <p className="premium-card-description">{state === "trial-ended" ? "Your free access has ended." : active ? "Your subscription is active." : remaining ? remaining + " of free access remaining." : "Explore access to AI conversations and referral rewards."}</p>
-        <button className="premium-explore-button" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Explore Premium <span aria-hidden="true">›</span></button>
+        <p className="premium-card-description">{state === "trial-ended" ? tr("Your free access has ended.") : active ? tr("Your subscription is active.") : remaining ? tr("{remaining} of free access remaining.", { remaining }) : tr("Explore access to AI conversations and referral rewards.")}</p>
+        <button className="premium-explore-button" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{tr("Explore Premium")} <span aria-hidden="true">›</span></button>
         {!previewState && access.isError && <div className="premium-refresh">
-          {access.isError && <span role="status">Couldn’t load your subscription details.</span>}
-          <button className="premium-retry" type="button" disabled={access.isFetching} onClick={() => void access.refetch()}>{access.isFetching ? "Refreshing…" : "Refresh status"}</button>
+          {access.isError && <span role="status">{tr("Couldn’t load your subscription details.")}</span>}
+          <button className="premium-retry" type="button" disabled={access.isFetching} onClick={() => void access.refetch()}>{tr(access.isFetching ? "Refreshing…" : "Refresh status")}</button>
         </div>}
         {expanded && <div className="premium-information">
-          <p>Premium provides access to AI conversations. Invite friends to earn extra free access.</p>
-          {!previewState && premium.isPending && !premium.isError && <p role="status">Loading subscription details…</p>}
-          {!previewState && premium.isError && <p role="status">Subscription details unavailable. <button className="premium-retry" type="button" onClick={() => void premium.refetch()}>Retry</button></p>}
+          <p>{tr("Premium provides access to AI conversations. Invite friends to earn extra free access.")}</p>
+          {!previewState && premium.isPending && !premium.isError && <p role="status">{tr("Loading subscription details…")}</p>}
+          {!previewState && premium.isError && <p role="status">{tr("Subscription details unavailable.")} <button className="premium-retry" type="button" onClick={() => void premium.refetch()}>{tr("Retry")}</button></p>}
           {!previewState && premium.data && <div>
-            <p>GPoint Plus · 30 days{(premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars) != null ? ` · ${premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars} Stars` : ''}</p>
+            <p>{tr("GPoint Plus · 30 days")}{(premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars) != null ? ` · ${premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars} Stars` : ''}</p>
             {premium.data.status === 'ACTIVE' && <>
-              {premium.data.expiresAt && <p>Paid access until {new Date(premium.data.expiresAt).toLocaleDateString()}</p>}
-              <p>Auto-renewal: {premium.data.renewalStatus === 'UNKNOWN' ? 'Unknown' : premium.data.renewalStatus === 'ON' ? 'On' : 'Off'}</p>
-              {premium.data.renewalStatus !== 'UNKNOWN' && <button className="gpoint-button gpoint-button-secondary" type="button" disabled={action} onClick={() => void renewal(premium.data!.renewalStatus === 'ON')}>{premium.data.renewalStatus === 'ON' ? 'Cancel renewal' : 'Resume renewal'}</button>}
+              {premium.data.expiresAt && <p>{tr("Paid access until")} {new Date(premium.data.expiresAt).toLocaleDateString(getLanguage())}</p>}
+              <p>{tr("Auto-renewal:")} {tr(premium.data.renewalStatus === 'UNKNOWN' ? 'Unknown' : premium.data.renewalStatus === 'ON' ? 'On' : 'Off')}</p>
+              {premium.data.renewalStatus !== 'UNKNOWN' && <button className="gpoint-button gpoint-button-secondary" type="button" disabled={action} onClick={() => void renewal(premium.data!.renewalStatus === 'ON')}>{tr(premium.data.renewalStatus === 'ON' ? 'Cancel renewal' : 'Resume renewal')}</button>}
             </>}
-            {premium.data.status === 'PENDING' && <p role="status">Payment pending</p>}
-            {premium.data.status !== 'ACTIVE' && premium.data.purchaseAvailable && premium.data.priceStars !== null && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action} onClick={() => void subscribe()}>Subscribe</button>}
-            {!premium.data.purchaseAvailable && premium.data.status !== 'ACTIVE' && <p>Purchasing is unavailable.</p>}
+            {premium.data.status === 'PENDING' && <p role="status">{tr("Payment pending")}</p>}
+            {premium.data.status !== 'ACTIVE' && premium.data.purchaseAvailable && premium.data.priceStars !== null && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action} onClick={() => void subscribe()}>{tr("Subscribe")}</button>}
+            {!premium.data.purchaseAvailable && premium.data.status !== 'ACTIVE' && <p>{tr("Purchasing is unavailable.")}</p>}
           </div>}
-          {notice && <p role="status">{notice}</p>}
-          <button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>Invite a friend</button>
+          {notice && <p role="status">{tr(notice)}</p>}
+          <button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>{tr("Invite a friend")}</button>
         </div>}
       </>}
     </section>
@@ -125,7 +127,7 @@ const referralPreviewRows = [
 ];
 
 function ReferralMetric({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
-  return <div className="user-referral-metric"><strong className={highlight ? "is-accent" : undefined}>{value}</strong><span>{label}</span></div>;
+  return <div className="user-referral-metric"><strong className={highlight ? "is-accent" : undefined}>{value}</strong><span>{tr(label)}</span></div>;
 }
 
 export function UserReferralScreen({ onBack, historyPreview }: { onBack: () => void; historyPreview: "populated" | null }) {
@@ -151,33 +153,33 @@ export function UserReferralScreen({ onBack, historyPreview }: { onBack: () => v
   const copy = async () => { if (!link) return; try { await navigator.clipboard.writeText(link); setNotice("Link copied"); } catch { setNotice("Could not copy link"); } };
   const share = async () => { if (!link) return; try { await shareReferral(link); setNotice(""); } catch { setNotice("Sharing is unavailable"); } };
   const statusLabel = (status: string) => ({ PENDING: "Pending", QUALIFYING: "Qualifying", QUALIFIED: "Qualified", REWARD_PENDING: "Reward pending", REWARDED: "Reward added", UNDER_REVIEW: "Under review", NOT_ELIGIBLE: "Not eligible" }[status] ?? "Unavailable");
-  return <section className="user-referral-screen" aria-label="Invite friends">
+  return <section className="user-referral-screen" aria-label={tr("Invite friends")}>
     <header className="user-referral-header">
-      <button className="gpoint-back-button" type="button" aria-label="Back" onClick={onBack}><ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" /></button>
-      <h1>Invite friends</h1>
+      <button className="gpoint-back-button" type="button" aria-label={tr("Back")} onClick={onBack}><ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" /></button>
+      <h1>{tr("Invite friends")}</h1>
     </header>
     {historyPreview && <DevPreviewNote />}
-    <section className="user-referral-card" aria-label="Referral invitation">
-      <div className="user-referral-card-heading"><span className="user-referral-icon" aria-hidden="true"><Users size={20} strokeWidth={1.8} /></span><div><h2>Get 3 free days</h2><p>Invite friends to GPoint and earn extra time with your favorite AI models.</p></div></div>
+    <section className="user-referral-card" aria-label={tr("Referral invitation")}>
+      <div className="user-referral-card-heading"><span className="user-referral-icon" aria-hidden="true"><Users size={20} strokeWidth={1.8} /></span><div><h2>{tr("Get 3 free days")}</h2><p>{tr("Invite friends to GPoint and earn extra time with your favorite AI models.")}</p></div></div>
       <div className="user-referral-actions">
-        <button className="gpoint-button gpoint-button-primary" type="button" disabled={!link} onClick={() => void share()} title={!link ? "Your invitation link is not available yet" : undefined}><UserPlus size={17} aria-hidden="true" />Share invite link</button>
-        <button className="gpoint-button gpoint-button-secondary" type="button" disabled={!link} onClick={() => void copy()} title={!link ? "Your invitation link is not available yet" : undefined}>Copy link</button>
+        <button className="gpoint-button gpoint-button-primary" type="button" disabled={!link} onClick={() => void share()} title={!link ? tr("Your invitation link is not available yet") : undefined}><UserPlus size={17} aria-hidden="true" />{tr("Share invite link")}</button>
+        <button className="gpoint-button gpoint-button-secondary" type="button" disabled={!link} onClick={() => void copy()} title={!link ? tr("Your invitation link is not available yet") : undefined}>{tr("Copy link")}</button>
       </div>
-      {!link && <p className="user-referral-unavailable" role="status">Personal invitation links aren’t available yet.</p>}
-      {notice && <p role="status">{notice}</p>}
-      {!!data?.pending && <p role="status">Pending rewards: {data.pending}</p>}
+      {!link && <p className="user-referral-unavailable" role="status">{tr("Personal invitation links aren’t available yet.")}</p>}
+      {notice && <p role="status">{tr(notice)}</p>}
+      {!!data?.pending && <p role="status">{tr("Pending rewards:")} {data.pending}</p>}
     </section>
-    <section className="user-referral-how" aria-label="How it works">
-      <h2>How it works</h2>
+    <section className="user-referral-how" aria-label={tr("How it works")}>
+      <h2>{tr("How it works")}</h2>
       <ol>
-        <li><span>1</span><div><strong>Invite a friend</strong><p>Share your personal invitation link with someone who is new to GPoint.</p></div></li>
-        <li><span>2</span><div><strong>Your friend starts chatting</strong><p>Your friend sends at least 5 messages, receives AI replies and returns to chat at least 24 hours later.</p></div></li>
-        <li><span>3</span><div><strong>Get 3 free days</strong><p>Enjoy 3 extra days of AI conversations once your friend qualifies.</p></div></li>
+        <li><span>1</span><div><strong>{tr("Invite a friend")}</strong><p>{tr("Share your personal invitation link with someone who is new to GPoint.")}</p></div></li>
+        <li><span>2</span><div><strong>{tr("Your friend starts chatting")}</strong><p>{tr("Your friend sends at least 5 messages, receives AI replies and returns to chat at least 24 hours later.")}</p></div></li>
+        <li><span>3</span><div><strong>{tr("Get 3 free days")}</strong><p>{tr("Enjoy 3 extra days of AI conversations once your friend qualifies.")}</p></div></li>
       </ol>
-      <p className="user-referral-contract-note">Referral rewards are free chat time. No purchase is required.</p>
+      <p className="user-referral-contract-note">{tr("Referral rewards are free chat time. No purchase is required.")}</p>
     </section>
-    <section className="user-referral-statistics" aria-label="Referral statistics">
-      <div className="user-referral-section-heading"><h2>Your progress</h2><span>This month</span></div>
+    <section className="user-referral-statistics" aria-label={tr("Referral statistics")}>
+      <div className="user-referral-section-heading"><h2>{tr("Your progress")}</h2><span>{tr("This month")}</span></div>
       <div className="user-referral-metric-grid">
         <ReferralMetric label="Invited friends" value={values[0]} />
         <ReferralMetric label="Active referrals" value={values[1]} />
@@ -185,11 +187,11 @@ export function UserReferralScreen({ onBack, historyPreview }: { onBack: () => v
         <ReferralMetric label="Free days remaining" value={values[3]} highlight />
       </div>
     </section>
-    <section className="user-referral-history" aria-label="Referral history">
-      <h2>Referral history</h2>
-      {historyPreview ? <div className="user-referral-history-list">{referralPreviewRows.map((row) => <article className="user-referral-history-row" key={row.name}><span className="user-referral-history-avatar" aria-hidden="true">{row.name.slice(-2)}</span><span className="user-referral-history-copy"><strong>{row.name}</strong><small>{row.date}</small></span><span className={`user-referral-status status-${row.status.toLowerCase().replaceAll(" ", "-")}`}>{row.status}</span></article>)}</div> : rows.length ? <div className="user-referral-history-list">{rows.map(row => <article className="user-referral-history-row" key={row.key}><span className="user-referral-history-copy"><strong>{row.label}</strong><small>Joined {new Date(row.joinedAt).toLocaleDateString("en", { timeZone: "UTC" })}{row.rewardedAt ? " · +3 days" : ""}</small></span><span className="user-referral-status">{statusLabel(row.status)}</span></article>)}</div> : <div className="user-referral-empty"><Users size={21} aria-hidden="true" /><p>{history.isError ? "Referral history unavailable." : "No referrals yet."}</p></div>}
-      {history.hasNextPage && <button className="gpoint-button" type="button" onClick={() => void history.fetchNextPage()}>Load more</button>}
-      {rewardNotice && <p role="status">Referral reward applied · +3 days</p>}
+    <section className="user-referral-history" aria-label={tr("Referral history")}>
+      <h2>{tr("Referral history")}</h2>
+      {historyPreview ? <div className="user-referral-history-list">{referralPreviewRows.map((row) => <article className="user-referral-history-row" key={row.name}><span className="user-referral-history-avatar" aria-hidden="true">{row.name.slice(-2)}</span><span className="user-referral-history-copy"><strong>{row.name}</strong><small>{row.date}</small></span><span className={`user-referral-status status-${row.status.toLowerCase().replaceAll(" ", "-")}`}>{row.status}</span></article>)}</div> : rows.length ? <div className="user-referral-history-list">{rows.map(row => <article className="user-referral-history-row" key={row.key}><span className="user-referral-history-copy"><strong>{row.label}</strong><small>{tr("Joined")} {new Date(row.joinedAt).toLocaleDateString(getLanguage(), { timeZone: "UTC" })}{row.rewardedAt ? " · +3 days" : ""}</small></span><span className="user-referral-status">{tr(statusLabel(row.status))}</span></article>)}</div> : <div className="user-referral-empty"><Users size={21} aria-hidden="true" /><p>{tr(history.isError ? "Referral history unavailable." : "No referrals yet.")}</p></div>}
+      {history.hasNextPage && <button className="gpoint-button" type="button" onClick={() => void history.fetchNextPage()}>{tr("Load more")}</button>}
+      {rewardNotice && <p role="status">{tr("Referral reward applied · +3 days")}</p>}
     </section>
   </section>;
 }
@@ -197,11 +199,11 @@ export function UserReferralScreen({ onBack, historyPreview }: { onBack: () => v
 export function TrialEndedPanel({ onInviteFriends, preview = false }: { onInviteFriends: () => void; preview?: boolean }) {
   const { premium, action, notice, subscribe } = usePremiumPurchase(!preview);
   const canPurchase = !preview && premium.data?.purchaseAvailable && premium.data.priceStars !== null;
-  return <aside className="trial-ended-preview" role="region" aria-label="Free access ended preview">
-    <div className="trial-ended-preview-heading"><span aria-hidden="true"><Crown size={18} /></span><div><h2>Keep chatting</h2><p>Your free access has ended. Subscribe or invite a friend to continue chatting.</p></div></div>
-    <div className="trial-ended-preview-actions">{canPurchase ? <button className="gpoint-button gpoint-button-primary" type="button" disabled={action} onClick={() => void subscribe()}>Subscribe</button> : <DisabledPurchaseButton />}<button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>Invite a friend</button></div>
-    {notice && <p role="status">{notice}</p>}
-    <small>Get 3 extra free days per active referral.</small>
+  return <aside className="trial-ended-preview" role="region" aria-label={tr("Free access ended preview")}>
+    <div className="trial-ended-preview-heading"><span aria-hidden="true"><Crown size={18} /></span><div><h2>{tr("Keep chatting")}</h2><p>{tr("Your free access has ended. Subscribe or invite a friend to continue chatting.")}</p></div></div>
+    <div className="trial-ended-preview-actions">{canPurchase ? <button className="gpoint-button gpoint-button-primary" type="button" disabled={action} onClick={() => void subscribe()}>{tr("Subscribe")}</button> : <DisabledPurchaseButton />}<button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>{tr("Invite a friend")}</button></div>
+    {notice && <p role="status">{tr(notice)}</p>}
+    <small>{tr("Get 3 extra free days per active referral.")}</small>
     {preview && <DevPreviewNote />}
   </aside>;
 }

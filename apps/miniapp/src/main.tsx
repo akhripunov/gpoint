@@ -1,3 +1,5 @@
+import { tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
+import { updateAppLanguage } from "./api/client";
 import "./boot-diagnostics";
 import { installTelegramViewport } from "./telegram-viewport.js";
 import React, { useEffect, useRef, useState } from "react";
@@ -142,7 +144,7 @@ function VipButton({
         {m.isPending ? "OPENING…" : "GET VIP ↗"}
       </button>
       {m.isError && (
-        <small role="alert">VIP link unavailable. Try again.</small>
+        <small role="alert">{tr("VIP link unavailable. Try again.")}</small>
       )}
     </>
   );
@@ -213,8 +215,8 @@ function Card({
         </div>
         {!isExploreCard && <>
           <span className="handle">@{c.slug}</span>
-          {c.telegramUsername && <span className="handle telegram-channel-handle">Telegram · @{c.telegramUsername}</span>}
-          {c.telegramTitle && c.telegramTitle !== c.displayName && <span className="handle telegram-channel-title">Telegram channel · {c.telegramTitle}</span>}
+          {c.telegramUsername && <span className="handle telegram-channel-handle">{tr("Telegram · @")}{c.telegramUsername}</span>}
+          {c.telegramTitle && c.telegramTitle !== c.displayName && <span className="handle telegram-channel-title">{tr("Telegram channel ·")} {c.telegramTitle}</span>}
           {c.bio && <p>{c.bio}</p>}
           {c.telegramDescription && c.telegramDescription !== c.bio && <p className="telegram-channel-description">{c.telegramDescription}</p>}
         </>}
@@ -228,20 +230,20 @@ function Following() {
   if (q.isLoading)
     return (
       <div className="empty">
-        <h3>Loading followed creators</h3>
+        <h3>{tr("Loading followed creators")}</h3>
       </div>
     );
   if (q.isError)
     return (
       <div className="empty">
-        <h3>Following is unavailable</h3>
+        <h3>{tr("Following is unavailable")}</h3>
       </div>
     );
   if (!q.data?.items?.length)
     return (
       <div className="empty">
-        <h3>Your following feed is quiet</h3>
-        <p>Follow a creator in Explore to see new posts and Reels here.</p>
+        <h3>{tr("Your following feed is quiet")}</h3>
+        <p>{tr("Follow a creator in Explore to see new posts and Reels here.")}</p>
       </div>
     );
   return (
@@ -285,14 +287,14 @@ function Explore({
   return (
     <>
       <section className="explore-heading">
-        <h1>Explore</h1>
+        <h1>{tr("Explore")}</h1>
       </section>
       <div className="explore-controls">
         {!isFollowing && <label className={`explore-search${searchExpanded ? " expanded" : ""}`}>
-          <button type="button" aria-label="Search creators" aria-expanded={searchExpanded} onClick={() => setSearchExpanded((value) => !value)}><Search size={20} aria-hidden="true" /></button>
-          <input tabIndex={searchExpanded ? 0 : -1} value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search loaded creators" placeholder="Search creators" />
+          <button type="button" aria-label={tr("Search creators")} aria-expanded={searchExpanded} onClick={() => setSearchExpanded((value) => !value)}><Search size={20} aria-hidden="true" /></button>
+          <input tabIndex={searchExpanded ? 0 : -1} value={search} onChange={(event) => setSearch(event.target.value)} aria-label={tr("Search loaded creators")} placeholder={tr("Search creators")} />
         </label>}
-        <div className="segmented explore-filters" role="group" aria-label="Explore filters" tabIndex={0}>
+        <div className="segmented explore-filters" role="group" aria-label={tr("Explore filters")} tabIndex={0}>
           {["Trending", "Popular", "New", "For You", "Following"].map((x) => (
             <button
               type="button"
@@ -317,17 +319,16 @@ function Explore({
           {q.isLoading && (
             <div className="empty">
               <span>◌</span>
-              <h3>Finding your next world</h3>
-              <p>Loading from GPoint.</p>
+              <h3>{tr("Finding your next world")}</h3>
+              <p>{tr("Loading from GPoint.")}</p>
             </div>
           )}
           {q.isError && (
             <div className="empty">
               <span>!</span>
-              <h3>Explore is unavailable</h3>
-              <p>Try again in a moment.</p>
-              <button className="primary" onClick={() => q.refetch()}>
-                Retry
+              <h3>{tr("Explore is unavailable")}</h3>
+              <p>{tr("Try again in a moment.")}</p>
+              <button className="primary" onClick={() => q.refetch()}>{tr("Retry")}
               </button>
             </div>
           )}
@@ -344,14 +345,13 @@ function Explore({
                   />
                 ))}
               </div>
-              {search && !filteredItems.length && <div className="empty explore-no-results"><h3>No creators found</h3><p>Try a different name or handle.</p></div>}
+              {search && !filteredItems.length && <div className="empty explore-no-results"><h3>{tr("No creators found")}</h3><p>{tr("Try a different name or handle.")}</p></div>}
               {q.hasNextPage && (
                 <button
                   className="primary"
                   onClick={() => q.fetchNextPage()}
                   disabled={q.isFetchingNextPage}
-                >
-                  Load more
+                >{tr("Load more")}
                 </button>
               )}
             </>
@@ -392,15 +392,14 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
   if (q.isLoading)
     return (
       <div className="empty">
-        <h3>Loading model</h3>
+        <h3>{tr("Loading model")}</h3>
       </div>
     );
   if (q.isError || !q.data)
     return (
       <div className="empty">
-        <h3>Model unavailable</h3>
-        <button className="back" onClick={back}>
-          ← Back
+        <h3>{tr("Model unavailable")}</h3>
+        <button className="back" onClick={back}>{tr("← Back")}
         </button>
       </div>
     );
@@ -453,7 +452,7 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
             <AvatarImage src={creatorChannelAvatarSource(c)} name={c.displayName} fallbackLength={2} alt={`${c.displayName} avatar`} />
           </span>
           <div className="model-profile-details">
-            <h1>{c.displayName}{c.verified && <BadgeCheck size={19} className="model-profile-verified" aria-label="Verified" />}</h1>
+            <h1>{c.displayName}{c.verified && <BadgeCheck size={19} className="model-profile-verified" aria-label={tr("Verified")} />}</h1>
           </div>
         </div>
         <div className="model-profile-controls">
@@ -461,7 +460,7 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
             {c.following ? "Following" : "Follow"}
           </button>
           <button type="button" className="model-profile-message" onClick={() => message(c.slug)} aria-label={`Message ${c.displayName}`}>
-            <MessageCircle size={18} strokeWidth={1.8} aria-hidden="true" /> Message
+            <MessageCircle size={18} strokeWidth={1.8} aria-hidden="true" />{tr("Message")}
           </button>
           <button type="button" className="model-profile-share" onClick={shareProfile} aria-label={`Share ${c.displayName}'s model profile`}>
             <Share2 size={20} strokeWidth={1.7} aria-hidden="true" />
@@ -470,13 +469,13 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
         {canSendGift && <GiftSheet creatorName={c.displayName} creatorId={c.id} source="profile" triggerClassName="model-profile-gift" />}
         {shareStatus && <small className="model-profile-share-status" role="status">{shareStatus}</small>}
         <div className="model-profile-stats">
-          <span><strong>{postCount}</strong><small>Posts</small></span>
-          <span><strong>{Intl.NumberFormat("en", { notation: "compact" }).format(c.followersCount)}</strong><small>Followers</small></span>
+          <span><strong>{postCount}</strong><small>{tr("Posts")}</small></span>
+          <span><strong>{Intl.NumberFormat(getLanguage(), { notation: "compact" }).format(c.followersCount)}</strong><small>{tr("Followers")}</small></span>
         </div>
       {c.vipOffer && (
         <div className="vip-card">
           <div>
-            <p className="eyebrow">VIP ACCESS</p>
+            <p className="eyebrow">{tr("VIP ACCESS")}</p>
             <h3>{c.vipOffer.title}</h3>
             <p>{c.vipOffer.description}</p>
           </div>
@@ -485,17 +484,16 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
               const r = await vipClick(c.vipOffer!.id, "CREATOR_PROFILE");
               window.open(r.redirectUrl, "_blank", "noopener,noreferrer");
             }}
-          >
-            GET VIP ↗
+          >{tr("GET VIP ↗")}
           </button>
-          <small>Payment happens in the creator's Telegram seller flow.</small>
+          <small>{tr("Payment happens in the creator's Telegram seller flow.")}</small>
         </div>
       )}
       <div className="model-profile-post-heading">
-        <h2><GPointMenu trigger={<button type="button" className="model-profile-type-trigger" aria-label={`Choose content type, current ${tab}`}>{tab}<ChevronDown size={16} aria-hidden="true" /></button>} items={["Posts", "Media", "Reels"].map((label) => ({ label, onSelect: () => setTab(label) }))} /></h2>
-        <div className="model-profile-view-toggle" role="group" aria-label="Post layout">
-          <button type="button" className={layout === "grid" ? "selected" : ""} aria-label="Grid view" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}><Grid3X3 size={19} aria-hidden="true" /></button>
-          <button type="button" className={layout === "list" ? "selected" : ""} aria-label="List view" aria-pressed={layout === "list"} onClick={() => setLayout("list")}><List size={20} aria-hidden="true" /></button>
+        <h2><GPointMenu trigger={<button type="button" className="model-profile-type-trigger" aria-label={tr("Choose content type, current {tab}", { tab: tr(tab) })}>{tr(tab)}<ChevronDown size={16} aria-hidden="true" /></button>} items={["Posts", "Media", "Reels"].map((label) => ({ label, onSelect: () => setTab(label) }))} /></h2>
+        <div className="model-profile-view-toggle" role="group" aria-label={tr("Post layout")}>
+          <button type="button" className={layout === "grid" ? "selected" : ""} aria-label={tr("Grid view")} aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}><Grid3X3 size={19} aria-hidden="true" /></button>
+          <button type="button" className={layout === "list" ? "selected" : ""} aria-label={tr("List view")} aria-pressed={layout === "list"} onClick={() => setLayout("list")}><List size={20} aria-hidden="true" /></button>
         </div>
       </div>
       {tab === "Posts" && (
@@ -514,12 +512,12 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
         </div>
       )}
       {(tab === "Posts" && !profilePosts.length || tab === "Media" && !mediaPosts.length || tab === "Reels" && !reelPosts.length) &&
-        <p className="model-profile-empty">No {tab.toLowerCase()} yet.</p>}
+        <p className="model-profile-empty">{tr(tab === "Posts" ? "No posts yet." : tab === "Media" ? "No media yet." : "No reels yet.")}</p>}
       {(c.bio || c.tags.length > 0 || c.telegramUsername || c.telegramTitle || c.telegramDescription) && <details className="model-profile-about">
-        <summary>About {c.displayName}</summary>
+        <summary>{tr("About")} {c.displayName}</summary>
         {c.bio && <p>{c.bio}</p>}
-        {c.telegramUsername && <p>Telegram · @{c.telegramUsername}</p>}
-        {c.telegramTitle && c.telegramTitle !== c.displayName && <p>Telegram channel · {c.telegramTitle}</p>}
+        {c.telegramUsername && <p>{tr("Telegram · @")}{c.telegramUsername}</p>}
+        {c.telegramTitle && c.telegramTitle !== c.displayName && <p>{tr("Telegram channel ·")} {c.telegramTitle}</p>}
         {c.telegramDescription && c.telegramDescription !== c.bio && <p>{c.telegramDescription}</p>}
         {c.tags.length > 0 && <div className="model-profile-tags">{c.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>}
       </details>}
@@ -531,7 +529,7 @@ function ProfileMediaTile({ media, name, caption }: { media: PostDTO["media"][nu
   return <div className="model-profile-tile">
     {media.kind === "IMAGE"
       ? <img src={mediaUrl(media.readUrl)} alt={caption || `${name} post`} loading="lazy" />
-      : <><video src={mediaUrl(media.readUrl)} muted playsInline preload="metadata" aria-label={caption || `${name} reel`} /><span className="model-profile-video-mark" aria-hidden="true"><Play size={13} fill="currentColor" /> Reel</span></>}
+      : <><video src={mediaUrl(media.readUrl)} muted playsInline preload="metadata" aria-label={caption || `${name} reel`} /><span className="model-profile-video-mark" aria-hidden="true"><Play size={13} fill="currentColor" />{tr("Reel")}</span></>}
   </div>;
 }
 function ProfilePostTile({ post }: { post: PostDTO }) {
@@ -545,19 +543,19 @@ function Reels({ open }: { open: (slug: string) => void }) {
     <section className="reels">
       <div className="section-head">
         <div>
-          <p className="eyebrow">DISCOVER IN MOTION</p>
-          <h2>Reels</h2>
+          <p className="eyebrow">{tr("DISCOVER IN MOTION")}</p>
+          <h2>{tr("Reels")}</h2>
         </div>
-        <span className="muted">Free previews</span>
+        <span className="muted">{tr("Free previews")}</span>
       </div>
       {q.isLoading && (
         <div className="empty">
-          <h3>Loading reels</h3>
+          <h3>{tr("Loading reels")}</h3>
         </div>
       )}
       {q.isError && (
         <div className="empty">
-          <h3>Reels unavailable</h3>
+          <h3>{tr("Reels unavailable")}</h3>
         </div>
       )}
       {q.data?.items.map((r: any, i: number) => (
@@ -591,21 +589,20 @@ function RealReels({ open }: { open: (slug: string) => void }) {
     <section className="reels">
       <div className="section-head">
         <div>
-          <p className="eyebrow">DISCOVER IN MOTION</p>
-          <h2>Reels</h2>
+          <p className="eyebrow">{tr("DISCOVER IN MOTION")}</p>
+          <h2>{tr("Reels")}</h2>
         </div>
-        <span className="muted">Free previews</span>
+        <span className="muted">{tr("Free previews")}</span>
       </div>
       {q.isLoading && (
         <div className="empty">
-          <h3>Loading reels</h3>
+          <h3>{tr("Loading reels")}</h3>
         </div>
       )}
       {q.isError && (
         <div className="empty">
-          <h3>Reels unavailable</h3>
-          <button className="primary" onClick={() => q.refetch()}>
-            Retry
+          <h3>{tr("Reels unavailable")}</h3>
+          <button className="primary" onClick={() => q.refetch()}>{tr("Retry")}
           </button>
         </div>
       )}
@@ -618,7 +615,7 @@ function RealReels({ open }: { open: (slug: string) => void }) {
           disabled={q.isFetchingNextPage}
           onClick={() => q.fetchNextPage()}
         >
-          {q.isFetchingNextPage ? "Loading…" : "Load more reels"}
+          {tr(q.isFetchingNextPage ? "Loading…" : "Load more reels")}
         </button>
       )}
     </section>
@@ -684,7 +681,7 @@ function ReelCard({
             />
             <button
               className="reel-play"
-              aria-label="Play or pause reel"
+              aria-label={tr("Play or pause reel")}
               onClick={toggle}
             >
               ▶
@@ -731,34 +728,32 @@ function CreatorArea() {
   if (q.isLoading)
     return (
       <div className="empty">
-        <h3>Loading creator workspace</h3>
+        <h3>{tr("Loading creator workspace")}</h3>
       </div>
     );
   const c = q.data?.creator;
   if (!c)
     return (
       <section className="account">
-        <p className="eyebrow">CREATOR PLATFORM</p>
-        <h1>Become a Creator</h1>
-        <p className="profile-bio">
-          Build a public profile, publish free content and configure your
-          Telegram VIP destination.
+        <p className="eyebrow">{tr("CREATOR PLATFORM")}</p>
+        <h1>{tr("Become a Creator")}</h1>
+        <p className="profile-bio">{tr("Build a public profile, publish free content and configure your Telegram VIP destination.")}
         </p>
         <input
-          aria-label="Display name"
-          placeholder="Display name"
+          aria-label={tr("Display name")}
+          placeholder={tr("Display name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <input
-          aria-label="Slug"
-          placeholder="slug"
+          aria-label={tr("Slug")}
+          placeholder={tr("slug")}
           value={slug}
           onChange={(e) => setSlug(e.target.value)}
         />
         <textarea
-          aria-label="Bio"
-          placeholder="Bio"
+          aria-label={tr("Bio")}
+          placeholder={tr("Bio")}
           value={bio}
           onChange={(e) => setBio(e.target.value)}
         />
@@ -766,16 +761,15 @@ function CreatorArea() {
           className="primary"
           disabled={m.isPending || !name || !slug}
           onClick={() => m.mutate()}
-        >
-          Create draft
+        >{tr("Create draft")}
         </button>
-        {m.isError && <p role="alert">Could not create draft.</p>}
+        {m.isError && <p role="alert">{tr("Could not create draft.")}</p>}
       </section>
     );
   return (
     <section className="account">
-      <p className="eyebrow">CREATOR PLATFORM</p>
-      <h1>Creator Dashboard</h1>
+      <p className="eyebrow">{tr("CREATOR PLATFORM")}</p>
+      <h1>{tr("Creator Dashboard")}</h1>
       <div className="tag-row">
         <span className="tag">{c.status}</span>
         <span className="muted">@{c.slug}</span>
@@ -783,12 +777,10 @@ function CreatorArea() {
       <h3>{c.displayName}</h3>
       <p className="profile-bio">{c.bio || "Add a bio in profile settings."}</p>
       {c.moderationReason && (
-        <p role="alert">Moderation note: {c.moderationReason}</p>
+        <p role="alert">{tr("Moderation note:")} {c.moderationReason}</p>
       )}
       <div className="empty">
-        <p>
-          Content, media, VIP and analytics are available through the creator
-          API.
+        <p>{tr("Content, media, VIP and analytics are available through the creator API.")}
         </p>
         <button
           className="primary"
@@ -812,14 +804,12 @@ function CreatorConnectionConfirmation({
 }) {
   return (
     <section className="account">
-      <p className="eyebrow">CREATOR ONBOARDING</p>
-      <h1>✓ Channel connected</h1>
+      <p className="eyebrow">{tr("CREATOR ONBOARDING")}</p>
+      <h1>{tr("✓ Channel connected")}</h1>
       <h2>{channel?.title || "Telegram channel"}</h2>
-      <p className="profile-bio">
-        GPoint is connected and ready to import new posts automatically.
+      <p className="profile-bio">{tr("GPoint is connected and ready to import new posts automatically.")}
       </p>
-      <button className="primary" onClick={onContinue}>
-        Continue to Creator tools
+      <button className="primary" onClick={onContinue}>{tr("Continue to Creator tools")}
       </button>
     </section>
   );
@@ -943,34 +933,28 @@ function CreatorChannelOnboarding() {
     return <CreatorWorkspaceDashboard />;
   return (
     <section className="account">
-      <p className="eyebrow">CREATOR ONBOARDING</p>
-      <h1>Become a Creator</h1>
-      <p className="profile-bio">
-        Connect a Telegram channel you manage. Telegram will ask you to choose a
-        channel and add GPoint as an administrator.
+      <p className="eyebrow">{tr("CREATOR ONBOARDING")}</p>
+      <h1>{tr("Become a Creator")}</h1>
+      <p className="profile-bio">{tr("Connect a Telegram channel you manage. Telegram will ask you to choose a channel and add GPoint as an administrator.")}
       </p>
       {state === "IDLE" ? (
-        <button className="primary" onClick={start}>
-          Connect Telegram channel
+        <button className="primary" onClick={start}>{tr("Connect Telegram channel")}
         </button>
       ) : state === "VERIFYING" ? (
         <div className="empty" role="status">
-          <p>Verifying connection…</p>
+          <p>{tr("Verifying connection…")}</p>
         </div>
       ) : state === "WAITING_FOR_CHANNEL" ? (
         <div className="empty" role="status">
-          <p>
-            Choose a Telegram channel and approve GPoint administrator access.
+          <p>{tr("Choose a Telegram channel and approve GPoint administrator access.")}
           </p>
-          <button className="primary" onClick={start}>
-            Connect another channel
+          <button className="primary" onClick={start}>{tr("Connect another channel")}
           </button>
         </div>
       ) : (
         <div className="empty" role="status">
           <p>{message || "Could not connect Telegram channel."}</p>
-          <button className="primary" onClick={start}>
-            Continue connection
+          <button className="primary" onClick={start}>{tr("Continue connection")}
           </button>
         </div>
       )}
@@ -999,7 +983,7 @@ function CreatorDashboard() {
   if (q.isLoading)
     return (
       <section className="account">
-        <div className="empty">Preparing creator workspace…</div>
+        <div className="empty">{tr("Preparing creator workspace…")}</div>
       </section>
     );
   if (confirmation && !tools)
@@ -1034,8 +1018,8 @@ function ProfileSettingsRow({
         <Icon size={19} strokeWidth={1.8} />
       </span>
       <span>
-        <strong>{title}</strong>
-        {subtitle && <small>{subtitle}</small>}
+        <strong>{tr(title)}</strong>
+        {subtitle && <small>{tr(subtitle)}</small>}
       </span>
       <span className="setting-chevron" aria-hidden="true">
         <ChevronRight size={19} strokeWidth={1.8} />
@@ -1048,11 +1032,12 @@ function ProfileStatCard({ label, value, icon: Icon }: { label: string; value: n
     <div className="profile-stat-card" aria-label={`${label}: ${value === null ? "unavailable" : value}`}>
       <span className="profile-stat-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.8} /></span>
       <strong>{value === null ? "—" : value}</strong>
-      <span>{label}</span>
-      {value === null && <small className="profile-stat-unavailable">Unavailable</small>}
+      <span>{tr(label)}</span>
+      {value === null && <small className="profile-stat-unavailable">{tr("Unavailable")}</small>}
     </div>
   );
 }
+const languageName = (language: LanguagePreference) => language === null ? tr("Automatic (Telegram)") : language === "ru" ? "Русский" : language === "en" ? "English" : new Intl.DisplayNames([language], { type: "language" }).of(language) ?? language;
 function MyProfile({
   user,
   onBecomeCreator,
@@ -1061,6 +1046,9 @@ function MyProfile({
   onOpenStars,
   onOpenReferrals,
   premiumPreview,
+  onLanguageChange,
+  language,
+  languagePreference,
 }: {
   user: any;
   onBecomeCreator: () => void;
@@ -1069,7 +1057,13 @@ function MyProfile({
   onOpenStars: () => void;
   onOpenReferrals: () => void;
   premiumPreview: ReturnType<typeof readPremiumReferralPreview>;
+  onLanguageChange: (language: LanguagePreference) => Promise<void>;
+  languagePreference: LanguagePreference;
+  language: AppLanguage;
 }) {
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [languageError, setLanguageError] = useState(false);
+  const [languageSaving, setLanguageSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const editFormRef = useRef<HTMLFormElement>(null);
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
@@ -1113,14 +1107,14 @@ function MyProfile({
   const counts = userProfileCounts(user);
   if (editing) return (
     <section className="my-profile my-profile-editing">
-      <form ref={editFormRef} tabIndex={-1} aria-label="Edit Profile" className="profile-edit-form" onSubmit={saveIdentity}>
-        <label>Display name<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
-        <label>Username<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>
-        <p className="profile-edit-hint">Changing your display name does not change your username.</p>
+      <form ref={editFormRef} tabIndex={-1} aria-label={tr("Edit Profile")} className="profile-edit-form" onSubmit={saveIdentity}>
+        <label>{tr("Display name")}<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
+        <label>{tr("Username")}<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>
+        <p className="profile-edit-hint">{tr("Changing your display name does not change your username.")}</p>
         {saveError && <p className="profile-edit-error" role="alert">{saveError}</p>}
         <div className="profile-edit-actions">
-          <button type="button" className="gpoint-button gpoint-button-secondary" disabled={saving} onClick={cancelEditing}>Cancel</button>
-          <button type="submit" className="gpoint-button gpoint-button-primary" disabled={saving}>{saving ? "Saving…" : "Save profile"}</button>
+          <button type="button" className="gpoint-button gpoint-button-secondary" disabled={saving} onClick={cancelEditing}>{tr("Cancel")}</button>
+          <button type="submit" className="gpoint-button gpoint-button-primary" disabled={saving}>{tr(saving ? "Saving…" : "Save profile")}</button>
         </div>
       </form>
     </section>
@@ -1130,48 +1124,56 @@ function MyProfile({
       <div className="profile-identity-header">
         <span className="profile-avatar" data-tone={user?.avatarColor ?? 0}>{user?.initials || "GP"}</span>
         <div className="profile-name-block">
-          <p className="eyebrow">MY PROFILE</p>
-          <h1>{user?.displayName || "GPoint member"}</h1>
+          <p className="eyebrow">{tr("MY PROFILE")}</p>
+          <h1>{user?.displayName || tr("GPoint member")}</h1>
           <span className="handle">@{user?.username || "gpoint-member"}</span>
         </div>
-        <button className="profile-edit-button" type="button" aria-label="Edit Profile" title="Edit Profile" onClick={() => { setSaveError(""); setEditing(true); }}>
+        <button className="profile-edit-button" type="button" aria-label={tr("Edit Profile")} title={tr("Edit Profile")} onClick={() => { setSaveError(""); setEditing(true); }}>
           <Pencil size={17} strokeWidth={1.8} />
         </button>
       </div>
       <PremiumCard previewState={premiumPreview.premiumState} onInviteFriends={onOpenReferrals} longTimerPreview={premiumPreview.longTimerPreview} />
-      <div className="profile-stats" aria-label="Profile information">
+      <div className="profile-stats" aria-label={tr("Profile information")}>
         <ProfileStatCard label="Saved" value={counts.saved} icon={Bookmark} />
         <ProfileStatCard label="Following" value={counts.following} icon={Users} />
       </div>
       <div className="profile-space-block">
-        <p className="eyebrow">YOUR SPACE</p>
+        <p className="eyebrow">{tr("YOUR SPACE")}</p>
         <div className="profile-settings">
           <ProfileSettingsRow
             icon={Star}
-            title="Payment history"
+            title={tr("Payment history")}
             subtitle="Transaction history"
             onClick={onOpenStars}
           />
           <ProfileSettingsRow
             icon={Users}
-            title="Invite friends"
+            title={tr("Invite friends")}
             subtitle="Earn extra free chat time"
             onClick={onOpenReferrals}
           />
+          <ProfileSettingsRow icon={Settings2} title={tr("App language")} subtitle={languageName(languagePreference)} onClick={() => { setLanguageError(false); setLanguageOpen(!languageOpen); }} />
+          {languageOpen && <div className="profile-language-options" role="group" aria-label={tr("App language")}>
+            {([null, ...supportedLanguages] as const).map((lang) => <button key={lang ?? "automatic"} type="button" className="gpoint-button gpoint-button-secondary" aria-pressed={languagePreference === lang} disabled={languageSaving} onClick={async () => {
+              setLanguageSaving(true); setLanguageError(false);
+              try { await onLanguageChange(lang); setLanguageOpen(false); } catch { setLanguageError(true); } finally { setLanguageSaving(false); }
+            }}>{lang === null ? tr("Automatic (Telegram)") : languageName(lang)}</button>)}
+            {languageError && <p role="alert">{tr("Couldn't save changes. Try again.")}</p>}
+          </div>}
           <ProfileSettingsRow
             icon={Settings2}
-            title="Settings"
+            title={tr("Settings")}
             subtitle="Account, privacy and more"
           />
         </div>
       </div>
       {!creatorModeAvailable && <div className="profile-recommendations">
-        <p className="eyebrow">RECOMMENDATIONS</p>
+        <p className="eyebrow">{tr("RECOMMENDATIONS")}</p>
         <button className="profile-action-card creator-action" onClick={onBecomeCreator} type="button">
           <span className="action-glyph" aria-hidden="true"><Sparkles size={22} strokeWidth={1.7} /></span>
           <span>
-            <strong>Become a creator</strong>
-            <small>Create content and start earning</small>
+            <strong>{tr("Become a creator")}</strong>
+            <small>{tr("Create content and start earning")}</small>
           </span>
           <ChevronRight size={21} strokeWidth={1.8} aria-hidden="true" />
         </button>
@@ -1184,14 +1186,14 @@ function StarsActivityRow({ item }: { item: StarsActivityItemDTO }) {
   const typeLabel = item.type === "refund" ? "Telegram Stars refund" : "Telegram Stars purchase";
   const statusLabel = item.status === "refund_pending" ? "Refund pending" : item.status === "refunded" ? "Refunded" : "Confirmed";
   const amount = `${item.amountStars < 0 ? "−" : "+"}${Math.abs(item.amountStars)} Stars`;
-  const occurredAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.occurredAt));
+  const occurredAt = new Intl.DateTimeFormat(getLanguage(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.occurredAt));
   return (
     <article className="stars-activity-row">
       <span className="stars-activity-icon" aria-hidden="true"><Star size={18} strokeWidth={1.8} /></span>
       <span className="stars-activity-details">
-        <strong>{item.description || typeLabel}</strong>
+        <strong>{item.description || tr(typeLabel)}</strong>
         <small>{occurredAt}</small>
-        <span className={`stars-activity-status stars-activity-status-${item.status}`}>{statusLabel}</span>
+        <span className={`stars-activity-status stars-activity-status-${item.status}`}>{tr(statusLabel)}</span>
       </span>
       <strong className={`stars-activity-amount${item.amountStars > 0 ? " is-positive" : ""}`} aria-label={amount}>{amount}</strong>
     </article>
@@ -1208,29 +1210,29 @@ function TelegramStarsActivity({ back }: { back: () => void }) {
   const items = activity.data?.pages.flatMap((page) => page.items) ?? [];
   const paymentsEnabled = activity.data?.pages[0]?.paymentsEnabled;
   return (
-    <section className="stars-activity" aria-label="Payment history">
+    <section className="stars-activity" aria-label={tr("Payment history")}>
       <header className="stars-activity-header">
-        <button className="gpoint-back-button" type="button" aria-label="Back to profile" onClick={back}>
+        <button className="gpoint-back-button" type="button" aria-label={tr("Back to profile")} onClick={back}>
           <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
         </button>
         <div>
-          <h1>Payment history</h1>
-          <p>Your Stars activity in GPoint.</p>
+          <h1>{tr("Payment history")}</h1>
+          <p>{tr("Your Stars activity in GPoint.")}</p>
         </div>
       </header>
-      {paymentsEnabled === false && <p className="stars-payments-notice" role="status">Telegram Stars payments are currently unavailable.</p>}
-      {activity.isPending && <div className="stars-activity-state" role="status" aria-busy="true">Loading activity…</div>}
-      {activity.isError && <div className="stars-activity-state" role="alert"><p>We couldn’t load your Stars activity.</p><button className="gpoint-button" type="button" onClick={() => { void activity.refetch(); }}>Retry</button></div>}
+      {paymentsEnabled === false && <p className="stars-payments-notice" role="status">{tr("Telegram Stars payments are currently unavailable.")}</p>}
+      {activity.isPending && <div className="stars-activity-state" role="status" aria-busy="true">{tr("Loading activity…")}</div>}
+      {activity.isError && <div className="stars-activity-state" role="alert"><p>{tr("We couldn’t load your Stars activity.")}</p><button className="gpoint-button" type="button" onClick={() => { void activity.refetch(); }}>{tr("Retry")}</button></div>}
       {activity.isSuccess && items.length === 0 && <div className="stars-activity-empty">
         <Star size={30} strokeWidth={1.6} aria-hidden="true" />
-        <h2>No transactions yet</h2>
-        <p>Your Stars activity in GPoint will appear here.</p>
+        <h2>{tr("No transactions yet")}</h2>
+        <p>{tr("Your Stars activity in GPoint will appear here.")}</p>
       </div>}
-      {items.length > 0 && <div className="stars-activity-list" aria-label="Transactions">
+      {items.length > 0 && <div className="stars-activity-list" aria-label={tr("Transactions")}>
         {items.map((item) => <StarsActivityRow key={item.id} item={item} />)}
       </div>}
       {activity.hasNextPage && <button className="stars-activity-more gpoint-button" type="button" disabled={activity.isFetchingNextPage} onClick={() => { void activity.fetchNextPage(); }}>
-        {activity.isFetchingNextPage ? "Loading…" : "Load more"}
+        {tr(activity.isFetchingNextPage ? "Loading…" : "Load more")}
       </button>}
     </section>
   );
@@ -1346,10 +1348,10 @@ function FeedCard({
         >
           {liked ? "♥" : "♡"} <span>{likes}</span>
         </button>
-        <button aria-label="Comment" disabled>
+        <button aria-label={tr("Comment")} disabled>
           ◌
         </button>
-        <button aria-label="Share" disabled>
+        <button aria-label={tr("Share")} disabled>
           ↗
         </button>
       </div>
@@ -1375,23 +1377,21 @@ function FeedTabs({
         aria-selected={mode === "for-you"}
         className={mode === "for-you" ? "selected" : ""}
         onClick={() => go("for-you")}
-      >
-        For You
+      >{tr("For You")}
       </button>
       <button
         role="tab"
         aria-selected={mode === "following"}
         className={mode === "following" ? "selected" : ""}
         onClick={() => go("following")}
-      >
-        Following
+      >{tr("Following")}
       </button>
     </div>
   );
 }
 function FeedSkeleton() {
   return (
-    <div aria-label="Loading feed">
+    <div aria-label={tr("Loading feed")}>
       <div className="skeleton-card">
         <div className="skeleton skeleton-head" />
         <div className="skeleton skeleton-media" />
@@ -1435,10 +1435,9 @@ function Feed({
       <>
         <FeedTabs mode={mode} go={go} />
         <div className="empty">
-          <h3>Something went wrong</h3>
-          <p>We couldn't load your feed.</p>
-          <button className="primary" onClick={() => q.refetch()}>
-            Try again
+          <h3>{tr("Something went wrong")}</h3>
+          <p>{tr("We couldn't load your feed.")}</p>
+          <button className="primary" onClick={() => q.refetch()}>{tr("Try again")}
           </button>
         </div>
       </>
@@ -1448,10 +1447,9 @@ function Feed({
       <>
         <FeedTabs mode={mode} go={go} />
         <div className="empty">
-          <h3>Your For You feed is quiet</h3>
-          <p>New creator posts will appear here when available.</p>
-          <button className="primary" onClick={() => go("explore")}>
-            Explore creators
+          <h3>{tr("Your For You feed is quiet")}</h3>
+          <p>{tr("New creator posts will appear here when available.")}</p>
+          <button className="primary" onClick={() => go("explore")}>{tr("Explore creators")}
           </button>
         </div>
       </>
@@ -1459,10 +1457,9 @@ function Feed({
       <>
         <FeedTabs mode={mode} go={go} />
         <div className="empty">
-          <h3>Your following feed is quiet</h3>
-          <p>Follow a creator in Explore to see new posts here.</p>
-          <button className="primary" onClick={() => go("explore")}>
-            Explore creators
+          <h3>{tr("Your following feed is quiet")}</h3>
+          <p>{tr("Follow a creator in Explore to see new posts here.")}</p>
+          <button className="primary" onClick={() => go("explore")}>{tr("Explore creators")}
           </button>
         </div>
       </>
@@ -1502,6 +1499,21 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const [slug, setSlug] = useState(initialRoute.screen === "profile" ? initialRoute.handle : "");
   const [chatSlug, setChatSlug] = useState(initialMessagesRoute?.screen === "chat" ? initialMessagesRoute.slug : "");
   const user = initialUser;
+  const [language, setUiLanguage] = useState<AppLanguage>(() => {
+    const lang = resolveLanguage(initialUser?.appLanguage, (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? initialUser?.languageCode);
+    setLanguage(lang); return lang;
+  });
+  const [languagePreference, setLanguagePreference] = useState<LanguagePreference>(initialUser?.appLanguage ?? null);
+  const telegramLanguage = (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? initialUser?.languageCode;
+  const changeLanguage = async (lang: LanguagePreference) => {
+    const previous = getLanguage();
+    const previousPreference = languagePreference;
+    const resolved = resolveLanguage(lang, telegramLanguage);
+    setLanguagePreference(lang);
+    setLanguage(resolved); setUiLanguage(resolved);
+    try { const result = await updateAppLanguage(lang); onUserUpdate({ ...user, ...result }); }
+    catch (error) { setLanguagePreference(previousPreference); setLanguage(previous); setUiLanguage(previous); throw error; }
+  };
   const unread = useMessagesUnread();
   const creatorAccessQuery = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe, enabled: screen === "account", retry: false });
   const telegramChannelQuery = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel, enabled: screen === "account" && Boolean(creatorAccessQuery.data?.creator), retry: false });
@@ -1653,6 +1665,9 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
               onOpenStars={() => navigate("stars")}
               onOpenReferrals={() => openReferralScreen("account")}
               premiumPreview={premiumPreview}
+              language={language}
+              languagePreference={languagePreference}
+              onLanguageChange={changeLanguage}
             />
           ))}{" "}
         {screen === "stars" && <TelegramStarsActivity back={() => navigate("account")} />} {" "}
@@ -1660,17 +1675,17 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         {screen === "admin" && <AdminPanel />}{" "}
         {screen === "vip" && (
           <div className="empty">
-            <h3>Your VIP space is quiet</h3>
-            <p>VIP access appears here after a verified connection.</p>
+            <h3>{tr("Your VIP space is quiet")}</h3>
+            <p>{tr("VIP access appears here after a verified connection.")}</p>
           </div>
         )}
       </main>
       {screen !== "chat" && <BottomNav active={activeNavigation} onChange={handleBottomNavigation} items={[
-              { id: "for-you", label: "For You", icon: <House size={23} strokeWidth={1.8} /> },
-              { id: "reels", label: "Reels", icon: <SquarePlay size={23} strokeWidth={1.8} /> },
-              { id: "messages", label: "Messages", badgeCount: unread.total, icon: <MessageCircle size={23} strokeWidth={1.8} /> },
-              { id: "explore", label: "Explore", icon: <Compass size={23} strokeWidth={1.8} /> },
-              { id: "account", label: "Profile", icon: <UserRound size={23} strokeWidth={1.8} /> },
+              { id: "for-you", label: tr("For You"), icon: <House size={23} strokeWidth={1.8} /> },
+              { id: "reels", label: tr("Reels"), icon: <SquarePlay size={23} strokeWidth={1.8} /> },
+              { id: "messages", label: tr("Messages"), badgeCount: unread.total, icon: <MessageCircle size={23} strokeWidth={1.8} /> },
+              { id: "explore", label: tr("Explore"), icon: <Compass size={23} strokeWidth={1.8} /> },
+              { id: "account", label: tr("Profile"), icon: <UserRound size={23} strokeWidth={1.8} /> },
       ]} />}
     </div>
   );
@@ -1716,17 +1731,15 @@ function PreferenceMenu({
   return (
     <div className="preference-menu" onClick={(e) => e.stopPropagation()}>
       <details>
-        <summary aria-label="Recommendation actions">⋯</summary>
-        <button onClick={(event) => { set.mutate("NOT_INTERESTED"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-          Not interested
+        <summary aria-label={tr("Recommendation actions")}>⋯</summary>
+        <button onClick={(event) => { set.mutate("NOT_INTERESTED"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>{tr("Not interested")}
         </button>
-        <button onClick={(event) => { set.mutate("DO_NOT_RECOMMEND_CREATOR"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-          Don't recommend this creator
+        <button onClick={(event) => { set.mutate("DO_NOT_RECOMMEND_CREATOR"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>{tr("Don't recommend this creator")}
         </button>
       </details>
       {message && (
         <small role="status">
-          {message} <button onClick={() => undo.mutate()}>Undo</button>
+          {message} <button onClick={() => undo.mutate()}>{tr("Undo")}</button>
         </small>
       )}
     </div>
@@ -1740,11 +1753,9 @@ function RecommendationSettings() {
   });
   return (
     <section className="account">
-      <p className="eyebrow">RECOMMENDATIONS</p>
-      <h2>Recommendation controls</h2>
-      <p className="profile-bio">
-        Manage creators you do not want recommended. Following relationships
-        stay unchanged.
+      <p className="eyebrow">{tr("RECOMMENDATIONS")}</p>
+      <h2>{tr("Recommendation controls")}</h2>
+      <p className="profile-bio">{tr("Manage creators you do not want recommended. Following relationships stay unchanged.")}
       </p>
       <button
         className="primary"
@@ -1757,8 +1768,7 @@ function RecommendationSettings() {
           )
             reset.mutate();
         }}
-      >
-        Reset recommendations
+      >{tr("Reset recommendations")}
       </button>
       <div className="free-grid">
         {q.data?.items
@@ -1774,8 +1784,7 @@ function RecommendationSettings() {
                   x.entityId,
                 ).then(() => q.refetch())
               }
-            >
-              Restore creator
+            >{tr("Restore creator")}
             </button>
           ))}
       </div>
@@ -1803,6 +1812,7 @@ function AuthenticatedApp() {
     auth()
       .then((authenticatedUser) => {
         markBootStage("AUTH_SUCCESS", { creatorProfileStatus: "unknown", channelStatus: "unknown" });
+        setLanguage(resolveLanguage(authenticatedUser?.appLanguage, (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? authenticatedUser?.languageCode));
         setUser(authenticatedUser);
         setState("ready");
         ageAssuranceState()
@@ -1818,21 +1828,21 @@ function AuthenticatedApp() {
     return (
       <main className="gpoint-boot-splash" role="status" aria-live="polite">
         <span className="gpoint-boot-indicator" aria-hidden="true" />
-        <span>Открываем GPoint…</span>
+        <span>{tr("Opening GPoint…")}</span>
       </main>
     );
   if (state === "ready" && (ageState === "required" || (ageState === "ready" && policyNotice && !policyNotice.accepted))) {
     const requiresAge = ageState === "required";
     const notice = policyNotice && !policyNotice.accepted ? policyNotice : null;
     return <main className="age-assurance-gate" role="main">
-      <p className="eyebrow">{notice ? "GPOINT · TERMS & PRIVACY" : "AGE ASSURANCE"}</p><h1>Продолжить в GPoint</h1>
-      {requiresAge && <p>Подтвердите, что вам исполнилось 18 лет. Это самостоятельное подтверждение возраста, не проверка документов.</p>}
-      {notice && <><p>Вы общаетесь с ИИ-персонажем, который действует от имени создателя. Создатель может читать переписки своих персонажей. История хранится в EROS; подробности — в политике конфиденциальности.</p>
-        <p><a href={notice.termsUrl} target="_blank" rel="noopener noreferrer">Terms of Use</a> · <a href={notice.privacyUrl} target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
-        {!notice.termsAccepted && <p>Продолжая, вы принимаете актуальную версию Terms of Use.</p>}
-        {!notice.privacyAccepted && <p>Продолжая, вы подтверждаете ознакомление с актуальной Privacy Policy.</p>}
-        {notice.termsAccepted && notice.privacyAccepted && !notice.disclosureAccepted && <p>Продолжая, вы подтверждаете ознакомление с уведомлением об ИИ и чтении переписки создателем.</p>}</>}
-      {policyError && <p role="alert">Не удалось сохранить условия. Повторите попытку.</p>}
+      <p className="eyebrow">{notice ? tr("GPOINT · TERMS & PRIVACY") : tr("AGE ASSURANCE")}</p><h1>{tr("Continue to GPoint")}</h1>
+      {requiresAge && <p>{tr("Confirm that you are at least 18. This is self-attestation, not document verification.")}</p>}
+      {notice && <><p>{tr("You are chatting with an AI character acting on behalf of its creator. The creator may read their character conversations. History is stored in EROS. See the privacy policy for details.")}</p>
+        <p><a href={notice.termsUrl} target="_blank" rel="noopener noreferrer">{tr("Terms of Use")}</a> · <a href={notice.privacyUrl} target="_blank" rel="noopener noreferrer">{tr("Privacy Policy")}</a></p>
+        {!notice.termsAccepted && <p>{tr("By continuing, you accept the current Terms of Use.")}</p>}
+        {!notice.privacyAccepted && <p>{tr("By continuing, you acknowledge the current Privacy Policy.")}</p>}
+        {notice.termsAccepted && notice.privacyAccepted && !notice.disclosureAccepted && <p>{tr("By continuing, you acknowledge the notice about AI and creator access to conversations.")}</p>}</>}
+      {policyError && <p role="alert">{tr("Could not save acceptance. Please try again.")}</p>}
       <button type="button" disabled={ageSubmitting} onClick={async () => {
         setAgeSubmitting(true); setPolicyError(false);
         try {
@@ -1848,19 +1858,19 @@ function AuthenticatedApp() {
           }
         } catch { setPolicyError(true); }
         finally { setAgeSubmitting(false); }
-      }}>{ageSubmitting ? "Проверяем…" : notice ? ((!notice.termsAccepted || !notice.privacyAccepted) ? (requiresAge ? "Мне 18+, принимаю условия" : "Принимаю условия") : (requiresAge ? "Мне 18+, продолжить" : "Продолжить")) : "Мне 18+"}</button>
+      }}>{tr(ageSubmitting ? "Checking…" : notice ? ((!notice.termsAccepted || !notice.privacyAccepted) ? (requiresAge ? "I am 18+, accept the terms" : "Accept terms") : (requiresAge ? "I am 18+, continue" : "Continue")) : "I am 18+")}</button>
     </main>;
   }
   if (state === "ready" && ageState === "failed") {
-    return <main className="age-assurance-gate" role="main"><p className="eyebrow">AGE ASSURANCE</p><h1>Не удалось проверить возраст</h1><p>Доступ закрыт, пока сервер не подтвердит состояние. Попробуйте снова.</p><button type="button" onClick={() => { setAgeState("loading"); ageAssuranceState().then(applyAgeState).catch(() => setAgeState("failed")); }}>Повторить</button></main>;
+    return <main className="age-assurance-gate" role="main"><p className="eyebrow">{tr("AGE ASSURANCE")}</p><h1>{tr("Could not verify age")}</h1><p>{tr("Access is unavailable until the server confirms your status. Try again.")}</p><button type="button" onClick={() => { setAgeState("loading"); ageAssuranceState().then(applyAgeState).catch(() => setAgeState("failed")); }}>{tr("Retry")}</button></main>;
   }
   if (state === "failed")
     return (
       <div className="app-shell">
         <main className="page">
           <div className="empty">
-            <h3>Telegram authorization unavailable</h3>
-            <p>Close and reopen GPoint from Telegram.</p>
+            <h3>{tr("Telegram authorization unavailable")}</h3>
+            <p>{tr("Close and reopen GPoint from Telegram.")}</p>
           </div>
         </main>
       </div>

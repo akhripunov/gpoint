@@ -1,3 +1,5 @@
+import { getLanguage } from "./i18n";
+import { tr } from "./i18n";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChangeEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
@@ -137,7 +139,7 @@ function Library({ onSelect, kind }: { onSelect: (a: any) => void; kind?: "IMAGE
             key={x.id}
             onClick={() => onSelect(x)}
           >
-            {x.kind} · {Math.round(x.fileSize / 1024)}KB
+            {x.kind} · {Math.round(x.fileSize / 1024)}{tr("KB")}
           </button>
         ))}
     </div>
@@ -217,24 +219,24 @@ export function CreatorDashboard() {
     mutationFn: () => creatorVipUpdate({ title, affiliateUrl: url }),
     onSuccess: () => v.refetch(),
   });
-  if (q.isLoading) return <div className="empty">Loading…</div>;
+  if (q.isLoading) return <div className="empty">{tr("Loading…")}</div>;
   const c = q.data?.creator;
   if (!c)
     return (
       <section className="account">
-        <h1>Become a Creator</h1>
+        <h1>{tr("Become a Creator")}</h1>
         <input
-          aria-label="Display name"
+          aria-label={tr("Display name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <input
-          aria-label="Slug"
+          aria-label={tr("Slug")}
           value={slug}
           onChange={(e) => setSlug(e.target.value)}
         />
         <textarea
-          aria-label="Bio"
+          aria-label={tr("Bio")}
           value={bio}
           onChange={(e) => setBio(e.target.value)}
         />
@@ -242,8 +244,7 @@ export function CreatorDashboard() {
           className="primary"
           disabled={!name || !slug}
           onClick={() => save.mutate()}
-        >
-          Save Draft
+        >{tr("Save Draft")}
         </button>
       </section>
     );
@@ -255,8 +256,8 @@ export function CreatorDashboard() {
     }).then(() => posts.refetch());
   return (
     <section className="account">
-      <p className="eyebrow">CREATOR PLATFORM</p>
-      <h1>Creator Dashboard</h1>
+      <p className="eyebrow">{tr("CREATOR PLATFORM")}</p>
+      <h1>{tr("Creator Dashboard")}</h1>
       <div className="content-tabs">
         {["Overview", "Profile", "Content", "Reels", "VIP", "Analytics"].map(
           (x) => (
@@ -287,21 +288,21 @@ export function CreatorDashboard() {
       {tab === "Profile" && (
         <div className="empty">
           <input
-            aria-label="Display name"
+            aria-label={tr("Display name")}
             value={name || c.displayName}
             onChange={(e) => setName(e.target.value)}
           />
           <input
-            aria-label="Slug"
+            aria-label={tr("Slug")}
             value={slug || c.slug}
             onChange={(e) => setSlug(e.target.value)}
           />
           <textarea
-            aria-label="Bio"
+            aria-label={tr("Bio")}
             value={bio || c.bio}
             onChange={(e) => setBio(e.target.value)}
           />
-          <p>Avatar</p>
+          <p>{tr("Avatar")}</p>
           <MediaUpload
             kind="IMAGE"
             onReady={(x) =>
@@ -317,7 +318,7 @@ export function CreatorDashboard() {
               )
             }
           />
-          <p>Cover</p>
+          <p>{tr("Cover")}</p>
           <MediaUpload
             kind="IMAGE"
             onReady={(x) => {
@@ -345,8 +346,7 @@ export function CreatorDashboard() {
                 bio: bio || c.bio,
               }).then(() => q.refetch())
             }
-          >
-            Save Draft
+          >{tr("Save Draft")}
           </button>
         </div>
       )}
@@ -365,7 +365,7 @@ export function CreatorDashboard() {
             <Preview key={x.id} asset={x} />
           ))}
           <textarea
-            aria-label="Post caption"
+            aria-label={tr("Post caption")}
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
           />
@@ -373,8 +373,7 @@ export function CreatorDashboard() {
             className="primary"
             disabled={!caption || !assets.length}
             onClick={() => post.mutate()}
-          >
-            Save Draft
+          >{tr("Save Draft")}
           </button>
           {posts.data?.items?.map((p: any) => (
             <article key={p.id}>
@@ -382,8 +381,7 @@ export function CreatorDashboard() {
                 {p.status} {p.moderationReason}
               </p>
               {p.status === "REJECTED" && (
-                <button onClick={() => resubmitPost(p)}>
-                  Edit &amp; Resubmit
+                <button onClick={() => resubmitPost(p)}>{tr("Edit & Resubmit")}
                 </button>
               )}
               {p.status === "DRAFT" && (
@@ -395,8 +393,7 @@ export function CreatorDashboard() {
                       mediaIds: p.media?.map((m: any) => m.mediaAssetId),
                     }).then(() => posts.refetch())
                   }
-                >
-                  Submit for Moderation
+                >{tr("Submit for Moderation")}
                 </button>
               )}
             </article>
@@ -405,13 +402,13 @@ export function CreatorDashboard() {
       )}
       {tab === "Reels" && (
         <div className="empty">
-          <h3>Reel editor</h3>
+          <h3>{tr("Reel editor")}</h3>
           <MediaUpload kind="IMAGE" onReady={setReel} />
           <MediaUpload kind="VIDEO" onReady={setReel} />
           <Library onSelect={setReel} />
           <Preview asset={reel} />
           <textarea
-            aria-label="Reel caption"
+            aria-label={tr("Reel caption")}
             value={reelCaption}
             onChange={(e) => setReelCaption(e.target.value)}
           />
@@ -419,8 +416,7 @@ export function CreatorDashboard() {
             className="primary"
             disabled={!reel}
             onClick={() => reelSave.mutate()}
-          >
-            Save Draft
+          >{tr("Save Draft")}
           </button>
           {rs.data?.items?.map((r: any) => (
             <article key={r.id}>
@@ -447,12 +443,12 @@ export function CreatorDashboard() {
       {tab === "VIP" && (
         <div className="empty">
           <input
-            aria-label="VIP title"
+            aria-label={tr("VIP title")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
           <input
-            aria-label="Affiliate URL"
+            aria-label={tr("Affiliate URL")}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
@@ -460,8 +456,7 @@ export function CreatorDashboard() {
             className="primary"
             disabled={!title || !url}
             onClick={() => vip.mutate()}
-          >
-            Save / Submit
+          >{tr("Save / Submit")}
           </button>
           <p>
             {v.data?.status} {v.data?.moderationReason}
@@ -518,7 +513,7 @@ export function AdminPanel() {
   };
   return (
     <section className="account">
-      <h1>Moderation</h1>
+      <h1>{tr("Moderation")}</h1>
       <div className="content-tabs">
         {["Creators", "Content", "VIP"].map((x) => (
           <button
@@ -531,8 +526,8 @@ export function AdminPanel() {
         ))}
       </div>
       <textarea
-        aria-label="Moderation reason"
-        placeholder="Reason"
+        aria-label={tr("Moderation reason")}
+        placeholder={tr("Reason")}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
       />
@@ -542,8 +537,8 @@ export function AdminPanel() {
             <h3>
               {c.displayName} · {c.profile?.status}
             </h3>
-            <button onClick={() => act(cm, c.id, "APPROVE")}>Approve</button>
-            <button onClick={() => act(cm, c.id, "REJECT")}>Reject</button>
+            <button onClick={() => act(cm, c.id, "APPROVE")}>{tr("Approve")}</button>
+            <button onClick={() => act(cm, c.id, "REJECT")}>{tr("Reject")}</button>
           </article>
         ))}
       {tab === "Content" &&
@@ -554,7 +549,7 @@ export function AdminPanel() {
             </h3>
             <p>
               {x.source === "TELEGRAM_CHANNEL" ? "TELEGRAM_CHANNEL" : "GPOINT"}{" "}
-              · {x.type} · {x.sanitizedText || x.caption} · safety:{" "}
+              · {x.type} · {x.sanitizedText || x.caption}{tr("· safety:")}{" "}
               {x.safetyClassification || "UNKNOWN"} ·{" "}
               {x.moderationReason || x.safetyReason || x.ingestStatus || ""}
             </p>
@@ -565,9 +560,9 @@ export function AdminPanel() {
                 admin
               />
             ))}
-            <button onClick={() => act(pm, x.id, "APPROVE")}>Approve</button>
-            <button onClick={() => act(pm, x.id, "REJECT")}>Reject</button>
-            <button onClick={() => act(pm, x.id, "HIDE")}>Hide</button>
+            <button onClick={() => act(pm, x.id, "APPROVE")}>{tr("Approve")}</button>
+            <button onClick={() => act(pm, x.id, "REJECT")}>{tr("Reject")}</button>
+            <button onClick={() => act(pm, x.id, "HIDE")}>{tr("Hide")}</button>
           </article>
         ))}
       {tab === "VIP" &&
@@ -579,8 +574,8 @@ export function AdminPanel() {
             <p>
               {x.affiliateUrl} · {x.moderationReason}
             </p>
-            <button onClick={() => act(vm, x.id, "APPROVE")}>Approve</button>
-            <button onClick={() => act(vm, x.id, "REJECT")}>Reject</button>
+            <button onClick={() => act(vm, x.id, "APPROVE")}>{tr("Approve")}</button>
+            <button onClick={() => act(vm, x.id, "REJECT")}>{tr("Reject")}</button>
           </article>
         ))}
     </section>
@@ -696,8 +691,7 @@ export function MediaUpload({
               setState("IDLE");
               setError("");
             }}
-          >
-            Retry
+          >{tr("Retry")}
           </button>
         </>
       )}
@@ -709,7 +703,7 @@ function formatDashboardDate(value?: string | null) {
   if (!value) return "Not synchronized yet";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Not synchronized yet";
-  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat(getLanguage(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
 // Only the deterministic visual harness may opt into this fixture. Production
@@ -735,18 +729,18 @@ export function TelegramChannelControls() {
   const c = creatorDashboardVisualFixture ? visualFixtureChannel : q.data;
   const connected = c?.status === "CONNECTED";
   const disconnect = useMutation({ mutationFn: disconnectTelegramChannel, onSuccess: () => q.refetch() });
-  if (q.isLoading) return <div className="dashboard-skeleton" aria-label="Loading Telegram channel" />;
-  if (q.isError && !q.data) return <section className="creator-settings-v2" aria-label="Telegram channel settings">
-    <SectionEyebrow>TELEGRAM CHANNEL</SectionEyebrow>
-    <p className="dashboard-error" role="alert">Couldn't load Telegram channel settings. Try again.</p>
+  if (q.isLoading) return <div className="dashboard-skeleton" aria-label={tr("Loading Telegram channel")} />;
+  if (q.isError && !q.data) return <section className="creator-settings-v2" aria-label={tr("Telegram channel settings")}>
+    <SectionEyebrow>{tr("TELEGRAM CHANNEL")}</SectionEyebrow>
+    <p className="dashboard-error" role="alert">{tr("Couldn't load Telegram channel settings. Try again.")}</p>
   </section>;
   if (!connected) {
-    return <section className="creator-settings-v2" aria-label="Telegram channel settings">
-      <SectionEyebrow>TELEGRAM CHANNEL</SectionEyebrow>
+    return <section className="creator-settings-v2" aria-label={tr("Telegram channel settings")}>
+      <SectionEyebrow>{tr("TELEGRAM CHANNEL")}</SectionEyebrow>
       <div className="creator-settings-connect-card">
         <div>
-          <h2>Connect your Telegram channel</h2>
-          <p>Choose a channel you manage. GPoint will verify the connection.</p>
+          <h2>{tr("Connect your Telegram channel")}</h2>
+          <p>{tr("Choose a channel you manage. GPoint will verify the connection.")}</p>
         </div>
         <CreatorChannelSelectionAction onSuccess={() => q.refetch()} />
       </div>
@@ -754,13 +748,13 @@ export function TelegramChannelControls() {
   }
   const title = c.title?.trim() || "Telegram channel";
   const avatar = c.avatarUrl ?? c.photoUrl ?? c.avatarReadUrl ?? null;
-  return <section className="creator-settings-v2" aria-label="Telegram channel settings">
-    <SectionEyebrow>TELEGRAM CHANNEL</SectionEyebrow>
+  return <section className="creator-settings-v2" aria-label={tr("Telegram channel settings")}>
+    <SectionEyebrow>{tr("TELEGRAM CHANNEL")}</SectionEyebrow>
     <div className="creator-settings-channel-card">
       <span className="creator-settings-channel-avatar"><AvatarImage src={avatar} name={title} imageClassName="creator-settings-channel-image" fallbackClassName="creator-settings-channel-fallback" alt="" /></span>
       <div className="creator-settings-channel-copy">
         <h2>{title}</h2>
-        <p>Telegram channel</p>
+        <p>{tr("Telegram channel")}</p>
         <DesignStatusBadge status="Connected" tone="success" />
       </div>
     </div>
@@ -769,7 +763,7 @@ export function TelegramChannelControls() {
       <CreatorReverifyAction onSuccess={() => q.refetch()} />
       <AlertConfirmation
         trigger="Disconnect channel"
-        title="Disconnect this channel?"
+        title={tr("Disconnect this channel?")}
         description="New posts will no longer be imported. Previously imported GPoint posts, your character, memories, relationships, and conversations will remain."
         confirmLabel="Disconnect"
         onConfirm={() => disconnect.mutate()}
@@ -867,8 +861,8 @@ function CreatorReverifyAction({ onSuccess }: { onSuccess: () => void }) {
     <button className="dashboard-secondary" disabled={!prepared.data || prepared.isFetching || state === "REQUESTING" || state === "VERIFYING"} onClick={reverify}>
       {state === "REQUESTING" ? "Opening Telegram…" : state === "VERIFYING" ? "Verifying connection…" : "Re-verify"}
     </button>
-    {state === "DONE" && <p className="save-confirm" role="status">Connection verified.</p>}
-    {prepared.error && <p className="dashboard-error" role="alert">Could not prepare verification. Try again.</p>}
+    {state === "DONE" && <p className="save-confirm" role="status">{tr("Connection verified.")}</p>}
+    {prepared.error && <p className="dashboard-error" role="alert">{tr("Could not prepare verification. Try again.")}</p>}
     {message && <p className="dashboard-error" role="alert">{message}</p>}
   </div>;
 }
@@ -896,12 +890,12 @@ function CreatorImportControls() {
   const paused = channel?.importPaused === true;
   const statusLabel = channelQuery.isLoading ? "Checking Telegram connection…" : channelQuery.isError ? "Import settings unavailable" : !connected ? "Connect Telegram to manage imports" : paused ? "Import paused" : "Import active";
   const saveMode = () => update.mutate({ importMode: mode as "AUTO" | "HASHTAG", importHashtag: mode === "HASHTAG" ? normalizedHashtag : null });
-  return <section className="creator-dashboard-control-card creator-dashboard-import-card" aria-label="Telegram import controls">
+  return <section className="creator-dashboard-control-card creator-dashboard-import-card" aria-label={tr("Telegram import controls")}>
     <span className="creator-dashboard-control-icon"><Import size={21} aria-hidden="true" /></span>
     <div className="creator-dashboard-control-copy">
-      <strong>Import from Telegram</strong>
-      <span>{statusLabel}</span>
-      {update.isError && <span className="dashboard-error" role="alert">Import setting could not be saved.</span>}
+      <strong>{tr("Import from Telegram")}</strong>
+      <span>{tr(statusLabel)}</span>
+      {update.isError && <span className="dashboard-error" role="alert">{tr("Import setting could not be saved.")}</span>}
     </div>
     <GPointSwitch
       label="Telegram import"
@@ -911,10 +905,10 @@ function CreatorImportControls() {
       onCheckedChange={(next) => update.mutate({ importPaused: !next })}
     />
     <div className="creator-dashboard-import-mode-row">
-      <span className="creator-dashboard-import-mode-label">Import mode</span>
+      <span className="creator-dashboard-import-mode-label">{tr("Import mode")}</span>
       {savedManual ? <>
-        <span className="creator-dashboard-import-saved-mode">Manual mode is saved</span>
-        <button type="button" className="creator-dashboard-import-change" disabled={!connected || update.isPending} onClick={() => { setMode("AUTO"); setEditingSavedManual(true); }}>Change import mode</button>
+        <span className="creator-dashboard-import-saved-mode">{tr("Manual mode is saved")}</span>
+        <button type="button" className="creator-dashboard-import-change" disabled={!connected || update.isPending} onClick={() => { setMode("AUTO"); setEditingSavedManual(true); }}>{tr("Change import mode")}</button>
       </> : <SelectField
         label="Import mode"
         labelClassName="sr-only"
@@ -927,7 +921,7 @@ function CreatorImportControls() {
       />}
     </div>
     {mode === "HASHTAG" && <div className="creator-dashboard-import-hashtag-row">
-      <label className="dashboard-field">Hashtag<input aria-label="Import hashtag" value={hashtag} onChange={(event) => setHashtag(event.target.value)} placeholder="gpoint" /></label>
+      <label className="dashboard-field">{tr("Hashtag")}<input aria-label={tr("Import hashtag")} value={hashtag} onChange={(event) => setHashtag(event.target.value)} placeholder={tr("gpoint")} /></label>
       <button type="button" className="dashboard-secondary" disabled={!connected || !modeDirty || !normalizedHashtag || update.isPending} onClick={saveMode}>{update.isPending ? "Saving…" : "Save import settings"}</button>
     </div>}
     {mode !== "HASHTAG" && !savedManual && modeDirty && <div className="creator-dashboard-import-save-row">
@@ -939,7 +933,7 @@ function CreatorImportControls() {
 function dashboardMetric(value: unknown, loading: boolean, failed: boolean) {
   if (loading) return "…";
   if (failed || typeof value !== "number" || !Number.isFinite(value) || value < 0) return "—";
-  return new Intl.NumberFormat().format(value);
+  return new Intl.NumberFormat(getLanguage()).format(value);
 }
 
 function CreatorDashboardSummary({ data, analytics, isLoading, isError }: { data?: any; analytics?: any; isLoading: boolean; isError: boolean }) {
@@ -948,25 +942,25 @@ function CreatorDashboardSummary({ data, analytics, isLoading, isError }: { data
     { label: "Profile views", value: analytics?.profileViews, icon: <BarChart3 size={22} /> },
     { label: "Active chats", value: analytics?.activeChats, icon: <MessageCircle size={22} /> },
   ];
-  return <section className="creator-dashboard-summary" aria-label="Creator analytics overview">
-    <section className="creator-dashboard-summary-hero creator-dashboard-earnings-unavailable" aria-label="Earnings availability">
-      <p>EARNINGS THIS MONTH</p>
-      <strong aria-label="Earnings unavailable">— <Star className="creator-dashboard-earnings-star" size={27} fill="currentColor" aria-hidden="true" /></strong>
-      <span className="creator-dashboard-summary-caption">Available balance unavailable</span>
+  return <section className="creator-dashboard-summary" aria-label={tr("Creator analytics overview")}>
+    <section className="creator-dashboard-summary-hero creator-dashboard-earnings-unavailable" aria-label={tr("Earnings availability")}>
+      <p>{tr("EARNINGS THIS MONTH")}</p>
+      <strong aria-label={tr("Earnings unavailable")}>— <Star className="creator-dashboard-earnings-star" size={27} fill="currentColor" aria-hidden="true" /></strong>
+      <span className="creator-dashboard-summary-caption">{tr("Available balance unavailable")}</span>
       <WalletCards size={29} aria-hidden="true" />
     </section>
-    <div className="creator-dashboard-metric-grid">{metrics.map((metric) => <article className="creator-dashboard-metric-card" key={metric.label}><div className="creator-dashboard-metric-main"><span className="creator-dashboard-metric-icon">{metric.icon}</span>{metric.label === "Active chats" && typeof metric.value === "number" && metric.value > 0 && <span className="creator-dashboard-active-dot" aria-hidden="true" />}<strong>{dashboardMetric(metric.value, isLoading, isError)}</strong></div><span className="creator-dashboard-metric-label">{metric.label}</span></article>)}</div>
-    {isError && <p className="dashboard-error" role="alert">Analytics are temporarily unavailable.</p>}
+    <div className="creator-dashboard-metric-grid">{metrics.map((metric) => <article className="creator-dashboard-metric-card" key={metric.label}><div className="creator-dashboard-metric-main"><span className="creator-dashboard-metric-icon">{metric.icon}</span>{metric.label === "Active chats" && typeof metric.value === "number" && metric.value > 0 && <span className="creator-dashboard-active-dot" aria-hidden="true" />}<strong>{dashboardMetric(metric.value, isLoading, isError)}</strong></div><span className="creator-dashboard-metric-label">{tr(metric.label)}</span></article>)}</div>
+    {isError && <p className="dashboard-error" role="alert">{tr("Analytics are temporarily unavailable.")}</p>}
   </section>;
 }
 
 function CreatorRecentActivity({ posts, isLoading, isError }: { posts?: any[]; isLoading: boolean; isError: boolean }) {
   const recentPosts = posts?.slice(0, 3) ?? [];
-  return <section className="dashboard-section creator-dashboard-recent-activity" aria-label="Recent posts"><SectionEyebrow>RECENT POSTS</SectionEyebrow>
-    {isLoading && <p aria-label="Loading recent posts">Loading recent posts…</p>}
-    {isError && <p className="dashboard-error" role="alert">Recent posts are temporarily unavailable.</p>}
-    {!isLoading && !isError && recentPosts.length > 0 && <div className="creator-dashboard-activity-list">{recentPosts.map((post) => <article className="creator-dashboard-activity-row" key={post.id}><span aria-hidden="true"><FileText size={17} /></span><div><strong>{post.caption?.trim() || "Creator post"}</strong><small>Creator content</small></div><time>{formatDashboardDate(post.createdAt)}</time></article>)}</div>}
-    {!isLoading && !isError && recentPosts.length === 0 && <div className="dashboard-empty-card"><FileText size={19} /><p>No posts yet.</p></div>}
+  return <section className="dashboard-section creator-dashboard-recent-activity" aria-label={tr("Recent posts")}><SectionEyebrow>{tr("RECENT POSTS")}</SectionEyebrow>
+    {isLoading && <p aria-label={tr("Loading recent posts")}>{tr("Loading recent posts…")}</p>}
+    {isError && <p className="dashboard-error" role="alert">{tr("Recent posts are temporarily unavailable.")}</p>}
+    {!isLoading && !isError && recentPosts.length > 0 && <div className="creator-dashboard-activity-list">{recentPosts.map((post) => <article className="creator-dashboard-activity-row" key={post.id}><span aria-hidden="true"><FileText size={17} /></span><div><strong>{post.caption?.trim() || "Creator post"}</strong><small>{tr("Creator content")}</small></div><time>{formatDashboardDate(post.createdAt)}</time></article>)}</div>}
+    {!isLoading && !isError && recentPosts.length === 0 && <div className="dashboard-empty-card"><FileText size={19} /><p>{tr("No posts yet.")}</p></div>}
   </section>;
 }
 
@@ -994,35 +988,35 @@ function LegacyCreatorContentManager() {
     <Tabs items={["Posts", "Reels"]} active={section} onChange={(value) => { if (value === "Posts" || value === "Reels") setSection(value); }} className="creator-content-switch">
     {section === "Posts" && <>
       <div className="creator-content-composer">
-        <h2>Create a post</h2>
+        <h2>{tr("Create a post")}</h2>
         <MediaUpload kind="IMAGE" onReady={(asset) => setAssets((current) => [...current, asset])} />
         <Library kind="IMAGE" onSelect={(asset) => setAssets((current) => [...current, asset])} />
         {assets.length > 0 && <div className="creator-content-selected">{assets.map((asset) => <Preview key={asset.id} asset={asset} />)}</div>}
-        <label className="dashboard-field">Caption<textarea aria-label="Post caption" rows={3} value={caption} onChange={(event) => setCaption(event.target.value)} /></label>
-        {createPost.isError && <p className="dashboard-error" role="alert">The post could not be saved. Try again.</p>}
+        <label className="dashboard-field">{tr("Caption")}<textarea aria-label={tr("Post caption")} rows={3} value={caption} onChange={(event) => setCaption(event.target.value)} /></label>
+        {createPost.isError && <p className="dashboard-error" role="alert">{tr("The post could not be saved. Try again.")}</p>}
         <button className="dashboard-primary" disabled={!caption.trim() || assets.length === 0 || createPost.isPending} onClick={() => createPost.mutate()}><Save size={15} />{createPost.isPending ? "Saving…" : "Save draft"}</button>
       </div>
-      <div className="creator-content-list"><h2>Posts</h2>
-        {posts.isLoading && <p>Loading posts…</p>}
-        {posts.isError && <p className="dashboard-error" role="alert">Posts are temporarily unavailable.</p>}
+      <div className="creator-content-list"><h2>{tr("Posts")}</h2>
+        {posts.isLoading && <p>{tr("Loading posts…")}</p>}
+        {posts.isError && <p className="dashboard-error" role="alert">{tr("Posts are temporarily unavailable.")}</p>}
         {!posts.isLoading && !posts.isError && (posts.data?.items?.length ? posts.data.items.map((post: any) => <article className="creator-content-row" key={post.id}>
           {post.media?.[0]?.readUrl ? <img src={mediaUrl(post.media[0].readUrl)} alt="" /> : <span className="creator-content-placeholder"><FileText size={18} /></span>}
-          <div><strong>{post.caption?.trim() || "Untitled post"}</strong><DesignStatusBadge status={post.status === "PUBLISHED" ? "Published" : post.status === "REJECTED" ? "Rejected" : post.status === "DRAFT" ? "Draft" : "Pending review"} tone={post.status === "PUBLISHED" ? "success" : post.status === "REJECTED" ? "danger" : "warm"} />{post.status === "REJECTED" && <button className="dashboard-secondary" onClick={() => void resubmit(post)}>Edit and resubmit</button>}</div>
-        </article>) : <div className="dashboard-empty-card"><FileText size={19} /><p>No posts yet.</p></div>)}
+          <div><strong>{post.caption?.trim() || "Untitled post"}</strong><DesignStatusBadge status={post.status === "PUBLISHED" ? "Published" : post.status === "REJECTED" ? "Rejected" : post.status === "DRAFT" ? "Draft" : "Pending review"} tone={post.status === "PUBLISHED" ? "success" : post.status === "REJECTED" ? "danger" : "warm"} />{post.status === "REJECTED" && <button className="dashboard-secondary" onClick={() => void resubmit(post)}>{tr("Edit and resubmit")}</button>}</div>
+        </article>) : <div className="dashboard-empty-card"><FileText size={19} /><p>{tr("No posts yet.")}</p></div>)}
       </div>
     </>}
     {section === "Reels" && <div className="creator-content-composer">
-      <h2>Create a Reel</h2>
+      <h2>{tr("Create a Reel")}</h2>
       <MediaUpload kind="VIDEO" onReady={setReel} />
       {reel && <Preview asset={reel} />}
-      <label className="dashboard-field">Caption<textarea aria-label="Reel caption" rows={3} value={reelCaption} onChange={(event) => setReelCaption(event.target.value)} /></label>
-      {createReel.isError && <p className="dashboard-error" role="alert">The Reel could not be saved. Try again.</p>}
+      <label className="dashboard-field">{tr("Caption")}<textarea aria-label={tr("Reel caption")} rows={3} value={reelCaption} onChange={(event) => setReelCaption(event.target.value)} /></label>
+      {createReel.isError && <p className="dashboard-error" role="alert">{tr("The Reel could not be saved. Try again.")}</p>}
       <button className="dashboard-primary" disabled={!reel || createReel.isPending} onClick={() => createReel.mutate()}><Save size={15} />{createReel.isPending ? "Saving…" : "Save draft"}</button>
-      <div className="creator-content-list"><h2>Your Reels</h2>
-        {reels.isLoading && <p>Loading Reels…</p>}{reels.isError && <p className="dashboard-error" role="alert">Reels are temporarily unavailable.</p>}
-        {!reels.isLoading && !reels.isError && (reels.data?.items?.length ? reels.data.items.map((item: any) => <article className="creator-content-row" key={item.id}><span className="creator-content-placeholder"><Video size={18} /></span><div><strong>{item.caption?.trim() || "Untitled Reel"}</strong><DesignStatusBadge status={item.status === "PUBLISHED" ? "Published" : item.status === "REJECTED" ? "Rejected" : "Pending review"} tone={item.status === "PUBLISHED" ? "success" : item.status === "REJECTED" ? "danger" : "warm"} /></div></article>) : <div className="dashboard-empty-card"><Video size={19} /><p>No Reels yet.</p></div>)}
+      <div className="creator-content-list"><h2>{tr("Your Reels")}</h2>
+        {reels.isLoading && <p>{tr("Loading Reels…")}</p>}{reels.isError && <p className="dashboard-error" role="alert">{tr("Reels are temporarily unavailable.")}</p>}
+        {!reels.isLoading && !reels.isError && (reels.data?.items?.length ? reels.data.items.map((item: any) => <article className="creator-content-row" key={item.id}><span className="creator-content-placeholder"><Video size={18} /></span><div><strong>{item.caption?.trim() || "Untitled Reel"}</strong><DesignStatusBadge status={item.status === "PUBLISHED" ? "Published" : item.status === "REJECTED" ? "Rejected" : "Pending review"} tone={item.status === "PUBLISHED" ? "success" : item.status === "REJECTED" ? "danger" : "warm"} /></div></article>) : <div className="dashboard-empty-card"><Video size={19} /><p>{tr("No Reels yet.")}</p></div>)}
       </div>
-      <p className="dashboard-copy">Paid content and subscription pricing are not available in the current creator API.</p>
+      <p className="dashboard-copy">{tr("Paid content and subscription pricing are not available in the current creator API.")}</p>
     </div>}
     </Tabs>
   </div>;
@@ -1032,9 +1026,9 @@ function importedContentDayLabel(value: string, now = new Date()) {
   const date = new Date(value);
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  if (day === today) return "Today";
-  if (day === new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime()) return "Yesterday";
-  return new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", year: date.getFullYear() === now.getFullYear() ? undefined : "numeric" }).format(date);
+  if (day === today) return tr("Today");
+  if (day === new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime()) return tr("Yesterday");
+  return new Intl.DateTimeFormat(getLanguage(), { month: "long", day: "numeric", year: date.getFullYear() === now.getFullYear() ? undefined : "numeric" }).format(date);
 }
 
 function importedContentStatus(status: string) {
@@ -1074,7 +1068,7 @@ function ImportedContentThumbnail({ media, type }: { media?: { id: string; kind:
 
   return <span ref={sentinel} className="imported-content-thumb-frame" data-imported-media={media?.id ?? "none"}>
     {url && media?.kind === "IMAGE" ? <img className="imported-content-thumb" src={url} alt="" />
-      : url && media?.kind === "VIDEO" ? <span className="imported-content-video-frame"><video className="imported-content-thumb" src={url} muted playsInline preload="metadata" aria-label="Reel preview" /><span aria-hidden="true"><Video size={15} /></span></span>
+      : url && media?.kind === "VIDEO" ? <span className="imported-content-video-frame"><video className="imported-content-thumb" src={url} muted playsInline preload="metadata" aria-label={tr("Reel preview")} /><span aria-hidden="true"><Video size={15} /></span></span>
         : <span className={`imported-content-thumb imported-content-thumb-fallback${type === "REEL" ? " is-reel" : ""}`} aria-hidden="true">{type === "REEL" ? <Video size={21} /> : <ImageIcon size={21} />}</span>}
   </span>;
 }
@@ -1099,24 +1093,24 @@ function CreatorContentManager() {
     else result.push({ label, items: [item] });
     return result;
   }, []);
-  const count = (value: number | undefined) => typeof value === "number" ? new Intl.NumberFormat().format(value) : content.isError ? "—" : "…";
+  const count = (value: number | undefined) => typeof value === "number" ? new Intl.NumberFormat(getLanguage()).format(value) : content.isError ? "—" : "…";
 
-  return <section className="imported-content" aria-label="Imported Content">
-    <header className="imported-content-heading"><h2>Imported Content</h2><p>Posts and reels imported from Telegram.</p></header>
-    <div className="imported-content-stats" aria-label="Imported content totals">
-      <div className="imported-content-stat is-total"><strong>{count(stats?.totalImported)}</strong><span>Total imported</span></div>
-      <div className="imported-content-stat"><strong>{count(stats?.posts)}</strong><span>Posts</span></div>
-      <div className="imported-content-stat"><strong>{count(stats?.reels)}</strong><span>Reels</span></div>
+  return <section className="imported-content" aria-label={tr("Imported Content")}>
+    <header className="imported-content-heading"><h2>{tr("Imported Content")}</h2><p>{tr("Posts and reels imported from Telegram.")}</p></header>
+    <div className="imported-content-stats" aria-label={tr("Imported content totals")}>
+      <div className="imported-content-stat is-total"><strong>{count(stats?.totalImported)}</strong><span>{tr("Total imported")}</span></div>
+      <div className="imported-content-stat"><strong>{count(stats?.posts)}</strong><span>{tr("Posts")}</span></div>
+      <div className="imported-content-stat"><strong>{count(stats?.reels)}</strong><span>{tr("Reels")}</span></div>
     </div>
-    <div className="imported-content-filters" role="group" aria-label="Filter imported content">
-      {([["ALL", "All"], ["POSTS", "Posts"], ["REELS", "Reels"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? "is-active" : ""} onClick={() => setFilter(value)}>{label}</button>)}
+    <div className="imported-content-filters" role="group" aria-label={tr("Filter imported content")}>
+      {([["ALL", "All"], ["POSTS", "Posts"], ["REELS", "Reels"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? "is-active" : ""} onClick={() => setFilter(value)}>{tr(label)}</button>)}
     </div>
 
-    {content.isLoading && <div className="imported-content-list" aria-label="Loading imported content" role="status">{Array.from({ length: 5 }, (_, index) => <div className="imported-content-skeleton" key={index}><span /><div><i /><i /></div></div>)}</div>}
-    {content.isError && <div className="imported-content-state" role="alert"><FileText size={23} /><strong>Content is temporarily unavailable</strong><p>Try again in a moment.</p><button type="button" onClick={() => void content.refetch()}>Retry</button></div>}
+    {content.isLoading && <div className="imported-content-list" aria-label={tr("Loading imported content")} role="status">{Array.from({ length: 5 }, (_, index) => <div className="imported-content-skeleton" key={index}><span /><div><i /><i /></div></div>)}</div>}
+    {content.isError && <div className="imported-content-state" role="alert"><FileText size={23} /><strong>{tr("Content is temporarily unavailable")}</strong><p>{tr("Try again in a moment.")}</p><button type="button" onClick={() => void content.refetch()}>{tr("Retry")}</button></div>}
     {!content.isLoading && !content.isError && items.length === 0 && <div className="imported-content-state"><FileText size={23} /><strong>{stats?.totalImported === 0 ? "No imported content yet." : `No ${filter === "POSTS" ? "posts" : "reels"} to show.`}</strong><p>{stats?.totalImported === 0 ? "Posts and reels imported from Telegram will appear here." : "Try another filter to see more content."}</p></div>}
     {!content.isLoading && !content.isError && items.length > 0 && <div className="imported-content-list">
-      {groups.map((group) => <section className="imported-content-day" key={group.label} aria-label={group.label}><h3>{group.label}</h3>{group.items.map((item) => {
+      {groups.map((group) => <section className="imported-content-day" key={group.label} aria-label={group.label}><h3>{tr(group.label)}</h3>{group.items.map((item) => {
         const status = importedContentStatus(item.status);
         const timestamp = new Date(item.publishedAt);
         const actions = [
@@ -1125,11 +1119,11 @@ function CreatorContentManager() {
         ];
         return <article className="imported-content-card" key={item.id}>
           <ImportedContentThumbnail media={item.media[0]} type={item.type} />
-          <div className="imported-content-copy"><div className="imported-content-meta"><span className={item.type === "REEL" ? "is-reel" : ""}>{item.type === "REEL" ? <Video size={13} /> : <FileText size={13} />}{item.type}</span><time dateTime={item.publishedAt}>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(timestamp)}</time></div><p>{item.caption?.trim() || (item.type === "REEL" ? "Video from Telegram" : "Photo from Telegram")}</p>{status && <DesignStatusBadge status={status.label} tone={status.tone} />}</div>
-          {actions.length > 0 && <GPointMenu trigger={<button type="button" className="imported-content-actions" aria-label="Content actions"><MoreHorizontal size={19} /></button>} items={actions} />}
+          <div className="imported-content-copy"><div className="imported-content-meta"><span className={item.type === "REEL" ? "is-reel" : ""}>{item.type === "REEL" ? <Video size={13} /> : <FileText size={13} />}{tr(item.type === "REEL" ? "Reel" : "Post")}</span><time dateTime={item.publishedAt}>{new Intl.DateTimeFormat(getLanguage(), { hour: "numeric", minute: "2-digit" }).format(timestamp)}</time></div><p>{item.caption?.trim() || tr(item.type === "REEL" ? "Video from Telegram" : "Photo from Telegram")}</p>{status && <DesignStatusBadge status={status.label} tone={status.tone} />}</div>
+          {actions.length > 0 && <GPointMenu trigger={<button type="button" className="imported-content-actions" aria-label={tr("Content actions")}><MoreHorizontal size={19} /></button>} items={actions} />}
         </article>;
       })}</section>)}
-      {hide.isError && <p className="dashboard-error" role="alert">Could not hide this post from GPoint. Try again.</p>}
+      {hide.isError && <p className="dashboard-error" role="alert">{tr("Could not hide this post from GPoint. Try again.")}</p>}
       {content.hasNextPage && <button className="imported-content-load-more" type="button" disabled={content.isFetchingNextPage} onClick={() => void content.fetchNextPage()}>{content.isFetchingNextPage ? "Loading more…" : "Load more"}</button>}
     </div>}
   </section>;
@@ -1145,14 +1139,14 @@ function CreatorEarningsPanel() {
   const [earningsDetail, setEarningsDetail] = useState<"conversations" | "referrals" | "tips" | "paid-content" | null>(null);
   const query = useQuery({ queryKey: ["creator-earnings"], queryFn: creatorEarnings, staleTime: 30_000 });
   useEffect(() => { window.scrollTo(0, 0); }, [earningsDetail]);
-  if (query.isLoading) return <div className="creator-earnings-state" role="status">Loading earnings…</div>;
+  if (query.isLoading) return <div className="creator-earnings-state" role="status">{tr("Loading earnings…")}</div>;
   if (query.isError) {
     const status = (query.error as { status?: number } | null)?.status;
     const denied = status === 401 || status === 403 || status === 404;
-    return <section className="dashboard-section creator-dashboard-unavailable" role="alert"><SectionEyebrow>EARNINGS</SectionEyebrow><h2>{denied ? "Earnings are not available for this account" : "Earnings are temporarily unavailable"}</h2>{!denied && <><p className="dashboard-copy">Your earnings information could not be loaded.</p><button className="creator-earnings-retry" onClick={() => void query.refetch()}>Try again</button></>}</section>;
+    return <section className="dashboard-section creator-dashboard-unavailable" role="alert"><SectionEyebrow>{tr("EARNINGS")}</SectionEyebrow><h2>{tr(denied ? "Earnings are not available for this account" : "Earnings are temporarily unavailable")}</h2>{!denied && <><p className="dashboard-copy">{tr("Your earnings information could not be loaded.")}</p><button className="creator-earnings-retry" onClick={() => void query.refetch()}>{tr("Try again")}</button></>}</section>;
   }
   const summary = query.data;
-  if (!summary || summary.screenStatus !== 'ready') return <div className="creator-earnings-state" role="alert">Earnings are temporarily unavailable.</div>;
+  if (!summary || summary.screenStatus !== 'ready') return <div className="creator-earnings-state" role="alert">{tr("Earnings are temporarily unavailable.")}</div>;
   if (earningsDetail === "conversations") return <CreatorConversationsEarningsDetails revenue={summary.conversationRevenue} onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "referrals") return <CreatorReferralsEarningsDetails onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "tips") return <CreatorTipsEarningsDetails testEnabled={Boolean(summary.testTips)} onBack={() => setEarningsDetail(null)} />;
@@ -1163,29 +1157,29 @@ function CreatorEarningsPanel() {
     [Gift, "Tips", "Direct support from your audience", summary.sources.tips],
     [Users, "Referrals", "Earn from creators you invite to GPoint", summary.sources.referrals],
   ] as const;
-  return <section className="creator-earnings" aria-label="Creator earnings">
-    <section className="creator-earnings-hero" aria-label="Earnings summary">
+  return <section className="creator-earnings" aria-label={tr("Creator earnings")}>
+    <section className="creator-earnings-hero" aria-label={tr("Earnings summary")}>
       <div className="creator-earnings-hero-content">
-        <p className="creator-earnings-title">TOTAL EARNINGS <Info size={15} aria-label="Earnings information" /></p>
-        <strong className="creator-earnings-total" aria-label={summary.conversationRevenue ? "Confirmed conversation earnings" : summary.testTips ? "Total test earnings" : "Total earnings unavailable"}>{summary.conversationRevenue ? displayRevenueStars(summary.conversationRevenue.balanceNanoStars) : summary.testTips ? summary.testTips.lifetimeStars.toLocaleString() : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
-        {summary.testTips && <small role="status">Test earnings · not available for withdrawal</small>}
+        <p className="creator-earnings-title">{tr("TOTAL EARNINGS")} <Info size={15} aria-label={tr("Earnings information")} /></p>
+        <strong className="creator-earnings-total" aria-label={tr(summary.conversationRevenue ? "Confirmed conversation earnings" : summary.testTips ? "Total test earnings" : "Total earnings unavailable")}>{summary.conversationRevenue ? displayRevenueStars(summary.conversationRevenue.balanceNanoStars) : summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
+        {summary.testTips && <small role="status">{tr("Test earnings · not available for withdrawal")}</small>}
         <div className="creator-earnings-divider" />
-        <div className="creator-earnings-available"><span>Available for withdrawal <Info size={14} aria-hidden="true" /></span><strong aria-label="Available for withdrawal unavailable">— <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
+        <div className="creator-earnings-available"><span>{tr("Available for withdrawal")} <Info size={14} aria-hidden="true" /></span><strong aria-label={tr("Available for withdrawal unavailable")}>— <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
       </div>
       <div className="creator-earnings-orb" aria-hidden="true"><span>★</span></div>
     </section>
     <section className="creator-earnings-section" aria-labelledby="creator-earnings-sources">
-      <SectionEyebrow>REVENUE SOURCES</SectionEyebrow><h3 id="creator-earnings-sources" className="sr-only">Revenue sources</h3>
+      <SectionEyebrow>{tr("REVENUE SOURCES")}</SectionEyebrow><h3 id="creator-earnings-sources" className="sr-only">{tr("Revenue sources")}</h3>
       <div className="creator-earnings-source-list">{sources.map(([Icon, label, description]) => {
-        const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{label}</strong><small>{description}</small></span><strong className="creator-earnings-source-total" aria-label={label === "Tips" && summary.testTips ? "Tips test amount" : `${label} amount unavailable`}>{label === "Tips" && summary.testTips ? summary.testTips.lifetimeStars.toLocaleString() : "—"} <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
+        const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{tr(label)}</strong><small>{tr(description)}</small></span><strong className="creator-earnings-source-total" aria-label={label === "Tips" && summary.testTips ? "Tips test amount" : `${label} amount unavailable`}>{label === "Tips" && summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
         return <button className="creator-earnings-source creator-earnings-source-button" type="button" aria-label={`${label}, open earnings details`} onClick={() => setEarningsDetail(label === "Conversations" ? "conversations" : label === "Referrals" ? "referrals" : label === "Paid content" ? "paid-content" : "tips")} key={label}>{content}</button>;
       })}</div>
     </section>
     <section className="creator-earnings-section" aria-labelledby="creator-earnings-activity">
-      <div className="creator-earnings-activity-heading"><SectionEyebrow>RECENT TRANSACTIONS</SectionEyebrow><h3 id="creator-earnings-activity" className="sr-only">Recent transactions</h3></div>
-      {summary.testTips?.recent.length ? summary.testTips.recent.map(entry => <div className="creator-conversation-history-empty" key={entry.id}><span>{entry.operation === "REVERSAL" ? "Gift refund" : "Gift"} · {new Date(entry.occurredAt).toLocaleDateString()} · Test</span><strong>{entry.amountStars} ★</strong></div>) : <div className="creator-earnings-empty"><ReceiptText size={31} aria-hidden="true" /><strong>No transactions yet</strong><p>Your earnings and transaction history will appear here<br className="creator-earnings-desktop-break" /> once monetization is activated.</p></div>}
+      <div className="creator-earnings-activity-heading"><SectionEyebrow>{tr("RECENT TRANSACTIONS")}</SectionEyebrow><h3 id="creator-earnings-activity" className="sr-only">{tr("Recent transactions")}</h3></div>
+      {summary.testTips?.recent.length ? summary.testTips.recent.map(entry => <div className="creator-conversation-history-empty" key={entry.id}><span>{tr(entry.operation === "REVERSAL" ? "Gift refund" : "Gift")} · {new Date(entry.occurredAt).toLocaleDateString(getLanguage())}{tr("· Test")}</span><strong>{entry.amountStars} ★</strong></div>) : <div className="creator-earnings-empty"><ReceiptText size={31} aria-hidden="true" /><strong>{tr("No transactions yet")}</strong><p>{tr("Your earnings and transaction history will appear here")}<br className="creator-earnings-desktop-break" />{tr("once monetization is activated.")}</p></div>}
     </section>
-    <div className="creator-earnings-withdraw"><button type="button" disabled aria-disabled="true"><WalletCards size={22} aria-hidden="true" />Withdraw funds</button></div>
+    <div className="creator-earnings-withdraw"><button type="button" disabled aria-disabled="true"><WalletCards size={22} aria-hidden="true" />{tr("Withdraw funds")}</button></div>
   </section>;
 }
 
@@ -1196,31 +1190,31 @@ function CreatorConversationsEarningsDetails({ onBack, revenue }: { onBack: () =
     "Subscribers chatting with your AI",
     "Your effective share",
   ];
-  return <section className="creator-conversation-earnings" aria-label="Conversation earnings details">
+  return <section className="creator-conversation-earnings" aria-label={tr("Conversation earnings details")}>
     <header className="creator-conversation-heading creator-conversation-earnings-heading">
-      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label="Back to revenue sources"><ArrowLeft size={20} aria-hidden="true" /></button>
-      <h2>Conversations</h2>
+      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label={tr("Back to revenue sources")}><ArrowLeft size={20} aria-hidden="true" /></button>
+      <h2>{tr("Conversations")}</h2>
     </header>
-    <section className="creator-conversation-how" aria-label="How it works">
-      <h3>How it works</h3>
-      <p>GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.</p>
+    <section className="creator-conversation-how" aria-label={tr("How it works")}>
+      <h3>{tr("How it works")}</h3>
+      <p>{tr("GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.")}</p>
     </section>
-    <section className="creator-conversation-distribution" aria-label="Revenue distribution">
-      <div className="creator-conversation-section-heading"><h3>Revenue distribution</h3><span>This month</span></div>
-      <div className="creator-conversation-metrics">{metrics.map((label) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong>{label === "Your effective share" ? "—%" : "—"}{label === "GPoint creator pool" && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
+    <section className="creator-conversation-distribution" aria-label={tr("Revenue distribution")}>
+      <div className="creator-conversation-section-heading"><h3>{tr("Revenue distribution")}</h3><span>{tr("This month")}</span></div>
+      <div className="creator-conversation-metrics">{metrics.map((label) => <article className="creator-conversation-metric" key={label}><span>{tr(label)}</span><strong>{label === "Your effective share" ? "—%" : "—"}{label === "GPoint creator pool" && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
     </section>
-    <section className="creator-conversation-estimate" aria-label="Your earnings this month">
-      <div><h3>Your earnings this month</h3><span>Estimated earnings</span></div>
-      <strong aria-label="Estimated earnings">{revenue?.estimatedNanoStars != null ? displayRevenueStars(revenue.estimatedNanoStars) : "—"} <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+    <section className="creator-conversation-estimate" aria-label={tr("Your earnings this month")}>
+      <div><h3>{tr("Your earnings this month")}</h3><span>{tr("Estimated earnings")}</span></div>
+      <strong aria-label={tr("Estimated earnings")}>{revenue?.estimatedNanoStars != null ? displayRevenueStars(revenue.estimatedNanoStars) : "—"} <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>{tr("Stars")}</small></strong>
     </section>
-    {revenue && <section className="creator-conversation-history" aria-label="Revenue ledger summary">
-      <h3>Revenue ledger</h3>
+    {revenue && <section className="creator-conversation-history" aria-label={tr("Revenue ledger summary")}>
+      <h3>{tr("Revenue ledger")}</h3>
       {([["Confirmed earnings", revenue.confirmedNanoStars], ["Adjustments", revenue.adjustmentsNanoStars], ["Ledger balance", revenue.balanceNanoStars]] as const).map(([label, amount]) =>
-        <div className="creator-conversation-history-empty" key={label}><span>{label}</span><strong>{displayRevenueStars(amount)} ★</strong></div>)}
+        <div className="creator-conversation-history-empty" key={label}><span>{tr(label)}</span><strong>{displayRevenueStars(amount)} ★</strong></div>)}
     </section>}
-    <section className="creator-conversation-history" aria-label="Earnings history">
-      <h3>Earnings history</h3>
-      {revenue?.history.length ? revenue.history.map((entry, index) => <div className="creator-conversation-history-empty" key={entry.periodId + entry.kind + index}><span>{entry.kind === "CREATOR_REVERSAL" ? "Adjustment" : "Confirmed"} · {new Date(entry.occurredAt).toLocaleDateString()}</span><strong>{displayRevenueStars(entry.amountNanoStars)} ★</strong></div>) : <div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>}
+    <section className="creator-conversation-history" aria-label={tr("Earnings history")}>
+      <h3>{tr("Earnings history")}</h3>
+      {revenue?.history.length ? revenue.history.map((entry, index) => <div className="creator-conversation-history-empty" key={entry.periodId + entry.kind + index}><span>{tr(entry.kind === "CREATOR_REVERSAL" ? "Adjustment" : "Confirmed")} · {new Date(entry.occurredAt).toLocaleDateString(getLanguage())}</span><strong>{displayRevenueStars(entry.amountNanoStars)} ★</strong></div>) : <div className="creator-conversation-history-empty"><span>{tr("No earnings history yet")}</span></div>}
     </section>
   </section>;
 }
@@ -1232,28 +1226,28 @@ function CreatorPaidContentEarningsDetails({ onBack }: { onBack: () => void }) {
     { label: "Average purchase", value: "—", stars: true },
     { label: "Your revenue share", value: "80%", accent: true },
   ];
-  return <section className="creator-conversation-earnings" aria-label="Paid content earnings details">
+  return <section className="creator-conversation-earnings" aria-label={tr("Paid content earnings details")}>
     <header className="creator-conversation-heading creator-conversation-earnings-heading">
-      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label="Back to revenue sources"><ArrowLeft size={20} aria-hidden="true" /></button>
-      <h2>Paid content</h2>
+      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label={tr("Back to revenue sources")}><ArrowLeft size={20} aria-hidden="true" /></button>
+      <h2>{tr("Paid content")}</h2>
     </header>
-    <section className="creator-conversation-how" aria-label="How it works">
-      <h3>How it works</h3>
-      <p>Sell exclusive photos and videos to your audience. You earn 80% of eligible content sales, while GPoint retains a 20% platform fee.</p>
+    <section className="creator-conversation-how" aria-label={tr("How it works")}>
+      <h3>{tr("How it works")}</h3>
+      <p>{tr("Sell exclusive photos and videos to your audience. You earn 80% of eligible content sales, while GPoint retains a 20% platform fee.")}</p>
     </section>
-    <section className="creator-conversation-distribution" aria-label="Paid content statistics">
-      <div className="creator-conversation-section-heading"><h3>Paid content statistics</h3><span>This month</span></div>
-      <div className="creator-conversation-metrics">{metrics.map(({ label, value, stars, accent }) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong className={accent ? "is-accent" : undefined}>{value}{stars && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
+    <section className="creator-conversation-distribution" aria-label={tr("Paid content statistics")}>
+      <div className="creator-conversation-section-heading"><h3>{tr("Paid content statistics")}</h3><span>{tr("This month")}</span></div>
+      <div className="creator-conversation-metrics">{metrics.map(({ label, value, stars, accent }) => <article className="creator-conversation-metric" key={label}><span>{tr(label)}</span><strong className={accent ? "is-accent" : undefined}>{value}{stars && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
     </section>
-    <section className="creator-conversation-estimate" aria-label="Your earnings this month">
-      <div><h3>Your earnings this month</h3><span>Paid content</span></div>
-      <strong aria-label="Paid content earnings unavailable">— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+    <section className="creator-conversation-estimate" aria-label={tr("Your earnings this month")}>
+      <div><h3>{tr("Your earnings this month")}</h3><span>{tr("Paid content")}</span></div>
+      <strong aria-label={tr("Paid content earnings unavailable")}>— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>{tr("Stars")}</small></strong>
     </section>
-    <section className="creator-conversation-history" aria-label="Content sales">
-      <h3>Content sales</h3><div className="creator-conversation-history-empty"><span>No content sales yet</span></div>
+    <section className="creator-conversation-history" aria-label={tr("Content sales")}>
+      <h3>{tr("Content sales")}</h3><div className="creator-conversation-history-empty"><span>{tr("No content sales yet")}</span></div>
     </section>
-    <section className="creator-conversation-history" aria-label="Earnings history">
-      <h3>Earnings history</h3><div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>
+    <section className="creator-conversation-history" aria-label={tr("Earnings history")}>
+      <h3>{tr("Earnings history")}</h3><div className="creator-conversation-history-empty"><span>{tr("No earnings history yet")}</span></div>
     </section>
   </section>;
 }
@@ -1264,37 +1258,37 @@ function CreatorTipsEarningsDetails({ onBack, testEnabled }: { onBack: () => voi
   const data = tips.data?.pages[0];
   const entries = tips.data?.pages.flatMap(page => page.items) ?? [];
   const metrics = [
-    { label: "Gifts received", value: data?.giftsReceived.toLocaleString() ?? "—" },
-    { label: "Unique supporters", value: data?.uniqueSupporters.toLocaleString() ?? "—" },
-    { label: "Average gift value", value: data?.averageGiftValue?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? "—", stars: true },
+    { label: "Gifts received", value: data?.giftsReceived.toLocaleString(getLanguage()) ?? "—" },
+    { label: "Unique supporters", value: data?.uniqueSupporters.toLocaleString(getLanguage()) ?? "—" },
+    { label: "Average gift value", value: data?.averageGiftValue?.toLocaleString(getLanguage(), { maximumFractionDigits: 2 }) ?? "—", stars: true },
     { label: "Your revenue share", value: "80%", accent: true },
   ];
-  return <section className="creator-conversation-earnings creator-tips-earnings" aria-label="Tips earnings details">
+  return <section className="creator-conversation-earnings creator-tips-earnings" aria-label={tr("Tips earnings details")}>
     <header className="creator-conversation-heading creator-conversation-earnings-heading">
-      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label="Back to revenue sources"><ArrowLeft size={20} aria-hidden="true" /></button>
-      <h2>Tips</h2>
+      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label={tr("Back to revenue sources")}><ArrowLeft size={20} aria-hidden="true" /></button>
+      <h2>{tr("Tips")}</h2>
     </header>
-    {data && <p role="status">Test accounting · unavailable for withdrawal</p>}
-    <section className="creator-conversation-how" aria-label="How it works">
-      <h3>How it works</h3>
-      <p>Receive virtual gifts and Stars from your audience. You earn 80% of eligible gift payments, while GPoint retains a 20% platform fee.</p>
+    {data && <p role="status">{tr("Test accounting · unavailable for withdrawal")}</p>}
+    <section className="creator-conversation-how" aria-label={tr("How it works")}>
+      <h3>{tr("How it works")}</h3>
+      <p>{tr("Receive virtual gifts and Stars from your audience. You earn 80% of eligible gift payments, while GPoint retains a 20% platform fee.")}</p>
     </section>
-    <section className="creator-conversation-distribution" aria-label="Gift statistics">
-      <div className="creator-conversation-section-heading"><h3>Gift statistics</h3><span>This month</span></div>
-      <div className="creator-conversation-metrics">{metrics.map(({ label, value, stars, accent }) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong className={accent ? "is-accent" : undefined}>{value}{stars && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
+    <section className="creator-conversation-distribution" aria-label={tr("Gift statistics")}>
+      <div className="creator-conversation-section-heading"><h3>{tr("Gift statistics")}</h3><span>{tr("This month")}</span></div>
+      <div className="creator-conversation-metrics">{metrics.map(({ label, value, stars, accent }) => <article className="creator-conversation-metric" key={label}><span>{tr(label)}</span><strong className={accent ? "is-accent" : undefined}>{value}{stars && <Star className="creator-conversation-stars" size={16} fill="currentColor" aria-hidden="true" />}</strong></article>)}</div>
     </section>
-    <section className="creator-conversation-estimate" aria-label="Your earnings this month">
-      <div><h3>Your earnings this month</h3><span>Gifts and tips</span></div>
-      <strong aria-label={data ? "Test gift earnings" : "Gift earnings unavailable"}>{data ? data.thisMonthStars.toLocaleString() : "—"} <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+    <section className="creator-conversation-estimate" aria-label={tr("Your earnings this month")}>
+      <div><h3>{tr("Your earnings this month")}</h3><span>{tr("Gifts and tips")}</span></div>
+      <strong aria-label={tr(data ? "Test gift earnings" : "Gift earnings unavailable")}>{data ? data.thisMonthStars.toLocaleString(getLanguage()) : "—"} <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>{tr("Stars")}</small></strong>
     </section>
-    <section className="creator-conversation-history" aria-label="Received gifts">
-      <h3>Received gifts</h3>
-      {data?.received.length ? data.received.map(gift => <div className="creator-conversation-history-empty" key={gift.id}><span><GiftGlyph id={gift.giftId} size={16} /> {gift.giftName} · {gift.occurredAt ? new Date(gift.occurredAt).toLocaleDateString() : ""}{gift.status === "REFUNDED" ? " · Refunded" : ""}</span><strong>{gift.amountStars} ★ · {gift.creatorStars} earned</strong></div>) : <div className="creator-conversation-history-empty"><span>No gifts received yet</span></div>}
+    <section className="creator-conversation-history" aria-label={tr("Received gifts")}>
+      <h3>{tr("Received gifts")}</h3>
+      {data?.received.length ? data.received.map(gift => <div className="creator-conversation-history-empty" key={gift.id}><span><GiftGlyph id={gift.giftId} size={16} /> {gift.giftName} · {gift.occurredAt ? new Date(gift.occurredAt).toLocaleDateString(getLanguage()) : ""}{gift.status === "REFUNDED" ? " · Refunded" : ""}</span><strong>{gift.amountStars} ★ · {gift.creatorStars}{tr("earned")}</strong></div>) : <div className="creator-conversation-history-empty"><span>{tr("No gifts received yet")}</span></div>}
     </section>
-    <section className="creator-conversation-history" aria-label="Earnings history">
-      <h3>Earnings history</h3>
-      {entries.length ? entries.map(entry => <div className="creator-conversation-history-empty" key={entry.id}><span>{entry.operation === "REVERSAL" ? "Refund" : "Gift"} · {new Date(entry.occurredAt).toLocaleDateString()}</span><strong>{entry.amountStars} ★</strong></div>) : <div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>}
-      {tips.hasNextPage && <button type="button" onClick={() => void tips.fetchNextPage()} disabled={tips.isFetchingNextPage}>Load more</button>}
+    <section className="creator-conversation-history" aria-label={tr("Earnings history")}>
+      <h3>{tr("Earnings history")}</h3>
+      {entries.length ? entries.map(entry => <div className="creator-conversation-history-empty" key={entry.id}><span>{tr(entry.operation === "REVERSAL" ? "Refund" : "Gift")} · {new Date(entry.occurredAt).toLocaleDateString(getLanguage())}</span><strong>{entry.amountStars} ★</strong></div>) : <div className="creator-conversation-history-empty"><span>{tr("No earnings history yet")}</span></div>}
+      {tips.hasNextPage && <button type="button" onClick={() => void tips.fetchNextPage()} disabled={tips.isFetchingNextPage}>{tr("Load more")}</button>}
     </section>
   </section>;
 }
@@ -1306,38 +1300,38 @@ function CreatorReferralsEarningsDetails({ onBack }: { onBack: () => void }) {
     { label: "Referral link clicks", value: "—" },
     { label: "Commission rate", value: "5%", accent: true },
   ];
-  return <section className="creator-conversation-earnings creator-referrals-earnings" aria-label="Creator referral details">
+  return <section className="creator-conversation-earnings creator-referrals-earnings" aria-label={tr("Creator referral details")}>
     <header className="creator-conversation-heading creator-conversation-earnings-heading">
-      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label="Back to revenue sources"><ArrowLeft size={20} aria-hidden="true" /></button>
-      <h2>Referrals</h2>
+      <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label={tr("Back to revenue sources")}><ArrowLeft size={20} aria-hidden="true" /></button>
+      <h2>{tr("Referrals")}</h2>
     </header>
-    <section className="creator-conversation-how" aria-label="How it works">
-      <h3>How it works</h3>
-      <p>Invite other creators to GPoint and earn 5% of their earnings for the first 12 months. Your rewards are paid by GPoint and do not reduce their income.</p>
+    <section className="creator-conversation-how" aria-label={tr("How it works")}>
+      <h3>{tr("How it works")}</h3>
+      <p>{tr("Invite other creators to GPoint and earn 5% of their earnings for the first 12 months. Your rewards are paid by GPoint and do not reduce their income.")}</p>
     </section>
-    <section className="creator-referral-link-card" aria-label="Your referral link">
-      <h3>Your referral link</h3>
-      <div className="creator-referral-link-status">Referral link unavailable</div>
+    <section className="creator-referral-link-card" aria-label={tr("Your referral link")}>
+      <h3>{tr("Your referral link")}</h3>
+      <div className="creator-referral-link-status">{tr("Referral link unavailable")}</div>
       <div className="creator-referral-link-actions">
-        <button type="button" disabled aria-disabled="true"><Copy size={16} aria-hidden="true" />Copy link</button>
-        <button type="button" disabled aria-disabled="true"><Share2 size={16} aria-hidden="true" />Share</button>
+        <button type="button" disabled aria-disabled="true"><Copy size={16} aria-hidden="true" />{tr("Copy link")}</button>
+        <button type="button" disabled aria-disabled="true"><Share2 size={16} aria-hidden="true" />{tr("Share")}</button>
       </div>
     </section>
-    <section className="creator-conversation-distribution" aria-label="Referral statistics">
-      <div className="creator-conversation-section-heading"><h3>Referral statistics</h3><span>This month</span></div>
-      <div className="creator-conversation-metrics">{metrics.map(({ label, value, accent }) => <article className="creator-conversation-metric" key={label}><span>{label}</span><strong className={accent ? "is-accent" : undefined}>{value}</strong></article>)}</div>
+    <section className="creator-conversation-distribution" aria-label={tr("Referral statistics")}>
+      <div className="creator-conversation-section-heading"><h3>{tr("Referral statistics")}</h3><span>{tr("This month")}</span></div>
+      <div className="creator-conversation-metrics">{metrics.map(({ label, value, accent }) => <article className="creator-conversation-metric" key={label}><span>{tr(label)}</span><strong className={accent ? "is-accent" : undefined}>{value}</strong></article>)}</div>
     </section>
-    <section className="creator-conversation-estimate" aria-label="Your earnings this month">
-      <div><h3>Your earnings this month</h3><span>Referral rewards</span></div>
-      <strong aria-label="Referral rewards unavailable">— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>Stars</small></strong>
+    <section className="creator-conversation-estimate" aria-label={tr("Your earnings this month")}>
+      <div><h3>{tr("Your earnings this month")}</h3><span>{tr("Referral rewards")}</span></div>
+      <strong aria-label={tr("Referral rewards unavailable")}>— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>{tr("Stars")}</small></strong>
     </section>
-    <section className="creator-conversation-history" aria-label="Invited creators">
-      <h3>Invited creators</h3>
-      <div className="creator-conversation-history-empty"><span>No invited creators yet</span></div>
+    <section className="creator-conversation-history" aria-label={tr("Invited creators")}>
+      <h3>{tr("Invited creators")}</h3>
+      <div className="creator-conversation-history-empty"><span>{tr("No invited creators yet")}</span></div>
     </section>
-    <section className="creator-conversation-history" aria-label="Earnings history">
-      <h3>Earnings history</h3>
-      <div className="creator-conversation-history-empty"><span>No earnings history yet</span></div>
+    <section className="creator-conversation-history" aria-label={tr("Earnings history")}>
+      <h3>{tr("Earnings history")}</h3>
+      <div className="creator-conversation-history-empty"><span>{tr("No earnings history yet")}</span></div>
     </section>
   </section>;
 }
@@ -1455,23 +1449,23 @@ function CreatorMyAiPanel({ creatorId, creatorName, avatarUrl, onDirtyChange, on
     finally { setOpeningAfterSave(false); }
   };
 
-  if (testChatOpen) return <Suspense fallback={<div className="my-ai-test-chat-state" role="status">Opening your test chat…</div>}><MyAiTestChatUI creatorId={selectedId} creatorName={selectedPersona?.displayName ?? creatorName} avatarUrl={avatarUrl} onBack={() => setTestChatOpen(false)} onEdit={() => setTestChatOpen(false)} /></Suspense>;
+  if (testChatOpen) return <Suspense fallback={<div className="my-ai-test-chat-state" role="status">{tr("Opening your test chat…")}</div>}><MyAiTestChatUI creatorId={selectedId} creatorName={selectedPersona?.displayName ?? creatorName} avatarUrl={avatarUrl} onBack={() => setTestChatOpen(false)} onEdit={() => setTestChatOpen(false)} /></Suspense>;
 
-  return <section className="dashboard-section creator-my-ai" aria-label="My AI personalization">
+  return <section className="dashboard-section creator-my-ai" aria-label={tr("My AI personalization")}>
     <header className="creator-my-ai-heading">
-      <SectionEyebrow>MY AI</SectionEyebrow>
-      <h2>Personalize your AI</h2>
-      <p>Help your AI get to know you and communicate in your style.</p>
+      <SectionEyebrow>{tr("MY AI")}</SectionEyebrow>
+      <h2>{tr("Personalize your AI")}</h2>
+      <p>{tr("Help your AI get to know you and communicate in your style.")}</p>
     </header>
-    <section className="creator-my-ai-test-card" aria-label="Test your AI">
+    <section className="creator-my-ai-test-card" aria-label={tr("Test your AI")}>
       <span className="creator-my-ai-test-icon"><MessageCircle size={20} aria-hidden="true" /></span>
-      <div className="creator-my-ai-test-copy"><strong>Test your AI</strong><span>See how your AI talks to your subscribers.</span></div>
+      <div className="creator-my-ai-test-copy"><strong>{tr("Test your AI")}</strong><span>{tr("See how your AI talks to your subscribers.")}</span></div>
       <button type="button" className="creator-my-ai-test-button" onClick={openTestChat} disabled={!testChatStatus.data?.enabled || Boolean(genomeQuery.data?.provisioning) || openingAfterSave}>
         {openingAfterSave ? 'Updating your AI…' : testChatStatus.data?.started ? 'Continue test chat' : 'Start test chat'}
       </button>
-      {testChatStatus.isError && <p className="creator-my-ai-test-status" role="status">Test chat is temporarily unavailable.</p>}
-      {testChatStatus.data && !testChatStatus.data.enabled && <p className="creator-my-ai-test-status" role="status">Test chat is not available right now.</p>}
-      {genomeQuery.data?.provisioning && <p className="creator-my-ai-test-status" role="status">Updating your AI…</p>}
+      {testChatStatus.isError && <p className="creator-my-ai-test-status" role="status">{tr("Test chat is temporarily unavailable.")}</p>}
+      {testChatStatus.data && !testChatStatus.data.enabled && <p className="creator-my-ai-test-status" role="status">{tr("Test chat is not available right now.")}</p>}
+      {genomeQuery.data?.provisioning && <p className="creator-my-ai-test-status" role="status">{tr("Updating your AI…")}</p>}
       {saveMessage && !dirty && <p className="creator-my-ai-test-status" role="status">{saveMessage}</p>}
     </section>
     <BaseDialog.Root open={dirtyPromptOpen} onOpenChange={setDirtyPromptOpen}>
@@ -1479,13 +1473,13 @@ function CreatorMyAiPanel({ creatorId, creatorName, avatarUrl, onDirtyChange, on
         <BaseDialog.Backdrop className="gpoint-dialog-backdrop" />
         <BaseDialog.Viewport className="gpoint-dialog-viewport">
           <BaseDialog.Popup className="gpoint-dialog-popup my-ai-test-chat-dirty-dialog">
-            <BaseDialog.Title className="gpoint-dialog-title">Save your personalization first?</BaseDialog.Title>
-            <BaseDialog.Description className="gpoint-dialog-description">Your test chat uses the last personalization successfully synced to Eros.</BaseDialog.Description>
-            {openingAfterSave && <p role="status">Updating your AI…</p>}
+            <BaseDialog.Title className="gpoint-dialog-title">{tr("Save your personalization first?")}</BaseDialog.Title>
+            <BaseDialog.Description className="gpoint-dialog-description">{tr("Your test chat uses the last personalization successfully synced to Eros.")}</BaseDialog.Description>
+            {openingAfterSave && <p role="status">{tr("Updating your AI…")}</p>}
             {saveMessage && <p role="status">{saveMessage}</p>}
             <div className="gpoint-dialog-actions my-ai-test-chat-dirty-actions">
-              <button type="button" className="gpoint-dialog-button" onClick={() => setDirtyPromptOpen(false)}>Cancel</button>
-              <button type="button" className="gpoint-dialog-button" disabled={openingAfterSave} onClick={() => { setDirtyPromptOpen(false); setTestChatOpen(true); }}>Continue with saved settings</button>
+              <button type="button" className="gpoint-dialog-button" onClick={() => setDirtyPromptOpen(false)}>{tr("Cancel")}</button>
+              <button type="button" className="gpoint-dialog-button" disabled={openingAfterSave} onClick={() => { setDirtyPromptOpen(false); setTestChatOpen(true); }}>{tr("Continue with saved settings")}</button>
               <button type="button" className="gpoint-dialog-button danger-confirm" disabled={openingAfterSave || !form.name.trim()} onClick={() => void saveAndOpenTestChat()}>{openingAfterSave ? 'Updating…' : 'Save and continue'}</button>
             </div>
           </BaseDialog.Popup>
@@ -1493,54 +1487,54 @@ function CreatorMyAiPanel({ creatorId, creatorName, avatarUrl, onDirtyChange, on
       </BaseDialog.Portal>
     </BaseDialog.Root>
     {personas.length > 1 && <SelectField label="AI character" value={selectedId} options={personas.map((persona) => ({ value: persona.id, label: persona.displayName }))} onChange={(value) => { if (value !== selectedId && confirmDiscard()) { setSelectedId(value); setForm({ ...EMPTY_GUIDED_PERSONALIZATION, name: personas.find((persona) => persona.id === value)?.displayName ?? '' }); setBaseline(''); } }} />}
-    {personaList.isError && <p className="dashboard-error" role="alert">Couldn't load your AI characters.</p>}
-    {genomeQuery.isLoading && <p className="creator-my-ai-state" role="status">Loading your personalization…</p>}
-    {genomeQuery.isError && <div className="creator-my-ai-error" role="alert"><p>Your personalization is temporarily unavailable.</p><button type="button" className="creator-my-ai-secondary" onClick={() => void genomeQuery.refetch()}>Try again</button></div>}
+    {personaList.isError && <p className="dashboard-error" role="alert">{tr("Couldn't load your AI characters.")}</p>}
+    {genomeQuery.isLoading && <p className="creator-my-ai-state" role="status">{tr("Loading your personalization…")}</p>}
+    {genomeQuery.isError && <div className="creator-my-ai-error" role="alert"><p>{tr("Your personalization is temporarily unavailable.")}</p><button type="button" className="creator-my-ai-secondary" onClick={() => void genomeQuery.refetch()}>{tr("Try again")}</button></div>}
     {genomeQuery.data && <>
-      <div className="creator-my-ai-sections" role="tablist" aria-label="Personalization sections">
+      <div className="creator-my-ai-sections" role="tablist" aria-label={tr("Personalization sections")}>
         {(['About me', 'Personality', 'Communication'] as const).map((item) => <button key={item} type="button" role="tab" aria-selected={section === item} className={section === item ? 'is-selected' : ''} onClick={() => setSection(item)}>{item}</button>)}
       </div>
       <div className="creator-my-ai-panel" role="tabpanel" aria-labelledby={`creator-my-ai-${section.toLowerCase().replaceAll(' ', '-')}`}>
         {section === 'About me' && <div className="creator-my-ai-section">
-          <div><h3 id="creator-my-ai-about-me">Tell us about yourself</h3><p>Your AI will use these details when talking to your subscribers.</p></div>
-          <label className="dashboard-field">Name<input aria-label="Name" value={form.name} disabled={Boolean(selectedPersona?.telegramConnected)} onChange={(event) => update({ name: event.target.value })} />{selectedPersona?.telegramConnected && <small className="creator-my-ai-field-note">Synced from your connected Telegram channel.</small>}</label>
+          <div><h3 id="creator-my-ai-about-me">{tr("Tell us about yourself")}</h3><p>{tr("Your AI will use these details when talking to your subscribers.")}</p></div>
+          <label className="dashboard-field">{tr("Name")}<input aria-label={tr("Name")} value={form.name} disabled={Boolean(selectedPersona?.telegramConnected)} onChange={(event) => update({ name: event.target.value })} />{selectedPersona?.telegramConnected && <small className="creator-my-ai-field-note">{tr("Synced from your connected Telegram channel.")}</small>}</label>
           <div className="creator-my-ai-inline-fields">
-            <label className="dashboard-field">Age (optional)<input aria-label="Age (optional)" inputMode="numeric" value={form.age} onChange={(event) => update({ age: event.target.value.replace(/[^0-9]/g, '') })} /></label>
-            <label className="dashboard-field">City (optional)<input aria-label="City (optional)" value={form.city} onChange={(event) => update({ city: event.target.value })} /></label>
+            <label className="dashboard-field">{tr("Age (optional)")}<input aria-label={tr("Age (optional)")} inputMode="numeric" value={form.age} onChange={(event) => update({ age: event.target.value.replace(/[^0-9]/g, '') })} /></label>
+            <label className="dashboard-field">{tr("City (optional)")}<input aria-label={tr("City (optional)")} value={form.city} onChange={(event) => update({ city: event.target.value })} /></label>
           </div>
-          <div className="creator-my-ai-field"><div className="creator-my-ai-label">What are you interested in?</div><p>Select as many as you like.</p>
-            <div className="creator-my-ai-chips" role="group" aria-label="Interests">
+          <div className="creator-my-ai-field"><div className="creator-my-ai-label">{tr("What are you interested in?")}</div><p>{tr("Select as many as you like.")}</p>
+            <div className="creator-my-ai-chips" role="group" aria-label={tr("Interests")}>
               {[...GUIDED_PERSONALIZATION_INTERESTS, ...form.interests.filter((item) => !(GUIDED_PERSONALIZATION_INTERESTS as readonly string[]).some((preset) => preset.toLowerCase() === item.toLowerCase()))].map((item) => {
                 const active = form.interests.some((selected) => selected.toLowerCase() === item.toLowerCase());
                 return <button type="button" className={`creator-my-ai-chip${active ? ' is-selected' : ''}`} aria-pressed={active} key={item} onClick={() => toggleInterest(item)}>{active && <Check size={14} aria-hidden="true" />}{item}</button>;
               })}
             </div>
-            <div className="creator-my-ai-add-interest"><label className="sr-only" htmlFor="creator-my-ai-custom-interest">Add your own interest</label><input id="creator-my-ai-custom-interest" value={interestDraft} onChange={(event) => setInterestDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addInterest(); } }} placeholder="Add your own interest" /><button type="button" aria-label="Add interest" onClick={addInterest} disabled={!interestDraft.trim()}><Plus size={18} /></button></div>
+            <div className="creator-my-ai-add-interest"><label className="sr-only" htmlFor="creator-my-ai-custom-interest">{tr("Add your own interest")}</label><input id="creator-my-ai-custom-interest" value={interestDraft} onChange={(event) => setInterestDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addInterest(); } }} placeholder={tr("Add your own interest")} /><button type="button" aria-label={tr("Add interest")} onClick={addInterest} disabled={!interestDraft.trim()}><Plus size={18} /></button></div>
           </div>
-          <label className="dashboard-field">Anything else about you?<textarea rows={4} value={form.about} onChange={(event) => update({ about: event.target.value })} placeholder="For example: I love evening walks, Italian food and spending weekends by the sea." /><small className="creator-my-ai-field-note">Optional. Only share details you're comfortable with your AI using in conversations.</small></label>
-          <div className="creator-my-ai-actions"><span /> <button type="button" className="dashboard-primary" onClick={() => setSection('Personality')}>Continue</button></div>
+          <label className="dashboard-field">{tr("Anything else about you?")}<textarea rows={4} value={form.about} onChange={(event) => update({ about: event.target.value })} placeholder={tr("For example: I love evening walks, Italian food and spending weekends by the sea.")} /><small className="creator-my-ai-field-note">{tr("Optional. Only share details you're comfortable with your AI using in conversations.")}</small></label>
+          <div className="creator-my-ai-actions"><span /> <button type="button" className="dashboard-primary" onClick={() => setSection('Personality')}>{tr("Continue")}</button></div>
         </div>}
         {section === 'Personality' && <div className="creator-my-ai-section">
-          <div><h3 id="creator-my-ai-personality">What are you like?</h3><p>Choose the qualities that best describe your personality.</p></div>
-          <div className="creator-my-ai-chips" role="group" aria-label="Personality traits">
+          <div><h3 id="creator-my-ai-personality">{tr("What are you like?")}</h3><p>{tr("Choose the qualities that best describe your personality.")}</p></div>
+          <div className="creator-my-ai-chips" role="group" aria-label={tr("Personality traits")}>
             {[...GUIDED_PERSONALITY_TRAITS, ...form.traits.filter((item) => !(GUIDED_PERSONALITY_TRAITS as readonly string[]).some((preset) => preset.toLowerCase() === item.toLowerCase()))].map((item) => {
               const active = form.traits.some((selected) => selected.toLowerCase() === item.toLowerCase());
               return <button type="button" className={`creator-my-ai-chip${active ? ' is-selected' : ''}`} aria-pressed={active} key={item} onClick={() => update({ traits: active ? form.traits.filter((selected) => selected.toLowerCase() !== item.toLowerCase()) : [...form.traits, item] })}>{active && <Check size={14} aria-hidden="true" />}{item}</button>;
             })}
           </div>
-          <label className="dashboard-field">Anything else about your personality?<textarea rows={4} value={form.personalityDetails} onChange={(event) => update({ personalityDetails: event.target.value })} placeholder="For example: I'm a little shy at first, but I love making people laugh." /></label>
-          <div className="creator-my-ai-actions"><button type="button" className="creator-my-ai-secondary" onClick={() => setSection('About me')}>Back</button><button type="button" className="dashboard-primary" onClick={() => setSection('Communication')}>Continue</button></div>
+          <label className="dashboard-field">{tr("Anything else about your personality?")}<textarea rows={4} value={form.personalityDetails} onChange={(event) => update({ personalityDetails: event.target.value })} placeholder={tr("For example: I'm a little shy at first, but I love making people laugh.")} /></label>
+          <div className="creator-my-ai-actions"><button type="button" className="creator-my-ai-secondary" onClick={() => setSection('About me')}>{tr("Back")}</button><button type="button" className="dashboard-primary" onClick={() => setSection('Communication')}>{tr("Continue")}</button></div>
         </div>}
         {section === 'Communication' && <div className="creator-my-ai-section">
-          <div><h3 id="creator-my-ai-communication">How do you usually chat?</h3><p>Customize how your AI writes messages.</p></div>
-          <div className="creator-my-ai-field"><div className="creator-my-ai-label">Tone of voice</div><div className="creator-my-ai-chips" role="group" aria-label="Tone of voice">{([['casual', 'Casual'], ['warm', 'Warm & caring'], ['playful', 'Playful'], ['romantic', 'Romantic'], ['confident', 'Confident']] as const).map(([value, label]) => <button key={value} type="button" className={`creator-my-ai-chip${form.tone === value ? ' is-selected' : ''}`} aria-pressed={form.tone === value} onClick={() => update({ tone: form.tone === value ? '' : value })}>{form.tone === value && <Check size={14} aria-hidden="true" />}{label}</button>)}</div></div>
-          <div className="creator-my-ai-field"><div className="creator-my-ai-label">Message length</div><div className="creator-my-ai-segmented" role="group" aria-label="Message length">{([['short', 'Short'], ['balanced', 'Balanced'], ['detailed', 'Detailed']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={form.messageLength === value} className={form.messageLength === value ? 'is-selected' : ''} onClick={() => update({ messageLength: form.messageLength === value ? '' : value })}>{label}</button>)}</div></div>
-          <div className="creator-my-ai-field"><div className="creator-my-ai-label">Do you use emojis?</div><div className="creator-my-ai-segmented" role="group" aria-label="Do you use emojis?">{([['rarely', 'Rarely'], ['sometimes', 'Sometimes'], ['often', 'Often']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={form.emojis === value} className={form.emojis === value ? 'is-selected' : ''} onClick={() => update({ emojis: form.emojis === value ? '' : value })}>{label}</button>)}</div></div>
-          <label className="dashboard-field">Anything else about your style?<textarea rows={4} value={form.communicationDetails} onChange={(event) => update({ communicationDetails: event.target.value })} placeholder="For example: I like jokes and informal conversations." /></label>
-          <p className="creator-my-ai-field-note">These preferences guide your AI's style; they don't guarantee exact wording.</p>
-          <div className="creator-my-ai-actions"><button type="button" className="creator-my-ai-secondary" onClick={() => setSection('Personality')}>Back</button><button type="button" className="dashboard-primary" disabled={genomeSave.isPending || !dirty || !form.name.trim()} onClick={save}><Save size={15} />{genomeSave.isPending ? 'Saving…' : 'Save personalization'}</button></div>
+          <div><h3 id="creator-my-ai-communication">{tr("How do you usually chat?")}</h3><p>{tr("Customize how your AI writes messages.")}</p></div>
+          <div className="creator-my-ai-field"><div className="creator-my-ai-label">{tr("Tone of voice")}</div><div className="creator-my-ai-chips" role="group" aria-label={tr("Tone of voice")}>{([['casual', 'Casual'], ['warm', 'Warm & caring'], ['playful', 'Playful'], ['romantic', 'Romantic'], ['confident', 'Confident']] as const).map(([value, label]) => <button key={value} type="button" className={`creator-my-ai-chip${form.tone === value ? ' is-selected' : ''}`} aria-pressed={form.tone === value} onClick={() => update({ tone: form.tone === value ? '' : value })}>{form.tone === value && <Check size={14} aria-hidden="true" />}{label}</button>)}</div></div>
+          <div className="creator-my-ai-field"><div className="creator-my-ai-label">{tr("Message length")}</div><div className="creator-my-ai-segmented" role="group" aria-label={tr("Message length")}>{([['short', 'Short'], ['balanced', 'Balanced'], ['detailed', 'Detailed']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={form.messageLength === value} className={form.messageLength === value ? 'is-selected' : ''} onClick={() => update({ messageLength: form.messageLength === value ? '' : value })}>{tr(label)}</button>)}</div></div>
+          <div className="creator-my-ai-field"><div className="creator-my-ai-label">{tr("Do you use emojis?")}</div><div className="creator-my-ai-segmented" role="group" aria-label={tr("Do you use emojis?")}>{([['rarely', 'Rarely'], ['sometimes', 'Sometimes'], ['often', 'Often']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={form.emojis === value} className={form.emojis === value ? 'is-selected' : ''} onClick={() => update({ emojis: form.emojis === value ? '' : value })}>{tr(label)}</button>)}</div></div>
+          <label className="dashboard-field">{tr("Anything else about your style?")}<textarea rows={4} value={form.communicationDetails} onChange={(event) => update({ communicationDetails: event.target.value })} placeholder={tr("For example: I like jokes and informal conversations.")} /></label>
+          <p className="creator-my-ai-field-note">{tr("These preferences guide your AI's style; they don't guarantee exact wording.")}</p>
+          <div className="creator-my-ai-actions"><button type="button" className="creator-my-ai-secondary" onClick={() => setSection('Personality')}>{tr("Back")}</button><button type="button" className="dashboard-primary" disabled={genomeSave.isPending || !dirty || !form.name.trim()} onClick={save}><Save size={15} />{genomeSave.isPending ? 'Saving…' : 'Save personalization'}</button></div>
           <div className="creator-my-ai-feedback" aria-live="polite">{genomeSave.isPending ? 'Saving…' : saveMessage || (!genomeQuery.data.provisioningAvailable ? 'Eros sync is unavailable for this character.' : genomeQuery.data.provisioning ? 'Updating your AI…' : genomeQuery.data.provisioned ? 'Ready' : '')}</div>
-          {genomeSave.isError && <p className="dashboard-error" role="alert">Couldn't save changes. Try again.</p>}
+          {genomeSave.isError && <p className="dashboard-error" role="alert">{tr("Couldn't save changes. Try again.")}</p>}
         </div>}
       </div>
     </>}
@@ -1565,22 +1559,22 @@ function CreatorWorkspaceDashboardContent() {
   const dashboard = useQuery({ queryKey: ["creator-dashboard"], queryFn: creatorDashboard });
   const creatorChannel = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
   const analytics = useQuery({ queryKey: ["creator-analytics"], queryFn: creatorAnalytics, enabled: tab === "Overview" });
-  if (q.isLoading) return <div className="empty">Loading creator workspace…</div>;
+  if (q.isLoading) return <div className="empty">{tr("Loading creator workspace…")}</div>;
   const creator = q.data?.creator;
-  if (!creator) return <div className="empty">Creator workspace unavailable.</div>;
+  if (!creator) return <div className="empty">{tr("Creator workspace unavailable.")}</div>;
   return (
-    <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}${tab === "Messages" ? " creator-messages-active" : ""}${myAiChatActive ? " my-ai-test-chat-active" : ""}`} aria-label="Creator Dashboard">
+    <section className={`creator-workspace creator-dashboard${creatorDashboardVisualFixture ? " visual-fixture" : ""}${tab === "Messages" ? " creator-messages-active" : ""}${myAiChatActive ? " my-ai-test-chat-active" : ""}`} aria-label={tr("Creator Dashboard")}>
       <Tabs items={['Overview', 'Earnings', 'Content', 'Messages', 'My AI', 'Settings']} active={tab} onChange={changeDashboardTab} className="content-tabs creator-dashboard-tabs">
       {tab === 'Overview' && <>
-        <section className="creator-dashboard-profile-row" aria-label="Creator profile">
+        <section className="creator-dashboard-profile-row" aria-label={tr("Creator profile")}>
           <div className="creator-dashboard-profile-avatar"><AvatarImage src={creatorChannelAvatarSource({ channelAvatarUrl: creatorChannel.data?.avatarUrl ?? null })} name={creator.displayName} imageClassName="creator-dashboard-profile-image" fallbackClassName="creator-dashboard-profile-fallback" alt="" /></div>
-          <div className="creator-dashboard-profile-copy"><strong>{creator.displayName}</strong><span className={creatorChannel.data?.status === "CONNECTED" ? "is-connected" : "is-neutral"}>{creatorChannel.isLoading ? "Checking Telegram connection…" : creatorChannel.isError ? "Telegram status unavailable" : creatorChannel.data?.status === "CONNECTED" ? <><Check size={16} aria-hidden="true" />Telegram connected</> : "Telegram not connected"}</span></div>
-          {creator.slug && <a className="creator-dashboard-view-profile" href={modelProfilePath(creator.slug)}><Eye size={18} aria-hidden="true" />View profile</a>}
+          <div className="creator-dashboard-profile-copy"><strong>{creator.displayName}</strong><span className={creatorChannel.data?.status === "CONNECTED" ? "is-connected" : "is-neutral"}>{creatorChannel.isLoading ? "Checking Telegram connection…" : creatorChannel.isError ? "Telegram status unavailable" : creatorChannel.data?.status === "CONNECTED" ? <><Check size={16} aria-hidden="true" />{tr("Telegram connected")}</> : tr("Telegram not connected")}</span></div>
+          {creator.slug && <a className="creator-dashboard-view-profile" href={modelProfilePath(creator.slug)}><Eye size={18} aria-hidden="true" />{tr("View profile")}</a>}
         </section>
         <CreatorDashboardSummary data={dashboard.data?.stats} analytics={analytics.data} isLoading={dashboard.isLoading || analytics.isLoading} isError={dashboard.isError || analytics.isError} />
         <CreatorImportControls />
       </>}
-      {tab === 'Messages' && <Suspense fallback={<div className="creator-messages-state" role="status">Loading messages…</div>}><CreatorMessagesPanel /></Suspense>}
+      {tab === 'Messages' && <Suspense fallback={<div className="creator-messages-state" role="status">{tr("Loading messages…")}</div>}><CreatorMessagesPanel /></Suspense>}
       {tab === 'Earnings' && <CreatorEarningsPanel />}
       {tab === 'Settings' && <TelegramChannelControls />}
       {tab === 'My AI' && <CreatorMyAiPanel creatorId={creator.id} creatorName={creator.displayName} avatarUrl={creator.avatarUrl ?? creator.photoUrl ?? creator.avatarReadUrl ?? null} onDirtyChange={setMyAiDirty} onChatActiveChange={setMyAiChatActive} />}
