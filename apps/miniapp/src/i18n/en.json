@@ -659,6 +659,7 @@
   "Channel disconnection is pending. GPoint will retry automatically.": "Channel disconnection is pending. GPoint will retry automatically.",
   "Couldn't disconnect the channel. Try again.": "Couldn't disconnect the channel. Try again.",
   "Connect channel": "Connect channel",
+  "Verify previous channel": "Verify previous channel",
   "Choose your channel and grant the GPoint bot administrator rights to automatically import posts.": "Choose your channel and grant the GPoint bot administrator rights to automatically import posts.",
   "By connecting a channel, you confirm that you have the necessary rights to published content and consent from the people depicted to distribute it, and accept the": "By connecting a channel, you confirm that you have the necessary rights to published content and consent from the people depicted to distribute it, and accept the",
   "Creator Agreement": "Creator Agreement",

@@ -745,7 +745,7 @@ export function TelegramChannelControls() {
     <SectionEyebrow>{tr("TELEGRAM CHANNEL")}</SectionEyebrow>
     <p role="status">{tr("Channel disconnection is pending. GPoint will retry automatically.")}</p>
   </section>;
-  if (!connected) return <ChannelConnection onConnected={() => { void q.refetch(); }} />;
+  if (!connected) return <ChannelConnection previousChannelTitle={c?.status === 'DISCONNECTED' ? c.title || tr('Telegram channel') : undefined} onConnected={() => { void q.refetch(); }} />;
   const title = c.title?.trim() || "Telegram channel";
   const avatar = c.avatarUrl ?? c.photoUrl ?? c.avatarReadUrl ?? null;
   return <section className="creator-settings-v2" aria-label={tr("Telegram channel settings")}>

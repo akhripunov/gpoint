@@ -659,6 +659,7 @@
   "Channel disconnection is pending. GPoint will retry automatically.": "Отключение канала ожидает подтверждения. GPoint повторит попытку автоматически.",
   "Couldn't disconnect the channel. Try again.": "Не удалось отключить канал. Попробуйте ещё раз.",
   "Connect channel": "Подключить канал",
+  "Verify previous channel": "Проверить предыдущий канал",
   "Choose your channel and grant the GPoint bot administrator rights to automatically import posts.": "Выберите свой канал и предоставьте боту GPoint права администратора для автоматического импорта публикаций.",
   "By connecting a channel, you confirm that you have the necessary rights to published content and consent from the people depicted to distribute it, and accept the": "Подключая канал, вы подтверждаете наличие необходимых прав на публикуемый контент, согласия изображённых лиц на его распространение и принимаете",
   "Creator Agreement": "условия соглашения автора",

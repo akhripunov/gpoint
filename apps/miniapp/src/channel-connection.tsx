@@ -4,7 +4,7 @@ import { creatorAgreement, openTelegramStartChannel, startTelegramChannelConnect
 import { tr } from './i18n';
 import { Button } from './ui/components';
 
-export function ChannelConnection({ onConnected }: { onConnected: () => void }) {
+export function ChannelConnection({ onConnected, previousChannelTitle }: { onConnected: () => void; previousChannelTitle?: string }) {
   const client = useQueryClient();
   const agreement = useQuery({ queryKey: ['creator-agreement'], queryFn: creatorAgreement, retry: false });
   const [challengeId, setChallengeId] = useState('');
@@ -22,14 +22,14 @@ export function ChannelConnection({ onConnected }: { onConnected: () => void }) 
       onConnected();
     } else if (status.data?.status === 'FAILED') { setChallengeId(''); setError(true); }
   }, [challengeId, status.data?.status, client, onConnected]);
-  const connect = async () => {
+  const connect = async (recoverPrevious = false) => {
     if (opening || agreement.isLoading) return;
-    setOpening(true); setError(false);
+    setOpening(true); setError(false); setChallengeId('');
     try {
-      const result = await startTelegramChannelConnection(agreement.data?.agreement?.version);
+      const result = await startTelegramChannelConnection(agreement.data?.agreement?.version, recoverPrevious);
       if (result.status === 'CONNECTED') { await client.invalidateQueries({ queryKey: ['creator-me'] }); await client.invalidateQueries({ queryKey: ['telegram-channel'] }); onConnected(); return; }
       setChallengeId(result.challengeId);
-      openTelegramStartChannel();
+      if (!recoverPrevious) openTelegramStartChannel();
     } catch { setChallengeId(''); setError(true); }
     finally { setOpening(false); }
   };
@@ -38,7 +38,9 @@ export function ChannelConnection({ onConnected }: { onConnected: () => void }) 
     <p className="profile-bio">{tr('Choose your channel and grant the GPoint bot administrator rights to automatically import posts.')}</p>
     {agreement.data?.agreement ? <p className="profile-bio">{tr('By connecting a channel, you confirm that you have rights to the published content and accept the')} <a href={agreement.data.agreement.url} target="_blank" rel="noopener noreferrer">{tr('Creator Agreement terms')}</a>.</p>
       : <p className="profile-bio">{tr('By connecting a channel, you confirm that you have rights to the published content.')}</p>}
-    <Button onClick={connect} disabled={opening || agreement.isLoading}>{tr('Connect channel')}</Button>
+    <Button onClick={() => void connect()} disabled={opening || agreement.isLoading}>{tr('Connect channel')}</Button>
+    {previousChannelTitle && <Button variant="secondary" onClick={() => void connect(true)} disabled={opening || agreement.isLoading}>{tr('Verify previous channel')}: {previousChannelTitle}</Button>}
+    {challengeId && <p role="status">{tr('Verifying connection…')}</p>}
     {error && <p role="alert">{tr('Could not open Telegram channel connection.')}</p>}
   </section>;
 }

@@ -403,6 +403,8 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
   process.env.GPOINT_CREATOR_AGREEMENT_URL = 'https://gpoint.example/creator-agreement'; process.env.GPOINT_CREATOR_AGREEMENT_VERSION = 'test-v1';
   let preparedRequestBody: any;
   let selectedChatId = 123;
+  let botCanPublish = true;
+  let failNextChatLookup = false;
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (!url.startsWith('https://api.telegram.org/')) return previousFetch(input, init);
@@ -411,8 +413,9 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     if (method === 'leaveChat') return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
     if (method === 'sendMessage') return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
     if (method === 'getMe') return new Response(JSON.stringify({ ok: true, result: { id: 999 } }), { status: 200 });
+    if (method === 'getChat' && failNextChatLookup) { failNextChatLookup = false; return new Response(JSON.stringify({ ok: false, description: 'temporary Telegram error' }), { status: 503 }); }
     if (method === 'getChat') return new Response(JSON.stringify({ ok: true, result: { id: selectedChatId, type: 'channel', title: 'Test Channel' } }), { status: 200 });
-    if (method === 'getChatMember') return new Response(JSON.stringify({ ok: true, result: { status: 'administrator', can_post_messages: true } }), { status: 200 });
+    if (method === 'getChatMember') return new Response(JSON.stringify({ ok: true, result: { status: 'administrator', can_post_messages: String(JSON.parse(String(init?.body)).user_id) !== '999' || botCanPublish } }), { status: 200 });
     return new Response(JSON.stringify({ ok: false, description: 'unexpected mock method' }), { status: 400 });
   };
   const created: string[] = [];
@@ -453,14 +456,32 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     assert.equal((await prisma.post.findUniqueOrThrow({ where: { id: imported.id } })).caption, 'preserved');
     const reconnect = await call('/creator/channel/start', creatorToken, 'POST', { accepted: true, agreementVersion: 'test-v1' });
     assert.equal(reconnect.response.status, 201); created.push(reconnect.data.challengeId);
+    failNextChatLookup = true;
     const reinstalled = await fetch(`${base}/internal/telegram/my-chat-member`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'test-webhook-secret' }, body: JSON.stringify({ updateId: 9003, from: { id: actor }, chat: { id: 123, type: 'channel', title: 'Test Channel' }, new_chat_member: { status: 'administrator', can_post_messages: true } }) });
-    assert.equal((await reinstalled.json() as { status: string }).status, 'CONNECTED');
+    assert.equal((await reinstalled.json() as { status: string }).status, 'VERIFYING');
+    assert.equal((await prisma.telegramConnectionChallenge.findUniqueOrThrow({ where: { id: reconnect.data.challengeId } })).telegramChatId, '123');
+    assert.equal((await call(`/creator/channel/start/${reconnect.data.challengeId}`, creatorToken)).data.status, 'CONNECTED');
     assert.equal((await prisma.creatorOwner.findUniqueOrThrow({ where: { id: owner.id } })).creatorId, creatorId);
+    assert.equal((await prisma.telegramChannel.findUniqueOrThrow({ where: { creatorId } })).id, originalChannel.id);
+    assert.equal((await prisma.creatorChannelInstallAttempt.findUniqueOrThrow({ where: { id: reconnect.data.challengeId } })).state, 'CONNECTED');
+    // A second disconnect followed by an already installed bot must recover without a new my_chat_member event.
+    await call('/creator/me/telegram-channel', creatorToken, 'DELETE');
+    const recovery = await call('/creator/channel/start', creatorToken, 'POST', { accepted: true, agreementVersion: 'test-v1', recoverPrevious: true });
+    assert.equal(recovery.response.status, 201); assert.equal(recovery.data.status, 'VERIFYING'); created.push(recovery.data.challengeId);
+    botCanPublish = false;
+    assert.equal((await call(`/creator/channel/start/${recovery.data.challengeId}`, creatorToken)).data.status, 'VERIFYING');
+    assert.equal((await prisma.telegramChannel.findUniqueOrThrow({ where: { creatorId } })).status, 'DISCONNECTED');
+    botCanPublish = true;
+    assert.equal((await call(`/creator/channel/start/${recovery.data.challengeId}`, creatorToken)).data.status, 'CONNECTED');
+    assert.equal((await prisma.creatorChannelInstallAttempt.findUniqueOrThrow({ where: { id: recovery.data.challengeId } })).state, 'CONNECTED');
     assert.equal((await prisma.telegramChannel.findUniqueOrThrow({ where: { creatorId } })).id, originalChannel.id);
     await prisma.telegramChannel.update({ where: { id: originalChannel.id }, data: { importMode: 'HASHTAG', importHashtag: 'gpoint', importPaused: true } });
     await call('/creator/me/telegram-channel', creatorToken, 'DELETE');
     const another = await call('/creator/channel/start', creatorToken, 'POST', { accepted: true, agreementVersion: 'test-v1' });
     created.push(another.data.challengeId); selectedChatId = 456;
+    const duplicate = await fetch(`${base}/internal/telegram/my-chat-member`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'test-webhook-secret' }, body: JSON.stringify({ updateId: 9003, from: { id: actor }, chat: { id: 123, type: 'channel' }, new_chat_member: { status: 'administrator', can_post_messages: true } }) });
+    assert.equal((await duplicate.json() as { status: string }).status, 'UNCLAIMED');
+    assert.equal((await prisma.telegramConnectionChallenge.findUniqueOrThrow({ where: { id: another.data.challengeId } })).telegramChatId, null);
     const switched = await fetch(`${base}/internal/telegram/my-chat-member`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'test-webhook-secret' }, body: JSON.stringify({ updateId: 9004, from: { id: actor }, chat: { id: 456, type: 'channel', title: 'Other channel' }, new_chat_member: { status: 'administrator', can_post_messages: true } }) });
     assert.equal((await switched.json() as { status: string }).status, 'CONNECTED');
     const nextChannel = await prisma.telegramChannel.findUniqueOrThrow({ where: { creatorId } });
