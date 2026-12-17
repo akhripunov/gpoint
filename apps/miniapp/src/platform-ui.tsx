@@ -38,6 +38,7 @@ import {
   getToken,
   mediaUrl,
   prepareCreatorChannelSelection,
+  resetPreparedChannelSelection,
   prepareCreatorChannelReverification,
   creatorChannelSelectionStatus,
   requestCreatorTelegramChannel,
@@ -758,11 +759,11 @@ export function TelegramChannelControls() {
         <DesignStatusBadge status="Connected" tone="success" />
       </div>
     </div>
-    {c.lastError && <p className="dashboard-error" role="alert">{c.lastError}</p>}
+    {c.lastError && <p className="dashboard-error" role="alert">{tr("Channel connection needs attention. Try verifying again.")}</p>}
     <div className="creator-settings-channel-actions">
       <CreatorReverifyAction onSuccess={() => q.refetch()} />
       <AlertConfirmation
-        trigger="Disconnect channel"
+        trigger={tr("Disconnect channel")}
         title={tr("Disconnect this channel?")}
         description="New posts will no longer be imported. Previously imported GPoint posts, your character, memories, relationships, and conversations will remain."
         confirmLabel="Disconnect"
@@ -773,98 +774,68 @@ export function TelegramChannelControls() {
   </section>;
 }
 
-function CreatorChannelSelectionAction({ onSuccess }: { onSuccess: () => void }) {
-  const prepared = useQuery({
-    queryKey: ["creator-channel-selection-prepare"],
-    queryFn: prepareCreatorChannelSelection,
-    enabled: !creatorDashboardVisualFixture,
-    staleTime: 8 * 60_000,
-    retry: false,
-  });
-  const [state, setState] = useState<"READY" | "REQUESTING" | "VERIFYING" | "FAILED">("READY");
+function CreatorChannelAction({ onSuccess, reverify = false }: { onSuccess: () => void; reverify?: boolean }) {
+  const [state, setState] = useState<"READY" | "REQUESTING" | "VERIFYING" | "DONE">("READY");
   const [message, setMessage] = useState("");
-  const waitForConnection = async (challengeId: string) => {
-    for (let attempt = 0; attempt < 20; attempt += 1) {
-      const result = await creatorChannelSelectionStatus(challengeId);
-      if (result.status === "CONNECTED") return;
-      if (result.status === "FAILED") throw new Error(result.message || "Could not verify the connection.");
-      await new Promise((resolve) => window.setTimeout(resolve, 1000));
-    }
-    throw new Error("Could not verify the connection yet.");
-  };
+  const mounted = useRef(false);
+  const running = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const select = async () => {
-    if (!prepared.data) return;
+    if (running.current) return;
+    running.current = true;
     setMessage("");
     setState("REQUESTING");
     try {
-      const sent = await requestCreatorTelegramChannel(prepared.data.requestId);
-      if (!sent) throw new Error("Telegram channel selection was cancelled.");
+      // Prepare on demand so returning to Settings never reuses an expired button.
+      const prepared = await (reverify ? prepareCreatorChannelReverification() : prepareCreatorChannelSelection());
+      if (!mounted.current) return;
+      const result = await requestCreatorTelegramChannel(prepared.requestId);
+      if (!mounted.current) return;
+      if (result === "cancelled") { setState("READY"); return; }
+      if (result !== "sent") {
+        setMessage(result === "busy" ? "Telegram channel selector is already open. Close it and try again." : "Could not open Telegram channel connection.");
+        setState("READY"); return;
+      }
       setState("VERIFYING");
-      await waitForConnection(prepared.data.challengeId);
+      for (let attempt = 0; attempt < (reverify ? 15 : 20); attempt += 1) {
+        const status = await creatorChannelSelectionStatus(prepared.challengeId);
+        if (!mounted.current) return;
+        if (status.status === "CONNECTED") {
+          if (!reverify) resetPreparedChannelSelection();
+          setState("DONE"); onSuccess();
+          return;
+        }
+        if (status.status === "FAILED") break;
+        await new Promise(resolve => window.setTimeout(resolve, 1000));
+        if (!mounted.current) return;
+      }
+      setMessage("Could not verify the connection. Try again.");
       setState("READY");
-      onSuccess();
-      window.dispatchEvent(new CustomEvent("gpoint:creator-connected"));
-    } catch (error) {
-      setState("FAILED");
-      setMessage(error instanceof Error ? error.message : "Could not connect Telegram channel.");
-      prepared.refetch();
-    }
+    } catch {
+      if (mounted.current) {
+        setMessage("Could not open Telegram channel connection.");
+        setState("READY");
+      }
+    } finally { running.current = false; }
   };
-  return (
-    <>
-      <button className="primary dashboard-primary" disabled={!prepared.data || prepared.isFetching || state === "REQUESTING" || state === "VERIFYING"} onClick={select}>
-        {state === "REQUESTING" ? "Opening Telegram…" : state === "VERIFYING" ? "Verifying connection…" : "Select Telegram Channel"}
-      </button>
-      {message && <p role="alert">{message}</p>}
-    </>
-  );
+  return <div className={reverify ? "reverify-control" : undefined}>
+    <button className={reverify ? "dashboard-secondary" : "primary dashboard-primary"} disabled={state === "REQUESTING" || state === "VERIFYING"} onClick={select}>
+      {tr(state === "REQUESTING" ? "Opening Telegram…" : state === "VERIFYING" ? "Verifying connection…" : reverify ? "Re-verify" : "Select Telegram Channel")}
+    </button>
+    {state === "DONE" && reverify && <p className="save-confirm" role="status">{tr("Connection verified.")}</p>}
+    {message && <p className="dashboard-error" role="alert">{tr(message)}</p>}
+  </div>;
+}
+
+function CreatorChannelSelectionAction({ onSuccess }: { onSuccess: () => void }) {
+  return <CreatorChannelAction onSuccess={onSuccess} />;
 }
 
 function CreatorReverifyAction({ onSuccess }: { onSuccess: () => void }) {
-  const prepared = useQuery({
-    queryKey: ["creator-channel-reverify-prepare"],
-    queryFn: prepareCreatorChannelReverification,
-    enabled: !creatorDashboardVisualFixture,
-    staleTime: 8 * 60_000,
-    retry: false,
-  });
-  const [state, setState] = useState<"READY" | "REQUESTING" | "VERIFYING" | "DONE" | "FAILED">("READY");
-  const [message, setMessage] = useState("");
-  const waitForConnection = async (challengeId: string) => {
-    for (let attempt = 0; attempt < 15; attempt += 1) {
-      const result = await creatorChannelSelectionStatus(challengeId);
-      if (result.status === "CONNECTED") return;
-      if (result.status === "FAILED") throw new Error(result.message || "Could not verify the connection.");
-      await new Promise((resolve) => window.setTimeout(resolve, 1000));
-    }
-    throw new Error("Could not verify the connection yet.");
-  };
-  const reverify = async () => {
-    if (!prepared.data) return;
-    setMessage("");
-    setState("REQUESTING");
-    try {
-      const sent = await requestCreatorTelegramChannel(prepared.data.requestId);
-      if (!sent) throw new Error("Telegram channel selection was cancelled.");
-      setState("VERIFYING");
-      await waitForConnection(prepared.data.challengeId);
-      setState("DONE");
-      onSuccess();
-      window.dispatchEvent(new CustomEvent("gpoint:creator-connected"));
-    } catch (error) {
-      setState("FAILED");
-      setMessage(error instanceof Error ? error.message : "Could not re-verify the connection.");
-      prepared.refetch();
-    }
-  };
-  return <div className="reverify-control">
-    <button className="dashboard-secondary" disabled={!prepared.data || prepared.isFetching || state === "REQUESTING" || state === "VERIFYING"} onClick={reverify}>
-      {state === "REQUESTING" ? "Opening Telegram…" : state === "VERIFYING" ? "Verifying connection…" : "Re-verify"}
-    </button>
-    {state === "DONE" && <p className="save-confirm" role="status">{tr("Connection verified.")}</p>}
-    {prepared.error && <p className="dashboard-error" role="alert">{tr("Could not prepare verification. Try again.")}</p>}
-    {message && <p className="dashboard-error" role="alert">{message}</p>}
-  </div>;
+  return <CreatorChannelAction onSuccess={onSuccess} reverify />;
 }
 
 type CreatorImportMode = "AUTO" | "HASHTAG" | "MANUAL";

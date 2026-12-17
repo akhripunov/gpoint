@@ -1,3 +1,4 @@
+import { requestTelegramChat } from "../telegram-chat-request";
 import type { AppLanguage } from '../../../../packages/contracts/src/index.js';
 import type { ErosCharacterCard, MessagesUnreadDTO, ChatHistoryDTO, CreatorProfileDTO, ExploreResponseDTO, CurrentUserDTO, MessageThreadListDTO, MessagesStateDTO, CreatorEarningsSummaryDTO, PaginatedResponse, PostDTO, ReelDTO, SendMessageDTO, StarsActivityPageDTO, VipClickResponseDTO, VipOfferDTO } from '../../../../packages/contracts/src/index.js';
 import { markBootStage } from '../boot-diagnostics';
@@ -54,7 +55,10 @@ export const startTelegramChannelConnection=()=>request<any>('/creator/channel/s
 export const prepareCreatorChannelReverification=()=>request<PreparedChannelSelection>('/creator/channel/reverify',{method:'POST'});
 export const telegramChannelConnectionStatus=(challengeId:string)=>request<any>(`/creator/channel/start/${encodeURIComponent(challengeId)}`);
 export const openTelegramStartChannel=()=>{const url='https://t.me/gpointappbot?startchannel&admin=post_messages';const webApp=telegramWebApp();if(typeof webApp?.openTelegramLink!=='function')throw new ApiError(426,'Update Telegram to connect a channel.');webApp.openTelegramLink(url);};
-export function requestCreatorTelegramChannel(requestId:string){const info=telegramWebAppInfo();console.info('[GPoint] requestChat attempt',{telegramVersion:info.version,telegramPlatform:info.platform,requestChatFunctionPresent:info.requestChatPresent,requestChatReqIdPresent:!!requestId});if(!supportsNativeChannelSelection())throw new ApiError(426,`Update Telegram to connect a channel. Requires Telegram ${MIN_TELEGRAM_WEBAPP_VERSION}.`);if(!requestId)throw new ApiError(409,'Channel selector is not ready.');const webApp=telegramWebApp();return new Promise<boolean>(resolve=>{let called=false;const callback=(success:boolean)=>{console.info('[GPoint] requestChat callback',{callbackCalled:true,result:success?'SENT':'CANCELLED'});resolve(success)};try{called=true;webApp!.requestChat!(requestId,callback)}catch(error){console.info('[GPoint] requestChat failed',{callbackCalled:false,result:'FAILED'});throw error}if(!called)console.info('[GPoint] requestChat failed',{callbackCalled:false,result:'FAILED'});});}
+export function requestCreatorTelegramChannel(requestId: string) {
+  if (!supportsNativeChannelSelection()) return Promise.resolve("unavailable" as const);
+  return requestTelegramChat(telegramWebApp(), requestId);
+}
 export const connectTelegramChannel=(body:any)=>request<any>('/creator/me/telegram-channel',{method:'POST',body:JSON.stringify(body)});
 export const updateTelegramChannel=(body:{importMode?:'AUTO'|'HASHTAG'|'MANUAL';importHashtag?:string|null;importPaused?:boolean})=>request<any>('/creator/me/telegram-channel',{method:'PATCH',body:JSON.stringify(body)});
 export const disconnectTelegramChannel=()=>request<any>('/creator/me/telegram-channel',{method:'DELETE'});

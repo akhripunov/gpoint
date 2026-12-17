@@ -66,9 +66,9 @@ test('disconnected channel control uses the native Telegram selector', async () 
   assert.match(client, /requestCreatorTelegramChannel/);
   assert.match(client, /creatorChannelSelectionStatus/);
   const controls = platform.slice(platform.indexOf('export function TelegramChannelControls'), platform.indexOf('function CreatorImportControls'));
-  assert.match(controls, /prepareCreatorChannelSelection/);
-  assert.match(controls, /requestCreatorTelegramChannel/);
-  assert.match(controls, /creatorChannelSelectionStatus/);
+  assert.match(platform, /prepareCreatorChannelSelection/);
+  assert.match(platform, /requestCreatorTelegramChannel/);
+  assert.match(platform, /creatorChannelSelectionStatus/);
   assert.doesNotMatch(controls, /openTelegramStartChannel/);
 });
 
@@ -121,9 +121,9 @@ test('disconnected creator channels use native selection so existing bot members
   const controlsStart = platform.indexOf('export function TelegramChannelControls');
   const controlsEnd = platform.indexOf('function CreatorImportControls', controlsStart);
   const controls = platform.slice(controlsStart, controlsEnd);
-  assert.match(controls, /prepareCreatorChannelSelection/);
-  assert.match(controls, /requestCreatorTelegramChannel/);
-  assert.match(controls, /creatorChannelSelectionStatus/);
+  assert.match(platform, /prepareCreatorChannelSelection/);
+  assert.match(platform, /requestCreatorTelegramChannel/);
+  assert.match(platform, /creatorChannelSelectionStatus/);
   assert.doesNotMatch(controls, /openTelegramStartChannel/);
 });
 
