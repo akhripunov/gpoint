@@ -57,10 +57,12 @@ test('registration, concurrency, qualification, ledger and pending recovery', as
   assert.equal(await db.userReferral.count({ where: { referredId: { in: [inviter.id, other.id] } } }), 0);
   await Promise.all(Array.from({ length: 5 }, (_, i) => recordCompletedExchange(db, referred.id, 'm' + i, 'r' + i, hour(i))));
   await recordCompletedExchange(db, referred.id, 'm0', 'r0', hour(1));
+  assert.equal(await db.referralQualificationEvent.count({ where: { userId: referred.id } }), 5);
   assert.equal((await db.userReferral.findUniqueOrThrow({ where: { id: ref.id } })).status, 'QUALIFYING');
   await Promise.all(Array.from({ length: 4 }, () => recordCompletedExchange(db, referred.id, 'return', 'reply', hour(24))));
   assert.equal((await db.userReferral.findUniqueOrThrow({ where: { id: ref.id } })).status, 'REWARDED');
   assert.equal(await db.accessRewardLedger.count({ where: { sourceEventId: 'reward:' + ref.id } }), 1);
+  assert.equal(await db.referralQualificationEvent.count({ where: { userId: referred.id } }), 6);
   assert.equal((await referralHistory(db, ref.inviterId)).items.length, 1);
   const state = await accessState(db, ref.inviterId, hour(24));
   assert.equal("remainingFreeSeconds" in state ? state.remainingFreeSeconds : null, TRIAL_SECONDS - 24 * 3600 + REWARD_SECONDS);

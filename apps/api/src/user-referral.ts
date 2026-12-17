@@ -1,5 +1,5 @@
 import { productionMonetizationConfigured, productionPilotAllowed, telegramIdentityFingerprint } from './monetization-environment.js';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { Controller, Get, Headers, Query, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { resolveSession, resolveVerifiedTelegramProductionSession } from './session.js';
@@ -13,8 +13,11 @@ const serializable = async <T>(db: PrismaClient, fn: (tx: Tx) => Promise<T>): Pr
   for (let attempt = 0; ; attempt++) {
     try { return await db.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }); }
     catch (e) {
-      if (!e || typeof e !== 'object' || !('code' in e) || !['P2034', 'P2002'].includes(String(e.code)) || attempt >= 8) throw e;
-      await new Promise(resolve => setTimeout(resolve, 5 * (attempt + 1)));
+      if (!e || typeof e !== 'object' || !('code' in e) || !['P2034', 'P2002'].includes(String(e.code)) || attempt >= 12) throw e;
+      // Bounded exponential backoff with jitter prevents concurrent transactions
+      // from repeatedly colliding in lockstep. Retry the entire aborted transaction.
+      const ceiling = Math.min(250, 10 * 2 ** attempt);
+      await new Promise(resolve => setTimeout(resolve, randomInt(Math.ceil(ceiling / 2), ceiling + 1)));
     }
   }
 };
