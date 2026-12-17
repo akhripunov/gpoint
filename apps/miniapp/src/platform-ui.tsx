@@ -789,8 +789,13 @@ function CreatorChannelAction({ onSuccess, reverify = false }: { onSuccess: () =
     setMessage("");
     setState("REQUESTING");
     try {
-      // Prepare on demand so returning to Settings never reuses an expired button.
-      const prepared = await (reverify ? prepareCreatorChannelReverification() : prepareCreatorChannelSelection());
+      if (reverify) {
+        setState("VERIFYING");
+        await prepareCreatorChannelReverification();
+        if (mounted.current) { setState("DONE"); onSuccess(); }
+        return;
+      }
+      const prepared = await prepareCreatorChannelSelection();
       if (!mounted.current) return;
       const result = await requestCreatorTelegramChannel(prepared.requestId);
       if (!mounted.current) return;
@@ -816,7 +821,7 @@ function CreatorChannelAction({ onSuccess, reverify = false }: { onSuccess: () =
       setState("READY");
     } catch {
       if (mounted.current) {
-        setMessage("Could not open Telegram channel connection.");
+        setMessage(reverify ? "Could not verify the connection. Try again." : "Could not open Telegram channel connection.");
         setState("READY");
       }
     } finally { running.current = false; }

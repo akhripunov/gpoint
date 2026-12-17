@@ -243,6 +243,17 @@ export function startTelegramChannelMetadataSync() {
 }
 export function userIsChannelAdmin(member: { status: string; can_manage_chat?: boolean; can_post_messages?: boolean; can_promote_members?: boolean }) { return member.status === 'creator' || (member.status === 'administrator' && (member.can_manage_chat === true || member.can_post_messages === true)); }
 export function botCanPost(member: { status: string; can_post_messages?: boolean } | null) { return !!member && (member.status === 'administrator' || member.status === 'creator') && member.can_post_messages === true; }
+type ChannelVerificationApi = <T>(method: string, body: Record<string, unknown>) => Promise<T>;
+export async function verifyExistingChannelAccess(chatId: string, userId: string, api: ChannelVerificationApi) {
+  const chat = await api<{ id: number | string; type: string }>('getChat', { chat_id: chatId });
+  if (chat.type !== 'channel' || chat.id.toString() !== chatId) throw new BadRequestException('Channel could not be verified');
+  const user = await api<{ status: string }>('getChatMember', { chat_id: chatId, user_id: userId });
+  if (user.status !== 'creator' && user.status !== 'administrator') throw new UnauthorizedException('Channel access could not be verified');
+  const bot = await api<{ id: number }>('getMe', {});
+  const member = await api<{ status: string; can_post_messages?: boolean }>('getChatMember', { chat_id: chatId, user_id: bot.id });
+  if (!botCanPost(member)) throw new BadRequestException('Channel bot access could not be verified');
+  return { status: 'CONNECTED' as const };
+}
 async function optionalBotMember(chatId: string, botId: number) { try { return await telegramApi<{ status: string; can_post_messages?: boolean }>('getChatMember', { chat_id: chatId, user_id: botId }); } catch (error) { const message = error instanceof Error ? error.message : String(error); if (/not found|not a member|chat member|USER_NOT_PARTICIPANT|user not found|member not found/i.test(message)) return null; throw error; } }
 async function ensurePendingChannel(challenge: any, chat: { title?: string; username?: string; description?: string }, shared: { title?: string; username?: string }, state: 'WAITING_FOR_BOT' | 'WAITING_FOR_BOT_RIGHTS') {
   const currentOwner = await prisma.creatorOwner.findFirst({ where: { userId: challenge.userId }, select: { creatorId: true } });
@@ -403,11 +414,14 @@ export class TelegramConnectionController {
 
   @Post('reverify')
   async reverify(@Headers() h: Record<string, string | undefined>) {
-    const { userId: id, user } = await authenticated(h); if (user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel verification');
+    const { userId: id, user } = await authenticated(h);
+    if (user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel verification');
     const owner = await prisma.creatorOwner.findFirst({ where: { userId: id }, select: { creatorId: true } });
-    const channel = owner ? await prisma.telegramChannel.findUnique({ where: { creatorId: owner.creatorId }, select: { status: true } }) : null;
-    if (!owner || channel?.status !== 'CONNECTED') throw new BadRequestException('connected Telegram channel required');
-    return prepareNativeChannelSelection(id, user.telegramUserId, true);
+    const channel = owner ? await prisma.telegramChannel.findUnique({ where: { creatorId: owner.creatorId }, select: { telegramChatId: true, status: true } }) : null;
+    if (!channel || channel.status !== 'CONNECTED') throw new BadRequestException('connected Telegram channel required');
+    // Read the stored channel using the official Bot API. Re-verification does
+    // not require selecting a new chat or changing the existing connection.
+    return verifyExistingChannelAccess(channel.telegramChatId, user.telegramUserId.toString(), telegramApi);
   }
 
   @Get('selection/:challengeId')
