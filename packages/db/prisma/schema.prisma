@@ -27,6 +27,7 @@ model User {
   roles UserRole[]
   discoveryPreferences UserPreference[]
   personalizationResetAt DateTime?
+  creatorAgreementAcceptances CreatorAgreementAcceptance[]
   channelChallenges TelegramConnectionChallenge[]
   channelInstallAttempts CreatorChannelInstallAttempt[]
   codexChatConnections CodexChatConnection[]
@@ -168,6 +169,7 @@ model CreatorProfile {
   // Authored Eros Character v1.1 document; Eros remains the runtime authority.
   personaGenomeJson String?
   isTestPersona Boolean @default(false)
+  channelRegisteredAt DateTime?
   avatarMediaId String?
   coverMediaId String?
   moderationReason String?
@@ -442,6 +444,9 @@ model TelegramChannel {
   verificationCodeHash String?
   connectedAt DateTime?
   disconnectedAt DateTime?
+  leaveChatRequestedAt DateTime?
+  leaveChatConfirmedAt DateTime?
+  leaveChatLeaseUntil DateTime?
   lastPostReceivedAt DateTime?
   lastSuccessfulIngestAt DateTime?
   lastTelegramMetadataSyncAt DateTime?
@@ -718,6 +723,8 @@ model Post {
   source String @default("GPOINT")
   telegramChannelId String?
   telegramMessageId Int?
+  telegramSourceChatId String?
+  telegramSourceUsername String?
   telegramMediaGroupId String?
   telegramPublishedAt DateTime?
   telegramEditedAt DateTime?
@@ -732,7 +739,7 @@ model Post {
   telegramChannel TelegramChannel? @relation(fields: [telegramChannelId], references: [id])
   translations PostTranslation[]
   likes PostLike[]
-  @@unique([telegramChannelId, telegramMessageId])
+  @@unique([telegramChannelId, telegramSourceChatId, telegramMessageId], map: "Post_telegram_source_message_key")
   @@index([source, ingestStatus])
 }
 model PostLike {
@@ -934,4 +941,14 @@ model CreatorRevenueActivity {
   @@unique([userId, clientMessageId])
   @@unique([userId, responseId])
   @@index([periodId, creatorId])
+}
+
+model CreatorAgreementAcceptance {
+  id String @id @default(cuid())
+  userId String
+  version String
+  documentUrl String
+  acceptedAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, version])
 }

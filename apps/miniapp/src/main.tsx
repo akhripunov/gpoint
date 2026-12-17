@@ -1,3 +1,4 @@
+import { ChannelConnection } from "./channel-connection";
 import { tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
 import { updateAppLanguage } from "./api/client";
 import "./boot-diagnostics";
@@ -83,7 +84,7 @@ import { GiftSheet } from "./gifts-ui";
 import { MessagesUnreadProvider, useMessagesUnread } from "./messages-unread";
 import { GPointAppHeader, GPointLogo } from "./ui/brand";
 import { userProfileCounts } from "./user-profile-data.js";
-import { hasCreatorModeAccess, resolveCreatorModeDisconnect } from "./profile-mode.js";
+import { hasCreatorModeAccess } from "./profile-mode.js";
 import { messagesPath, messagesRouteFromLocation } from "./messages-routing";
 import { readPremiumReferralPreview } from "./premium-referral-fixtures.js";
 import { PremiumCard, UserReferralScreen } from "./premium-referral-ui";
@@ -815,152 +816,10 @@ function CreatorConnectionConfirmation({
   );
 }
 function CreatorChannelOnboarding() {
-  const q = useQuery({
-    queryKey: ["creator-me"],
-    queryFn: creatorMe,
-    refetchInterval: (query) => (query.state.data?.creator ? false : 2000),
-  });
-  const [state, setState] = useState<
-    "IDLE" | "WAITING_FOR_CHANNEL" | "VERIFYING" | "CONNECTED" | "FAILED"
-  >("IDLE");
-  const [challengeId, setChallengeId] = useState("");
-  const [channel, setChannel] = useState<any>(null);
-  const [message, setMessage] = useState("");
-  const [deadline, setDeadline] = useState(0);
-  const start = () => {
-    if (state === "VERIFYING") return;
-    setMessage("");
-    setState("VERIFYING");
-    startTelegramChannelConnection()
-      .then((result) => {
-        setChallengeId(result.challengeId);
-        if (result.status === "CONNECTED") {
-          setChannel(result.channel);
-          setState("CONNECTED");
-          window.dispatchEvent(
-            new CustomEvent("gpoint:creator-connected", {
-              detail: result.channel,
-            }),
-          );
-          q.refetch();
-          return;
-        }
-        setDeadline(Date.now() + 15000);
-        setState("WAITING_FOR_CHANNEL");
-        try {
-          openTelegramStartChannel();
-        } catch (error: any) {
-          setState("FAILED");
-          setMessage(
-            error?.status === 426
-              ? "Update Telegram to connect a channel."
-              : "Could not open Telegram channel connection.",
-          );
-        }
-      })
-      .catch(() => {
-        setState("FAILED");
-        setMessage("Couldn't start Telegram channel connection.");
-      });
-  };
-  const statusQ = useQuery({
-    queryKey: ["creator-channel-start-status", challengeId],
-    queryFn: () => telegramChannelConnectionStatus(challengeId),
-    enabled:
-      !!challengeId &&
-      (state === "WAITING_FOR_CHANNEL" || state === "VERIFYING"),
-    refetchInterval: deadline > Date.now() ? 1500 : false,
-    retry: false,
-  });
-  useEffect(() => {
-    const resume = () => {
-      if (challengeId) {
-        setDeadline(Date.now() + 15000);
-        setState("VERIFYING");
-        statusQ.refetch();
-      }
-    };
-    window.addEventListener("focus", resume);
-    document.addEventListener("visibilitychange", resume);
-    return () => {
-      window.removeEventListener("focus", resume);
-      document.removeEventListener("visibilitychange", resume);
-    };
-  }, [challengeId]);
-  useEffect(() => {
-    if (!deadline) return;
-    const timer = window.setTimeout(
-      () => {
-        if (state === "WAITING_FOR_CHANNEL" || state === "VERIFYING") {
-          setState("FAILED");
-          setMessage("Couldn't verify the connection yet.");
-        }
-      },
-      Math.max(0, deadline - Date.now() + 100),
-    );
-    return () => window.clearTimeout(timer);
-  }, [deadline, state]);
-  useEffect(() => {
-    const next = statusQ.data?.status;
-    if (next === "CONNECTED") {
-      setChannel(statusQ.data.channel);
-      setState("CONNECTED");
-      window.dispatchEvent(
-        new CustomEvent("gpoint:creator-connected", {
-          detail: statusQ.data.channel,
-        }),
-      );
-      q.refetch();
-    } else if (next === "FAILED") {
-      setState("FAILED");
-      setMessage(
-        statusQ.data?.message || "Telegram channel connection failed.",
-      );
-    }
-  }, [statusQ.data?.status]);
-  if (state === "CONNECTED")
-    return (
-      <CreatorConnectionConfirmation
-        channel={channel}
-        onContinue={() =>
-          window.dispatchEvent(
-            new CustomEvent("gpoint:creator-tools-requested"),
-          )
-        }
-      />
-    );
-  if (q.data?.creator)
-    return <CreatorWorkspaceDashboard />;
-  return (
-    <section className="account">
-      <p className="eyebrow">{tr("CREATOR ONBOARDING")}</p>
-      <h1>{tr("Become a Creator")}</h1>
-      <p className="profile-bio">{tr("Connect a Telegram channel you manage. Telegram will ask you to choose a channel and add GPoint as an administrator.")}
-      </p>
-      {state === "IDLE" ? (
-        <button className="primary" onClick={start}>{tr("Connect Telegram channel")}
-        </button>
-      ) : state === "VERIFYING" ? (
-        <div className="empty" role="status">
-          <p>{tr("Verifying connection…")}</p>
-        </div>
-      ) : state === "WAITING_FOR_CHANNEL" ? (
-        <div className="empty" role="status">
-          <p>{tr("Choose a Telegram channel and approve GPoint administrator access.")}
-          </p>
-          <button className="primary" onClick={start}>{tr("Connect another channel")}
-          </button>
-        </div>
-      ) : (
-        <div className="empty" role="status">
-          <p>{message || "Could not connect Telegram channel."}</p>
-          <button className="primary" onClick={start}>{tr("Continue connection")}
-          </button>
-        </div>
-      )}
-    </section>
-  );
+  const client = useQueryClient();
+  return <ChannelConnection onConnected={() => { void client.invalidateQueries({ queryKey: ["creator-me"] }); }} />;
 }
+
 function CreatorDashboard() {
   const q = useQuery({
     queryKey: ["creator-me"],
@@ -993,7 +852,7 @@ function CreatorDashboard() {
         onContinue={() => setTools(true)}
       />
     );
-  if (!q.data?.creator) return <CreatorChannelOnboarding />;
+  if (!q.data?.creatorRegistered) return <CreatorChannelOnboarding />;
   return <CreatorWorkspaceDashboard />;
 }
 function ProfileSettingsRow({
@@ -1516,25 +1375,11 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   };
   const unread = useMessagesUnread();
   const creatorAccessQuery = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe, enabled: screen === "account", retry: false });
-  const telegramChannelQuery = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel, enabled: screen === "account" && Boolean(creatorAccessQuery.data?.creator), retry: false });
-  const creatorModeAvailable = hasCreatorModeAccess(creatorAccessQuery.data, telegramChannelQuery.data);
+  const creatorModeAvailable = hasCreatorModeAccess(creatorAccessQuery.data);
   const [accountView, setAccountView] = useState<"profile" | "creator">(
     creatorRoute ? "creator" : "profile",
   );
   const [referralReturn, setReferralReturn] = useState<{ screen: Screen; accountView: "profile" | "creator" }>({ screen: "account", accountView: "profile" });
-  const returnToProfileOnDisconnect = useRef(false);
-  useEffect(() => {
-    if (screen !== "account") return;
-    const transition = resolveCreatorModeDisconnect({
-      wasConnected: returnToProfileOnDisconnect.current,
-      available: creatorModeAvailable,
-      creatorConfirmed: creatorAccessQuery.isSuccess,
-      hasCreator: Boolean(creatorAccessQuery.data?.creator),
-      channelConfirmed: telegramChannelQuery.isSuccess,
-    });
-    returnToProfileOnDisconnect.current = transition.wasConnected;
-    if (transition.disconnected && accountView === "creator") setAccountView("profile");
-  }, [screen, accountView, creatorModeAvailable, creatorAccessQuery.isSuccess, creatorAccessQuery.data?.creator, telegramChannelQuery.isSuccess]);
   const initialStartHandle = modelHandleFromStartParam(launchStartParam);
   useEffect(() => {
     if (initialRoute.screen !== "profile" || !initialStartHandle) return;

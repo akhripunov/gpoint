@@ -120,7 +120,7 @@
   "Could not copy link": "Не удалось скопировать ссылку",
   "Could not create draft.": "Не удалось создать черновик.",
   "Could not hide this post from GPoint. Try again.": "Не удалось скрыть публикацию. Попробуйте снова.",
-  "Could not open Telegram channel connection.": "Не удалось открыть подключение Telegram. Попробуйте снова.",
+  "Could not open Telegram channel connection.": "Не удалось открыть подключение канала Telegram.",
   "Could not open the invoice. Please try again.": "Не удалось открыть счёт. Попробуйте снова.",
   "Could not prepare verification. Try again.": "Не удалось подготовить проверку. Попробуйте снова.",
   "Could not re-verify the connection.": "Не удалось повторно проверить подключение.",
@@ -655,5 +655,15 @@
   "· safety:": "· безопасность:",
   "Русский": "Русский",
   "← Back": "← Назад",
-  "✓ Channel connected": "✓ Канал подключён"
+  "✓ Channel connected": "✓ Канал подключён",
+  "Channel disconnection is pending. GPoint will retry automatically.": "Отключение канала ожидает подтверждения. GPoint повторит попытку автоматически.",
+  "Couldn't disconnect the channel. Try again.": "Не удалось отключить канал. Попробуйте ещё раз.",
+  "Connect channel": "Подключить канал",
+  "Choose your channel and grant the GPoint bot administrator rights to automatically import posts.": "Выберите свой канал и предоставьте боту GPoint права администратора для автоматического импорта публикаций.",
+  "By connecting a channel, you confirm that you have the necessary rights to published content and consent from the people depicted to distribute it, and accept the": "Подключая канал, вы подтверждаете наличие необходимых прав на публикуемый контент, согласия изображённых лиц на его распространение и принимаете",
+  "Creator Agreement": "условия соглашения автора",
+  "Creator Agreement is currently unavailable.": "Соглашение автора сейчас недоступно.",
+  "By connecting a channel, you confirm that you have rights to the published content and accept the": "Подключая канал, вы подтверждаете наличие прав на публикуемый контент и принимаете",
+  "By connecting a channel, you confirm that you have rights to the published content.": "Подключая канал, вы подтверждаете наличие прав на публикуемый контент.",
+  "Creator Agreement terms": "условия соглашения автора"
 }

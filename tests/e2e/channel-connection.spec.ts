@@ -1,0 +1,38 @@
+import { test, expect } from './test';
+
+for (const language of ['en', 'ru'] as const) {
+  test(`channel connection uses the shared agreement screen (${language})`, async ({ page }) => {
+    await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({ contentType: 'application/javascript',
+      body: `window.Telegram = { WebApp: { initData: '', initDataUnsafe: { user: { language_code: '${language}' } }, ready() {}, openTelegramLink(url) { window.openedChannelLink = url; } } };` }));
+    let connected = false;
+    await page.route('**/creator/me', route => route.fulfill({ json: { creator: connected ? { id: 'creator', displayName: 'Creator', status: 'APPROVED' } : null, creatorRegistered: connected } }));
+    await page.route('**/creator/channel/agreement', route => route.fulfill({ json: { agreement: { version: 'test-v1', url: 'https://example.com/creator-agreement' } } }));
+    let payload: any;
+    await page.route('**/creator/channel/start', route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { challengeId: 'test-challenge', status: 'WAITING_FOR_CHANNEL' } }); });
+    await page.route('**/creator/channel/start/test-challenge', route => route.fulfill({ json: { status: 'WAITING_FOR_CHANNEL' } }));
+    await page.goto('/creator');
+    const title = page.getByRole('heading', { name: language === 'ru' ? 'Подключите канал Telegram' : 'Connect your Telegram channel', exact: true });
+    await expect(title).toBeVisible();
+    await expect(page.getByRole('link', { name: language === 'ru' ? 'условия соглашения автора' : 'Creator Agreement terms' })).toHaveAttribute('href', 'https://example.com/creator-agreement');
+    await page.getByRole('button', { name: language === 'ru' ? 'Подключить канал' : 'Connect channel' }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).openedChannelLink)).toContain('startchannel&admin=post_messages');
+    expect(payload).toEqual({ agreementVersion: 'test-v1', accepted: true });
+  });
+}
+
+for (const language of ['en', 'ru'] as const) {
+  test(`channel connection works without a published agreement (${language})`, async ({ page }) => {
+    await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({ contentType: 'application/javascript',
+      body: `window.Telegram = { WebApp: { initData: '', initDataUnsafe: { user: { language_code: '${language}' } }, ready() {}, openTelegramLink(url) { window.openedChannelLink = url; } } };` }));
+    await page.route('**/creator/me', route => route.fulfill({ json: { creator: null, creatorRegistered: false } }));
+    await page.route('**/creator/channel/agreement', route => route.fulfill({ json: { agreement: null } }));
+    let payload: unknown;
+    await page.route('**/creator/channel/start', route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { challengeId: 'test-challenge', status: 'WAITING_FOR_CHANNEL' } }); });
+    await page.goto('/creator');
+    await expect(page.getByText(language === 'ru' ? 'Подключая канал, вы подтверждаете наличие прав на публикуемый контент.' : 'By connecting a channel, you confirm that you have rights to the published content.')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Creator Agreement terms|условия соглашения автора/ })).toHaveCount(0);
+    await page.getByRole('button', { name: language === 'ru' ? 'Подключить канал' : 'Connect channel' }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).openedChannelLink)).toContain('startchannel&admin=post_messages');
+    expect(payload).toEqual({});
+  });
+}

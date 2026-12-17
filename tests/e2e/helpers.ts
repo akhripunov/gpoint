@@ -37,6 +37,10 @@ export async function creatorPage(page: Page, scenario = `run-${Date.now()}`) {
     return { ok: response.ok, status: response.status, body: await response.text() };
   }, { api, payload: onboardingPayload });
   if (!result.ok) throw new Error(`creator onboarding setup failed: ${result.status} ${result.body}`);
+  // Browser fixtures represent an already verified creator; production registration
+  // is only set by the Telegram verification path.
+  const created = JSON.parse(result.body) as { creator: { id: string } };
+  await readOnlyPrisma.creatorProfile.update({ where: { creatorId: created.creator.id }, data: { channelRegisteredAt: new Date() } });
   await page.goto(creatorRoute, { timeout: 60_000 });
   await expect(page.locator('body')).toBeVisible();
   for (let attempt = 0; attempt < 3 && await page.getByText('Loading…', { exact: true }).count(); attempt++) {

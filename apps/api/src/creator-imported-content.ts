@@ -102,8 +102,8 @@ export async function creatorImportedContentForSession(
   const items = pageRows.flatMap((ordered) => {
     const post: any = byId.get(ordered.id);
     if (!post) return [];
-    const telegramUrl = post.telegramChannel?.username && post.telegramMessageId
-      ? `https://t.me/${post.telegramChannel.username}/${post.telegramMessageId}`
+    const telegramUrl = (post.telegramSourceChatId ? post.telegramSourceUsername : post.telegramChannel?.username) && post.telegramMessageId
+      ? `https://t.me/${post.telegramSourceChatId ? post.telegramSourceUsername : post.telegramChannel.username}/${post.telegramMessageId}`
       : null;
     return [{
       id: post.id,

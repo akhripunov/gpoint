@@ -10,7 +10,7 @@ test("profile mode switch uses server access, stays above both existing views, a
     source("../src/ui/components.tsx"),
   ]);
   assert.match(main, /queryKey: \["creator-me"\], queryFn: creatorMe, enabled: screen === "account"/);
-  assert.match(main, /queryKey: \["telegram-channel"\], queryFn: telegramChannel/);
+  assert.match(main, /hasCreatorModeAccess\(creatorAccessQuery.data\)/);
   assert.match(main, /screen === "account" && creatorModeAvailable && <ProfileModeSwitch/);
   assert.ok(main.indexOf("<ProfileModeSwitch") < main.indexOf("<main className={`page"));
   assert.match(main, /const activeNavigation = screen === "profile" \|\| screen === "stars" \|\| screen === "invite-friends" \? "account"/);
@@ -27,11 +27,8 @@ test("connected creators do not see a duplicate Become a creator entry, ordinary
   assert.match(main, /<strong>Become a creator<\/strong>/);
 });
 
-test("a verified channel disconnect returns the existing creator view to My Profile", async () => {
+test("channel disconnect does not force creator mode back to profile", async () => {
   const main = await source("../src/main.tsx");
-  assert.match(main, /resolveCreatorModeDisconnect\(\{/);
-  assert.match(main, /creatorConfirmed: creatorAccessQuery\.isSuccess/);
-  assert.match(main, /channelConfirmed: telegramChannelQuery\.isSuccess/);
-  assert.match(main, /returnToProfileOnDisconnect\.current = transition\.wasConnected/);
-  assert.match(main, /transition\.disconnected && accountView === "creator"\) setAccountView\("profile"\)/);
+  assert.doesNotMatch(main, /resolveCreatorModeDisconnect|returnToProfileOnDisconnect/);
+  assert.match(main, /if \(!q.data\?\.creatorRegistered\) return <CreatorChannelOnboarding/);
 });

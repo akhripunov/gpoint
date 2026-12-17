@@ -15,7 +15,7 @@ const apiResponse = (url: string) => {
   if (pathname === "/messages/unread") return { items: [], totalUnread: 0 };
   if (pathname === "/messages/state") return { enabled: true };
   if (pathname === "/messages") return { items: [], nextCursor: null };
-  if (pathname === "/creator/me") return { creator: { id: "creator-test", slug: "kristina", displayName: "Kristina", status: "APPROVED" }, vip: null };
+  if (pathname === "/creator/me") return { creator: { id: "creator-test", slug: "kristina", displayName: "Kristina", status: "APPROVED" }, creatorRegistered: true, vip: null };
   if (pathname === "/creator/me/telegram-channel") return { status: "CONNECTED", title: "Test channel" };
   if (pathname === "/creator/me/dashboard") return { creator: { id: "creator-test", slug: "kristina", displayName: "Kristina" }, channel: { status: "CONNECTED" }, stats: null, importedPosts: [] };
   if (pathname === "/creator/me/personas") return { items: [{ id: "creator-test", slug: "kristina", displayName: "Kristina", status: "ACTIVE", isTestPersona: false, telegramConnected: true, provisioned: true }] };
