@@ -1102,3 +1102,23 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .trial-ended-preview>small{color:var(--gpoint-text-muted);font:400 10px/14px Inter,system-ui,sans-serif}
 .trial-ended-preview>.premium-referral-preview-note{text-align:right}
 @media(max-width:380px){.premium-referral-preview-note{font-size:8px}.profile-premium-card{padding:12px}.premium-card-heading{grid-template-columns:38px minmax(0,1fr) auto;gap:8px}.profile-premium-icon{width:38px;height:38px}.premium-state-indicator{max-width:104px;padding:4px 7px;font-size:9px}.premium-time-row{gap:7px}.premium-time-copy>strong{font-size:21px;line-height:26px}.premium-time-row>.premium-purchase-button{min-width:98px;padding:0 9px}.user-referral-screen{gap:12px}.user-referral-card,.user-referral-how,.user-referral-history{padding:12px}.user-referral-actions{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.user-referral-actions>.gpoint-button{font-size:11px}.user-referral-metric{min-height:68px;padding:10px}.user-referral-history-row{grid-template-columns:32px minmax(0,1fr) auto;gap:7px}.user-referral-status{max-width:78px;font-size:8px}}
+
+/* Compact Premium presentation on My Profile */
+.premium-card-frame .profile-premium-card{display:grid;gap:12px;padding:14px;min-width:0;border:1px solid rgba(232,178,166,.4);border-radius:var(--gpoint-radius-xl);background:radial-gradient(ellipse at 100% 0%,rgba(190,123,128,.14),transparent 58%),linear-gradient(135deg,#21191c,#101114 75%);box-shadow:inset 0 1px rgba(255,220,210,.05)}
+.premium-card-frame .premium-card-heading{display:flex;align-items:center;gap:10px;min-width:0}
+.premium-card-frame .profile-premium-icon{width:40px;height:40px;flex:none;border-radius:13px;background:linear-gradient(135deg,rgba(232,178,166,.2),rgba(174,100,110,.06))}
+.premium-card-intro{display:grid;gap:2px;min-width:0;flex:1}
+.premium-card-frame .premium-card-title{color:var(--gpoint-text-primary);font:700 18px/23px Inter,system-ui,sans-serif;white-space:normal;overflow:visible}
+.premium-card-intro>span,.premium-card-description,.premium-information p{color:var(--gpoint-text-secondary);font:400 13px/18px Inter,system-ui,sans-serif}
+.premium-card-description,.premium-information p{margin:0}
+.premium-explore-button{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(255,210,198,.6);border-radius:12px;background:linear-gradient(110deg,#edb5aa,#d99a96);color:#211719;font:700 14px/20px Inter,system-ui,sans-serif;cursor:pointer}
+.premium-explore-button span{font-size:21px;line-height:1}
+.premium-explore-button:focus-visible,.premium-retry:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:3px}
+.premium-retry{justify-self:center;min-height:32px;border:0;background:transparent;color:var(--gpoint-text-secondary);font:500 12px/16px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:underline}
+.premium-information{display:grid;gap:10px;min-width:0}
+.premium-card-skeleton{min-height:100px;display:grid;gap:12px;align-content:space-between}
+.premium-card-skeleton span{height:16px;border-radius:8px;background:rgba(232,178,166,.12)}
+.premium-card-skeleton span:first-child{width:65%;height:22px}
+.premium-card-skeleton span:last-child{height:44px;border-radius:12px}
+.premium-card-skeleton{min-height:127px}
+.premium-refresh{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;color:var(--gpoint-text-secondary);font:400 12px/16px Inter,system-ui,sans-serif}
