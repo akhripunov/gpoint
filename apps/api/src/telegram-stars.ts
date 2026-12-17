@@ -141,7 +141,7 @@ export function parseTelegramStarsAmount(value: unknown): number {
 
 type PendingOrder = { invoicePayload: string; payerTelegramUserId: bigint; expectedAmountStars: number; currency: string; status: string; telegramPaymentChargeId: string | null; telegramPreCheckoutQueryId?: string | null };
 type Checkout = { id: string; invoicePayload: string; telegramUserId: string; currency: string; totalAmount: number };
-type Payment = Omit<Checkout, 'id'> & { telegramPaymentChargeId: string };
+type Payment = Omit<Checkout, 'id'> & { telegramPaymentChargeId: string; subscriptionExpirationDate?: number; isRecurring?: boolean; isFirstRecurring?: boolean };
 type TelegramTransactionUser = { id: number };
 type TelegramTransactionPartner = { type: string; transaction_type?: string; user?: TelegramTransactionUser; invoice_payload?: string; affiliate?: { amount?: number; nanostar_amount?: number } };
 type TelegramStarTransaction = { id: string; date: number; amount: number; nanostar_amount?: number; source?: TelegramTransactionPartner; receiver?: TelegramTransactionPartner };
@@ -282,6 +282,11 @@ async function recordSuccessfulPayment(input: { updateId: number; telegramUserId
 }
 
 async function confirmRefund(paymentId: string) {
+  const premium = await import('./premium-subscription.js');
+  if (premium.premiumFlags().entitlement) {
+    const period = await prisma.premiumSubscriptionPeriod.findUnique({ where: { paymentId } });
+    if (period) return premium.refundPremiumPeriod(prisma, period.chargeId);
+  }
   return prisma.$transaction(async tx => {
     const refundedAt = new Date();
     const result = await tx.telegramStarsPayment.updateMany({
@@ -319,6 +324,13 @@ async function createTestInvoiceForTelegramId(telegramUserId: string) {
 
 async function recordTelegramTransaction(transaction: unknown) {
   if (!isTelegramStarTransaction(transaction)) return { matched: false };
+  const { premiumFlags } = await import('./premium-subscription.js');
+  const premiumPeriod = premiumFlags().entitlement ? await prisma.premiumSubscriptionPeriod.findUnique({ where: { chargeId: transaction.id }, include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } }) : null;
+  if (premiumPeriod && transaction.receiver?.type === 'user' && String(transaction.receiver.user?.id) === premiumPeriod.subscription.user.telegramUserId.toString() &&
+      transaction.amount === premiumPeriod.subscription.priceStars) {
+    const { refundPremiumPeriod } = await import('./premium-subscription.js');
+    return { matched: true, ...await refundPremiumPeriod(prisma, transaction.id) };
+  }
   const receiver = transaction.receiver;
   if (receiver?.type === 'user' && receiver.transaction_type === 'invoice_payment') {
     const payer = String(receiver.user?.id ?? '');
@@ -335,6 +347,18 @@ async function recordTelegramTransaction(transaction: unknown) {
   const source = transaction.source;
   if (source?.type !== 'user' || source.transaction_type !== 'invoice_payment' || !source.invoice_payload || !source.user?.id) return { matched: false };
   const telegramUserId = String(source.user.id);
+  // Telegram's transaction feed omits subscription expiration and recurring proof.
+  // Never synthesize entitlement from an incomplete transaction.
+  if (source.invoice_payload.startsWith('premium_')) {
+    if (!premiumFlags().entitlement || !telegramStarsTestUserAllowed(telegramUserId)) return { matched: false };
+    const known = await prisma.premiumSubscriptionPeriod.findUnique({ where: { chargeId: transaction.id },
+      include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } });
+    if (known && known.subscription.invoicePayload === source.invoice_payload &&
+        known.subscription.user.telegramUserId.toString() === telegramUserId &&
+        known.subscription.priceStars === transaction.amount) return { matched: true, status: 'PAID', duplicate: true };
+    await reconciliationIssue(`premium-proof:${transaction.id}`, 'PREMIUM_PAYMENT_PROOF_REQUIRED');
+    return { matched: false };
+  }
   if (!telegramStarsTestUserAllowed(telegramUserId)) return { matched: false };
   const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: source.invoice_payload } });
   if (!order || classifyTelegramStarTransaction(order, transaction) !== 'PAID') {
@@ -452,6 +476,10 @@ export class TelegramStarsController {
     const query = body?.query;
     if (!query?.id || !query.invoicePayload || !query.telegramUserId || !query.currency) return { ok: false };
     const checkout = { id: query.id, invoicePayload: query.invoicePayload, telegramUserId: query.telegramUserId, currency: query.currency, totalAmount: query.totalAmount as number };
+    if (query.invoicePayload.startsWith('premium_')) {
+      const { premiumPreCheckout } = await import('./premium-subscription.js');
+      return { ok: await premiumPreCheckout(prisma, checkout) };
+    }
     const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: query.invoicePayload } });
     if (!validateTelegramStarsPreCheckout(order, checkout)) return { ok: false };
     if (!order || !telegramStarsTestUserAllowed(checkout.telegramUserId) || !await giftCheckoutAllowed(order.id)) {
@@ -469,6 +497,11 @@ export class TelegramStarsController {
   async successfulPayment(@Headers() headers: Record<string, string | undefined>, @Body() body: { updateId?: number; telegramUserId?: string; payment?: Omit<Payment, 'telegramUserId'> }) {
     if (!telegramStarsTestMode() || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
     if (!body?.payment || !body.telegramUserId) throw new BadRequestException('Payment proof required');
+    if (body.payment.invoicePayload?.startsWith('premium_')) {
+      if (!Number.isSafeInteger(body.updateId)) throw new BadRequestException('Invalid update');
+      const { recordPremiumPayment } = await import('./premium-subscription.js');
+      return recordPremiumPayment(prisma, body.telegramUserId, body.payment);
+    }
     return recordSuccessfulPayment({ updateId: body.updateId as number, telegramUserId: body.telegramUserId, payment: body.payment });
   }
 }

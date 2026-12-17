@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createPremiumInvoice, openGiftInvoice, premiumState, setPremiumRenewal } from './api/client';
 import { durationLabel, shareReferral, useUserAccess, useUserReferrals } from './user-referral-client';
 import {
   ChevronLeft,
@@ -35,9 +37,40 @@ function DevPreviewNote() {
   return <span className="premium-referral-preview-note">Development preview fixture</span>;
 }
 
+function usePremiumPurchase(enabled: boolean) {
+  const queryClient = useQueryClient();
+  const premium = useQuery({ queryKey: ['premium-state'], queryFn: premiumState, enabled, retry: false });
+  const [action, setAction] = useState(false);
+  const [notice, setNotice] = useState('');
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['premium-state'] });
+    void queryClient.invalidateQueries({ queryKey: ['user-access'] });
+  };
+  const subscribe = async () => {
+    setAction(true); setNotice('');
+    try {
+      const invoice = await createPremiumInvoice();
+      const opened = openGiftInvoice(invoice.invoiceUrl, status => {
+        setNotice(status === 'paid' || status === 'pending' ? 'Payment awaiting server confirmation.' : status === 'cancelled' ? 'Payment canceled.' : 'Payment failed.');
+        refresh();
+      });
+      if (!opened) setNotice('Telegram payments are unavailable in this client.');
+    } catch { setNotice('Could not open the invoice. Please try again.'); }
+    finally { setAction(false); }
+  };
+  const renewal = async (canceled: boolean) => {
+    setAction(true); setNotice('');
+    try { await setPremiumRenewal(canceled); refresh(); }
+    catch { setNotice('Could not update renewal. Please try again.'); }
+    finally { setAction(false); }
+  };
+  return { premium, action, notice, subscribe, renewal };
+}
+
 export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = false }: { previewState: PremiumPreviewState | null; onInviteFriends: () => void; longTimerPreview?: boolean }) {
   const access = useUserAccess(!previewState);
   const [expanded, setExpanded] = useState(false);
+  const { premium, action, notice, subscribe, renewal } = usePremiumPurchase(expanded && !previewState);
   const data = access.data;
   const live = data && data.status !== "UNAVAILABLE" && !access.isError;
   const liveState: PremiumPreviewState | null = !live ? null : data.status === "SUBSCRIPTION_ACTIVE" ? "subscription-active" : data.status === "EXPIRED" ? "trial-ended" : data.status === "BONUS_ACTIVE" ? "bonus-active" : data.status === "ENDING_SOON" ? "ending-soon" : data.status === "FREE_TRIAL" ? "free-trial" : null;
@@ -62,6 +95,20 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
         </div>}
         {expanded && <div className="premium-information">
           <p>Premium provides access to AI conversations. Invite friends to earn extra free access.</p>
+          {!previewState && premium.isPending && !premium.isError && <p role="status">Loading subscription details…</p>}
+          {!previewState && premium.isError && <p role="status">Subscription details unavailable. <button className="premium-retry" type="button" onClick={() => void premium.refetch()}>Retry</button></p>}
+          {!previewState && premium.data && <div>
+            <p>GPoint Premium · Monthly{premium.data.priceStars !== null ? ` · ${premium.data.priceStars} Stars` : ''}</p>
+            {premium.data.status === 'ACTIVE' && <>
+              {premium.data.expiresAt && <p>Paid access until {new Date(premium.data.expiresAt).toLocaleDateString()}</p>}
+              <p>Auto-renewal: {premium.data.renewalStatus === 'UNKNOWN' ? 'Unknown' : premium.data.renewalStatus === 'ON' ? 'On' : 'Off'}</p>
+              {premium.data.renewalStatus !== 'UNKNOWN' && <button className="gpoint-button gpoint-button-secondary" type="button" disabled={action} onClick={() => void renewal(premium.data!.renewalStatus === 'ON')}>{premium.data.renewalStatus === 'ON' ? 'Cancel renewal' : 'Resume renewal'}</button>}
+            </>}
+            {premium.data.status === 'PENDING' && <p role="status">Payment pending</p>}
+            {premium.data.status !== 'ACTIVE' && premium.data.purchaseAvailable && premium.data.priceStars !== null && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action} onClick={() => void subscribe()}>Subscribe</button>}
+            {!premium.data.purchaseAvailable && premium.data.status !== 'ACTIVE' && <p>Purchasing is unavailable.</p>}
+          </div>}
+          {notice && <p role="status">{notice}</p>}
           <button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>Invite a friend</button>
         </div>}
       </>}
@@ -148,9 +195,12 @@ export function UserReferralScreen({ onBack, historyPreview }: { onBack: () => v
 }
 
 export function TrialEndedPanel({ onInviteFriends, preview = false }: { onInviteFriends: () => void; preview?: boolean }) {
+  const { premium, action, notice, subscribe } = usePremiumPurchase(!preview);
+  const canPurchase = !preview && premium.data?.purchaseAvailable && premium.data.priceStars !== null;
   return <aside className="trial-ended-preview" role="region" aria-label="Free access ended preview">
     <div className="trial-ended-preview-heading"><span aria-hidden="true"><Crown size={18} /></span><div><h2>Keep chatting</h2><p>Your free access has ended. Subscribe or invite a friend to continue chatting.</p></div></div>
-    <div className="trial-ended-preview-actions"><DisabledPurchaseButton /><button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>Invite a friend</button></div>
+    <div className="trial-ended-preview-actions">{canPurchase ? <button className="gpoint-button gpoint-button-primary" type="button" disabled={action} onClick={() => void subscribe()}>Subscribe</button> : <DisabledPurchaseButton />}<button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>Invite a friend</button></div>
+    {notice && <p role="status">{notice}</p>}
     <small>Get 3 extra free days per active referral.</small>
     {preview && <DevPreviewNote />}
   </aside>;

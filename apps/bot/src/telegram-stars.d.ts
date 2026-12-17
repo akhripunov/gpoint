@@ -1,6 +1,6 @@
 export type GpointBotUpdate = 'message' | 'channel_post' | 'edited_channel_post' | 'my_chat_member' | 'pre_checkout_query';
 export function allowedTelegramUpdates(current?: GpointBotUpdate[]): GpointBotUpdate[];
-export function telegramStarsPaymentPayload(updateId: number, message: any): { updateId: number; telegramUserId: string; payment: { invoicePayload: string; currency: string; totalAmount: number; telegramPaymentChargeId: string } } | null;
+export function telegramStarsPaymentPayload(updateId: number, message: any): { updateId: number; telegramUserId: string; payment: { invoicePayload: string; currency: string; totalAmount: number; telegramPaymentChargeId: string; subscriptionExpirationDate?: number; isRecurring?: boolean; isFirstRecurring?: boolean } } | null;
 export function forwardTelegramStarsPayment(options: { updateId: number; message: any; url?: string; secret?: string; fetchImpl?: typeof fetch; timeoutMs?: number; retries?: number; retryDelayMs?: number }): Promise<boolean>;
 export type TelegramStarTransaction = { id: string; date: number; amount: number; nanostar_amount?: number; source?: { type: string; transaction_type?: string; user?: { id: number }; invoice_payload?: string }; receiver?: { type: string; transaction_type?: string; user?: { id: number }; invoice_payload?: string } };
 export function submitTelegramStarsTransaction(options: { transaction: TelegramStarTransaction; url?: string; secret?: string; fetchImpl?: typeof fetch; timeoutMs?: number; retries?: number; retryDelayMs?: number }): Promise<boolean | 'unmatched'>;

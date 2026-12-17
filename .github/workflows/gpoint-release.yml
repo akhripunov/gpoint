@@ -218,7 +218,7 @@ jobs:
         if: matrix.suite == 'workspace'
         env:
           NODE_ENV: 'test'
-        run: pnpm --filter @gpoint/api exec node --import tsx --test test/user-referral.integration.test.ts
+        run: pnpm --filter @gpoint/api exec node --import tsx --test test/user-referral.integration.test.ts test/premium-subscription.integration.test.ts test/premium-recovery.integration.test.ts
       - name: Run workspace tests
         if: matrix.suite == 'workspace'
         run: pnpm -r --if-present test

@@ -18,6 +18,9 @@ export function telegramStarsPaymentPayload(updateId, message) {
       currency: payment.currency,
       totalAmount: payment.total_amount,
       telegramPaymentChargeId: payment.telegram_payment_charge_id,
+      ...(payment.subscription_expiration_date !== undefined ? { subscriptionExpirationDate: payment.subscription_expiration_date } : {}),
+      ...(payment.is_recurring ? { isRecurring: true } : {}),
+      ...(payment.is_first_recurring ? { isFirstRecurring: true } : {}),
     },
   };
 }

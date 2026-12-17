@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { premiumFlags, premiumInvoiceRequest, PREMIUM_PERIOD } from '../src/premium-subscription.js';
+
+test('Premium flags fail closed in production, on remote DB, and without price', () => {
+  const env = { NODE_ENV: 'test', DATABASE_URL: 'postgresql://localhost/gpoint_test',
+    GPOINT_TELEGRAM_STARS_TEST_MODE: 'true', GPOINT_PREMIUM_TEST_MODE: 'true',
+    GPOINT_PREMIUM_PURCHASE: 'true', GPOINT_PREMIUM_ENTITLEMENT: 'true', GPOINT_PREMIUM_ENFORCEMENT: 'true' };
+  assert.equal(premiumFlags(env).purchase, false);
+  assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '42' }).purchase, true);
+  assert.equal(premiumFlags({ ...env, NODE_ENV: 'production', GPOINT_PREMIUM_PRICE_STARS: '42' }).entitlement, false);
+  assert.equal(premiumFlags({ ...env, DATABASE_URL: 'postgresql://remote/gpoint', GPOINT_PREMIUM_PRICE_STARS: '42' }).enforcement, false);
+  for (const price of ['0','-1','1.5','10001',' 42','1e2']) assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: price }).purchase, false);
+});
+test('subscription invoice uses server plan and Telegram monthly period', () => {
+  const invoice = premiumInvoiceRequest('premium_test', 42);
+  assert.equal(invoice.currency, 'XTR');
+  assert.equal(invoice.subscription_period, PREMIUM_PERIOD);
+  assert.equal(invoice.prices[0].amount, 42);
+  assert.throws(() => premiumInvoiceRequest('premium_test', 0));
+  assert.throws(() => premiumInvoiceRequest('premium_test', 10001));
+});

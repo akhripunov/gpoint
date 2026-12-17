@@ -148,3 +148,13 @@ export type UserReferralHistoryDTO = { available: boolean; items: Array<{ key: s
 export const userAccess = () => request<UserAccessDTO>('/me/access');
 export const userReferralSummary = () => request<UserReferralSummaryDTO>('/me/referrals');
 export const userReferralHistory = (cursor?: string) => request<UserReferralHistoryDTO>('/me/referrals/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+
+
+export type PremiumState = {
+  planVersion: string; priceStars: number | null; purchaseAvailable: boolean;
+  status: 'NONE' | 'PENDING' | 'ACTIVE' | 'EXPIRED'; expiresAt: string | null;
+  renewalStatus: 'UNKNOWN' | 'ON' | 'OFF';
+};
+export const premiumState = () => request<PremiumState>('/premium/state');
+export const createPremiumInvoice = () => request<{ invoiceUrl: string; subscriptionId: string }>('/premium/invoice', { method: 'POST' });
+export const setPremiumRenewal = (canceled: boolean) => request<{ renewalStatus: 'ON' | 'OFF' }>('/premium/renewal', { method: 'POST', body: JSON.stringify({ canceled }) });

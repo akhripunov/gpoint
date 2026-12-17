@@ -1,3 +1,4 @@
+import { PremiumController, premiumFlags, recoverPremiumPayments } from './premium-subscription.js';
 import { UserReferralController, recoverReferralRewards } from './user-referral.js';
 import { Controller, Get, Module } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -30,7 +31,7 @@ import { startErosGenomeProvisioning } from './eros-genome-provisioning.js';
 import { TelegramStarsController } from './telegram-stars.js';
 import { GiftsController } from './gifts.js';
 import { MyAiTestChatController } from './my-ai-test-chat.js';
-@Module({ controllers: [UserReferralController, HealthController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, MessagesController, AgeAssuranceController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
+@Module({ controllers: [PremiumController, UserReferralController, HealthController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, MessagesController, AgeAssuranceController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
 export async function bootstrap() { const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter()); app.enableCors({ origin: process.env.MINIAPP_ORIGIN?.split(',') ?? true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] });
   if (referralFlags().rewards) {
     const db = new PrismaClient();
@@ -39,6 +40,14 @@ export async function bootstrap() { const app = await NestFactory.create<NestFas
     const timer = setInterval(recover, 60_000);
     timer.unref();
     app.enableShutdownHooks();
+    app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
+  }
+  if (premiumFlags().entitlement) {
+    const db = new PrismaClient();
+    const recover = () => void recoverPremiumPayments(db).catch(() => console.warn('PREMIUM_RECOVERY_FAILED'));
+    recover();
+    const timer = setInterval(recover, 60_000);
+    timer.unref();
     app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
   }
   await app.listen({ port: Number(process.env.API_PORT ?? 3000), host: process.env.API_HOST ?? '0.0.0.0' }); startErosGenomeProvisioning(); startTelegramChannelMetadataSync();

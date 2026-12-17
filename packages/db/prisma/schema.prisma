@@ -48,6 +48,7 @@ model User {
   qualificationEvents ReferralQualificationEvent[]
   telegramStarsPayments TelegramStarsPayment[]
   referralExchangeIntents ReferralExchangeIntent[]
+  premiumSubscriptions PremiumSubscription[]
 }
 model UserPreference {
   id String @id @default(cuid())
@@ -540,6 +541,7 @@ model TelegramStarsPayment {
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   giftOrder GiftOrder?
+  premiumPeriod PremiumSubscriptionPeriod?
   @@index([userId, createdAt])
   @@index([status, createdAt])
 }
@@ -841,4 +843,57 @@ model AccessRewardLedger {
   referral UserReferral? @relation(fields: [referralId], references: [id], onDelete: Restrict)
   @@unique([referralId, entryType])
   @@index([userId, createdAt])
+}
+
+// Subscription orders reuse the Stars payment journal for each confirmed charge.
+model PremiumSubscription {
+  id String @id @default(cuid())
+  userId String
+  invoicePayload String @unique
+  planVersion String
+  priceStars Int
+  status String @default("PENDING")
+  renewalStatus String @default("UNKNOWN")
+  firstChargeId String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  periods PremiumSubscriptionPeriod[]
+  @@index([userId, createdAt])
+}
+model PremiumSubscriptionPeriod {
+  id String @id @default(cuid())
+  subscriptionId String
+  paymentId String @unique
+  chargeId String @unique
+  startsAt DateTime
+  endsAt DateTime
+  refundedAt DateTime?
+  createdAt DateTime @default(now())
+  subscription PremiumSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  payment TelegramStarsPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  events PremiumFinancialEvent[]
+  @@unique([subscriptionId, endsAt])
+  @@index([subscriptionId, endsAt])
+}
+model PremiumFinancialEvent {
+  id String @id @default(cuid())
+  periodId String
+  sourceKey String @unique
+  kind String
+  amountStars Int
+  creatorPoolBasisPoints Int @default(2000)
+  createdAt DateTime @default(now())
+  period PremiumSubscriptionPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+}
+
+model PremiumPaymentInbox {
+  chargeId String @id
+  invoicePayload String
+  telegramUserId String
+  proof Json
+  receivedAt DateTime @default(now())
+  processedAt DateTime?
+  lastAttemptAt DateTime?
+  @@index([processedAt, receivedAt])
 }

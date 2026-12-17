@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Controller, Get, Headers, Query, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
+import { premiumFlags } from './premium-subscription.js';
 import { createErosEngineClient, type ErosHistoryMessage } from './eros-adapter.js';
 import { canQualify, DAY_SECONDS, MAX_FREE_SECONDS, REFERRAL_CONTRACT, REWARD_SECONDS, TRIAL_SECONDS, referralCodeFromStart, referralFlags, settleAccess, utcMonthStart } from './user-referral-policy.js';
 
@@ -23,7 +24,7 @@ async function ensureCode(tx: Tx, userId: string) {
   log('REFERRAL_CODE_CREATED');
   return code;
 }
-async function ensureTrial(tx: Tx, userId: string, now: Date) {
+export async function ensureTrial(tx: Tx, userId: string, now: Date) {
   const current = await tx.userAccessEntitlement.findUnique({ where: { userId } });
   if (current) return current;
   const entitlement = await tx.userAccessEntitlement.create({ data: { userId, freeSeconds: TRIAL_SECONDS, accountedAt: now, intervalSeconds: TRIAL_SECONDS } });
@@ -213,7 +214,7 @@ export async function recoverReferralRewards(db: PrismaClient, now = new Date())
 }
 export async function accessState(db: PrismaClient, userId: string, now = new Date()) {
   const flags = referralFlags();
-  if (!flags.trial) return { status: 'UNAVAILABLE', enforcementEnabled: false, serverNow: now.toISOString() };
+  if (!flags.trial && !premiumFlags().entitlement) return { status: 'UNAVAILABLE', enforcementEnabled: false, serverNow: now.toISOString() };
   return serializable(db, async tx => {
     const balance = flags.rewards ? await processPending(tx, userId, now) : await settle(tx, userId, now);
     const status = balance.subscriptionActive ? 'SUBSCRIPTION_ACTIVE' : balance.freeSeconds <= 0 ? 'EXPIRED' :
@@ -221,11 +222,24 @@ export async function accessState(db: PrismaClient, userId: string, now = new Da
     return { status, remainingFreeSeconds: balance.freeSeconds, referralSeconds: balance.referralSeconds,
       expiresAt: balance.expiresAt?.toISOString() ?? null, serverNow: now.toISOString(),
       intervalSeconds: balance.intervalSeconds, subscriptionStatus: balance.subscriptionActive ? 'ACTIVE' : 'INACTIVE',
-      enforcementEnabled: flags.enforcement };
+      enforcementEnabled: flags.enforcement || premiumFlags().enforcement };
   });
 }
 export async function assertChatAccess(db: PrismaClient, userId: string) {
-  if (!referralFlags().enforcement) return true;
+  const premium = premiumFlags();
+  if (!referralFlags().enforcement && !premium.enforcement) return true;
+  if (premium.enforcement) {
+    const paid = await db.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId }, refundedAt: null, startsAt: { lte: new Date() }, endsAt: { gt: new Date() } }, select: { id: true } });
+    if (paid) return true;
+    // Verified test users may reach chat before opening their access card.
+    // Initialize the existing trial contract through its normal transaction.
+    if (referralFlags().trial) {
+      const state = await accessState(db, userId);
+      return state.status !== 'EXPIRED' && state.status !== 'UNAVAILABLE';
+    }
+    const entitlement = await db.userAccessEntitlement.findUnique({ where: { userId } });
+    return !!entitlement && settleAccess(entitlement, new Date()).freeSeconds > 0;
+  }
   const state = await accessState(db, userId);
   const permitted = state.status !== 'EXPIRED' && state.status !== 'UNAVAILABLE';
   if (!permitted) log('ACCESS_REQUEST_DENIED');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { bootstrap } from '../src/main.js';
-import { createSession } from '../src/session.js';
+import { createSession, createVerifiedTelegramTestSession } from '../src/session.js';
 import { reserveMyAiTestChatTurn, settleMyAiTestChatTurn, MyAiTestChatQuotaError } from '../src/my-ai-test-chat.js';
 import { erosGenomeIdentityFor, erosIdentityFor, erosGenomeCardFor } from '../src/eros-adapter.js';
 
@@ -517,6 +517,9 @@ test('age assurance HTTP routes work without published Creator Messages Terms or
 test('Telegram Stars test invoice is validated, recorded once, cancelled and refunded with transaction read-back', async () => {
   const owner = await prisma.creatorOwner.findFirstOrThrow({ where: { creatorId }, select: { user: { select: { telegramUserId: true } } } });
   const telegramUserId = owner.user.telegramUserId.toString();
+  const ownerId = (await call('/me', creatorToken)).data.id as string;
+  const verifiedToken = createVerifiedTelegramTestSession(ownerId);
+  const foreignVerifiedToken = createVerifiedTelegramTestSession((await call('/me', otherToken)).data.id as string);
   const envNames = ['GPOINT_TELEGRAM_STARS_TEST_MODE', 'GPOINT_TELEGRAM_STARS_TEST_USER_IDS', 'GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN', 'TELEGRAM_WEBHOOK_SECRET'];
   const previousEnv = new Map(envNames.map(name => [name, process.env[name]]));
   const previousFetch = globalThis.fetch;
@@ -536,7 +539,7 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
       return Response.json({ ok: true, result: 'https://t.me/testbot?start=test-invoice' });
     }
     if (method === 'refundStarPayment') {
-      assert.equal(body.user_id, telegramUserId);
+      assert.equal(String(body.user_id), telegramUserId);
       assert.equal(body.telegram_payment_charge_id, 'charge-test-1');
       refundRequests += 1;
       // Telegram accepted the refund, but the network lost the API response.
@@ -549,7 +552,8 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
     return Response.json({ ok: false }, { status: 400 });
   };
   try {
-    const invoice = await call('/telegram-stars/test-invoice', creatorToken, 'POST');
+    assert.equal((await call('/telegram-stars/test-invoice', creatorToken, 'POST')).response.status, 401);
+    const invoice = await call('/telegram-stars/test-invoice', verifiedToken, 'POST');
     assert.equal(invoice.response.status, 201, JSON.stringify(invoice.data));
     assert.equal(invoice.data.amountStars, 1);
     assert.equal(invoice.data.currency, 'XTR');
@@ -598,16 +602,16 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
     assert.equal(await prisma.telegramStarsPayment.count({ where: { invoicePayload: order.invoicePayload } }), 1);
     assert.equal((await prisma.telegramStarsPayment.findUniqueOrThrow({ where: { id: order.id } })).status, 'PAID');
 
-    const foreign = await call(`/telegram-stars/test-payment/${order.id}`, otherToken);
+    const foreign = await call(`/telegram-stars/test-payment/${order.id}`, foreignVerifiedToken);
     assert.equal(foreign.response.status, 404);
     const concurrentRefunds = await Promise.all([
-      call('/telegram-stars/test-refund', creatorToken, 'POST', { paymentId: order.id }),
-      call('/telegram-stars/test-refund', creatorToken, 'POST', { paymentId: order.id }),
+      call('/telegram-stars/test-refund', verifiedToken, 'POST', { paymentId: order.id }),
+      call('/telegram-stars/test-refund', verifiedToken, 'POST', { paymentId: order.id }),
     ]);
     assert.ok(concurrentRefunds.every(refund => refund.response.status === 201), JSON.stringify(concurrentRefunds.map(refund => refund.data)));
     assert.ok(concurrentRefunds.every(refund => ['REFUNDED', 'REFUND_PENDING'].includes(refund.data.status)));
     assert.equal(refundRequests, 1);
-    const repeatedRefund = await call('/telegram-stars/test-refund', creatorToken, 'POST', { paymentId: order.id });
+    const repeatedRefund = await call('/telegram-stars/test-refund', verifiedToken, 'POST', { paymentId: order.id });
     assert.equal(repeatedRefund.data.status, 'REFUNDED');
     assert.ok(repeatedRefund.data.duplicate === true || repeatedRefund.data.reconciled === true);
     assert.equal(refundRequests, 1);
@@ -640,16 +644,16 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
     });
     assert.deepEqual(await duplicateRecovery.json(), { matched: true, status: 'PAID', duplicate: true });
     assert.equal((await prisma.telegramStarsPayment.findUniqueOrThrow({ where: { id: commandOrder.id } })).status, 'PAID');
-    const status = await call(`/telegram-stars/test-payment/${order.id}`, creatorToken);
+    const status = await call(`/telegram-stars/test-payment/${order.id}`, verifiedToken);
     assert.equal(status.data.status, 'REFUNDED');
 
-    const raceInvoice = await call('/telegram-stars/test-invoice', creatorToken, 'POST');
+    const raceInvoice = await call('/telegram-stars/test-invoice', verifiedToken, 'POST');
     assert.equal(raceInvoice.response.status, 201);
     const raceOrder = await prisma.telegramStarsPayment.findUniqueOrThrow({ where: { id: raceInvoice.data.paymentId } });
     const raceQuery = { id: 'query-race', telegramUserId, currency: 'XTR', totalAmount: 1, invoicePayload: raceOrder.invoicePayload };
     const [raceCheckout, raceCancel] = await Promise.all([
       fetch(`${base}/telegram-stars/internal/pre-checkout`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'telegram-test-webhook-secret' }, body: JSON.stringify({ updateId: 95, query: raceQuery }) }),
-      call('/telegram-stars/test-cancel', creatorToken, 'POST', { paymentId: raceOrder.id }),
+      call('/telegram-stars/test-cancel', verifiedToken, 'POST', { paymentId: raceOrder.id }),
     ]);
     const checkoutResult = await raceCheckout.json();
     assert.equal(raceCheckout.status, 201);
@@ -677,9 +681,9 @@ test('Telegram Stars test invoice is validated, recorded once, cancelled and ref
     assert.equal(checkoutRaceAfter.status, 'CHECKOUT_PENDING');
     assert.ok(['query-race-a', 'query-race-b'].includes(checkoutRaceAfter.telegramPreCheckoutQueryId!));
 
-    const cancelledInvoice = await call('/telegram-stars/test-invoice', creatorToken, 'POST');
+    const cancelledInvoice = await call('/telegram-stars/test-invoice', verifiedToken, 'POST');
     assert.equal(cancelledInvoice.response.status, 201);
-    const cancelled = await call('/telegram-stars/test-cancel', creatorToken, 'POST', { paymentId: cancelledInvoice.data.paymentId });
+    const cancelled = await call('/telegram-stars/test-cancel', verifiedToken, 'POST', { paymentId: cancelledInvoice.data.paymentId });
     assert.equal(cancelled.data.status, 'CANCELLED');
     assert.equal((await prisma.telegramStarsPayment.findUniqueOrThrow({ where: { id: cancelledInvoice.data.paymentId } })).status, 'CANCELLED');
     assert.equal(new Set(invoicePayloads).size, 5);
@@ -848,7 +852,7 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
     reuseRetiredInstanceOnce = true;
     const reusedInstance = await call(`${prefix}/reset`, creatorToken, 'POST', resetBody);
     assert.equal(reusedInstance.response.status, 409, 'the retired Eros instance is rejected for the new identity');
-    const startPending = await prisma.myAiTestChat.findUniqueOrThrow({ where: { ownerUserId_creatorId: { ownerUserId: ownerId, creatorId } }, select: { status: true, archivedInstanceId: true } });
+    const startPending = await prisma.myAiTestChat.findUniqueOrThrow({ where: { ownerUserId_creatorId: { ownerUserId: ownerId, creatorId: creator.id } }, select: { status: true, archivedInstanceId: true } });
     assert.equal(startPending.status, 'START_PENDING');
     assert.equal(startPending.archivedInstanceId, retiredInstanceId, 'the retired instance fence survives retry');
     const reset = await call(`${prefix}/reset`, creatorToken, 'POST', resetBody);
@@ -862,7 +866,7 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
     assert.equal(await prisma.myAiTestChatArchive.count({ where: { creatorId: creator.id } }), 1);
     const archived = [...sessions.values()].find(session => session.instance === retiredInstanceId);
     assert.equal(archived?.archived, true);
-    const mapping = await prisma.myAiTestChat.findUniqueOrThrow({ where: { ownerUserId_creatorId: { ownerUserId: ownerId, creatorId } } });
+    const mapping = await prisma.myAiTestChat.findUniqueOrThrow({ where: { ownerUserId_creatorId: { ownerUserId: ownerId, creatorId: creator.id } } });
     assert.notEqual(mapping.erosUserId, [...sessions.keys()][0], 'GPoint uses its new test identity after Reset');
     assert.equal(mapping.archivedInstanceId, null, 'the old instance fence clears only after the new instance is accepted');
   } finally {
