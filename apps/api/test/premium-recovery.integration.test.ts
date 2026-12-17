@@ -14,7 +14,7 @@ const name = 'gpoint_premium_recovery_' + randomUUID().replaceAll('-', '') + '_t
 if (canonicalCI) { const isolated = new URL(url); isolated.pathname = '/' + name; process.env.DATABASE_URL = isolated.toString(); }
 Object.assign(process.env, { GPOINT_PREMIUM_TEST_MODE: 'true', GPOINT_PREMIUM_PURCHASE: 'true',
   GPOINT_PREMIUM_ENTITLEMENT: 'true', GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_PREMIUM_PRICE_STARS: '42',
-  GPOINT_TELEGRAM_STARS_TEST_MODE: 'true', GPOINT_REFERRAL_TEST_MODE: 'true', GPOINT_TRIAL_TRACKING: 'true' });
+  GPOINT_TELEGRAM_STARS_TEST_MODE: 'true', GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN: 'isolated-test-bot', GPOINT_REFERRAL_TEST_MODE: 'true', GPOINT_TRIAL_TRACKING: 'true' });
 const id = randomInt(1000000000, 2000000000);
 process.env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS = String(id);
 const db = new PrismaClient();
@@ -67,4 +67,29 @@ test('delayed payment preserves free time during the verified paid interval', as
     telegramPaymentChargeId: 'late-'+otherId, subscriptionExpirationDate: end, isFirstRecurring: true, isRecurring: true }, new Date(now.getTime()+3600000));
   const balance = await db.userAccessEntitlement.findUniqueOrThrow({ where: { userId: user.id } });
   assert.equal(balance.freeSeconds, 259200);
+});
+
+test('authorized proof and refund survive disabled purchase, entitlement and pilot allowlist', async () => {
+  const other = id + 2, now = new Date();
+  process.env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS = String(other);
+  const user = await registerVerifiedTelegram(db, { id: other }, undefined, now);
+  const invoice = await createPremiumInvoice(db, user.id, BigInt(other), now, async () => 'https://t.me/$test');
+  const order = await db.premiumSubscription.findUniqueOrThrow({ where: { id: invoice.subscriptionId } });
+  assert.equal(await premiumPreCheckout(db, { id: 'shutdown-'+other, telegramUserId: String(other), invoicePayload: order.invoicePayload, currency: 'XTR', totalAmount: 42 }), true);
+  const proof = { invoicePayload: order.invoicePayload, currency: 'XTR', totalAmount: 42, telegramPaymentChargeId: 'shutdown-'+other,
+    subscriptionExpirationDate: Math.floor(now.getTime()/1000) + PREMIUM_PERIOD, isFirstRecurring: true, isRecurring: true };
+  process.env.GPOINT_PREMIUM_PURCHASE = 'false';
+  process.env.GPOINT_PREMIUM_ENTITLEMENT = 'false';
+  process.env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS = '';
+  try {
+    await assert.rejects(createPremiumInvoice(db, user.id, BigInt(other), now, async () => 'https://t.me/$test'));
+    assert.equal((await recordPremiumPayment(db, String(other), proof, now)).status, 'PAID');
+    assert.equal((await recordPremiumPayment(db, String(other), proof, now)).status, 'DUPLICATE');
+    const { refundPremiumPeriod } = await import('../src/premium-subscription.js');
+    assert.equal((await refundPremiumPeriod(db, proof.telegramPaymentChargeId, now)).status, 'REFUNDED');
+  } finally {
+    process.env.GPOINT_PREMIUM_PURCHASE = 'true';
+    process.env.GPOINT_PREMIUM_ENTITLEMENT = 'true';
+    process.env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS = String(id);
+  }
 });

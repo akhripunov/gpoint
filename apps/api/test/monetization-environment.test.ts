@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { productionMonetizationConfigured, productionPilotAllowed, telegramIdentityFingerprint } from '../src/monetization-environment.js';
-import { premiumFlags } from '../src/premium-subscription.js';
+import { PLUS_PLAN, PRO_PLAN, purchasablePlan, subscriptionPlans } from '../src/premium-plans.js';
+import { authorizedOrder, premiumFlags } from '../src/premium-subscription.js';
 import { referralFlags } from '../src/user-referral-policy.js';
 import { createSession, createVerifiedTelegramProductionSession, resolveVerifiedTelegramProductionSession } from '../src/session.js';
+import { approvedTransitionTime } from '../src/user-referral.js';
 import { aiCostPolicy } from '../src/ai-cost-control.js';
 
 const env = { NODE_ENV: 'production', GPOINT_MONETIZATION_ENV: 'production', TELEGRAM_BOT_TOKEN: 'test-token',
@@ -42,4 +44,33 @@ test('AI budget requires all explicit limits and Redis', () => {
     GPOINT_AI_DAILY_REQUEST_LIMIT: '10', GPOINT_AI_DAILY_USER_BUDGET_MICROUSD: '100',
     GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD: '1000', GPOINT_AI_MAX_REQUEST_MICROUSD: '10',
     GPOINT_AI_USER_CONCURRENCY: '1' }).valid, true);
+});
+
+test('Plus is the only purchasable plan and production price is capped at the approved reference', () => {
+  assert.equal(purchasablePlan(PLUS_PLAN), true);
+  assert.equal(purchasablePlan(PRO_PLAN), false);
+  assert.deepEqual(subscriptionPlans[PRO_PLAN].capabilities, []);
+  assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '240' }).price, 240);
+  assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '241' }).price, null);
+});
+
+test('existing-user transition requires an explicit valid UTC approval', () => {
+  assert.equal(approvedTransitionTime(env), null);
+  assert.equal(approvedTransitionTime({ ...env, GPOINT_EXISTING_TRANSITION_APPROVED: 'true', GPOINT_EXISTING_TRANSITION_AT: '2026-02-31T00:00:00.000Z' }), null);
+  assert.equal(approvedTransitionTime({ ...env, GPOINT_EXISTING_TRANSITION_APPROVED: 'true', GPOINT_EXISTING_TRANSITION_AT: '2026-12-17T00:00:00.000Z' })?.toISOString(), '2026-12-17T00:00:00.000Z');
+});
+
+test('order authorization binds environment and bot identity', () => {
+  const saved = { ...process.env };
+  try {
+    Object.assign(process.env, env);
+    const binding = { authorizationEnvironment: 'production', authorizationBotFingerprint: telegramIdentityFingerprint('test-token') };
+    assert.equal(authorizedOrder(binding), true);
+    assert.equal(authorizedOrder({ ...binding, authorizationEnvironment: 'test' }), false);
+    assert.equal(authorizedOrder({ ...binding, authorizationBotFingerprint: telegramIdentityFingerprint('other') }), false);
+    assert.equal(authorizedOrder({ authorizationEnvironment: null, authorizationBotFingerprint: null }), false);
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
 });

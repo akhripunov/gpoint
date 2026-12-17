@@ -12,7 +12,7 @@ if (!canonicalCI && (process.env.NODE_ENV !== 'test' || !['localhost','127.0.0.1
 const admin = canonicalCI ? new PrismaClient({ datasourceUrl: url.toString() }) : null;
 const name = 'gpoint_premium_' + randomUUID().replaceAll('-', '') + '_test';
 if (canonicalCI) { const isolated = new URL(url); isolated.pathname = '/' + name; process.env.DATABASE_URL = isolated.toString(); }
-Object.assign(process.env, { GPOINT_PREMIUM_TEST_MODE: 'true', GPOINT_PREMIUM_PURCHASE: 'true',
+Object.assign(process.env, { GPOINT_PREMIUM_TEST_MODE: 'true', GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN: 'isolated-test-bot', GPOINT_PREMIUM_PURCHASE: 'true',
   GPOINT_PREMIUM_ENTITLEMENT: 'true', GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_PREMIUM_PRICE_STARS: '42',
   GPOINT_TELEGRAM_STARS_TEST_MODE: 'true', GPOINT_REFERRAL_TEST_MODE: 'true', GPOINT_TRIAL_TRACKING: 'true' });
 const id = randomInt(1000000000, 2000000000);

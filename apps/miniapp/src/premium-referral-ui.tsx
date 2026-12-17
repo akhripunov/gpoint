@@ -98,7 +98,7 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
           {!previewState && premium.isPending && !premium.isError && <p role="status">Loading subscription details…</p>}
           {!previewState && premium.isError && <p role="status">Subscription details unavailable. <button className="premium-retry" type="button" onClick={() => void premium.refetch()}>Retry</button></p>}
           {!previewState && premium.data && <div>
-            <p>GPoint Premium · Monthly{premium.data.priceStars !== null ? ` · ${premium.data.priceStars} Stars` : ''}</p>
+            <p>GPoint Plus · 30 days{(premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars) != null ? ` · ${premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars} Stars` : ''}</p>
             {premium.data.status === 'ACTIVE' && <>
               {premium.data.expiresAt && <p>Paid access until {new Date(premium.data.expiresAt).toLocaleDateString()}</p>}
               <p>Auto-renewal: {premium.data.renewalStatus === 'UNKNOWN' ? 'Unknown' : premium.data.renewalStatus === 'ON' ? 'On' : 'Off'}</p>

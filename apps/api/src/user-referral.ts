@@ -66,14 +66,25 @@ export async function attributeNewUser(tx: Tx, userId: string, start: string | u
     reasonCode: recent >= threshold ? 'INVITER_REGISTRATION_BURST' : null } });
   log(recent >= threshold ? 'REFERRAL_UNDER_REVIEW' : 'REFERRAL_ATTRIBUTED');
 }
+// Existing accounts are grandfathered unless OWNER explicitly approves a UTC transition.
+// The ledger source is unique per user, so repeated logins cannot grant twice.
+export function approvedTransitionTime(env: NodeJS.ProcessEnv = process.env): Date | null {
+  if (!productionMonetizationConfigured(env) || env.GPOINT_EXISTING_TRANSITION_APPROVED !== 'true') return null;
+  const raw = env.GPOINT_EXISTING_TRANSITION_AT ?? '';
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/.test(raw)) return null;
+  const date = new Date(raw);
+  return Number.isFinite(date.getTime()) && date.toISOString() === raw ? date : null;
+}
 export async function registerVerifiedTelegram(db: PrismaClient, raw: { id: number; username?: string; first_name?: string; last_name?: string; language_code?: string; is_premium?: boolean }, start?: string, now = new Date()) {
   return serializable(db, async tx => {
     const telegramUserId = BigInt(raw.id);
     const existing = await tx.user.findUnique({ where: { telegramUserId } });
     if (existing) {
       const user = await tx.user.update({ where: { id: existing.id }, data: { telegramUsername: raw.username, lastSeenAt: now } });
-      // Existing users can receive a test trial on first login, never a new attribution.
-      if (referralFlags().trial && !productionMonetizationConfigured()) await ensureTrial(tx, user.id, now);
+      const transition = approvedTransitionTime();
+      if (referralFlags().trial && transition && transition <= now && user.createdAt < transition && productionPilotAllowed(telegramUserId.toString()))
+        await ensureTrial(tx, user.id, now);
+      else if (referralFlags().trial && !productionMonetizationConfigured()) await ensureTrial(tx, user.id, now);
       return user;
     }
     const user = await tx.user.create({ data: { telegramUserId, telegramUsername: raw.username, firstName: raw.first_name,
@@ -225,10 +236,21 @@ export async function accessState(db: PrismaClient, userId: string, now = new Da
   if (productionMonetizationConfigured() && (flags.trial || premiumFlags().entitlement)) {
     const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } });
     const row = await db.userAccessEntitlement.findUnique({ where: { userId }, select: { userId: true } });
-    if (!user || !productionPilotAllowed(user.telegramUserId.toString()) || !row)
+    if (!user || !productionPilotAllowed(user.telegramUserId.toString()) || !row) {
+      const paid = await db.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId }, refundedAt: null,
+        startsAt: { lte: now }, endsAt: { gt: now } }, select: { endsAt: true } });
+      if (paid) return { status: 'SUBSCRIPTION_ACTIVE', remainingFreeSeconds: 0, referralSeconds: 0, expiresAt: paid.endsAt.toISOString(),
+        serverNow: now.toISOString(), intervalSeconds: null, subscriptionStatus: 'ACTIVE', enforcementEnabled: false };
       return { status: 'UNAVAILABLE', enforcementEnabled: false, serverNow: now.toISOString() };
+    }
   }
-  if (!flags.trial && !premiumFlags().entitlement) return { status: 'UNAVAILABLE', enforcementEnabled: false, serverNow: now.toISOString() };
+  if (!flags.trial && !premiumFlags().entitlement) {
+    const paid = productionMonetizationConfigured() && await db.premiumSubscriptionPeriod.findFirst({
+      where: { subscription: { userId }, refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { endsAt: true } });
+    if (!paid) return { status: 'UNAVAILABLE', enforcementEnabled: false, serverNow: now.toISOString() };
+    return { status: 'SUBSCRIPTION_ACTIVE', remainingFreeSeconds: 0, referralSeconds: 0, expiresAt: paid.endsAt.toISOString(),
+      serverNow: now.toISOString(), intervalSeconds: null, subscriptionStatus: 'ACTIVE', enforcementEnabled: false };
+  }
   return serializable(db, async tx => {
     const balance = flags.rewards ? await processPending(tx, userId, now) : await settle(tx, userId, now);
     const status = balance.subscriptionActive ? 'SUBSCRIPTION_ACTIVE' : balance.freeSeconds <= 0 ? 'EXPIRED' :

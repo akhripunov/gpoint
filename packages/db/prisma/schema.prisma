@@ -855,6 +855,8 @@ model PremiumSubscription {
   status String @default("PENDING")
   renewalStatus String @default("UNKNOWN")
   firstChargeId String? @unique
+  authorizationEnvironment String?
+  authorizationBotFingerprint String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)

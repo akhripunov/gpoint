@@ -151,7 +151,7 @@ export const userReferralHistory = (cursor?: string) => request<UserReferralHist
 
 
 export type PremiumState = {
-  planVersion: string; priceStars: number | null; purchaseAvailable: boolean;
+  planVersion: string; priceStars: number | null; subscriptionPriceStars?: number | null; purchaseAvailable: boolean;
   status: 'NONE' | 'PENDING' | 'ACTIVE' | 'EXPIRED'; expiresAt: string | null;
   renewalStatus: 'UNKNOWN' | 'ON' | 'OFF';
 };

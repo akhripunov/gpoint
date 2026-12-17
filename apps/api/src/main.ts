@@ -1,4 +1,4 @@
-import { PremiumController, premiumFlags, recoverPremiumPayments } from './premium-subscription.js';
+import { PremiumController, recoverPremiumPayments } from './premium-subscription.js';
 import { UserReferralController, recoverReferralRewards } from './user-referral.js';
 import { Controller, Get, Module } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -42,7 +42,7 @@ export async function bootstrap() { const app = await NestFactory.create<NestFas
     app.enableShutdownHooks();
     app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
   }
-  if (premiumFlags().entitlement) {
+  {
     const db = new PrismaClient();
     const recover = () => void recoverPremiumPayments(db).catch(() => console.warn('PREMIUM_RECOVERY_FAILED'));
     recover();

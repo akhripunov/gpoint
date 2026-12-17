@@ -303,10 +303,8 @@ async function recordSuccessfulPayment(input: { updateId: number; telegramUserId
 
 async function confirmRefund(paymentId: string) {
   const premium = await import('./premium-subscription.js');
-  if (premium.premiumFlags().entitlement) {
-    const period = await prisma.premiumSubscriptionPeriod.findUnique({ where: { paymentId } });
-    if (period) return premium.refundPremiumPeriod(prisma, period.chargeId);
-  }
+  const period = await prisma.premiumSubscriptionPeriod.findUnique({ where: { paymentId } });
+  if (period) return premium.refundPremiumPeriod(prisma, period.chargeId);
   return prisma.$transaction(async tx => {
     const refundedAt = new Date();
     const result = await tx.telegramStarsPayment.updateMany({
@@ -344,9 +342,8 @@ async function createTestInvoiceForTelegramId(telegramUserId: string) {
 
 async function recordTelegramTransaction(transaction: unknown) {
   if (!isTelegramStarTransaction(transaction)) return { matched: false };
-  const { premiumFlags } = await import('./premium-subscription.js');
-  const premiumPeriod = premiumFlags().entitlement ? await prisma.premiumSubscriptionPeriod.findUnique({ where: { chargeId: transaction.id }, include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } }) : null;
-  if (premiumPeriod && transaction.receiver?.type === 'user' && String(transaction.receiver.user?.id) === premiumPeriod.subscription.user.telegramUserId.toString() &&
+  const premiumPeriod = await prisma.premiumSubscriptionPeriod.findUnique({ where: { chargeId: transaction.id }, include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } });
+  if (premiumPeriod && transaction.receiver?.type === 'user' && transaction.receiver.transaction_type === 'invoice_payment' && String(transaction.receiver.user?.id) === premiumPeriod.subscription.user.telegramUserId.toString() &&
       transaction.amount === premiumPeriod.subscription.priceStars) {
     const { refundPremiumPeriod } = await import('./premium-subscription.js');
     return { matched: true, ...await refundPremiumPeriod(prisma, transaction.id) };
@@ -371,10 +368,11 @@ async function recordTelegramTransaction(transaction: unknown) {
   // Never synthesize entitlement from an incomplete transaction.
   if (source.invoice_payload.startsWith('premium_')) {
     const { premiumUserAllowed } = await import('./premium-subscription.js');
-    if (!premiumFlags().entitlement || !premiumUserAllowed(telegramUserId)) return { matched: false };
+    if (!premiumUserAllowed(telegramUserId) && !productionMonetizationConfigured()) return { matched: false };
     const known = await prisma.premiumSubscriptionPeriod.findUnique({ where: { chargeId: transaction.id },
       include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } });
-    if (known && known.subscription.invoicePayload === source.invoice_payload &&
+    const { authorizedOrder } = await import('./premium-subscription.js');
+    if (known && authorizedOrder(known.subscription) && known.subscription.invoicePayload === source.invoice_payload &&
         known.subscription.user.telegramUserId.toString() === telegramUserId &&
         known.subscription.priceStars === transaction.amount) return { matched: true, status: 'PAID', duplicate: true };
     await reconciliationIssue(`premium-proof:${transaction.id}`, 'PREMIUM_PAYMENT_PROOF_REQUIRED');
@@ -421,15 +419,14 @@ export class TelegramStarsController {
   async reconcileTestTransaction(@Headers() headers: Record<string, string | undefined>, @Body() body: { transaction?: unknown }) {
     if ((!telegramStarsTestMode() && !productionMonetizationConfigured()) || !process.env.TELEGRAM_WEBHOOK_SECRET || headers['x-telegram-webhook-secret'] !== process.env.TELEGRAM_WEBHOOK_SECRET) throw new UnauthorizedException();
     if (!telegramStarsTestMode()) {
-      // Only reconcile a known Premium charge for an explicitly authorized pilot.
+      // Reconcile only an order bound to this bot, even after pilot shutdown.
       if (!isTelegramStarTransaction(body?.transaction)) return { matched: false };
       const tx = body.transaction;
       const payer = String((tx.source ?? tx.receiver)?.user?.id ?? '');
-      const { premiumUserAllowed } = await import('./premium-subscription.js');
-      if (!premiumUserAllowed(payer)) return { matched: false };
       const known = await prisma.premiumSubscriptionPeriod.findUnique({ where: { chargeId: tx.id },
         include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } });
-      if (!known || known.subscription.user.telegramUserId.toString() !== payer) return { matched: false };
+      const { authorizedOrder } = await import('./premium-subscription.js');
+      if (!known || !authorizedOrder(known.subscription) || known.subscription.user.telegramUserId.toString() !== payer) return { matched: false };
     }
     if (!body?.transaction) throw new BadRequestException('Telegram transaction required');
     return recordTelegramTransaction(body.transaction);
