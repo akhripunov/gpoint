@@ -59,6 +59,8 @@ RELEASE_AUTHORIZATION_ADDENDUM = re.compile(
 GOLDEN_DESIGN_EVIDENCE = re.compile(r"^design/golden/[a-zA-Z0-9][a-zA-Z0-9_.-]*\.(?:png|meta\.json)$")
 # Explicitly reviewed non-runtime inputs that do not change an application image.
 KNOWN_NON_RUNTIME_FILES = frozenset({
+    # Sample configuration only; .dockerignore excludes .env* from images.
+    ".env.example",
     ".github/actionlint.yaml",
     ".kamal/hooks/post-app-boot",
     ".kamal/hooks/pre-app-boot",
@@ -300,7 +302,7 @@ def _path_kind(path: str) -> str:
         return "schema"
     if normalized in TEST_ROOT_FILES or any(part in TEST_DIRECTORY_NAMES for part in parts):
         return "test"
-    if normalized == ".dockerignore":
+    if normalized in {".dockerignore", ".env.example"}:
         return "ops"
     if normalized.startswith("packages/gpoint-codex-mcp/"):
         return "ops"
