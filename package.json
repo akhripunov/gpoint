@@ -25,7 +25,13 @@
       "fast-uri@3": "3.1.9",
       "fast-uri@4": "4.2.3",
       "source-map-js": "1.2.2",
-      "fastify@5": "5.12.7"
+      "fastify@5": "5.12.7",
+      "vite@6": "6.4.6",
+      "semver@7": "7.8.6",
+      "semver@6": "6.3.2",
+      "postcss-selector-parser@6": "6.1.5",
+      "effect@3": "3.22.1",
+      "deepmerge-ts@7": "8.0.0"
     }
   }
 }
