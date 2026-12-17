@@ -1,7 +1,7 @@
 import { test, expect } from './test';
 import { creatorPage } from './helpers';
 
-test('Edit Profile replaces profile content below the mode switch and restores it', async ({ page }) => {
+test('Edit Profile replaces profile content below the mode switch and restores it', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/creator/me/telegram-channel', (route) => route.fulfill({
     status: 200,
@@ -29,7 +29,7 @@ test('Edit Profile replaces profile content below the mode switch and restores i
     expect(geometry.top - geometry.bottom).toBeLessThanOrEqual(24);
     expect(geometry.scrollTop).toBe(0);
     expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
-    if (width === 390) await page.screenshot({ path: '/private/tmp/gpoint-profile-edit-390.png', scale: 'css' });
+    if (width === 390) await page.screenshot({ path: testInfo.outputPath('profile-edit-390.png'), scale: 'css' });
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(form).toHaveCount(0);
     await expect(page.locator('.profile-identity-header')).toBeVisible();
