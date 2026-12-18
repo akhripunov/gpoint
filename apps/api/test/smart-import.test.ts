@@ -1,6 +1,7 @@
 import test from 'node:test';
+import './smart-import-consent.test.js';
 import assert from 'node:assert/strict';
-import { SmartImportAnalyzer, smartImportPilotScope } from '../src/smart-import-ai.js';
+import { SmartImportAnalyzer, smartImportScope } from '../src/smart-import-ai.js';
 import { validateThematicAnalysis, validateContentAnalysis } from '../src/content-policy/index.js';
 import { containsPrivateText, eligibleMessage, importVersion, preflightApproved, privateAnalysisText } from '../src/smart-import-queue.js';
 import { imagePreview, videoFrames, downloadImportMedia, videoFrameCount, videoSampleTimes } from '../src/smart-import-media.js';
@@ -18,12 +19,10 @@ const channel = { status: 'CONNECTED', importPaused: false, importMode: 'AUTO', 
 const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
 const result = { decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
   reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [], safetyAssessment: 'SAFE' };
-test('pilot scope requires both creator and channel', () => {
-  const env = { GPOINT_SMART_IMPORT_ENABLED: 'true', GPOINT_IMPORT_PILOT_CREATOR_IDS: 'creator', GPOINT_IMPORT_PILOT_CHAT_IDS: '-1' };
-  assert.equal(smartImportPilotScope('creator', '-1', env), true);
-  assert.equal(smartImportPilotScope('creator', '-2', env), false);
-  assert.equal(smartImportPilotScope('other', '-1', env), false);
-  assert.equal(smartImportPilotScope('creator', '-1', { ...env, GPOINT_SMART_IMPORT_ENABLED: 'false' }), false);
+test('global routing is enabled independently of pilot lists', () => {
+  assert.equal(smartImportScope({ GPOINT_SMART_IMPORT_ENABLED: 'true', GPOINT_IMPORT_SCOPE: 'consented-channels-v1' }), true);
+  assert.equal(smartImportScope({ GPOINT_SMART_IMPORT_ENABLED: 'true' }), false);
+  assert.equal(smartImportScope({ GPOINT_SMART_IMPORT_ENABLED: 'false' }), false);
 });
 test('local privacy screen detects sensitive text before analysis', () => {
   assert.equal(containsPrivateText('payment receipt 123'), true);
@@ -72,7 +71,7 @@ test('automatic publication requires scoped authorization and approved image saf
   const analysis = validateThematicAnalysis(result, { mediaIds: ['1'], sourceText: 'Hello' });
   const input = { enabled: true, analysis, authorized: true, safetyPolicyApproved: true, hasVideo: false, allMediaAccepted: true };
   assert.equal(automaticImportEnabled({ GPOINT_SMART_IMPORT_ENABLED: 'true' }), false);
-  assert.equal(automaticImportEnabled({ GPOINT_SMART_IMPORT_ENABLED: 'true', GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED: 'true' }), true);
+  assert.equal(automaticImportEnabled({ GPOINT_SMART_IMPORT_ENABLED: 'true', GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED: 'true', GPOINT_IMPORT_SCOPE: 'consented-channels-v1' }), true);
   assert.equal(automaticPublicationDecision(input), 'PUBLISH');
   assert.equal(automaticPublicationDecision({ ...input, enabled: false }), 'REVIEW');
   assert.equal(automaticPublicationDecision({ ...input, hasVideo: true }), 'REVIEW');
@@ -199,7 +198,7 @@ test('ordinary image scope is separately authorized and never asserts verified a
 });
 test('ordinary photos require an approved private detector and every image classified SAFE', () => {
  const env = { GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'true', GPOINT_MISSKEY_ENABLED: 'true',
-   GPOINT_SAFETY_PROVIDER: 'misskey-sensitive-detector', GPOINT_SAFETY_URL: 'http://gpoint-sensitive-detector:3009',
+   GPOINT_SAFETY_PROVIDER: 'misskey-sensitive-detector', GPOINT_SAFETY_URL: 'http://gpoint-core-sensitive-detector:3009',
    GPOINT_SAFETY_API_KEY: 'synthetic-key' };
  assert.equal(ordinaryLocalDetectorConfigured(env), true);
  for (const change of [{ GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'false' }, { GPOINT_MISSKEY_ENABLED: 'false' },

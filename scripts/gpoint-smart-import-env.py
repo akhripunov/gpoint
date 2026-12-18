@@ -58,26 +58,45 @@ def validate(values):
         if values.get(key) not in ('true', 'false'):
             raise ValueError('invalid feature flag')
     if values.get('GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED') == 'true':
-        grant = json.loads(values.get('GPOINT_IMPORT_CHANNEL_GRANT') or values.get('GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT') or 'null')
-        ordinary = not values.get('GPOINT_IMPORT_CHANNEL_GRANT')
-        if ordinary and (not isinstance(grant, dict) or grant.get('scope') != 'ordinary-images-only'
-                         or any(grant.get(k) is not True for k in ('rights', 'aiProcessing', 'participantConsent', 'privacy', 'coversFuturePosts'))
-                         or not isinstance(grant.get('evidenceReference'), str) or not grant['evidenceReference'].strip()):
-            raise ValueError('ordinary grant prerequisites missing')
-        if values.get('GPOINT_SMART_IMPORT_ENABLED') != 'true' or not isinstance(grant, dict) \
-                or not values.get('GPOINT_IMPORT_PILOT_CREATOR_IDS') or not values.get('GPOINT_IMPORT_PROVIDER') \
+        if values.get('GPOINT_SMART_IMPORT_ENABLED') != 'true' or not values.get('GPOINT_IMPORT_PROVIDER') \
                 or values.get('GPOINT_IMPORT_STRICT_ZDR_CONFIRMED') != 'true' \
-                or values.get('GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED') != 'true':
-            raise ValueError('automatic pilot prerequisites missing')
-        if grant.get('creatorId') != values.get('GPOINT_IMPORT_PILOT_CREATOR_IDS') \
-                or grant.get('telegramChatId') != values.get('GPOINT_IMPORT_PILOT_CHAT_IDS'):
-            raise ValueError('pilot scope differs from grant')
-    if values.get('GPOINT_SMART_IMPORT_ENABLED') == 'true':
-        if not values.get('GPOINT_IMPORT_PILOT_CREATOR_IDS') or not values.get('GPOINT_IMPORT_PILOT_CHAT_IDS') or values.get('GPOINT_IMPORT_STRICT_ZDR_CONFIRMED') != 'true':
-            raise ValueError('pilot prerequisites missing')
+                or values.get('GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED') != 'true' \
+                or values.get('GPOINT_IMPORT_SCOPE') != 'consented-channels-v1':
+            raise ValueError('global import prerequisites missing')
+    if values.get('GPOINT_SMART_IMPORT_ENABLED') == 'true' and values.get('GPOINT_IMPORT_STRICT_ZDR_CONFIRMED') != 'true':
+        raise ValueError('strict ZDR required')
 
 
-def initialize(root=ROOT):
+def snapshot(root, baseline):
+    if not re.fullmatch(r'[0-9a-f]{40}', baseline):
+        raise ValueError('invalid baseline')
+    target = root / ('smart-import-before-' + baseline + '.json')
+    if target.exists() or target.is_symlink():
+        protected_file(target)
+        return
+    files = ('smart-import.env', 'smart-import-client.env', 'smart-import-bot.env')
+    data = {name: protected_file(root / name) if (root / name).exists() else None for name in files}
+    write_new(target, {'SNAPSHOT': json.dumps(data, separators=(',', ':'))})
+
+
+def restore(root, baseline):
+    if not re.fullmatch(r'[0-9a-f]{40}', baseline):
+        raise ValueError('invalid baseline')
+    data = json.loads(parse(protected_file(root / ('smart-import-before-' + baseline + '.json')))['SNAPSHOT'])
+    names = ('smart-import.env', 'smart-import-client.env', 'smart-import-bot.env')
+    if set(data) != set(names):
+        raise ValueError('invalid snapshot')
+    for name in names:
+        path = root / name
+        if path.exists() or path.is_symlink():
+            protected_file(path)
+        if data[name] is None:
+            if path.exists(): path.unlink()
+        else:
+            write_new(path, parse(data[name]), replace=True)
+
+
+def initialize(root=ROOT, activate_global=False, baseline=None):
     info = root.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
         raise ValueError('unsafe environment directory')
@@ -106,14 +125,24 @@ def initialize(root=ROOT):
         'GPOINT_IMPORT_DAILY_BUDGET_USD': '1',
         'GPOINT_IMPORT_CONCURRENCY': '1',
         }
+    if activate_global and not values.get('GPOINT_IMPORT_SCOPE'):
+        # Explicit OWNER-authorized release only. Verify the pinned ZDR route
+        # before committing the protected configuration. Existing keys survive.
+        values.update({'GPOINT_SMART_IMPORT_ENABLED': 'true', 'GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED': 'true',
+                       'GPOINT_IMPORT_SCOPE': 'consented-channels-v1', 'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED': 'true',
+                       'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'true', 'GPOINT_IMPORT_DAILY_BUDGET_USD': '1',
+                       'GPOINT_IMPORT_CONCURRENCY': '1', 'GPOINT_SMART_IMPORT_API_URL': 'http://gpoint-core-api:3000/internal/smart-import/process'})
+        verify_route(values)
+        snapshot(root, baseline)
     validate(values)
     if values.get('GPOINT_SMART_IMPORT_ENABLED') == 'true':
         verify_route(values)
-    if not target.exists():
-        write_new(target, values)
+    if activate_global or not target.exists():
+        write_new(target, values, replace=activate_global)
     # Bot and Worker do not need the grant or the provider configuration.
     client = {k: values[k] for k in ('GPOINT_SMART_IMPORT_ENABLED', 'GPOINT_SMART_IMPORT_WORKER_SECRET',
               'GPOINT_SMART_IMPORT_API_URL', 'GPOINT_IMPORT_CONCURRENCY', 'GPOINT_IMPORT_PILOT_CHAT_IDS')}
+    client['GPOINT_IMPORT_SCOPE'] = values.get('GPOINT_IMPORT_SCOPE', '')
     client_path = root / 'smart-import-client.env'
     if client_path.exists() or client_path.is_symlink():
         protected_file(client_path)
@@ -121,7 +150,8 @@ def initialize(root=ROOT):
     bot_path = root / 'smart-import-bot.env'
     if bot_path.exists() or bot_path.is_symlink():
         protected_file(bot_path)
-    write_new(bot_path, {k: values[k] for k in ('GPOINT_SMART_IMPORT_ENABLED', 'GPOINT_IMPORT_PILOT_CHAT_IDS')}, replace=True)
+    write_new(bot_path, {'GPOINT_SMART_IMPORT_ENABLED': values['GPOINT_SMART_IMPORT_ENABLED'],
+                         'GPOINT_IMPORT_SCOPE': values.get('GPOINT_IMPORT_SCOPE', '')}, replace=True)
 
 
 def write_new(target, values, replace=False):
@@ -144,7 +174,12 @@ def write_new(target, values, replace=False):
 
 if __name__ == '__main__':
     try:
-        initialize()
+        import sys
+        args = sys.argv[1:]
+        if not args: initialize()
+        elif len(args) == 2 and args[0] == '--activate-global': initialize(activate_global=True, baseline=args[1])
+        elif len(args) == 2 and args[0] == '--restore-global': restore(ROOT, args[1])
+        else: raise ValueError('invalid arguments')
     except (OSError, ValueError, TypeError):
         raise SystemExit('SMART_IMPORT_ENV=FAIL') from None
     print('SMART_IMPORT_ENV=READY')

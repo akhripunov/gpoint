@@ -2,8 +2,9 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 
 const redisUrl = process.env.REDIS_URL;
+const smartImport = process.env.GPOINT_SMART_IMPORT_ENABLED === 'true' && process.env.GPOINT_IMPORT_SCOPE === 'consented-channels-v1';
 if (!redisUrl) { console.error('REDIS_URL is required'); process.exitCode = 1; }
-else if (process.env.GPOINT_SMART_IMPORT_ENABLED === 'true') {
+else if (smartImport) {
   const secret = process.env.GPOINT_SMART_IMPORT_WORKER_SECRET;
   const rawUrl = process.env.GPOINT_SMART_IMPORT_API_URL;
   let url: URL | undefined;
@@ -28,7 +29,7 @@ else if (process.env.GPOINT_SMART_IMPORT_ENABLED === 'true') {
 }
 
 // Preserve the existing Core queue lifecycle when Smart Import is disabled.
-if (redisUrl && process.env.GPOINT_SMART_IMPORT_ENABLED !== 'true') {
+if (redisUrl && !smartImport) {
   const connection = new Redis(redisUrl, { maxRetriesPerRequest: 1 });
   const queue = new Queue('gpoint', { connection });
   const close = async () => { await queue.close(); await connection.quit(); };

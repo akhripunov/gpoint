@@ -1,3 +1,4 @@
+import { CONSENT_REQUEST, SMART_IMPORT_CONSENT_VERSION, recordConnectionConsent, writeConsent } from './smart-import-consent.js';
 import { createHash, randomInt } from 'node:crypto';
 import { BadRequestException, Body, Controller, Delete, Get, Headers, Param, Patch, Post, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -301,6 +302,7 @@ async function completeChannelSelection(challenge: any, senderId: string, chatId
     const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.telegramChatId === chatId ? currentChannel.avatarMediaId : null);
     const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, leaveChatRequestedAt: null, leaveChatConfirmedAt: null, leaveChatLeaseUntil: null, lastError: null };
     const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, ...connectedChannelUpsertData(creatorId, channelData) });
+    await recordConnectionConsent(tx, challenge.userId, challenge.id, channel);
     await tx.creatorProfile.updateMany({ where: { creatorId, channelRegisteredAt: null }, data: { channelRegisteredAt: completedAt } });
     await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt });
     if (!currentChannel || !currentChannel.connectedAt && !currentChannel.leaveChatRequestedAt) await enqueueErosGenomeProvisioning(tx, creatorId);
@@ -358,6 +360,7 @@ async function reconcileCreatorChannelConnection(challenge: any, senderId: strin
     const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.telegramChatId === chatId ? currentChannel.avatarMediaId : null);
     const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, leaveChatRequestedAt: null, leaveChatConfirmedAt: null, leaveChatLeaseUntil: null, lastError: null };
     const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, ...connectedChannelUpsertData(creatorId, channelData) });
+    await recordConnectionConsent(tx, challenge.userId, challenge.id, channel);
     await tx.creatorProfile.updateMany({ where: { creatorId, channelRegisteredAt: null }, data: { channelRegisteredAt: completedAt } });
     await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt });
     if (!currentChannel || !currentChannel.connectedAt && !currentChannel.leaveChatRequestedAt) await enqueueErosGenomeProvisioning(tx, creatorId);
@@ -421,7 +424,7 @@ export class TelegramConnectionController {
   }
 
   @Post('start')
-  async startChannel(@Headers() h: Record<string, string | undefined>, @Body() body: { agreementVersion?: unknown; accepted?: unknown; recoverPrevious?: unknown } = {}) {
+  async startChannel(@Headers() h: Record<string, string | undefined>, @Body() body: { agreementVersion?: unknown; accepted?: unknown; importConsentVersion?: unknown; recoverPrevious?: unknown } = {}) {
     const { userId: id, user } = await authenticated(h); if (user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel selection');
     const agreement = creatorAgreementConfig();
     if (agreement) {
@@ -448,6 +451,9 @@ export class TelegramConnectionController {
         orderBy: { createdAt: 'desc' },
       });
       const challenge = active ?? await tx.telegramConnectionChallenge.create({ data: { requestId: randomInt(1, 2_147_483_647), userId: id, telegramChatId: chatId, expiresAt: new Date(now.getTime() + challengeLifetimeMs) } });
+      if (body.importConsentVersion === SMART_IMPORT_CONSENT_VERSION) {
+        await tx.productEvent.create({ data: { userId: id, eventType: CONSENT_REQUEST, entityType: 'TELEGRAM_CHALLENGE', entityId: challenge.id, metadataJson: { version: SMART_IMPORT_CONSENT_VERSION } } });
+      }
       // A newer explicit selection supersedes all other unused startchannel attempts.
       const superseded = await tx.telegramConnectionChallenge.findMany({ where: { userId: id, id: { not: challenge.id }, preparedButtonId: null, usedAt: null, expiresAt: { gt: now } }, select: { id: true } });
       if (superseded.length) {
@@ -494,15 +500,22 @@ export class TelegramConnectionController {
   }
 
   @Post('reverify')
-  async reverify(@Headers() h: Record<string, string | undefined>) {
+  async reverify(@Headers() h: Record<string, string | undefined>, @Body() body: { importConsentVersion?: unknown } = {}) {
     const { userId: id, user } = await authenticated(h);
     if (user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel verification');
     const owner = await prisma.creatorOwner.findFirst({ where: { userId: id }, select: { creatorId: true } });
-    const channel = owner ? await prisma.telegramChannel.findUnique({ where: { creatorId: owner.creatorId }, select: { telegramChatId: true, status: true } }) : null;
+    const channel = owner ? await prisma.telegramChannel.findUnique({ where: { creatorId: owner.creatorId }, select: { id: true, creatorId: true, telegramChatId: true, status: true, connectedAt: true } }) : null;
     if (!channel || channel.status !== 'CONNECTED') throw new BadRequestException('connected Telegram channel required');
     // Read the stored channel using the official Bot API. Re-verification does
     // not require selecting a new chat or changing the existing connection.
-    return verifyExistingChannelAccess(channel.telegramChatId, user.telegramUserId.toString(), telegramApi);
+    const result = await verifyExistingChannelAccess(channel.telegramChatId, user.telegramUserId.toString(), telegramApi);
+    if (body.importConsentVersion === SMART_IMPORT_CONSENT_VERSION) await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
+      const current = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
+      if (!current || current.status !== 'CONNECTED' || current.connectedAt?.getTime() !== channel.connectedAt?.getTime() || current.telegramChatId !== channel.telegramChatId) throw new BadRequestException('Channel changed');
+      await writeConsent(tx, id, current, new Date());
+    });
+    return result;
   }
 
   @Get('selection/:challengeId')

@@ -1,7 +1,7 @@
 import type { ContentAnalysis } from './content-policy/index.js';
 
 export const automaticImportEnabled = (env: NodeJS.ProcessEnv = process.env) =>
-  env.GPOINT_SMART_IMPORT_ENABLED === 'true' && env.GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED === 'true';
+  env.GPOINT_SMART_IMPORT_ENABLED === 'true' && env.GPOINT_IMPORT_SCOPE === 'consented-channels-v1' && env.GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED === 'true';
 
 /** Thematic eligibility and the separately approved safety policy are both required. */
 export function automaticPublicationDecision(input: {

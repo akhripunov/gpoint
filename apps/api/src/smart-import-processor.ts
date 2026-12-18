@@ -1,10 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import { randomUUID, createHash } from 'node:crypto';
-import { SmartImportAnalyzer, smartImportEnabled, smartImportPilotScope } from './smart-import-ai.js';
+import { SmartImportAnalyzer, smartImportEnabled } from './smart-import-ai.js';
 import { downloadImportMedia, imagePreview, videoFrames, UnsupportedVideoError } from './smart-import-media.js';
 import { containsPrivateText, eligibleMessage, preflightApproved, privateAnalysisText } from './smart-import-queue.js';
 import { automaticImportEnabled, automaticPublicationDecision } from './smart-import-publication.js';
-import { channelImportGrant, ordinaryChannelImportGrant, smartImportAuthorEvidence } from './smart-import-evidence.js';
+import { channelHasImportConsent } from './smart-import-consent.js';
+import { smartImportAuthorEvidence } from './smart-import-evidence.js';
 import { MisskeySensitiveDetectorProvider } from './safety-provider.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 import { inspectImage } from './media-metadata.js';
@@ -25,7 +26,7 @@ export function privateBunnyStorageConfigured(env: NodeJS.ProcessEnv) {
 export function ordinaryLocalDetectorConfigured(env: NodeJS.ProcessEnv = process.env) {
   return env.GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED === 'true'
     && env.GPOINT_MISSKEY_ENABLED === 'true' && env.GPOINT_SAFETY_PROVIDER === 'misskey-sensitive-detector'
-    && env.GPOINT_SAFETY_URL === 'http://gpoint-sensitive-detector:3009'
+    && env.GPOINT_SAFETY_URL === 'http://gpoint-core-sensitive-detector:3009'
     && Boolean(env.GPOINT_SAFETY_API_KEY?.trim());
 }
 export function ordinaryImageBatchSafe(results: readonly { classification: string; confidence?: number }[], count: number) {
@@ -83,19 +84,13 @@ export async function processSmartImport(id: string, deps: {
     if (!channel || !channel.connectedAt || channel.telegramChatId !== initial.chatId
       || members.some(j => (j.result as any)?.connectedAt !== channel.connectedAt?.toISOString())
       || messages.some(m => !eligibleMessage(m, channel))) return finish('SKIPPED','channel-or-settings');
-    // Only explicitly authorized creators may be sent to the external provider during the pilot.
-    if (!smartImportPilotScope(channel.creatorId, initial.chatId)) return finish('REVIEW','pilot-authorization-required');
-    const authorEvidence = await smartImportAuthorEvidence(db, channel.creatorId);
-    const channelAuthorized = channelImportGrant(channel, authorEvidence);
-    const ordinaryOnly = !channelAuthorized && ordinaryChannelImportGrant(channel);
-    if (ordinaryOnly) {
-      // No sampled video or intimate content may use the ordinary-only path.
-      if (messages.some(m => !!m.video || !m.photo?.length) || !ordinaryLocalDetectorConfigured())
-        return finish('REVIEW','ordinary-safety-unavailable');
-    } else {
-      if (!authorEvidence.adult) return finish('REVIEW','verified-adult-creator-required');
-      if (!channelAuthorized && messages.some((m, i) => !preflightApproved(members[i], m))) return finish('REVIEW','local-preflight-required');
-    }
+    const channelAuthorized = await channelHasImportConsent(db, channel);
+    // Connection consent covers ordinary images. Other material needs a separate
+    // applicable rights/safety review; a channel owner cannot certify every participant.
+    const ordinaryOnly = true;
+    if (!channelAuthorized || !(await smartImportAuthorEvidence(db, channel.creatorId)).adult) return finish('REVIEW','channel-consent-required');
+    if (messages.some(m => !!m.video || !m.photo?.length) || !ordinaryLocalDetectorConfigured())
+      return finish('REVIEW','ordinary-safety-unavailable');
     if (members.length > 10) return finish('REVIEW','album-too-large');
     if (!messages.some(m => (m.caption ?? m.text ?? '').trim())) return finish('REVIEW','caption-policy-undecided');
     if (messages.some(m => containsPrivateText(m.caption ?? m.text ?? ''))) return finish('REVIEW','private-data-screen');
@@ -133,10 +128,7 @@ export async function processSmartImport(id: string, deps: {
         || liveChannel.creatorId !== channel.creatorId
         || liveChannel.telegramChatId !== initial.chatId || messages.some(m => !eligibleMessage(m, liveChannel)))
         throw Error('channel changed');
-      const liveEvidence = await smartImportAuthorEvidence(tx, liveChannel.creatorId);
-      if (ordinaryOnly ? (!ordinaryChannelImportGrant(liveChannel) || !ordinaryLocalDetectorConfigured())
-        : (!liveEvidence.adult || (!channelImportGrant(liveChannel, liveEvidence)
-        && messages.some((m, i) => !preflightApproved(members[i], m))))) throw Error('authorization changed');
+      if (!await channelHasImportConsent(tx, liveChannel) || !(await smartImportAuthorEvidence(tx, liveChannel.creatorId)).adult || !ordinaryLocalDetectorConfigured()) throw Error('authorization changed');
       for (const id of [...ids].sort()) await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${id} FOR UPDATE`;
       const superseding = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
         ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
@@ -211,11 +203,8 @@ export async function processSmartImport(id: string, deps: {
         || messages.some(m => !eligibleMessage(m, current)) || held !== ids.length || newer) return null;
       // Recheck ownership and age after external work and before publication.
       const checkTime = new Date();
-      const currentEvidence = await smartImportAuthorEvidence(tx, channel.creatorId, process.env, checkTime);
       const publish = publication === 'PUBLISH' && automaticImportEnabled() && current.importMode !== 'MANUAL'
-        && smartImportPilotScope(channel.creatorId, initial.chatId)
-        && (ordinaryOnly ? ordinaryChannelImportGrant(current) && ordinaryLocalDetectorConfigured()
-          : channelImportGrant(current, currentEvidence));
+        && await channelHasImportConsent(tx, current) && (await smartImportAuthorEvidence(tx, current.creatorId)).adult && ordinaryLocalDetectorConfigured();
       if (ordinaryOnly && !publish) return null;
       const first = messages[0];
       const existing = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,

@@ -1,11 +1,11 @@
 import { buildContentPolicyPrompt, validateThematicAnalysis, type ContentAnalysis } from './content-policy/index.js';
 
 export function smartImportEnabled(env: NodeJS.ProcessEnv = process.env) {
-  return env.GPOINT_SMART_IMPORT_ENABLED === 'true';
+  return env.GPOINT_SMART_IMPORT_ENABLED === 'true' && env.GPOINT_IMPORT_SCOPE === 'consented-channels-v1';
 }
-export function smartImportPilotScope(creatorId: string, chatId: string, env: NodeJS.ProcessEnv = process.env) {
-  const includes = (list: string | undefined, id: string) => !!id && (list ?? '').split(',').map(s => s.trim()).filter(Boolean).includes(id);
-  return smartImportEnabled(env) && includes(env.GPOINT_IMPORT_PILOT_CREATOR_IDS, creatorId) && includes(env.GPOINT_IMPORT_PILOT_CHAT_IDS, chatId);
+/** Routing is global; authorization is checked against the live channel grant. */
+export function smartImportScope(env: NodeJS.ProcessEnv = process.env) {
+  return smartImportEnabled(env);
 }
 
 /** One request per publication, including all album images or sampled video frames. */

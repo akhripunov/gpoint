@@ -1,38 +1,30 @@
-# Smart Content Import — pilot and release handoff
+# Smart Content Import — global authorized channels
 
-## Architecture
+The existing Telegram connection screen records an explicit, versioned rights,
+participant adulthood/consent and AI-processing attestation. The server binds
+it to the authenticated user, successful Telegram administrator verification,
+Creator, channel and connection generation. Existing connections without this
+attestation require the existing Re-verify action with the updated notice.
+Historical connection status is never converted into consent.
 
-Telegram → existing Bot/API → PostgreSQL revision queue → Redis/BullMQ Worker → API → one pinned DeepSeek OpenRouter request → Content Policy validation → safety and authorization gates → private Bunny → PostgreSQL. No additional services or mandatory Misskey. The original media and audio are retained. The source revision and connection generation identify a job; edits and late album parts hide stale posts. Lease fencing, durable cost reservations, reference-aware storage cleanup and private staging remain in place.
+When enabled, the Bot routes connected channel posts to the existing durable
+queue. The processor rechecks channel authorization and verified adult owner
+before the provider request and before publication. Ordinary photos and albums
+require a healthy private pinned detector, every image classified SAFE at the
+existing threshold, a valid single pinned ZDR DeepSeek response and all existing
+content, storage and budget gates. Other images and all videos remain REVIEW
+until their applicable safety evidence is available. Sampled video frames do
+not establish whole-video safety. Video Notes are excluded. Channel owner
+attestation does not independently establish other people's identity or age.
 
-The existing Creator owner age and current agreement acceptance are reused. The channel connection establishes control of the channel. These records alone do not prove consent, rights or age for other participants, or permission to send private data to an AI provider. A protected, scoped channel grant can cover future posts only when its referenced evidence actually establishes that scope. It is bound to the Creator, channel, connection time, agreement version and URL, and expires. No grant is generated from a name, an allowlist or an agreement acceptance. A missing grant leaves the existing revision-specific preflight available for exceptional cases. No new creator forms are introduced.
+The global daily limit is USD 1 UTC, one worker slot and USD 0.05 maximum
+reservation per request. Unknown outcomes retain the reservation and are not
+retried automatically. The provider route is verified against the ZDR catalog
+before activation. The existing private Bunny storage and publication guards
+remain mandatory. Eros and payments are unchanged.
 
-The single response separates thematic decision from `safetyAssessment`. The validator checks the complete JSON, media partition, confidence, source fragments and safety flags. A thematic IMPORT alone cannot publish. Automatic image publication requires an explicitly approved image safety policy, a current scoped grant, SAFE for all images, no safety flags, an enabled pilot and an eligible channel. Missing or uncertain evidence stays private. A policy opt-in is not evidence that the model has been validated. Provider refusals and errors never authorize publication. Sampled video frames cannot certify the full video or audio; videos remain REVIEW until full-media safety can be established. Captionless media remains undecided. Misskey remains optional and is not deployed.
-
-## Protected pilot configuration
-
-The existing Native First V3 / Kamal Core release initializes `/opt/gpoint/env/smart-import.env` and a reduced `smart-import-client.env` on Layer7. The initializer preserves existing values and the worker secret, uses root-only permissions, and initializes both flags false. The API receives the existing `/opt/gpoint/env/openrouter.env` credential. Bot and Worker receive only their client configuration. No secret values belong in Git or Linear. Initialization does not activate the pilot.
-
-- `GPOINT_IMPORT_DAILY_BUDGET_USD=1`, `GPOINT_IMPORT_MAX_CALL_USD=0.05`, `GPOINT_IMPORT_CONCURRENCY=1`.
-- `GPOINT_IMPORT_MODEL=deepseek/deepseek-v4.1-flash-1214`, `GPOINT_IMPORT_PROVIDER=inferact-vllm/openrouter`. The public [ZDR catalog](https://openrouter.ai/api/v1/endpoints/zdr) listed this route without safety retention at review time. Requests pin the provider, require ZDR and deny fallback. Verify account-level ZDR-only settings and the route again before enabling. The initializer checks the public catalog when enabled.
-- Set `GPOINT_IMPORT_PILOT_CREATOR_IDS` and `GPOINT_IMPORT_PILOT_CHAT_IDS` to the verified Christina account and channel binding. A display-name match alone is insufficient. Supply `GPOINT_IMPORT_CHANNEL_GRANT` only from actual verified evidence of rights, participant consent/age, privacy and AI processing for the specified channel and future posts. Do not invent evidence. The grant contains `creatorId`, `channelId`, `telegramChatId`, `connectedAt`, `agreementVersion`, `agreementUrl`, `evidenceReference`, `rights`, `aiProcessing`, `participantConsentAndAge`, `privacy`, `coversFuturePosts`, `expiresAt`.
-- `GPOINT_IMPORT_STRICT_ZDR_CONFIRMED=true` requires verified strict routing/account settings. `GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED=true` requires an approved, supported image safety decision policy. Neither is asserted by this candidate. Enable `GPOINT_SMART_IMPORT_ENABLED` and `GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED` only through the authorized protected configuration process after these prerequisites. Verify private Bunny origin and signed CDN access, Redis and Telegram delivery.
-
-## Release and pilot verification
-
-Use the canonical exact-SHA Native First V3 release with OWNER authorization. The release initializes protected configuration before Core redeploy; no new service, Eros change or migration is required. Verify release receipt, image identities, API/Bot/Worker health and the disabled defaults. A push to main can trigger production. Do not push this candidate without the required authorization.
-
-After authorized configuration, verify a permitted photo and album publish without a moderator action, preserve originals and translated captions, and appear in For You, Reels where applicable, and Creator Profile. Check duplicates, edits, reconnect, failed provider calls and budget exhaustion. Verify unsafe/unknown results and unverified videos remain private. Inspect aggregate cost and errors without logging source content. Disable both flags to stop intake and publication; use the canonical rollback to the verified previous immutable images. Preserve private jobs and existing data.
-
-## Evidence and remaining gates
-
-The isolated PostgreSQL test exercises automatic publication using synthetic evidence and a mocked provider, and checks unsafe/uncertain decisions, duplicates, edits, albums, reconnect, private staging and retries. This does not establish real-world safety accuracy or a production grant. Before activation verify actual account/channel binding, applicable rights and participant consent, privacy scope, strict ZDR settings, approved image safety policy, signed storage, and the exact-SHA release gates. Full-video safety remains unconfirmed. No paid calls, production changes, push or deployment are performed by this handoff.
-
-## Architecture review follow-up
-
-The response contract now includes safetyAssessment; the prompt identifier is v2. Earlier real-media quality measurements refer to the prior contract, not this candidate. The technical release retains disabled defaults; the exact v2 contract must be checked on the authorized route before activation. Russian private-text screening uses Unicode-aware word boundaries, with regression cases for punctuation and nonmatching word prefixes. No new product rules or mandatory service are introduced.
-
-## Ordinary-image-only candidate
-
-An independent opt-in scope allows ordinary non-intimate photos without requiring an independent proof of adult age or a separate Creator Agreement receipt. It does not assert verified age or authorize intimate content. The protected `GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT` must reference actual rights, consent for depicted people, privacy and AI processing authorization for future ordinary images, exact creator/channel/Telegram ID and connection time, and an expiry. It is not created from a name or allowlist. No creator UI change.
-
-Before external analysis the private, approved local detector must classify every original as SAFE with confidence at least 0.95. Missing, partial, suggestive, explicit and uncertain results remain private; videos never use this path. The external request adds an ordinary-only instruction and retains the strict privacy routing, validated response, budget and fencing. Either safety decision failing prevents automatic publication. The 0.95 score is a conservative candidate, not independently calibrated. Activation requires validation of the detector and actual grant; no new verified-age claim is recorded. Existing full-scope gates remain unchanged.
+Release uses Native First V3 and the private pinned Misskey Kamal accessory.
+The protected release verifies image identity, health, network, resource limits
+and rollback receipt. Observe real authorized posts from two independent
+channels after deployment. Do not generate posts on behalf of creators or
+claim a real-channel PASS from fixture tests. No consent is backfilled.

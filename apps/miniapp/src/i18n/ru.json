@@ -680,5 +680,8 @@
   "Creator Agreement is currently unavailable.": "Соглашение автора сейчас недоступно.",
   "By connecting a channel, you confirm that you have rights to the published content and accept the": "Подключая канал, вы подтверждаете наличие прав на публикуемый контент и принимаете",
   "By connecting a channel, you confirm that you have rights to the published content.": "Подключая канал, вы подтверждаете наличие прав на публикуемый контент.",
-  "Creator Agreement terms": "условия соглашения автора"
+  "Creator Agreement terms": "условия соглашения автора",
+  "You also accept the": "Вы также принимаете",
+  "By connecting a channel, you confirm rights, adult age and consent for depicted people, and that eligible content is public and non-confidential. You authorize GPoint to process eligible content with AI for import.": "Подключая канал, вы подтверждаете права, совершеннолетие и согласие изображённых лиц, а также что подходящий контент публичный и не содержит конфиденциальных данных. Вы разрешаете GPoint обрабатывать подходящий контент с помощью ИИ для импорта.",
+  "By verifying this channel again, you confirm rights, adult age and consent for depicted people, and that eligible content is public and non-confidential. You authorize GPoint to process eligible content with AI for import.": "При повторной проверке канала вы подтверждаете права, совершеннолетие и согласие изображённых лиц, а также что подходящий контент публичный и не содержит конфиденциальных данных. Вы разрешаете GPoint обрабатывать подходящий контент с помощью ИИ для импорта."
 }

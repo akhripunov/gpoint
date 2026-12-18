@@ -61,8 +61,7 @@ if (!token) {
     const message = update.channel_post ?? update.edited_channel_post;
     // Hide the previously approved revision before a potentially slow legacy
     // download. Smart Import journals the edit directly and needs no download.
-    const pilotChats = (process.env.GPOINT_IMPORT_PILOT_CHAT_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean);
-    const smartImport = process.env.GPOINT_SMART_IMPORT_ENABLED === 'true' && pilotChats.includes(String(message?.chat?.id));
+    const smartImport = process.env.GPOINT_SMART_IMPORT_ENABLED === 'true' && process.env.GPOINT_IMPORT_SCOPE === 'consented-channels-v1';
     if (update.edited_channel_post && !smartImport) {
       const invalidated = await fetch(ingestUrl, { method: 'POST', redirect: 'error',
         headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': webhookSecret },

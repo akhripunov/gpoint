@@ -54,15 +54,30 @@ def test_route_requires_exact_model_provider_and_no_safety_retention():
     with pytest.raises(ValueError):
         module.verify_route({'GPOINT_IMPORT_PROVIDER': 'other'}, catalog)
 
-def test_ordinary_grant_is_separate_and_requires_scoped_evidence():
+def test_global_scope_requires_zdr_and_image_policy():
     values = {**fixture(), 'GPOINT_SMART_IMPORT_ENABLED': 'true', 'GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED': 'true',
-              'GPOINT_IMPORT_PILOT_CREATOR_IDS': 'creator', 'GPOINT_IMPORT_PILOT_CHAT_IDS': '-1',
-              'GPOINT_IMPORT_PROVIDER': 'fixture', 'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED': 'true',
-              'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'true'}
-    grant = {'scope': 'ordinary-images-only', 'creatorId': 'creator', 'telegramChatId': '-1',
-             'evidenceReference': 'fixture', 'rights': True, 'aiProcessing': True,
-             'participantConsent': True, 'privacy': True, 'coversFuturePosts': True}
-    module.validate({**values, 'GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT': json.dumps(grant)})
-    for change in ({'scope': 'all-media'}, {'aiProcessing': False}, {'evidenceReference': ''}, {'telegramChatId': '-2'}):
+              'GPOINT_IMPORT_SCOPE': 'consented-channels-v1', 'GPOINT_IMPORT_PROVIDER': 'fixture',
+              'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED': 'true', 'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'true'}
+    module.validate(values)
+    for key in ('GPOINT_IMPORT_SCOPE', 'GPOINT_IMPORT_PROVIDER', 'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED', 'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED'):
         with pytest.raises(ValueError):
-            module.validate({**values, 'GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT': json.dumps({**grant, **change})})
+            module.validate({**values, key: ''})
+
+def test_global_configuration_snapshot_and_restore(tmp_path, monkeypatch):
+    # The production reader requires root; this isolated fixture is owned by
+    # the current test user. Preserve all other file safety checks.
+    import os, stat
+    def fixture_read(path):
+        info = path.lstat()
+        assert stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and not info.st_mode & 0o077 and info.st_nlink == 1
+        return path.read_text()
+    monkeypatch.setattr(module, 'protected_file', fixture_read)
+    baseline = 'a' * 40
+    path = tmp_path / 'smart-import.env'
+    module.write_new(path, fixture())
+    module.snapshot(tmp_path, baseline)
+    module.write_new(path, {'GPOINT_SMART_IMPORT_ENABLED': 'true'}, replace=True)
+    module.write_new(tmp_path / 'smart-import-bot.env', {'A': 'new'})
+    module.restore(tmp_path, baseline)
+    assert module.parse(path.read_text()) == fixture()
+    assert not (tmp_path / 'smart-import-bot.env').exists()

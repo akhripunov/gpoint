@@ -1,0 +1,5 @@
+{
+  "image": "ghcr.io/misskey-dev/sensitive-detector@sha256:e88d6aaa4f2dcd027d4a0f133dfc26f96f45398f6db7d93364ff1924e8275425",
+  "platform": "linux/amd64",
+  "sourceRevision": "f91d4bc978bea30aee7c1be1c2b6932c5818c7ec"
+}
