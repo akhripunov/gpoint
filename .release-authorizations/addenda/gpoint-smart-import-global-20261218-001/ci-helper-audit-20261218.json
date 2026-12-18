@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "amendment_id": "ci-helper-audit-20261218",
+  "project": "gpoint",
+  "authorization_id": "gpoint-smart-import-global-20261218-001",
+  "source_instruction_identifier": "OWNER_SMART_IMPORT_GLOBAL_20261218",
+  "owner_decision": "OWNER authorized the complete Native First release of global Smart Import. Add only the required release-helper audit documentation to resolve the failed CI gate; no additional production scope or risk.",
+  "original_authorization_record_blob_sha": "5d89c0cd268be65e68a35e3ea10a5118e7a2f5f2",
+  "scope_additions": [
+    {
+      "path": "docs/release/automation.md",
+      "source_commit_sha": "dc89069ebcb1b7238f843a72de523142ba690e69",
+      "patch_sha256": "23f702b44a12a7530ad6ebffaff54c66bd9d6dcc0c87c5b4a59b1e3ac92646bc",
+      "result_file_sha256": "4459ae921e33ff01fb2a4791585fe5230a182c7cc61489a9bc913452d86eeafe",
+      "result_blob_sha": "5a70c7b583c793579de691760bb651019646feaf"
+    }
+  ],
+  "amendment_commitment_sha256": "f3e98a2ff253e40ec3f29392e724be59f5bee4a96367d82026b239cfea9c747d"
+}
