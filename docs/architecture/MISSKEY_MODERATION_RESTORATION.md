@@ -152,3 +152,7 @@ Technical release preparation retains the pinned private accessory and
 rollback gates described above. No production changes, push or deployment
 are authorized. Independent labeled controls and Layer7 verification remain
 open before activation.
+
+## Subsequent architecture decision
+
+See [DeepSeek-only safety assessment](DEEPSEEK_ONLY_SAFETY_ASSESSMENT.md) for the proposed manual pilot and evidence gaps. Misskey remains in place pending architecture approval.
