@@ -3,7 +3,7 @@ import type { TelegramChannelPost } from './telegram-ingestion.js';
 /** Local screening before any external request. Unmatched text is not proof
  * that an image is private-data-free. Scoped authorization remains required. */
 export function containsPrivateText(text: string) {
-  return /(?:\b(?:IBAN|SWIFT|CVV|passport|password|bank statement|payment receipt)\b|\b(?:пароль|паспорт|банковские реквизиты|чек перевода)\b|\b\d(?:[ -]?\d){12,18}\b)/iu.test(text);
+  return /(?:\b(?:IBAN|SWIFT|CVV|passport|password|bank statement|payment receipt)\b|(?<![\p{L}\p{N}_])(?:пароль|паспорт|банковские реквизиты|чек перевода)(?![\p{L}\p{N}_])|\b\d(?:[ -]?\d){12,18}\b)/iu.test(text);
 }
 /** Remove external identifiers before analysis without rewriting the author's remaining lines. */
 export function privateAnalysisText(message: TelegramChannelPost) {

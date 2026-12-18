@@ -27,6 +27,7 @@ test('pilot scope requires both creator and channel', () => {
 });
 test('local privacy screen detects sensitive text before analysis', () => {
   assert.equal(containsPrivateText('payment receipt 123'), true);
+  for (const text of ['пароль', 'мой паспорт', 'чек перевода', 'БАНКОВСКИЕ РЕКВИЗИТЫ']) assert.equal(containsPrivateText(text), true);
   assert.equal(containsPrivateText('card 1234 5678 9012 3456'), true);
   assert.equal(containsPrivateText('A sunny afternoon ☀️'), false);
 });
