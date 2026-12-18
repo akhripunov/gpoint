@@ -115,7 +115,7 @@ export const creatorVip=()=>request<any>('/creator/me/vip');
 export const creatorVipUpdate=(body:any)=>request<any>('/creator/me/vip',{method:'PATCH',body:JSON.stringify(body)});
 export const adminCreators=()=>request<any[]>('/admin/creators');
 export const adminModerateCreator=(id:string,action:string,reason?:string)=>request<any>(`/admin/creators/${id}/${action}`,{method:'POST',body:JSON.stringify({reason})});
-export const adminModeratePost=(id:string,action:string,reason?:string,evidence?:Record<string,boolean>,cleanedText?:string)=>request<any>(`/admin/posts/${id}/${action}`,{method:'POST',body:JSON.stringify({reason,evidence,cleanedText})});
+export const adminModeratePost=(id:string,action:string,reason?:string,evidence?:Record<string,boolean>,cleanedText?:string,reviewRevision?:string)=>request<any>(`/admin/posts/${id}/${action}`,{method:'POST',body:JSON.stringify({reason,evidence,cleanedText,reviewRevision})});
 export const adminPosts=()=>request<any[]>('/admin/posts');
 export const importIssues=()=>request<any[]>('/internal/smart-import/issues');
 export const retryImportIssue=(id:string)=>request('/internal/smart-import/issues/'+encodeURIComponent(id)+'/retry',{method:'POST'});

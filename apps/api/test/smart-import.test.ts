@@ -3,18 +3,27 @@ import assert from 'node:assert/strict';
 import { SmartImportAnalyzer } from '../src/smart-import-ai.js';
 import { validateThematicAnalysis, validateContentAnalysis } from '../src/content-policy/index.js';
 import { eligibleMessage, importVersion, preflightApproved, privateAnalysisText } from '../src/smart-import-queue.js';
-import { imagePreview, videoFrames, downloadImportMedia } from '../src/smart-import-media.js';
+import { imagePreview, videoFrames, downloadImportMedia, videoFrameCount, videoSampleTimes } from '../src/smart-import-media.js';
 import sharp from 'sharp';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { privateBunnyStorageConfigured } from '../src/smart-import-processor.js';
 
 const channel = { status: 'CONNECTED', importPaused: false, importMode: 'AUTO', importHashtag: null };
 const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
 const result = { decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
   reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [] };
+test('production storage guard requires HTTPS Bunny storage and signed CDN configuration', () => {
+  const env = { MEDIA_STORAGE_PROVIDER: 's3', S3_ENDPOINT: 'https://storage.bunnycdn.com',
+    S3_PUBLIC_BASE_URL: 'https://example.b-cdn.net', BUNNY_CDN_TOKEN_KEY: 'fixture' };
+  assert.equal(privateBunnyStorageConfigured(env), true);
+  for (const change of [{ S3_ENDPOINT: 'http://storage.bunnycdn.com' }, { S3_ENDPOINT: 'https://storage.bunnycdn.com.evil.test' },
+    { S3_PUBLIC_BASE_URL: '' }, { BUNNY_CDN_TOKEN_KEY: '' }, { MEDIA_STORAGE_PROVIDER: 'local' }])
+    assert.equal(privateBunnyStorageConfigured({ ...env, ...change }), false);
+});
 test('prefilter excludes notes, paused channels and opt-outs; identity is message based', () => {
   assert.equal(eligibleMessage(message, channel), true);
   assert.equal(eligibleMessage({ ...message, video_note: {} }, channel), false);
@@ -78,6 +87,13 @@ test('oversized Telegram media is rejected before network access', async () => {
     'fixture', async () => { called = true; throw Error(); }));
   assert.equal(called, false);
 });
+test('adaptive video sampling covers the duration and prefers nearby scene cuts', () => {
+  assert.deepEqual([0, 15, 15.01, 60, 60.01, 120, 120.01].map(videoFrameCount), [0,4,8,8,12,12,0]);
+  assert.deepEqual(videoSampleTimes(12, 4, [1.2, 8.8, 100]), [1.2,4.5,7.5,10.5]);
+  const times = videoSampleTimes(120, 12, []);
+  assert.equal(times.length, 12);
+  assert.ok(times.every((t, i) => t > i * 10 && t < (i + 1) * 10));
+});
 test('FFmpeg samples video without modifying original', async t => {
   const execute = promisify(execFile);
   try { await execute('ffmpeg', ['-version']); await execute('ffprobe', ['-version']); }
@@ -88,7 +104,7 @@ test('FFmpeg samples video without modifying original', async t => {
     await execute('ffmpeg', ['-v','error','-f','lavfi','-i','color=c=gray:s=128x96:r=10','-t','2','-pix_fmt','yuv420p','-y',path]);
     const original = await readFile(path);
     const frames = await videoFrames(original);
-    assert.equal(frames.length, 5);
+    assert.equal(frames.length, 4);
     for (const frame of frames) assert.equal((await sharp(frame).metadata()).format, 'jpeg');
     assert.deepEqual(await readFile(path), original);
   } finally { await rm(dir, { recursive: true, force: true }); }

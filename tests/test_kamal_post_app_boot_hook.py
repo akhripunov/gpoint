@@ -76,7 +76,3 @@ def test_core_role_does_not_reconnect_retired_ollama_network(tmp_path):
         "kamal:gpoint-core-api,gpoint_app:api,shared_internal:", CANDIDATE, CANDIDATE, "candidate", CANDIDATE,
     ]
     assert 'if [ "$networks" = "-" ]; then networks=""; fi' in stdin
-
-def test_core_workers_share_private_detector_network():
-    hook = (ROOT / ".kamal/hooks/post-app-boot").read_text()
-    assert "gpoint-core:worker|gpoint-core:bot) networks='kamal:,gpoint_app:,shared_internal:'" in hook

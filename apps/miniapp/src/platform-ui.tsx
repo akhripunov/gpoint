@@ -482,6 +482,7 @@ export function AdminPanel() {
   const [reason, setReason] = useState("");
   const [editedCaption, setEditedCaption] = useState('');
   const [reviewedPost, setReviewedPost] = useState<string | null>(null);
+  const [reviewRevision, setReviewRevision] = useState<string | undefined>();
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [preflightId, setPreflightId] = useState<string | null>(null);
   const [preflightChecks, setPreflightChecks] = useState<Record<string, boolean>>({});
@@ -524,8 +525,8 @@ export function AdminPanel() {
   });
   const pm = useMutation({
     mutationFn: ({ id, action }: { id: string; action: string }) =>
-      adminModeratePost(id, action, reason, action === "APPROVE" && reviewedPost === id ? checks : undefined, action === "APPROVE" && reviewedPost === id ? editedCaption : undefined),
-    onSuccess: () => { setReviewedPost(null); setChecks({}); return p.refetch(); },
+      adminModeratePost(id, action, reason, action === "APPROVE" && reviewedPost === id ? checks : undefined, action === "APPROVE" && reviewedPost === id ? editedCaption : undefined, reviewedPost === id ? reviewRevision : undefined),
+    onSuccess: () => { setReviewedPost(null); setReviewRevision(undefined); setChecks({}); return p.refetch(); },
   });
   const vm = useMutation({
     mutationFn: ({ id, action }: { id: string; action: string }) =>
@@ -606,7 +607,7 @@ export function AdminPanel() {
               />
             ))}
             {x.source === "TELEGRAM_CHANNEL" && x.safetyReason?.startsWith("smart-import-") && <button onClick={() => {
-              setReviewedPost(x.id); setChecks({}); setEditedCaption(x.sanitizedText ?? x.caption ?? "");
+              setReviewedPost(x.id); setReviewRevision(x.reviewRevision); setChecks({}); setEditedCaption(x.sanitizedText ?? x.caption ?? "");
             }}>{tr("Edit cleaned caption")}</button>}
             {x.source === "TELEGRAM_CHANNEL" && reviewedPost === x.id && x.safetyReason?.startsWith("smart-import-") &&
               <textarea aria-label={tr("Edit cleaned caption")} value={editedCaption} onChange={e => setEditedCaption(e.target.value)} />}
@@ -615,7 +616,7 @@ export function AdminPanel() {
                 <legend>{tr("Manual review")}</legend>
                 {([["rights", "Rights confirmed"], ["consent", "Consent confirmed"], ["age", "Age verified"], ["fullMediaReviewed", "Entire media reviewed"], ["safety", "Safety confirmed"], ["contentEligible", "Content eligibility confirmed"]] as const).map(([key, label]) => (
                   <label key={key}><input type="checkbox" checked={reviewedPost === x.id && !!checks[key]}
-                    onChange={e => { if (reviewedPost !== x.id) setEditedCaption(x.sanitizedText ?? x.caption ?? ""); setReviewedPost(x.id); setChecks({ ...(reviewedPost === x.id ? checks : {}), [key]: e.target.checked }); }} />{tr(label)}</label>
+                    onChange={e => { if (reviewedPost !== x.id) { setEditedCaption(x.sanitizedText ?? x.caption ?? ""); setReviewRevision(x.reviewRevision); } setReviewedPost(x.id); setChecks({ ...(reviewedPost === x.id ? checks : {}), [key]: e.target.checked }); }} />{tr(label)}</label>
                 ))}
               </fieldset>
             )}

@@ -59,6 +59,15 @@ if (!token) {
   const forward = async (update: any) => {
     if (!webhookSecret) return;
     const message = update.channel_post ?? update.edited_channel_post;
+    // Hide the previously approved revision before a potentially slow legacy
+    // download. Smart Import journals the edit directly and needs no download.
+    if (update.edited_channel_post && process.env.GPOINT_SMART_IMPORT_ENABLED !== 'true') {
+      const invalidated = await fetch(ingestUrl, { method: 'POST', redirect: 'error',
+        headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': webhookSecret },
+        body: JSON.stringify({ edited_channel_post: { ...message, mediaDownloadFailed: true } }),
+      });
+      if (!invalidated.ok) throw Error('TELEGRAM_INGEST_FAILED');
+    }
     try {
       const media = message?.video?.file_id ?? message?.document?.file_id ?? message?.photo?.at(-1)?.file_id;
       if (media && message && process.env.GPOINT_SMART_IMPORT_ENABLED !== 'true') {

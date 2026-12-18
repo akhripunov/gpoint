@@ -1,14 +1,20 @@
 import { BadRequestException, Body, Controller, Get, Header, Headers, NotFoundException, Param, Post, StreamableFile, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { smartImportEnabled } from './smart-import-ai.js';
-import { scheduleSmartImport } from './smart-import-bull.js';
+import { scheduleSmartImport, reconcileStagedMedia } from './smart-import-bull.js';
 import { processSmartImport } from './smart-import-processor.js';
 import { resolveSession } from './session.js';
 import { isAdmin } from './security.js';
 import { downloadImportMedia } from './smart-import-media.js';
 import { importVersion } from './smart-import-queue.js';
+import { cleanupTelegramStaging } from './telegram-media-cleanup.js';
 const db = new PrismaClient();
 export function startSmartImportScheduler() {
+  const cleanup = () => {
+    void cleanupTelegramStaging(db).catch(() => console.warn('TELEGRAM_STAGING_CLEANUP_UNAVAILABLE'));
+    void reconcileStagedMedia(db).catch(() => console.warn('SMART_IMPORT_CLEANUP_UNAVAILABLE'));
+  };
+  cleanup(); const cleanupTimer = setInterval(cleanup, 3600_000); cleanupTimer.unref();
   if (!smartImportEnabled()) return;
   const run = () => void scheduleSmartImport(db).catch(() => console.warn('SMART_IMPORT_SCHEDULER_UNAVAILABLE'));
   run(); const timer = setInterval(run, 5000); timer.unref();

@@ -24,3 +24,28 @@ test('admin reviews local preflight before approval', async ({ page }) => {
   await expect(page.getByText('Import preflight')).toHaveCount(0);
   expect(approved).toBe(true);
 });
+
+test('final moderation submits the revision actually reviewed', async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  let submitted: any;
+  await page.route('http://127.0.0.1:5199/admin/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const headers = { 'access-control-allow-origin': 'http://127.0.0.1:5189', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'authorization,content-type' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (path.endsWith('/APPROVE')) { submitted = request.postDataJSON(); return route.fulfill({ headers, json: { status: 'PUBLISHED' } }); }
+    if (path.endsWith('/posts')) return route.fulfill({ headers, json: [{ id: 'post1', source: 'TELEGRAM_CHANNEL', type: 'IMAGE',
+      status: 'PENDING_MODERATION', safetyReason: 'smart-import-v1', caption: 'Hello', sanitizedText: 'Hello',
+      reviewRevision: 'reviewed-revision', creator: { displayName: 'Fixture' }, media: [] }] });
+    return route.fulfill({ headers, json: [] });
+  });
+  await page.route('http://127.0.0.1:5199/internal/smart-import/**', route =>
+    route.fulfill({ headers: { 'access-control-allow-origin': 'http://127.0.0.1:5189' }, json: [] }));
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'Content', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Moderation reason' }).fill('Fixture reviewed');
+  for (const label of ['Rights confirmed','Consent confirmed','Age verified','Entire media reviewed','Safety confirmed','Content eligibility confirmed'])
+    await page.getByLabel(label).check();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect.poll(() => submitted?.reviewRevision).toBe('reviewed-revision');
+});

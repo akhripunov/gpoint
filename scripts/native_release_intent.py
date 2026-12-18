@@ -478,6 +478,10 @@ def _known_non_runtime_path(path: str) -> bool:
         return True
     if path in RETIRED_OLLAMA_COMPOSE_PATHS:
         return True
+    # Offline calibration utilities have no runtime or deployment consumers.
+    if path in {"scripts/compare-misskey-distributions.py",
+                "scripts/summarize-misskey-calibration.py"}:
+        return True
     if path.startswith(("services/agata/", "packages/agata-client/", "config/deploy.agata.yml")):
         return True
     # Standalone local MCP source/tests are excluded from the production

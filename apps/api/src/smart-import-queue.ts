@@ -48,6 +48,15 @@ export async function enqueueSmartImport(db: any, m: TelegramChannelPost, edited
     const key = { channelId: channel.id, chatId: String(m.chat.id), messageId: m.message_id, version };
     const existing = await tx.smartImportJob.findUnique({ where: { channelId_chatId_messageId_version: key } });
     if (existing) return { status: 'DUPLICATE' };
+    const previous = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: String(m.chat.id), messageId: m.message_id },
+      orderBy: { createdAt: 'desc' } });
+    const editDate = m.edit_date ?? 0;
+    const previousEditDate = Number((previous?.result as any)?.sourceEditDate ?? 0);
+    if (previous && (!edited || editDate < previousEditDate)) return { status: 'STALE' };
+    const ambiguousEdit = Boolean(previous && edited && editDate === previousEditDate);
+    const lastGroup = m.media_group_id ? await tx.smartImportJob.findFirst({ where: {
+      channelId: channel.id, chatId: String(m.chat.id), groupId: m.media_group_id }, orderBy: { createdAt: 'desc' } }) : previous;
+    const createdAt = new Date(Math.max(Date.now(), (lastGroup?.createdAt.getTime() ?? 0) + 1));
     if (edited || m.media_group_id) {
       // Hide immediately and record even ineligible edits, so older in-flight jobs cannot republish.
       await tx.post.updateMany({ where: { telegramChannelId: channel.id, telegramSourceChatId: String(m.chat.id),
@@ -58,9 +67,10 @@ export async function enqueueSmartImport(db: any, m: TelegramChannelPost, edited
     if (!eligible && !edited) return { status: 'IGNORED' };
     const payload = { ...m }; delete payload.mediaBytesBase64;
     await tx.smartImportJob.create({ data: { ...key, groupId: m.media_group_id ?? null,
-      state: eligible ? 'QUEUED' : 'SKIPPED', reason: eligible ? null : 'ineligible-edit',
-      payload: eligible ? payload : {}, result: { connectedAt: current.connectedAt?.toISOString() ?? null },
+      state: ambiguousEdit && eligible ? 'REVIEW' : eligible ? 'QUEUED' : 'SKIPPED',
+      reason: ambiguousEdit && eligible ? 'ambiguous-edit-order' : eligible ? null : 'ineligible-edit', createdAt,
+      payload: eligible ? payload : {}, result: { connectedAt: current.connectedAt?.toISOString() ?? null, sourceEditDate: editDate },
       nextAttemptAt: new Date(Date.now() + (m.media_group_id ? 8000 : 0)) } });
-    return { status: eligible ? 'QUEUED' : 'IGNORED' };
+    return { status: ambiguousEdit && eligible ? 'REVIEW' : eligible ? 'QUEUED' : 'IGNORED' };
   });
 }

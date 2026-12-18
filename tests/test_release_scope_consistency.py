@@ -74,6 +74,8 @@ def test_local_mcp_and_response_policy_tests_do_not_select_runtime(tmp_path, pat
     "scripts/gpoint-vps-runner.test.mjs",
     "scripts/gpoint-vps-scp-runner.sh",
     "scripts/gpoint-vps-scp-runner.test.mjs",
+    "scripts/compare-misskey-distributions.py",
+    "scripts/summarize-misskey-calibration.py",
 ])
 def test_design_evidence_and_local_transport_do_not_select_runtime(tmp_path, path):
     assert intent._component_paths(path) == set()

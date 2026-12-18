@@ -35,13 +35,37 @@ export async function videoFrames(bytes: Buffer): Promise<Buffer[]> {
     const file = join(dir, 'input.mp4'); await writeFile(file, bytes);
     const probe = await execute('ffprobe', ['-v','error','-protocol_whitelist','file,pipe','-show_entries','format=duration','-of','default=nw=1:nk=1',file], { timeout: 10000, maxBuffer: 4096 });
     const duration = Number(probe.stdout.trim());
-    if (!Number.isFinite(duration) || duration <= 0 || duration > 600) throw Error('unsupported video duration');
+    const count = videoFrameCount(duration);
+    if (!count) throw new UnsupportedVideoError();
+    // Sample scene changes at a bounded rate. Uniform bins retain coverage even
+    // when scene detection fails or the video has no cuts.
+    let scenes: number[] = [];
+    try {
+      const scan = await execute('ffmpeg', ['-nostdin','-v','info','-protocol_whitelist','file,pipe','-i',file,
+        '-an','-vf',"fps=2,scale=160:-2,select='gt(scene,0.3)',showinfo",'-f','null','-'],
+      { timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
+      scenes = [...scan.stderr.matchAll(/pts_time:([\d.]+)/g)].map(m => Number(m[1]));
+    } catch { /* Uniform sampling remains available for thematic analysis. */ }
     const frames: Buffer[] = [];
-    for (const fraction of [.1,.3,.5,.7,.9]) {
+    for (const time of videoSampleTimes(duration, count, scenes)) {
       const out = join(dir, 'frame-' + frames.length + '.jpg');
-      await execute('ffmpeg', ['-nostdin','-v','error','-protocol_whitelist','file,pipe','-ss',String(duration*fraction),'-i',file,'-frames:v','1','-vf','scale=768:768:force_original_aspect_ratio=decrease','-y',out], { timeout: 15000, maxBuffer: 4096 });
+      await execute('ffmpeg', ['-nostdin','-v','error','-protocol_whitelist','file,pipe','-ss',String(time),'-i',file,'-frames:v','1','-vf','scale=768:768:force_original_aspect_ratio=decrease','-y',out], { timeout: 15000, maxBuffer: 4096 });
       frames.push(await readFile(out));
     }
     return frames;
   } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+export class UnsupportedVideoError extends Error {}
+export function videoFrameCount(duration: number): number {
+  return !Number.isFinite(duration) || duration <= 0 || duration > 120 ? 0 : duration <= 15 ? 4 : duration <= 60 ? 8 : 12;
+}
+/** One representative timestamp per equal-duration bin, preferring nearby cuts. */
+export function videoSampleTimes(duration: number, count: number, scenes: readonly number[]) {
+  const width = duration / count;
+  return Array.from({ length: count }, (_, i) => {
+    const midpoint = (i + .5) * width;
+    const candidates = scenes.filter(t => t >= (i + .2) * width && t <= (i + .8) * width);
+    return candidates.sort((a,b) => Math.abs(a-midpoint) - Math.abs(b-midpoint))[0] ?? midpoint;
+  });
 }

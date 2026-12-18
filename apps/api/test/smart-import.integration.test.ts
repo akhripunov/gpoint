@@ -10,7 +10,8 @@ import sharp from 'sharp';
 // Never run a mutating integration test against a remote or production database.
 const url = (() => { try { return new URL(process.env.DATABASE_URL ?? ''); } catch { return null; } })();
 const permitted = process.env.NODE_ENV === 'test' && !!url && ['localhost','127.0.0.1','[::1]'].includes(url.hostname)
-  && (url.pathname.endsWith('_test') || (process.env.CI === 'true' && url.pathname === '/gpoint'));
+  && (url.pathname.endsWith('_test') || (process.env.CI === 'true' && url.hostname === '127.0.0.1'
+    && url.pathname === '/gpoint' && url.username === 'gpoint' && url.password === 'gpoint_dev_only'));
 
 test('smart import preflight, private staging and explicit moderation', { skip: !permitted }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'gpoint-smart-test-'));
@@ -60,11 +61,114 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
     assert.equal(post.publishedAt, null);
     const admin = new AdminPlatformController();
     await assert.rejects(admin.moderatePost(headers, post.id, 'APPROVE', { reason: 'checked' }));
-    await admin.moderatePost(headers, post.id, 'APPROVE', { reason: 'fixture reviewed',
+    const revision = (await admin.posts(headers)).find(p => p.id === post.id)?.reviewRevision;
+    await assert.rejects(admin.moderatePost(headers, post.id, 'APPROVE', { reason: 'stale', reviewRevision: 'stale', evidence: { rights: true, consent: true, age: true, fullMediaReviewed: true, safety: true, contentEligible: true } }));
+    await admin.moderatePost(headers, post.id, 'APPROVE', { reason: 'fixture reviewed', reviewRevision: revision,
       evidence: { rights: true, consent: true, age: true, fullMediaReviewed: true, safety: true, contentEligible: true } });
     assert.equal((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status, 'PUBLISHED');
     assert.equal((await processSmartImport(job.id, deps)).status, 'IGNORED');
     assert.equal(calls, 1);
+    const { CreatorPlatformController } = await import('../src/creator-platform.js');
+    const creatorApi = new CreatorPlatformController();
+    const media = await db.postMedia.findFirstOrThrow({ where: { postId: post.id } });
+    await assert.rejects(creatorApi.createPost(headers, { type: 'IMAGE', mediaIds: [media.mediaAssetId] }));
+    await assert.rejects(creatorApi.profile(headers, { avatarMediaId: media.mediaAssetId }));
+    await assert.rejects(creatorApi.deleteMedia(headers, media.mediaAssetId));
+    const oldRevision = (await admin.posts(headers)).find(p => p.id === post.id)?.reviewRevision;
+    await enqueueSmartImport(db, { ...message, caption: 'Edited', edit_date: 123 }, true);
+    assert.equal((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status, 'HIDDEN');
+    await assert.rejects(admin.moderatePost(headers, post.id, 'APPROVE', { reason: 'stale',
+      reviewRevision: oldRevision, evidence: { rights: true, consent: true, age: true, fullMediaReviewed: true, safety: true, contentEligible: true } }));
+    const edited = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, state: 'QUEUED' } });
+    assert.equal((await processSmartImport(edited.id, deps)).status, 'REVIEW');
+    await preflight.preflight(headers, edited.id, 'APPROVE', { reason: 'fixture reviewed',
+      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+    const concurrent = await Promise.all([processSmartImport(edited.id, deps), processSmartImport(edited.id, deps)]);
+    assert.equal(concurrent.filter(x => x.status === 'DONE').length, 1);
+    assert.equal(calls, 2);
+    assert.equal((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status, 'PENDING_MODERATION');
+    await assert.rejects(admin.moderatePost(headers, post.id, 'APPROVE', { reason: 'old approval',
+      reviewRevision: oldRevision, evidence: { rights: true, consent: true, age: true, fullMediaReviewed: true, safety: true, contentEligible: true } }));
+    const album1 = { ...message, message_id: 10, media_group_id: 'album' };
+    const album2 = { ...message, message_id: 11, media_group_id: 'album', caption: '' };
+    await enqueueSmartImport(db, album1);
+    const a1 = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 10 } });
+    await db.smartImportJob.update({ where: { id: a1.id }, data: { nextAttemptAt: new Date(0) } });
+    assert.equal((await processSmartImport(a1.id, deps)).status, 'REVIEW');
+    await preflight.preflight(headers, a1.id, 'APPROVE', { reason: 'album reviewed',
+      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+    await db.smartImportJob.update({ where: { id: a1.id }, data: { nextAttemptAt: new Date(0) } });
+    assert.equal((await processSmartImport(a1.id, deps)).status, 'DONE');
+    await enqueueSmartImport(db, album2);
+    const a2 = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 11 } });
+    await db.smartImportJob.update({ where: { id: a2.id }, data: { nextAttemptAt: new Date(0) } });
+    assert.equal((await processSmartImport(a2.id, deps)).status, 'REVIEW');
+    await preflight.preflight(headers, a2.id, 'APPROVE', { reason: 'late part reviewed',
+      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+    await db.smartImportJob.update({ where: { id: a2.id }, data: { nextAttemptAt: new Date(0) } });
+    assert.equal((await processSmartImport(a2.id, deps)).status, 'DONE');
+    const albumPost = await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMediaGroupId: 'album' }, include: { media: true } });
+    assert.equal(albumPost.media.length, 2);
+    assert.equal(albumPost.status, 'PENDING_MODERATION');
+    assert.equal(calls, 4);
+    assert.equal((await enqueueSmartImport(db, album1)).status, 'DUPLICATE');
+    assert.equal((await enqueueSmartImport(db, { ...message, caption: 'old', edit_date: 100 }, true)).status, 'STALE');
+    await db.telegramChannel.update({ where: { id: channel.id }, data: { status: 'DISCONNECTED' } });
+    await db.telegramChannel.update({ where: { id: channel.id }, data: { status: 'CONNECTED', connectedAt: new Date(Date.now()+10000) } });
+    const disconnected = await enqueueSmartImport(db, { ...message, message_id: 20 });
+    assert.equal(disconnected.status, 'QUEUED');
+    const fresh = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 20 } });
+    assert.equal((await processSmartImport(fresh.id, deps)).status, 'REVIEW');
+    await preflight.preflight(headers, fresh.id, 'APPROVE', { reason: 'checked',
+      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+    await db.telegramChannel.update({ where: { id: channel.id }, data: { status: 'DISCONNECTED' } });
+    assert.equal((await processSmartImport(fresh.id, deps)).status, 'SKIPPED');
+    assert.equal(calls, 4);
+    await db.telegramChannel.update({ where: { id: channel.id }, data: { status: 'CONNECTED', connectedAt: new Date(Date.now()+20000) } });
+    const beforeReconnect = await enqueueSmartImport(db, { ...message, message_id: 21 });
+    assert.equal(beforeReconnect.status, 'QUEUED');
+    const oldConnection = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 21 } });
+    await db.telegramChannel.update({ where: { id: channel.id }, data: { connectedAt: new Date(Date.now()+30000) } });
+    assert.equal((await processSmartImport(oldConnection.id, deps)).status, 'SKIPPED');
+    const { reconcileStagedMedia } = await import('../src/smart-import-bull.js');
+    const { mediaStorageFromEnv } = await import('../src/media-storage.js');
+    const journal = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id,
+      result: { path: ['obsoleteAssetIds'], array_contains: [media.mediaAssetId] } } });
+    const shared = await db.post.create({ data: { creatorId: creator.id, type: 'IMAGE', status: 'DRAFT',
+      media: { create: { mediaAssetId: media.mediaAssetId, sortOrder: 0 } } } });
+    await db.smartImportJob.update({ where: { id: journal.id }, data: { updatedAt: new Date(0) } });
+    await reconcileStagedMedia(db);
+    const retained = await db.mediaAsset.findUniqueOrThrow({ where: { id: media.mediaAssetId } });
+    assert.ok((await mediaStorageFromEnv().readBytes(retained.storageKey)).length);
+    await db.postMedia.deleteMany({ where: { postId: shared.id } });
+    await db.post.delete({ where: { id: shared.id } });
+    await db.smartImportJob.update({ where: { id: journal.id }, data: { updatedAt: new Date(0) } });
+    await reconcileStagedMedia(db);
+    assert.equal(await db.mediaAsset.findUnique({ where: { id: media.mediaAssetId } }), null);
+    await assert.rejects(mediaStorageFromEnv().readBytes(retained.storageKey));
+    const approveFixture = async (messageId: number) => {
+      await enqueueSmartImport(db, { ...message, message_id: messageId });
+      const item = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId } });
+      assert.equal((await processSmartImport(item.id, deps)).status, 'REVIEW');
+      await preflight.preflight(headers, item.id, 'APPROVE', { reason: 'checked',
+        evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+      return item.id;
+    };
+    const failed = await approveFixture(30);
+    let failedCalls = 0;
+    const failedDeps = { ...deps, analyze: async () => { failedCalls++; throw Error('unknown provider outcome'); } };
+    assert.equal((await processSmartImport(failed, failedDeps)).status, 'REVIEW');
+    assert.equal((await processSmartImport(failed, failedDeps)).status, 'IGNORED');
+    assert.equal(failedCalls, 1);
+    assert.equal((await db.smartImportJob.findUniqueOrThrow({ where: { id: failed } })).usage?.['reserved' as never], 0.01);
+    const fenced = await approveFixture(31);
+    const fenceDeps = { ...deps, analyze: async (...args: Parameters<typeof deps.analyze>) => {
+      const response = await deps.analyze(...args);
+      await db.smartImportJob.update({ where: { id: fenced }, data: { leaseUntil: new Date(0), state: 'RETRY' } });
+      return response;
+    } };
+    assert.notEqual((await processSmartImport(fenced, fenceDeps)).status, 'DONE');
+    assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: 31 } }), 0);
   } finally {
     await db.moderationAction.deleteMany({ where: { adminUserId: user.id } });
     await db.smartImportJob.deleteMany({ where: { channelId: channel.id } });

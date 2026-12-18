@@ -17,10 +17,15 @@ export class MediaReadController {
     if (!asset) throw new NotFoundException('media not found');
     const session = resolveSession(req.headers?.authorization?.replace(/^Bearer\s+/i, ''));
     const isOwner = !!asset.postMedia.some((x: any) => x.post.creator.owners.some((o: any) => o.userId === session));
-    const isPublicPost = asset.postMedia.some((x: any) => x.post.status === 'PUBLISHED' && x.post.creator.profile?.status === 'APPROVED');
+    // A legacy attachment must not expose an unreviewed Telegram revision
+    // through another published post, profile or channel avatar.
+    const pendingImport = asset.postMedia.some((x: any) => x.post.source === 'TELEGRAM_CHANNEL' && x.post.status !== 'PUBLISHED');
+    const importedAsset = asset.storageKey.startsWith('telegram/') && !asset.storageKey.startsWith('telegram/channels/');
+    const isPublicPost = !pendingImport && asset.postMedia.some((x: any) => (!importedAsset || x.post.source === 'TELEGRAM_CHANNEL')
+      && x.post.status === 'PUBLISHED' && x.post.creator.profile?.status === 'APPROVED');
     const profile = await prisma.creatorProfile.findFirst({ where: { OR: [{ avatarMediaId: id }, { coverMediaId: id }] }, select: { creator: { select: { profile: { select: { status: true } } } } } });
-    const isPublicProfile = profile?.creator.profile?.status === 'APPROVED';
-    const isConnectedChannelAvatar = !!await prisma.telegramChannel.findFirst({ where: connectedChannelAvatarFilter(id, asset.creatorId), select: { id: true } });
+    const isPublicProfile = !pendingImport && !importedAsset && profile?.creator.profile?.status === 'APPROVED';
+    const isConnectedChannelAvatar = !pendingImport && !!await prisma.telegramChannel.findFirst({ where: connectedChannelAvatarFilter(id, asset.creatorId), select: { id: true } });
     const isAdmin = session ? !!await prisma.userRole.findUnique({ where: { userId_role: { userId: session, role: 'ADMIN' } } }) : false;
     if (asset.status !== 'READY' || (!isOwner && !isAdmin && !isPublicPost && !isPublicProfile && !isConnectedChannelAvatar)) throw new NotFoundException('media unavailable');
     if (asset.storageProvider === 'local') {

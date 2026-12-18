@@ -9,7 +9,7 @@ else if (process.env.GPOINT_SMART_IMPORT_ENABLED === 'true') {
   let url: URL | undefined;
   try {
     const parsed = new URL(rawUrl ?? '');
-    if ((parsed.protocol === 'https:' || (parsed.protocol === 'http:' && ['127.0.0.1','localhost','gpoint-core-api'].includes(parsed.hostname)))
+    if ((parsed.protocol === 'https:' || (parsed.protocol === 'http:' && ['127.0.0.1','localhost','api','gpoint-core-api'].includes(parsed.hostname)))
       && !parsed.username && !parsed.password && !parsed.search && !parsed.hash && parsed.pathname.endsWith('/internal/smart-import/process')) url = parsed;
   } catch { /* fail closed */ }
   if (!secret || !url) { console.error('Smart import worker configuration missing'); process.exitCode = 1; }

@@ -9,43 +9,57 @@ export function smartImportQueue() {
   return queue;
 }
 let lastCleanup = 0;
+const ownedStagingKey = (key: string) => /^telegram\/smart\/[a-f0-9-]+\/(image|video)$/.test(key)
+  || /^telegram\/[^/]+\/[^/]+\/\d+\/[a-f0-9-]{36}\/(image|video)$/.test(key);
 /** Reconcile durable upload journals only after all processing leases have expired. */
-async function reconcileStagedMedia(db: any) {
+export async function reconcileStagedMedia(db: any) {
   const jobs: any[] = await db.$queryRaw`SELECT * FROM "SmartImportJob" WHERE state <> 'PROCESSING'
     AND "updatedAt" < ${new Date(Date.now() - 60 * 60_000)}
     AND (jsonb_array_length(COALESCE(result->'stagedKeys', '[]'::jsonb)) > 0
       OR jsonb_array_length(COALESCE(result->'obsoleteAssetIds', '[]'::jsonb)) > 0)
     ORDER BY "updatedAt" ASC LIMIT 100`;
+  if (!jobs.length) return;
   const storage = mediaStorageFromEnv();
   for (const job of jobs) {
-    const result = job.result ?? {};
-    const keys: string[] = Array.isArray(result.stagedKeys) ? result.stagedKeys : [];
-    const assetIds: string[] = Array.isArray(result.obsoleteAssetIds) ? result.obsoleteAssetIds : [];
-    for (const key of keys.filter(k => /^telegram\/smart\/[a-f0-9-]+\/(image|video)$/.test(k))) {
-      if (!await db.mediaAsset.findFirst({ where: { storageKey: key }, select: { id: true } })) await storage.delete(key);
-    }
-    for (const id of assetIds) {
-      const asset = await db.mediaAsset.findFirst({ where: { id, storageKey: { startsWith: 'telegram/smart/' }, postMedia: { none: {} } } });
-      if (!asset) continue;
-      const references = await Promise.all([
-        db.creatorProfile.count({ where: { OR: [{ avatarMediaId: id }, { coverMediaId: id }] } }),
-        db.telegramChannel.count({ where: { avatarMediaId: id } }),
-      ]);
-      if (references.some(Boolean)) continue;
-      // Remove the unreferenced database row first. FK constraints protect concurrent attachments.
-      // Keep the storage key in the journal until deletion succeeds.
-      const removed = await db.$transaction(async (tx: any) => {
-        await tx.smartImportJob.update({ where: { id: job.id }, data: { result: { ...result,
-          stagedKeys: [...keys, asset.storageKey], obsoleteAssetIds: assetIds.filter(x => x !== id) } } });
-        return tx.mediaAsset.deleteMany({ where: { id, postMedia: { none: {} } } });
-      });
-      if (removed.count) {
-        keys.push(asset.storageKey);
-        await storage.delete(asset.storageKey);
+    // Serialize journal changes with other cleaners. A removed row's key is
+    // durably retained until storage confirms deletion.
+    const keys: string[] = await db.$transaction(async (tx: any) => {
+      await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${job.id} FOR UPDATE`;
+      const current = await tx.smartImportJob.findUnique({ where: { id: job.id } });
+      if (!current || current.state === 'PROCESSING') return [];
+      const result = current.result ?? {};
+      const staged: string[] = Array.isArray(result.stagedKeys) ? [...result.stagedKeys] : [];
+      const remaining: string[] = [];
+      for (const id of Array.isArray(result.obsoleteAssetIds) ? result.obsoleteAssetIds : []) {
+        await tx.$queryRaw`SELECT "id" FROM "MediaAsset" WHERE "id" = ${id} FOR UPDATE`;
+        const asset = await tx.mediaAsset.findUnique({ where: { id } });
+        if (!asset || !ownedStagingKey(asset.storageKey)) continue;
+        const refs = await Promise.all([
+          tx.postMedia.count({ where: { mediaAssetId: id } }),
+          tx.creatorProfile.count({ where: { OR: [{ avatarMediaId: id }, { coverMediaId: id }] } }),
+          tx.telegramChannel.count({ where: { avatarMediaId: id } }),
+        ]);
+        if (refs.some(Boolean)) { remaining.push(id); continue; }
+        staged.push(asset.storageKey);
+        await tx.mediaAsset.delete({ where: { id } });
       }
+      await tx.smartImportJob.update({ where: { id: job.id }, data: { result: { ...result, stagedKeys: [...new Set(staged)], obsoleteAssetIds: remaining } } });
+      return [...new Set(staged)];
+    });
+    for (const key of keys) {
+      if (!ownedStagingKey(key)) continue;
+      // Other publications may still reference this asset. Never delete it.
+      if (await db.mediaAsset.findFirst({ where: { storageKey: key }, select: { id: true } })) continue;
+      await storage.delete(key);
+      await db.$transaction(async (tx: any) => {
+        await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${job.id} FOR UPDATE`;
+        const current = await tx.smartImportJob.findUnique({ where: { id: job.id } });
+        if (!current || current.state === 'PROCESSING') return;
+        const result = current.result ?? {};
+        await tx.smartImportJob.update({ where: { id: job.id }, data: { result: { ...result,
+          stagedKeys: (result.stagedKeys ?? []).filter((k: string) => k !== key) } } });
+      });
     }
-    if (keys.length || assetIds.length) await db.smartImportJob.updateMany({ where: { id: job.id, updatedAt: job.updatedAt },
-      data: { result: { ...result, stagedKeys: [], obsoleteAssetIds: [] } } });
   }
 }
 export async function scheduleSmartImport(db: any) {
@@ -59,7 +73,6 @@ export async function scheduleSmartImport(db: any) {
   }
   // Expire only new import staging payloads. Published posts are never deleted.
   if (Date.now() - lastCleanup > 3600_000) {
-    await reconcileStagedMedia(db);
     await db.smartImportJob.updateMany({ where: { state: { in: ['REVIEW','SKIPPED','DONE'] }, updatedAt: { lt: new Date(Date.now() - 7 * 86400_000) } }, data: { payload: {} } });
     lastCleanup = Date.now();
   }

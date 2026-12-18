@@ -218,7 +218,7 @@ jobs:
         if: matrix.suite == 'workspace'
         env:
           NODE_ENV: 'test'
-        run: pnpm --filter @gpoint/api exec node --import tsx --test test/user-referral.integration.test.ts test/premium-subscription.integration.test.ts test/premium-recovery.integration.test.ts test/smart-import.integration.test.ts
+        run: pnpm --filter @gpoint/api exec node --import tsx --test test/user-referral.integration.test.ts test/premium-subscription.integration.test.ts test/premium-recovery.integration.test.ts test/smart-import.integration.test.ts test/telegram-ingestion.integration.test.ts
       - name: Run workspace tests
         if: matrix.suite == 'workspace'
         run: pnpm -r --if-present test
@@ -231,7 +231,7 @@ jobs:
           pnpm test:release
       - name: Prepare prebuilt Playwright Chromium environment
         id: playwright_image
-        if: matrix.suite == 'workspace' && (steps.filter.outputs.miniapp == 'true' || steps.filter.outputs.integration_infrastructure == 'true' || steps.filter.outputs.database == 'true' || github.event_name == 'workflow_dispatch' || github.event.before == '0000000000000000000000000000000000000000')
+        if: matrix.suite == 'workspace' && (steps.filter.outputs.core == 'true' || steps.filter.outputs.miniapp == 'true' || steps.filter.outputs.integration_infrastructure == 'true' || steps.filter.outputs.database == 'true' || github.event_name == 'workflow_dispatch' || github.event.before == '0000000000000000000000000000000000000000')
         shell: bash
         run: |
           set -euo pipefail
@@ -248,7 +248,7 @@ jobs:
           echo "image=$digest" >> "$GITHUB_OUTPUT"
           echo "PLAYWRIGHT_IMAGE=$digest VERSION=$version" >> "$GITHUB_STEP_SUMMARY"
       - name: Run Mini App end-to-end tests
-        if: matrix.suite == 'workspace' && (steps.filter.outputs.miniapp == 'true' || steps.filter.outputs.integration_infrastructure == 'true' || steps.filter.outputs.database == 'true' || github.event_name == 'workflow_dispatch' || github.event.before == '0000000000000000000000000000000000000000')
+        if: matrix.suite == 'workspace' && (steps.filter.outputs.core == 'true' || steps.filter.outputs.miniapp == 'true' || steps.filter.outputs.integration_infrastructure == 'true' || steps.filter.outputs.database == 'true' || github.event_name == 'workflow_dispatch' || github.event.before == '0000000000000000000000000000000000000000')
         shell: bash
         env:
           PLAYWRIGHT_IMAGE: ${{ steps.playwright_image.outputs.image }}
@@ -268,7 +268,7 @@ jobs:
             --env PNPM_HOME \
             --env HOME=/tmp --env CI=true --env DATABASE_URL \
             --env PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
-            "$PLAYWRIGHT_IMAGE" pnpm test:e2e
+            "$PLAYWRIGHT_IMAGE" sh -c 'pnpm test:e2e && pnpm exec playwright test --config playwright.browser-smoke.config.ts tests/browser-smoke/smart-import.spec.ts'
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         if: matrix.suite == 'python'
         with:
@@ -1062,17 +1062,6 @@ jobs:
           for output, digest in effective.items():
               print(output + "=" + digest)
           PY
-      - name: Verify detector baseline before any production mutation
-        if: inputs.mode != 'rollback'
-        env:
-          DEPLOY_CORE: ${{ steps.component_plan.outputs.deploy_core }}
-        run: |
-          set -euo pipefail
-          state="$(ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - --allow-absent < scripts/verify-misskey-accessory.py)"
-          case "$state:$DEPLOY_CORE" in
-            MISSKEY=PASS:true|MISSKEY=PASS:false|MISSKEY=ABSENT:true) ;;
-            *) echo 'Detector bootstrap requires an exact Core deployment' >&2; exit 1 ;;
-          esac
       - name: Verify immutable candidate images selected for the live scope
         id: candidate_images
         timeout-minutes: 6
@@ -1537,7 +1526,6 @@ jobs:
             if [[ "$EROS_INSTALLED" == true || "$DEPLOY_EROS" == true ]]; then
               core_api_config=config/deploy.eros-api.yml
             fi
-            bash scripts/misskey-release.sh apply "$core_api_config"
             GPOINT_WORKER_PROXY_DIGEST="$APP_DIGEST" GPOINT_KAMAL_EXPECTED_DIGEST="$APP_DIGEST" GPOINT_KAMAL_SERVICE=gpoint-core KAMAL_ROLES=api \
               kamal redeploy --skip-push --version "$IMAGE_VERSION" --roles api --config-file "$core_api_config"
             if [[ "$core_api_config" == config/deploy.eros-api.yml ]]; then
@@ -1628,7 +1616,6 @@ jobs:
         if: (inputs.mode != 'rollback')
         id: verify
         env:
-          DEPLOY_CORE: ${{ steps.component_plan.outputs.deploy_core }}
           APP_DIGEST: ${{ steps.component_plan.outputs.app_digest }}
           MINIAPP_DIGEST: ${{ steps.component_plan.outputs.miniapp_digest }}
           DB_CONTAINER_ID: ${{ steps.topology.outputs.DB_CONTAINER_ID }}
@@ -1661,7 +1648,6 @@ jobs:
             https://gpoint.one/media/assets/kamal-route-verification-missing)"
           test "$media_status" = 404
           grep -Fq '"message":"media not found"' "$media_body"
-          if [[ "${DEPLOY_CORE:-false}" == true ]]; then bash scripts/misskey-release.sh verify config/deploy.yml; fi
           writer_remote="/run/gpoint-ordinary-manifest-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.py"
           writer_support_root="${writer_remote%.py}.d"
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- "$writer_remote" "$writer_support_root" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" <<'REMOTE_WRITER_CHECK'
@@ -1675,14 +1661,12 @@ jobs:
           REMOTE_WRITER_CHECK
           scp -p scripts/write-kamal-production-manifest.py "root@${GPOINT_PRODUCTION_HOST}:$writer_remote"
           scp -p scripts/native_release_intent.py "root@${GPOINT_PRODUCTION_HOST}:$writer_support_root/scripts/native_release_intent.py"
-          scp -p scripts/verify-misskey-accessory.py "root@${GPOINT_PRODUCTION_HOST}:$writer_support_root/scripts/verify-misskey-accessory.py"
           scp -p .github/filters/native-release.json "root@${GPOINT_PRODUCTION_HOST}:$writer_support_root/.github/filters/native-release.json"
           writer_sha="$(sha256sum scripts/write-kamal-production-manifest.py | awk '{print $1}')"
           remote_writer_sha="$(ssh -T "root@${GPOINT_PRODUCTION_HOST}" sha256sum "$writer_remote" | awk '{print $1}')"
           test "$writer_sha" = "$remote_writer_sha"
           helper_sha="$(sha256sum scripts/native_release_intent.py | awk '{print $1}')"
           remote_helper_sha="$(ssh -T "root@${GPOINT_PRODUCTION_HOST}" sha256sum "$writer_support_root/scripts/native_release_intent.py" | awk '{print $1}')"
-          test "$(sha256sum scripts/verify-misskey-accessory.py | awk '{print $1}')" = "$(ssh -T "root@${GPOINT_PRODUCTION_HOST}" sha256sum "$writer_support_root/scripts/verify-misskey-accessory.py" | awk '{print $1}')"
           test "$helper_sha" = "$remote_helper_sha"
           filter_sha="$(sha256sum .github/filters/native-release.json | awk '{print $1}')"
           remote_filter_sha="$(ssh -T "root@${GPOINT_PRODUCTION_HOST}" sha256sum "$writer_support_root/.github/filters/native-release.json" | awk '{print $1}')"
@@ -2302,7 +2286,6 @@ jobs:
         if: (inputs.mode == 'rollback')
         id: rollback_apply
         env:
-          TARGET_MISSKEY_PRESENT: ${{ steps.evidence.outputs.misskey_present }}
           CORE_VERSION: ${{ steps.evidence.outputs.core_version }}
           CORE_BOT_ENABLED: ${{ steps.evidence.outputs.core_bot_enabled }}
           ROLLBACK_WORKER_RUNNING: ${{ steps.baseline.outputs.ROLLBACK_WORKER_RUNNING }}
@@ -2318,12 +2301,6 @@ jobs:
           TARGET_MANIFEST_SHA: ${{ steps.evidence.outputs.manifest_sha256 }}
         run: |
           set -euo pipefail
-          case "$TARGET_MISSKEY_PRESENT" in
-            true) grep -q '^  sensitive-detector:' rollback-core/config/deploy.yml ;;
-            false) if grep -q '^  sensitive-detector:' rollback-core/config/deploy.yml; then exit 1; fi ;;
-            *) echo 'Missing detector rollback evidence' >&2; exit 1 ;;
-          esac
-          bash scripts/misskey-release.sh verify config/deploy.yml
           kamal() {
             local checkout="$1"; shift
             bash "$GITHUB_WORKSPACE/scripts/run-pinned-kamal.sh" rollback "$checkout" "$@"
@@ -2347,11 +2324,6 @@ jobs:
           verify_role gpoint-miniapp-web "$MINIAPP_VERSION" "$MINIAPP_SOURCE_SHA"
           GPOINT_COMMIT_SHA="$CORE_SOURCE_SHA" GPOINT_APP_SOURCE_SHA="$CORE_SOURCE_SHA" GPOINT_KAMAL_EXPECTED_DIGEST="$CORE_DIGEST" GPOINT_KAMAL_SERVICE=gpoint-core KAMAL_ROLES=api kamal rollback-core rollback "$CORE_VERSION" --roles api --config-file config/deploy.yml
           verify_role gpoint-core-api "$CORE_VERSION" "$CORE_SOURCE_SHA"
-          if [[ "$TARGET_MISSKEY_PRESENT" == false ]]; then
-            bash scripts/misskey-release.sh rollback-remove config/deploy.yml
-          else
-            bash scripts/misskey-release.sh verify config/deploy.yml
-          fi
           if [[ "$ROLLBACK_EROS" == true ]]; then
             [[ "$EROS_VERSION" == "$EROS_SOURCE_SHA-"* ]]
             GPOINT_COMMIT_SHA="$EROS_SOURCE_SHA" GPOINT_APP_SOURCE_SHA="$EROS_SOURCE_SHA" GPOINT_KAMAL_EXPECTED_DIGEST="$EROS_DIGEST" \

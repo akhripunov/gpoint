@@ -1,13 +1,24 @@
 import { PrismaClient } from '@prisma/client';
 import { randomUUID, createHash } from 'node:crypto';
 import { SmartImportAnalyzer, smartImportEnabled } from './smart-import-ai.js';
-import { downloadImportMedia, imagePreview, videoFrames } from './smart-import-media.js';
+import { downloadImportMedia, imagePreview, videoFrames, UnsupportedVideoError } from './smart-import-media.js';
 import { eligibleMessage, preflightApproved, privateAnalysisText } from './smart-import-queue.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 import { inspectImage } from './media-metadata.js';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
 
 const db = new PrismaClient();
+export function privateBunnyStorageConfigured(env: NodeJS.ProcessEnv) {
+  try {
+    const storage = new URL(env.S3_ENDPOINT ?? '');
+    const cdn = new URL(env.S3_PUBLIC_BASE_URL ?? '');
+    return env.MEDIA_STORAGE_PROVIDER === 's3' && storage.protocol === 'https:'
+      && (storage.hostname === 'storage.bunnycdn.com' || storage.hostname.endsWith('.storage.bunnycdn.com'))
+      && !storage.username && !storage.password && cdn.protocol === 'https:' && cdn.pathname === '/'
+      && !cdn.username && !cdn.password && !cdn.search && !cdn.hash && !cdn.port
+      && Boolean(env.BUNNY_CDN_TOKEN_KEY?.trim());
+  } catch { return false; }
+}
 export async function processSmartImport(id: string, deps: {
   analyze?: SmartImportAnalyzer['analyze']; download?: typeof downloadImportMedia; frames?: typeof videoFrames
 } = {}) {
@@ -17,36 +28,45 @@ export async function processSmartImport(id: string, deps: {
   const group = await db.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${initial.channelId + ':' + initial.chatId + ':' + (initial.groupId ?? initial.messageId)}))`;
     const rows = await tx.smartImportJob.findMany({ where: { channelId: initial.channelId, chatId: initial.chatId,
-      ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId, groupId: null }),
-      state: { in: ['QUEUED','RETRY','PROCESSING','REVIEW'] } }, orderBy: [{ messageId: 'asc' }, { createdAt: 'desc' }] });
-    if (!rows.length || rows.some(r => r.state === 'PROCESSING')) return [];
+      ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId, groupId: null })
+    }, orderBy: [{ messageId: 'asc' }, { createdAt: 'desc' }] });
+    if (!rows.length) return [];
     const latest = rows.filter((r,i) => rows.findIndex(x => x.messageId === r.messageId) === i);
-    if (latest.some(r => r.state === 'REVIEW' || r.nextAttemptAt > new Date())) return [];
-    if (latest.some(r => (r.usage as any)?.attempted)) {
-      await tx.smartImportJob.updateMany({ where: { id: { in: latest.map(r => r.id) } }, data: { state: 'REVIEW', reason: 'previous-ai-attempt', leaseUntil: null } });
+    const pending = latest.filter(r => ['QUEUED','RETRY'].includes(r.state));
+    if (!pending.length || latest.some(r => ['PROCESSING','REVIEW'].includes(r.state)) || pending.some(r => r.nextAttemptAt > new Date())) return [];
+    if (initial.groupId && latest.some(r => r.state === 'SKIPPED')) {
+      await tx.smartImportJob.updateMany({ where: { id: { in: pending.map(r => r.id) } },
+        data: { state: 'REVIEW', reason: 'album-part-excluded', leaseUntil: null } });
       return [];
     }
-    const stale = rows.filter(r => !latest.some(x => x.id === r.id));
+    if (pending.some(r => (r.usage as any)?.attempted)) {
+      await tx.smartImportJob.updateMany({ where: { id: { in: pending.map(r => r.id) } }, data: { state: 'REVIEW', reason: 'previous-ai-attempt', leaseUntil: null } });
+      return [];
+    }
+    const stale = rows.filter(r => !latest.some(x => x.id === r.id) && ['QUEUED','RETRY'].includes(r.state));
     if (stale.length) await tx.smartImportJob.updateMany({ where: { id: { in: stale.map(r => r.id) } }, data: { state: 'SKIPPED', reason: 'superseded', payload: {} } });
-    const attempts = Math.max(...latest.map(r => r.attempts)) + 1;
-    await tx.smartImportJob.updateMany({ where: { id: { in: latest.map(r => r.id) } }, data: { state: 'PROCESSING', leaseUntil: new Date(Date.now()+45*60000), attempts } });
-    return latest.map(r => ({ ...r, attempts: attempts - 1 }));
+    const attempts = Math.max(...pending.map(r => r.attempts)) + 1;
+    await tx.smartImportJob.updateMany({ where: { id: { in: pending.map(r => r.id) } }, data: { state: 'PROCESSING', leaseUntil: new Date(Date.now()+45*60000), attempts } });
+    return { pending: pending.map(r => ({ ...r, attempts: attempts - 1 })),
+      members: latest.filter(r => r.state !== 'SKIPPED') };
   });
-  if (!group.length) return { status: 'BUSY' };
-  const ids = group.map(r => r.id);
-  const attempt = group[0].attempts + 1;
+  if (Array.isArray(group)) return { status: 'BUSY' };
+  const { pending, members } = group;
+  const ids = pending.map(r => r.id);
+  const attempt = pending[0].attempts + 1;
   const finish = async (state: string, reason: string) => {
     await db.smartImportJob.updateMany({ where: { id: { in: ids }, state: 'PROCESSING', attempts: attempt },
       data: { state, reason, leaseUntil: null, ...(!['RETRY','REVIEW'].includes(state) ? { payload: {} } : {}) } });
     return { status: state };
   };
   const uploaded: string[] = [];
-  const storage = mediaStorageFromEnv();
   try {
+    const storage = mediaStorageFromEnv();
     const channel = await db.telegramChannel.findUnique({ where: { id: initial.channelId } });
-    const messages = group.map(r => r.payload as unknown as TelegramChannelPost);
+    const messages = members.map(r => r.payload as unknown as TelegramChannelPost);
+    if (messages.some(m => !m?.message_id || !m.chat)) return finish('REVIEW','album-reconciliation-required');
     if (!channel || !channel.connectedAt || channel.telegramChatId !== initial.chatId
-      || group.some(j => (j.result as any)?.connectedAt !== channel.connectedAt?.toISOString())
+      || members.some(j => (j.result as any)?.connectedAt !== channel.connectedAt?.toISOString())
       || messages.some(m => !eligibleMessage(m, channel))) return finish('SKIPPED','channel-or-settings');
     // Only explicitly authorized creators may be sent to the external provider during the pilot.
     const authorized = (process.env.GPOINT_IMPORT_PILOT_CREATOR_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean);
@@ -58,17 +78,10 @@ export async function processSmartImport(id: string, deps: {
       return finish('REVIEW','verified-adult-creator-required');
     // The operator must independently clear rights, consent and privacy for this exact revision
     // before any media or caption is sent outside GPoint.
-    if (messages.some((m, i) => !preflightApproved(group[i], m))) return finish('REVIEW','local-preflight-required');
-    if (initial.groupId) {
-      // A late album part cannot replace an already assembled album with only the new part.
-      const prior = await db.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId, telegramMediaGroupId: initial.groupId } });
-      if (prior) return finish('REVIEW','late-album-part');
-    }
-    if (group.length > 10) return finish('REVIEW','album-too-large');
-    if (messages.reduce((n, m) => n + (m.video ? 5 : 1), 0) > 12) return finish('REVIEW','frame-limit');
+    if (messages.some((m, i) => !preflightApproved(members[i], m))) return finish('REVIEW','local-preflight-required');
+    if (members.length > 10) return finish('REVIEW','album-too-large');
     if (!messages.some(m => (m.caption ?? m.text ?? '').trim())) return finish('REVIEW','caption-policy-undecided');
-    if (process.env.NODE_ENV === 'production' && (process.env.MEDIA_STORAGE_PROVIDER !== 's3' ||
-      !new URL(process.env.S3_ENDPOINT ?? '').hostname.endsWith('.storage.bunnycdn.com') || !process.env.BUNNY_CDN_TOKEN_KEY?.trim()))
+    if (process.env.NODE_ENV === 'production' && !privateBunnyStorageConfigured(process.env))
       throw Error('private storage required');
     const media: { message: TelegramChannelPost; bytes: Buffer; mime: string }[] = [];
     const frames: Buffer[] = []; const frameIds: string[] = [];
@@ -76,10 +89,12 @@ export async function processSmartImport(id: string, deps: {
       const bytes = await (deps.download ?? downloadImportMedia)(m);
       const video = Boolean(m.video);
       const samples = video ? await (deps.frames ?? videoFrames)(bytes) : [await imagePreview(bytes)];
+      if (!samples.length || frames.length + samples.length > 12) return finish('REVIEW','frame-limit');
       for (const [i, frame] of samples.entries()) { frames.push(frame); frameIds.push(m.message_id + ':' + i); }
       media.push({ message: m, bytes, mime: video ? 'video/mp4' : 'image/jpeg' });
     }
-    const source = messages.map(m => m.caption ?? m.text ?? '').find(Boolean) ?? '';
+    const captionMessages = messages.filter(m => (m.caption ?? m.text ?? '').trim());
+    const source = captionMessages.map(m => m.caption ?? m.text ?? '').join('\n');
     // Album frame IDs are mapped back to their original Telegram message.
     // Reserve before the only paid request. An ambiguous outcome is never retried automatically.
     const max = Number(process.env.GPOINT_IMPORT_MAX_CALL_USD);
@@ -88,6 +103,16 @@ export async function processSmartImport(id: string, deps: {
     const day = new Date().toISOString().slice(0, 10);
     const reserved = await db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(684319215)`;
+      await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
+      const liveChannel = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
+      if (!liveChannel || liveChannel.connectedAt?.getTime() !== channel.connectedAt?.getTime()
+        || liveChannel.telegramChatId !== initial.chatId || messages.some(m => !eligibleMessage(m, liveChannel)))
+        throw Error('channel changed');
+      for (const id of [...ids].sort()) await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${id} FOR UPDATE`;
+      const superseding = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
+        ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
+        createdAt: { gt: new Date(Math.max(...members.map(m => m.createdAt.getTime()))) }, id: { notIn: members.map(m => m.id) } } });
+      if (superseding) throw Error('source revision changed');
       const held = await tx.smartImportJob.count({ where: { id: { in: ids }, state: 'PROCESSING', attempts: attempt, leaseUntil: { gt: new Date() } } });
       if (held !== ids.length) throw Error('import lease lost');
       const rows = await tx.smartImportJob.findMany({ where: { usage: { path: ['day'], equals: day } }, select: { usage: true } });
@@ -101,8 +126,7 @@ export async function processSmartImport(id: string, deps: {
         data: { state: 'RETRY', reason: 'budget-paused', leaseUntil: null, nextAttemptAt: new Date(Date.now()+60000) } });
       return { status: 'BUDGET_PAUSED' };
     }
-    const sourceMessage = messages.find(m => (m.caption ?? m.text ?? '') === source);
-    const sourceForAnalysis = sourceMessage ? privateAnalysisText(sourceMessage) : '';
+    const sourceForAnalysis = captionMessages.map(privateAnalysisText).filter(Boolean).join('\n');
     const { analysis, costUsd } = await (deps.analyze ?? new SmartImportAnalyzer().analyze.bind(new SmartImportAnalyzer()))(frames, sourceForAnalysis, frameIds, media.some(m => m.mime === 'video/mp4'));
     // Keep the reservation on unknown outcomes. Record actual cost even when the ceiling was exceeded.
     await db.smartImportJob.update({ where: { id: ids[0] }, data: { usage: { day, reserved: costUsd, actual: costUsd, attempted: true } } });
@@ -119,26 +143,30 @@ export async function processSmartImport(id: string, deps: {
     // Accepted album items keep their original ordering and a single caption.
     const accepted = new Set(analysis.acceptedMediaIds);
     const selected = analysis.decision === 'IMPORT'
-      ? media.filter(item => (item.message.video ? [0,1,2,3,4] : [0]).every(i => accepted.has(item.message.message_id + ':' + i)))
+      ? media.filter(item => frameIds.filter(id => id.startsWith(item.message.message_id + ':')).every(id => accepted.has(id)))
       : media;
     if (!selected.length) return finish('REVIEW','partial-media');
     const assets: { key: string; mime: string; size: number; metadata: object }[] = [];
+    const previousKeys: string[] = Array.isArray((pending[0].result as any)?.stagedKeys) ? (pending[0].result as any).stagedKeys : [];
     for (const item of selected) {
       const key = 'telegram/smart/' + randomUUID() + (item.mime === 'video/mp4' ? '/video' : '/image');
       uploaded.push(key);
       // Journal the key before upload, including ambiguous storage failures.
       const journal = await db.smartImportJob.updateMany({ where: { id: ids[0], state: 'PROCESSING', attempts: attempt, leaseUntil: { gt: new Date() } },
-        data: { result: { ...(group[0].result as object ?? {}), stagedKeys: uploaded } } });
+        data: { result: { ...(pending[0].result as object ?? {}), stagedKeys: [...previousKeys, ...uploaded] } } });
       if (!journal.count) throw Error('import lease lost');
       await storage.putBytes(key, item.mime, item.bytes);
       assets.push({ key, mime: item.mime, size: item.bytes.length, metadata: item.mime === 'image/jpeg' ? await inspectImage(item.bytes) : {} });
     }
     const postId = await db.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
+      // Fence every job row against lease expiry and a replacement worker.
+      for (const id of [...ids].sort()) await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${id} FOR UPDATE`;
       const current = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
       const held = await tx.smartImportJob.count({ where: { id: { in: ids }, state: 'PROCESSING', attempts: attempt, leaseUntil: { gt: new Date() } } });
       const newer = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
-        ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }), createdAt: { gt: initial.createdAt }, id: { notIn: ids } } });
+        ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
+        createdAt: { gt: new Date(Math.max(...members.map(m => m.createdAt.getTime()))) }, id: { notIn: members.map(m => m.id) } } });
       if (!current || current.telegramChatId !== initial.chatId || current.connectedAt?.getTime() !== channel.connectedAt?.getTime()
         || messages.some(m => !eligibleMessage(m, current)) || held !== ids.length || newer) return null;
       const first = messages[0];
@@ -163,16 +191,17 @@ export async function processSmartImport(id: string, deps: {
       await tx.postTranslation.deleteMany({ where: { postId: post.id } });
       if (analysis.englishText) await tx.postTranslation.create({ data: { postId: post.id, language: 'en', text: analysis.englishText,
         provider: 'openrouter', sourceHash: createHash('sha256').update(source).digest('hex') } });
-      for (const job of group) await tx.smartImportJob.updateMany({ where: { id: job.id, state: 'PROCESSING', attempts: attempt },
-        data: { state: 'DONE', reason: 'pending-moderation', payload: {}, leaseUntil: null,
-          result: { ...(job.result as object ?? {}), stagedKeys: [], postId: post.id,
+      for (const job of pending) await tx.smartImportJob.updateMany({ where: { id: job.id, state: 'PROCESSING', attempts: attempt },
+        data: { state: 'DONE', reason: 'pending-moderation', payload: initial.groupId ? job.payload as object : {}, leaseUntil: null,
+          result: { ...(job.result as object ?? {}), stagedKeys: job.id === ids[0] ? previousKeys : [], postId: post.id,
             ...(job.id === ids[0] ? { obsoleteAssetIds: existing?.media.map(m => m.mediaAssetId) ?? [] } : {}) } } });
       await tx.telegramChannel.update({ where: { id: channel.id }, data: { lastSuccessfulIngestAt: new Date(), lastError: null } });
       return post.id;
     });
     if (!postId) { for (const key of uploaded) await storage.delete(key).catch(() => undefined); return finish('SKIPPED','stale'); }
     return { status: 'DONE', postId };
-  } catch {
+  } catch (error) {
+    if (error instanceof UnsupportedVideoError) return finish('REVIEW','video-duration-limit');
     // A transaction or upload may have committed despite a lost acknowledgement.
     // The durable journal is reconciled after the lease, with reference checks.
     const attempted = await db.smartImportJob.findFirst({ where: { id: { in: ids }, usage: { path: ['attempted'], equals: true } } }).catch(() => undefined);
