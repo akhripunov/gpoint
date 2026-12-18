@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "amendment_id": "detector-public-pull-20261218",
+  "project": "gpoint",
+  "authorization_id": "gpoint-smart-import-global-20261218-001",
+  "source_instruction_identifier": "OWNER_SMART_IMPORT_GLOBAL_20261218",
+  "owner_decision": "OWNER authorized the complete global Smart Import release. Correct public pinned detector image retrieval without unrelated registry credentials after read-only reconciliation.",
+  "original_authorization_record_blob_sha": "5d89c0cd268be65e68a35e3ea10a5118e7a2f5f2",
+  "scope_additions": [
+    {
+      "path": "scripts/misskey-release.sh",
+      "source_commit_sha": "52d974a0c000ee9ebdac5f239bbbf0af9ec75bce",
+      "patch_sha256": "88e79a8031a9ba597867ec853cc0c2bceb5caa4ac268406d1e3e9abf6bc0a6ac",
+      "result_file_sha256": "c758ba49337d7fb220f9d18c3abb54af6e8e1d6422108cb62327368bc9802aed",
+      "result_blob_sha": "2a4d9eef38b5bd05f6c9b5cc49b6df6eec160394"
+    }
+  ],
+  "amendment_commitment_sha256": "0455b065815c6044767847d810b7c7048a81ef483eaf78586def8039f60f5bb8"
+}
