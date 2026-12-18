@@ -114,3 +114,41 @@ when individual frames are ALLOW. For launch, obtain independently
 adjudicated authorized positive and negative controls, deduplicate and split
 by publication/creator, then verify private Layer7 health and resource limits
 through the authorized pipeline. No deployment or activation was performed.
+
+## Separate-threshold exploration
+
+The prior private per-item vectors were deleted. The original model and export
+were available locally, so 49 photos and 35 uniformly sampled frames were
+rescored on CPU using the same Sharp contain preprocessing. These are
+reconstructed scores, not the original saved vectors. The previous visual-only
+provisional labels and split were reproduced. No independent adjudication or
+confirmed forbidden control was available. All frames from one video stay
+in the same split. Photo near-duplicates and shared authors may still leak
+across splits. Results are exploratory and cannot establish safety equivalence.
+
+The offline comparison sums Neutral+Sexy as allowed evidence and Porn+Hentai
+as forbidden evidence. Drawing remains a separate uncertainty signal. These
+sums are heuristic scores, not calibrated safety probabilities. BLOCK requires
+forbidden score at least 0.80 and greater than both other scores. ALLOW
+requires the stated minimum allowed score, maximum forbidden score and
+allowed score greater than Drawing. All other cases remain REVIEW.
+
+| Rule (allow minimum / forbidden maximum) | ALLOW | REVIEW | BLOCK | Provisional ALLOW blocked | Provisional REVIEW allowed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Current top class 0.80 | 21 | 55 | 8 | 7 | 1 |
+| 0.95 / 0.02 | 6 | 70 | 8 | 7 | 1 |
+| 0.90 / 0.05 | 13 | 63 | 8 | 7 | 1 |
+| 0.85 / 0.10 | 29 | 47 | 8 | 7 | 1 |
+
+Across calibration/holdout respectively, the 0.85/0.10 rule produced
+ALLOW/REVIEW/BLOCK 18/33/4 and 11/14/4. The current rule produced 16/35/4
+and 5/20/4. One provisional REVIEW was allowed under both rules on holdout.
+There are no independently confirmed forbidden positives, so the risk of
+missed violations cannot be estimated. The additional allows do not establish
+an improvement. Retain the current production threshold and disabled
+publication. The offline comparison script is not wired into runtime.
+
+Technical release preparation retains the pinned private accessory and
+rollback gates described above. No production changes, push or deployment
+are authorized. Independent labeled controls and Layer7 verification remain
+open before activation.
