@@ -58,7 +58,12 @@ def validate(values):
         if values.get(key) not in ('true', 'false'):
             raise ValueError('invalid feature flag')
     if values.get('GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED') == 'true':
-        grant = json.loads(values.get('GPOINT_IMPORT_CHANNEL_GRANT') or 'null')
+        grant = json.loads(values.get('GPOINT_IMPORT_CHANNEL_GRANT') or values.get('GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT') or 'null')
+        ordinary = not values.get('GPOINT_IMPORT_CHANNEL_GRANT')
+        if ordinary and (not isinstance(grant, dict) or grant.get('scope') != 'ordinary-images-only'
+                         or any(grant.get(k) is not True for k in ('rights', 'aiProcessing', 'participantConsent', 'privacy', 'coversFuturePosts'))
+                         or not isinstance(grant.get('evidenceReference'), str) or not grant['evidenceReference'].strip()):
+            raise ValueError('ordinary grant prerequisites missing')
         if values.get('GPOINT_SMART_IMPORT_ENABLED') != 'true' or not isinstance(grant, dict) \
                 or not values.get('GPOINT_IMPORT_PILOT_CREATOR_IDS') or not values.get('GPOINT_IMPORT_PROVIDER') \
                 or values.get('GPOINT_IMPORT_STRICT_ZDR_CONFIRMED') != 'true' \
@@ -96,6 +101,7 @@ def initialize(root=ROOT):
         'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED': 'false',
         'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'false',
         'GPOINT_IMPORT_CHANNEL_GRANT': '',
+        'GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT': '',
         'GPOINT_IMPORT_MAX_CALL_USD': '0.05',
         'GPOINT_IMPORT_DAILY_BUDGET_USD': '1',
         'GPOINT_IMPORT_CONCURRENCY': '1',

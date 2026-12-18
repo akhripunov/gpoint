@@ -30,3 +30,9 @@ The isolated PostgreSQL test exercises automatic publication using synthetic evi
 ## Architecture review follow-up
 
 The response contract now includes safetyAssessment; the prompt identifier is v2. Earlier real-media quality measurements refer to the prior contract, not this candidate. The technical release retains disabled defaults; the exact v2 contract must be checked on the authorized route before activation. Russian private-text screening uses Unicode-aware word boundaries, with regression cases for punctuation and nonmatching word prefixes. No new product rules or mandatory service are introduced.
+
+## Ordinary-image-only candidate
+
+An independent opt-in scope allows ordinary non-intimate photos without requiring an independent proof of adult age or a separate Creator Agreement receipt. It does not assert verified age or authorize intimate content. The protected `GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT` must reference actual rights, consent for depicted people, privacy and AI processing authorization for future ordinary images, exact creator/channel/Telegram ID and connection time, and an expiry. It is not created from a name or allowlist. No creator UI change.
+
+Before external analysis the private, approved local detector must classify every original as SAFE with confidence at least 0.95. Missing, partial, suggestive, explicit and uncertain results remain private; videos never use this path. The external request adds an ordinary-only instruction and retains the strict privacy routing, validated response, budget and fencing. Either safety decision failing prevents automatic publication. The 0.95 score is a conservative candidate, not independently calibrated. Activation requires validation of the detector and actual grant; no new verified-age claim is recorded. Existing full-scope gates remain unchanged.

@@ -11,7 +11,7 @@ export function smartImportPilotScope(creatorId: string, chatId: string, env: No
 /** One request per publication, including all album images or sampled video frames. */
 export class SmartImportAnalyzer {
   constructor(private env: NodeJS.ProcessEnv = process.env, private fetcher: typeof fetch = fetch) {}
-  async analyze(images: readonly Buffer[], sourceText: string, mediaIds: string[], video: boolean): Promise<{ analysis: ContentAnalysis; costUsd: number }> {
+  async analyze(images: readonly Buffer[], sourceText: string, mediaIds: string[], video: boolean, ordinaryOnly = false): Promise<{ analysis: ContentAnalysis; costUsd: number }> {
     const { GPOINT_IMPORT_MODEL: model, GPOINT_IMPORT_PROVIDER: provider } = this.env;
     const key = this.env.GPOINT_IMPORT_OPENROUTER_KEY || this.env.OPENROUTER_API_KEY;
     if (!key || this.env.GPOINT_IMPORT_STRICT_ZDR_CONFIRMED !== 'true' || model !== 'deepseek/deepseek-v4.1-flash-1214'
@@ -22,7 +22,7 @@ export class SmartImportAnalyzer {
       headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
       body: JSON.stringify({ model, temperature: 0, max_tokens: 3000, response_format: { type: 'json_object' },
         provider: { only: [provider], zdr: true, data_collection: 'deny', allow_fallbacks: false, require_parameters: true },
-        messages: [{ role: 'system', content: buildContentPolicyPrompt() + '\nAssess visible content and caption only. Rights, consent and age are verified separately. Do not infer identity or age. For video, frames are samples; never certify whole-video safety. Mark uncertainty conservatively.' },
+        messages: [{ role: 'system', content: buildContentPolicyPrompt() + '\nAssess visible content and caption only. Rights, consent and age are verified separately. Do not infer identity or age. For video, frames are samples; never certify whole-video safety. Mark uncertainty conservatively.' + (ordinaryOnly ? '\nORDINARY IMAGES ONLY: review any romantic, sensual, intimate, sexually suggestive, nude, erotic or uncertain material; do not translate or approve it. Only ordinary non-intimate images can be IMPORT.' : '') },
           { role: 'user', content: [{ type: 'text', text: JSON.stringify({ sourceText, mediaIds, video }) },
             ...images.map(bytes => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + bytes.toString('base64') } }))] }] })
     });

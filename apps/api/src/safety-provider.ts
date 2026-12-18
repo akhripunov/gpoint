@@ -30,7 +30,7 @@ export class MisskeySensitiveDetectorProvider implements ContentSafetyProvider {
         const normalized = await sharp(images[i], { limitInputPixels: 40_000_000 }).rotate().resize(299, 299, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } }).png().toBuffer();
         form.append('image' + i, new File([new Uint8Array(normalized).slice()], 'image.png', { type: 'image/png' }));
       }
-      const response = await fetch(this.endpoint.replace(/\/$/, '') + '/v1/detect-images', { method: 'POST', headers: this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}, body: form, signal: controller.signal });
+      const response = await fetch(this.endpoint.replace(/\/$/, '') + '/v1/detect-images', { method: 'POST', headers: this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}, body: form, signal: controller.signal, redirect: 'error' });
       if (!response.ok) throw new Error('detector unavailable');
       const body = await response.json() as { success?: boolean; result?: { results?: Array<{ success?: boolean; predictions?: Array<{ className?: string; probability?: number }> | Record<string, number>; error?: unknown }> }; results?: Array<{ success?: boolean; predictions?: Array<{ className?: string; probability?: number }> | Record<string, number>; error?: unknown }> };
       const results = body.result?.results ?? body.results;

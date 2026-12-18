@@ -34,3 +34,21 @@ export function channelImportGrant(channel: { id: string; creatorId: string; tel
       && grant.privacy === true && Number.isFinite(Date.parse(grant.expiresAt)) && Date.parse(grant.expiresAt) > now.getTime();
   } catch { return false; }
 }
+
+/** A separate grant for ordinary, non-intimate images only. It never asserts
+ * verified age or authority for intimate material. Scope and evidence remain
+ * tied to the exact connected channel and expire independently. */
+export function ordinaryChannelImportGrant(channel: { id: string; creatorId: string; telegramChatId: string; connectedAt: Date | null },
+  env: NodeJS.ProcessEnv = process.env, now = new Date()) {
+  if (!channel.connectedAt) return false;
+  try {
+    const grant = JSON.parse(env.GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT ?? 'null');
+    return !!grant && grant.scope === 'ordinary-images-only'
+      && grant.creatorId === channel.creatorId && grant.channelId === channel.id
+      && grant.telegramChatId === channel.telegramChatId && grant.connectedAt === channel.connectedAt.toISOString()
+      && typeof grant.evidenceReference === 'string' && !!grant.evidenceReference.trim()
+      && grant.rights === true && grant.aiProcessing === true && grant.participantConsent === true
+      && grant.privacy === true && grant.coversFuturePosts === true
+      && Number.isFinite(Date.parse(grant.expiresAt)) && Date.parse(grant.expiresAt) > now.getTime();
+  } catch { return false; }
+}

@@ -4,7 +4,8 @@ import { SmartImportAnalyzer, smartImportEnabled, smartImportPilotScope } from '
 import { downloadImportMedia, imagePreview, videoFrames, UnsupportedVideoError } from './smart-import-media.js';
 import { containsPrivateText, eligibleMessage, preflightApproved, privateAnalysisText } from './smart-import-queue.js';
 import { automaticImportEnabled, automaticPublicationDecision } from './smart-import-publication.js';
-import { channelImportGrant, smartImportAuthorEvidence } from './smart-import-evidence.js';
+import { channelImportGrant, ordinaryChannelImportGrant, smartImportAuthorEvidence } from './smart-import-evidence.js';
+import { MisskeySensitiveDetectorProvider } from './safety-provider.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 import { inspectImage } from './media-metadata.js';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
@@ -21,8 +22,20 @@ export function privateBunnyStorageConfigured(env: NodeJS.ProcessEnv) {
       && Boolean(env.BUNNY_CDN_TOKEN_KEY?.trim());
   } catch { return false; }
 }
+export function ordinaryLocalDetectorConfigured(env: NodeJS.ProcessEnv = process.env) {
+  return env.GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED === 'true'
+    && env.GPOINT_MISSKEY_ENABLED === 'true' && env.GPOINT_SAFETY_PROVIDER === 'misskey-sensitive-detector'
+    && env.GPOINT_SAFETY_URL === 'http://gpoint-sensitive-detector:3009'
+    && Boolean(env.GPOINT_SAFETY_API_KEY?.trim());
+}
+export function ordinaryImageBatchSafe(results: readonly { classification: string; confidence?: number }[], count: number) {
+  return count > 0 && results.length === count
+    && results.every(r => r.classification === 'SAFE' && typeof r.confidence === 'number'
+      && Number.isFinite(r.confidence) && r.confidence >= 0.95 && r.confidence <= 1);
+}
 export async function processSmartImport(id: string, deps: {
   analyze?: SmartImportAnalyzer['analyze']; download?: typeof downloadImportMedia; frames?: typeof videoFrames;
+  classifyOrdinary?: (images: readonly Buffer[]) => Promise<readonly { classification: string; confidence?: number }[]>;
 } = {}) {
   if (!smartImportEnabled()) return { status: 'DISABLED' };
   const initial = await db.smartImportJob.findUnique({ where: { id } });
@@ -73,11 +86,16 @@ export async function processSmartImport(id: string, deps: {
     // Only explicitly authorized creators may be sent to the external provider during the pilot.
     if (!smartImportPilotScope(channel.creatorId, initial.chatId)) return finish('REVIEW','pilot-authorization-required');
     const authorEvidence = await smartImportAuthorEvidence(db, channel.creatorId);
-    if (!authorEvidence.adult)
-      return finish('REVIEW','verified-adult-creator-required');
     const channelAuthorized = channelImportGrant(channel, authorEvidence);
-    // Missing scope must not send private media to an external provider.
-    if (!channelAuthorized && messages.some((m, i) => !preflightApproved(members[i], m))) return finish('REVIEW','local-preflight-required');
+    const ordinaryOnly = !channelAuthorized && ordinaryChannelImportGrant(channel);
+    if (ordinaryOnly) {
+      // No sampled video or intimate content may use the ordinary-only path.
+      if (messages.some(m => !!m.video || !m.photo?.length) || !ordinaryLocalDetectorConfigured())
+        return finish('REVIEW','ordinary-safety-unavailable');
+    } else {
+      if (!authorEvidence.adult) return finish('REVIEW','verified-adult-creator-required');
+      if (!channelAuthorized && messages.some((m, i) => !preflightApproved(members[i], m))) return finish('REVIEW','local-preflight-required');
+    }
     if (members.length > 10) return finish('REVIEW','album-too-large');
     if (!messages.some(m => (m.caption ?? m.text ?? '').trim())) return finish('REVIEW','caption-policy-undecided');
     if (messages.some(m => containsPrivateText(m.caption ?? m.text ?? ''))) return finish('REVIEW','private-data-screen');
@@ -92,6 +110,12 @@ export async function processSmartImport(id: string, deps: {
       if (!samples.length || frames.length + samples.length > 12) return finish('REVIEW','frame-limit');
       for (const [i, frame] of samples.entries()) { frames.push(frame); frameIds.push(m.message_id + ':' + i); }
       media.push({ message: m, bytes, mime: video ? 'video/mp4' : 'image/jpeg' });
+    }
+    if (ordinaryOnly) {
+      // Inspect every original locally before transmitting anything to the external provider.
+      const detector = new MisskeySensitiveDetectorProvider(process.env.GPOINT_SAFETY_URL!, process.env.GPOINT_SAFETY_API_KEY);
+      const results = await (deps.classifyOrdinary ?? detector.classifyImages.bind(detector))(media.map(m => m.bytes));
+      if (!ordinaryImageBatchSafe(results, media.length)) return finish('REVIEW','ordinary-image-not-safe');
     }
     const captionMessages = messages.filter(m => (m.caption ?? m.text ?? '').trim());
     const source = captionMessages.map(m => m.caption ?? m.text ?? '').join('\n');
@@ -110,8 +134,9 @@ export async function processSmartImport(id: string, deps: {
         || liveChannel.telegramChatId !== initial.chatId || messages.some(m => !eligibleMessage(m, liveChannel)))
         throw Error('channel changed');
       const liveEvidence = await smartImportAuthorEvidence(tx, liveChannel.creatorId);
-      if (!liveEvidence.adult || (!channelImportGrant(liveChannel, liveEvidence)
-        && messages.some((m, i) => !preflightApproved(members[i], m)))) throw Error('authorization changed');
+      if (ordinaryOnly ? (!ordinaryChannelImportGrant(liveChannel) || !ordinaryLocalDetectorConfigured())
+        : (!liveEvidence.adult || (!channelImportGrant(liveChannel, liveEvidence)
+        && messages.some((m, i) => !preflightApproved(members[i], m))))) throw Error('authorization changed');
       for (const id of [...ids].sort()) await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${id} FOR UPDATE`;
       const superseding = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
         ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
@@ -131,13 +156,15 @@ export async function processSmartImport(id: string, deps: {
       return { status: 'BUDGET_PAUSED' };
     }
     const sourceForAnalysis = captionMessages.map(privateAnalysisText).filter(Boolean).join('\n');
-    const { analysis, costUsd } = await (deps.analyze ?? new SmartImportAnalyzer().analyze.bind(new SmartImportAnalyzer()))(frames, sourceForAnalysis, frameIds, media.some(m => m.mime === 'video/mp4'));
+    const { analysis, costUsd } = await (deps.analyze ?? new SmartImportAnalyzer().analyze.bind(new SmartImportAnalyzer()))(frames, sourceForAnalysis, frameIds, media.some(m => m.mime === 'video/mp4'), ordinaryOnly);
     // Keep the reservation on unknown outcomes. Record actual cost even when the ceiling was exceeded.
     await db.smartImportJob.update({ where: { id: ids[0] }, data: { usage: { day, reserved: costUsd, actual: costUsd, attempted: true } } });
     if (costUsd > max) throw Error('import AI cost exceeded reservation');
     if (analysis.decision === 'SKIP' || analysis.decision === 'BLOCK' || analysis.safetyFlags.includes('PRIVATE_DATA') || analysis.safetyFlags.includes('SAFETY_VIOLATION')) return finish('SKIPPED', 'semantic-' + analysis.decision.toLowerCase());
     // Uncertain but eligible submissions may enter the private human-review queue.
     // They never inherit a model safety classification or publish automatically.
+    if (ordinaryOnly && (analysis.decision !== 'IMPORT' || analysis.safetyAssessment !== 'SAFE' || analysis.safetyFlags.length))
+      return finish('REVIEW','ordinary-analysis-not-safe');
     const reviewText = sourceForAnalysis;
     if (analysis.decision === 'REVIEW') {
       analysis.cleanedText = reviewText;
@@ -149,15 +176,16 @@ export async function processSmartImport(id: string, deps: {
     const selected = analysis.decision === 'IMPORT'
       ? media.filter(item => frameIds.filter(id => id.startsWith(item.message.message_id + ':')).every(id => accepted.has(id)))
       : media;
-    if (!selected.length) return finish('REVIEW','partial-media');
+    if (!selected.length || (ordinaryOnly && selected.length !== media.length)) return finish('REVIEW','partial-media');
     // A thematic result alone never establishes safety. The separately
     // approved image policy must cover the complete image, never sampled video.
     const hasVideo = selected.some(item => item.mime === 'video/mp4');
     const autoEnabled = automaticImportEnabled() && channel.importMode !== 'MANUAL';
     const safetyPolicyApproved = process.env.GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED === 'true';
-    const publication = automaticPublicationDecision({ enabled: autoEnabled, analysis, authorized: channelAuthorized,
+    const publication = automaticPublicationDecision({ enabled: autoEnabled, analysis, authorized: channelAuthorized || ordinaryOnly,
       safetyPolicyApproved, hasVideo, allMediaAccepted: selected.length === media.length });
     if (publication === 'BLOCK') return finish('SKIPPED','independent-safety-blocked');
+    if (ordinaryOnly && publication !== 'PUBLISH') return finish('REVIEW','ordinary-publication-unavailable');
     const assets: { key: string; mime: string; size: number; metadata: object }[] = [];
     const previousKeys: string[] = Array.isArray((pending[0].result as any)?.stagedKeys) ? (pending[0].result as any).stagedKeys : [];
     for (const item of selected) {
@@ -185,9 +213,10 @@ export async function processSmartImport(id: string, deps: {
       const checkTime = new Date();
       const currentEvidence = await smartImportAuthorEvidence(tx, channel.creatorId, process.env, checkTime);
       const publish = publication === 'PUBLISH' && automaticImportEnabled() && current.importMode !== 'MANUAL'
-        && currentEvidence.adult && currentEvidence.currentAgreementAccepted
         && smartImportPilotScope(channel.creatorId, initial.chatId)
-        && channelImportGrant(current, currentEvidence);
+        && (ordinaryOnly ? ordinaryChannelImportGrant(current) && ordinaryLocalDetectorConfigured()
+          : channelImportGrant(current, currentEvidence));
+      if (ordinaryOnly && !publish) return null;
       const first = messages[0];
       const existing = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,
         ...(initial.groupId ? { telegramMediaGroupId: initial.groupId } : { telegramMessageId: first.message_id }) }, include: { media: true } });
@@ -200,7 +229,7 @@ export async function processSmartImport(id: string, deps: {
         sourceLanguage: analysis.sourceLanguage, status: publish ? 'PUBLISHED' : 'PENDING_MODERATION', ingestStatus: publish ? 'PUBLISHED' : 'PENDING_MODERATION',
         safetyClassification: publish ? 'SAFE' : 'UNCERTAIN',
         safetyReason: analysis.decision === 'REVIEW' ? 'smart-import-review' : 'smart-import-v1',
-        moderationEvidence: publish ? { action: 'AUTO_APPROVE', policy: 'gpoint-content-policy-v1', safetyPolicy: 'approved-image-policy',
+        moderationEvidence: publish ? { action: 'AUTO_APPROVE', policy: 'gpoint-content-policy-v1', safetyPolicy: ordinaryOnly ? 'ordinary-image-local-and-ai' : 'approved-image-policy',
           revision: members.map(j => j.version), at: checkTime.toISOString() } : {}, publishedAt: publish ? checkTime : null };
       const post = existing ? await tx.post.update({ where: { id: existing.id }, data }) : await tx.post.create({ data });
       await tx.postMedia.deleteMany({ where: { postId: post.id } });
@@ -213,7 +242,7 @@ export async function processSmartImport(id: string, deps: {
       await tx.postTranslation.deleteMany({ where: { postId: post.id } });
       if (analysis.englishText) await tx.postTranslation.create({ data: { postId: post.id, language: 'en', text: analysis.englishText,
         provider: 'openrouter', sourceHash: createHash('sha256').update(source).digest('hex') } });
-      if (publish) await tx.moderationAction.create({ data: { adminUserId: 'system:smart-import', targetType: 'POST', targetId: post.id, action: 'AUTO_APPROVE', reason: 'scoped-authorization-and-image-policy' } });
+      if (publish) await tx.moderationAction.create({ data: { adminUserId: 'system:smart-import', targetType: 'POST', targetId: post.id, action: 'AUTO_APPROVE', reason: ordinaryOnly ? 'ordinary-scoped-authorization-and-image-policy' : 'scoped-authorization-and-image-policy' } });
       for (const job of pending) await tx.smartImportJob.updateMany({ where: { id: job.id, state: 'PROCESSING', attempts: attempt },
         data: { state: 'DONE', reason: publish ? 'published' : 'pending-moderation', payload: initial.groupId ? job.payload as object : {}, leaseUntil: null,
           result: { ...(job.result as object ?? {}), stagedKeys: job.id === ids[0] ? previousKeys : [], postId: post.id,

@@ -195,7 +195,48 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
       } });
       assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: messageId, status: 'PUBLISHED' } }), 0);
     }
+    // A separate ordinary-only fixture: no verified age, no agreement
+    // receipt, and no per-post approval. No real channel or detector is used.
+    delete process.env.GPOINT_IMPORT_CHANNEL_GRANT;
+    await db.creatorAgreementAcceptance.deleteMany({ where: { userId: user.id } });
+    await db.gpointAgeAssurance.updateMany({ where: { userId: user.id }, data: {
+      status: 'self_attested', method: 'self_attested', verifiedAt: null, assertedAt: new Date() } });
+    process.env.GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT = JSON.stringify({
+      scope: 'ordinary-images-only', creatorId: creator.id, channelId: channel.id,
+      telegramChatId: channel.telegramChatId, connectedAt: liveChannel.connectedAt?.toISOString(),
+      evidenceReference: 'fixture-ordinary-authorized-scope', rights: true, aiProcessing: true,
+      participantConsent: true, privacy: true, coversFuturePosts: true,
+      expiresAt: new Date(Date.now()+3600000).toISOString()
+    });
+    Object.assign(process.env, { GPOINT_MISSKEY_ENABLED: 'true', GPOINT_SAFETY_PROVIDER: 'misskey-sensitive-detector',
+      GPOINT_SAFETY_URL: 'http://gpoint-sensitive-detector:3009', GPOINT_SAFETY_API_KEY: 'synthetic-only' });
+    const ordinary = { ...deps, classifyOrdinary: async () => [{ classification: 'SAFE', confidence: 0.99 }],
+      analyze: async (images: readonly Buffer[], source: string, ids: string[], video: boolean, ordinaryOnly?: boolean) => {
+        assert.equal(video, false); assert.equal(ordinaryOnly, true);
+        return deps.analyze(images, source, ids);
+      } };
+    await enqueueSmartImport(db, { ...message, message_id: 50 });
+    const ordinaryJob = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 50 } });
+    assert.equal((await processSmartImport(ordinaryJob.id, ordinary)).status, 'DONE');
+    assert.equal((await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMessageId: 50 } })).status, 'PUBLISHED');
+    for (const [messageId, classification] of [[51,'SUGGESTIVE'],[52,'EXPLICIT'],[53,'UNCERTAIN']] as const) {
+      await enqueueSmartImport(db, { ...message, message_id: messageId });
+      const job = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId } });
+      const before: number = calls;
+      assert.equal((await processSmartImport(job.id, { ...ordinary, classifyOrdinary: async () => [{ classification, confidence: 0.99 }] })).status, 'REVIEW');
+      assert.equal(calls, before);
+      assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: messageId } }), 0);
+    }
+    await enqueueSmartImport(db, { ...message, message_id: 54 });
+    const uncertain = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 54 } });
+    assert.equal((await processSmartImport(uncertain.id, { ...ordinary, analyze: async (images, source, ids) => {
+      const result = await deps.analyze(images, source, ids);
+      return { ...result, analysis: { ...result.analysis, safetyAssessment: 'UNCERTAIN' as const } };
+    } })).status, 'REVIEW');
+    assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: 54 } }), 0);
   } finally {
+    delete process.env.GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT;
+    delete process.env.GPOINT_SAFETY_API_KEY;
     await db.creatorAgreementAcceptance.deleteMany({ where: { userId: user.id } });
     await db.moderationAction.deleteMany({ where: { adminUserId: 'system:smart-import', targetId: { in: (await db.post.findMany({ where: { telegramChannelId: channel.id }, select: { id: true } })).map(p => p.id) } } });
     await db.moderationAction.deleteMany({ where: { adminUserId: user.id } });

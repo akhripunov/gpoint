@@ -10,9 +10,9 @@ import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { privateBunnyStorageConfigured } from '../src/smart-import-processor.js';
+import { privateBunnyStorageConfigured, ordinaryLocalDetectorConfigured, ordinaryImageBatchSafe } from '../src/smart-import-processor.js';
 import { automaticImportEnabled, automaticPublicationDecision } from '../src/smart-import-publication.js';
-import { channelImportGrant, smartImportAuthorEvidence } from '../src/smart-import-evidence.js';
+import { channelImportGrant, ordinaryChannelImportGrant, smartImportAuthorEvidence } from '../src/smart-import-evidence.js';
 
 const channel = { status: 'CONNECTED', importPaused: false, importMode: 'AUTO', importHashtag: null };
 const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
@@ -178,4 +178,52 @@ test('FFmpeg samples video without modifying original', async t => {
     for (const frame of frames) assert.equal((await sharp(frame).metadata()).format, 'jpeg');
     assert.deepEqual(await readFile(path), original);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('ordinary image scope is separately authorized and never asserts verified age', () => {
+  const now = new Date('2026-01-02T00:00:00Z');
+  const channel = { id: 'channel', creatorId: 'creator', telegramChatId: '-1', connectedAt: new Date('2026-01-01') };
+  const grant = { scope: 'ordinary-images-only', creatorId: 'creator', channelId: 'channel', telegramChatId: '-1',
+    connectedAt: channel.connectedAt.toISOString(), evidenceReference: 'fixture', rights: true, aiProcessing: true,
+    participantConsent: true, privacy: true, coversFuturePosts: true, expiresAt: '2026-02-01T00:00:00Z' };
+  const env = { GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT: JSON.stringify(grant) };
+  assert.equal(ordinaryChannelImportGrant(channel, env, now), true);
+  assert.equal(channelImportGrant(channel, { adult: false, currentAgreementAccepted: false }, env, now), false);
+  for (const change of [{ scope: 'all-media' }, { creatorId: 'other' }, { channelId: 'other' },
+    { telegramChatId: '-2' }, { connectedAt: 'wrong' }, { evidenceReference: '' }, { rights: false },
+    { aiProcessing: false }, { participantConsent: false }, { privacy: false }, { coversFuturePosts: false },
+    { expiresAt: now.toISOString() }]) {
+    assert.equal(ordinaryChannelImportGrant(channel, { GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT: JSON.stringify({ ...grant, ...change }) }, now), false);
+  }
+  assert.equal(ordinaryChannelImportGrant(channel, {}, now), false);
+});
+test('ordinary photos require an approved private detector and every image classified SAFE', () => {
+ const env = { GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'true', GPOINT_MISSKEY_ENABLED: 'true',
+   GPOINT_SAFETY_PROVIDER: 'misskey-sensitive-detector', GPOINT_SAFETY_URL: 'http://gpoint-sensitive-detector:3009',
+   GPOINT_SAFETY_API_KEY: 'synthetic-key' };
+ assert.equal(ordinaryLocalDetectorConfigured(env), true);
+ for (const change of [{ GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'false' }, { GPOINT_MISSKEY_ENABLED: 'false' },
+   { GPOINT_SAFETY_URL: 'https://external.example' }, { GPOINT_SAFETY_API_KEY: '' }])
+   assert.equal(ordinaryLocalDetectorConfigured({ ...env, ...change }), false);
+ const safe = { classification: 'SAFE', confidence: 0.99 };
+ assert.equal(ordinaryImageBatchSafe([safe, safe], 2), true);
+ assert.equal(ordinaryImageBatchSafe([safe], 2), false);
+ for (const classification of ['SUGGESTIVE','EROTIC','EXPLICIT','UNCERTAIN'])
+   assert.equal(ordinaryImageBatchSafe([safe, { classification, confidence: 0.99 }], 2), false);
+ for (const confidence of [undefined, 0.94, NaN, 1.1])
+   assert.equal(ordinaryImageBatchSafe([{ classification: 'SAFE', confidence }], 1), false);
+});
+
+test('ordinary-only analysis restricts the model instruction without changing privacy routing', async () => {
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
+    GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
+  const fetcher: typeof fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.match(body.messages[0].content, /ORDINARY IMAGES ONLY/);
+    assert.equal(body.provider.zdr, true);
+    assert.equal(body.provider.data_collection, 'deny');
+    assert.equal(body.provider.allow_fallbacks, false);
+    return Response.json({ usage: { cost: 0.001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] });
+  };
+  assert.equal((await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true)).analysis.decision, 'IMPORT');
 });

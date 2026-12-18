@@ -53,3 +53,16 @@ def test_route_requires_exact_model_provider_and_no_safety_retention():
     row['safety_retention'] = False
     with pytest.raises(ValueError):
         module.verify_route({'GPOINT_IMPORT_PROVIDER': 'other'}, catalog)
+
+def test_ordinary_grant_is_separate_and_requires_scoped_evidence():
+    values = {**fixture(), 'GPOINT_SMART_IMPORT_ENABLED': 'true', 'GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED': 'true',
+              'GPOINT_IMPORT_PILOT_CREATOR_IDS': 'creator', 'GPOINT_IMPORT_PILOT_CHAT_IDS': '-1',
+              'GPOINT_IMPORT_PROVIDER': 'fixture', 'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED': 'true',
+              'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'true'}
+    grant = {'scope': 'ordinary-images-only', 'creatorId': 'creator', 'telegramChatId': '-1',
+             'evidenceReference': 'fixture', 'rights': True, 'aiProcessing': True,
+             'participantConsent': True, 'privacy': True, 'coversFuturePosts': True}
+    module.validate({**values, 'GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT': json.dumps(grant)})
+    for change in ({'scope': 'all-media'}, {'aiProcessing': False}, {'evidenceReference': ''}, {'telegramChatId': '-2'}):
+        with pytest.raises(ValueError):
+            module.validate({**values, 'GPOINT_IMPORT_ORDINARY_CHANNEL_GRANT': json.dumps({**grant, **change})})
