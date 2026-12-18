@@ -39,6 +39,14 @@ Local tests do not establish Layer7 capacity, real Telegram delivery, Bunny priv
 
 The Smart Import browser smoke is mandatory in the existing workspace CI browser step before deployment for core, miniapp, database and infrastructure changes. The final-review browser scenario could not run locally because the sandbox denied loopback listeners (listen EPERM). Its CI result is pending and must pass on the exact candidate SHA.
 
+## Automatic publication boundary
+
+The protected pilot remains the default. `GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED` must be explicitly true alongside `GPOINT_SMART_IMPORT_ENABLED` to consider automatic publication. Manual channels remain manual. The existing preflight still binds rights, consent, age, privacy and complete-media review to each revision before external analysis. Existing agreements and channel ownership alone cannot prove these facts for each depicted person or revision. No automatic source of equivalent evidence exists in the current schema, so fully unattended intake remains blocked until such evidence can be verified and approved. Do not remove preflight to enable it.
+
+After preflight, the automatic path requires a validated thematic IMPORT and independent SAFE or SUGGESTIVE results for every selected original image from the existing Misskey detector, explicitly enabled and configured with `GPOINT_SAFETY_PROVIDER=misskey-sensitive-detector`, `GPOINT_SAFETY_URL`, and `GPOINT_MISSKEY_PUBLICATION_ENABLED=true`. Unknown, missing or incomplete results remain REVIEW, and EXPLICIT blocks. Misskey is optional and is never deployed by this change. Without an independently approved safety source automatic publication remains unavailable. Sampled video frames cannot certify the full video, so videos remain REVIEW until an approved full-video safety mechanism or explicit human review exists. Rights, consent, age, privacy, ownership, channel eligibility and lease are checked again before committing publication. No provider refusal or thematic IMPORT alone grants permission.
+
+Before enabling automation, OWNER and architecture must approve a trustworthy revision-bound source for rights, consent, age and privacy, independently validate image safety and full-video coverage, verify private storage and ZDR, and pass the exact-SHA CI gates. Record automatic decisions in the existing moderation audit. Keep the protected pilot available for uncertain cases.
+
 ## Final integration audit
 
 The local candidate removes the previously proposed mandatory Misskey accessory and its release hooks. The optional detector adapter remains in the codebase. Eros source and production deployment are unchanged. GitHub main, the last successful native deployment receipt, and read-only Layer7 Core API container identity were observed at 330d09ed28fc5b4a8cd839bd4a92c3c0f0b3321f. This is historical receipt evidence; live Layer7 state still requires read-only verification in the authorized release gate.

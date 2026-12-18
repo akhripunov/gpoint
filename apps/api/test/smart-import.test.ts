@@ -11,11 +11,29 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { privateBunnyStorageConfigured } from '../src/smart-import-processor.js';
+import { automaticImportEnabled, automaticPublicationDecision, independentImageSafety } from '../src/smart-import-publication.js';
 
 const channel = { status: 'CONNECTED', importPaused: false, importMode: 'AUTO', importHashtag: null };
 const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
 const result = { decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
   reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [] };
+test('automatic publication requires explicit opt-in, revision evidence and independent complete media safety', async () => {
+  const analysis = validateThematicAnalysis(result, { mediaIds: ['1'], sourceText: 'Hello' });
+  const job = { channelId: 'channel', version: importVersion(message), result: { preflight: {
+    reviewer: 'admin', at: 'now', rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } } };
+  const input = { enabled: true, analysis, revisions: [{ job, message }], safety: ['SAFE' as const], mediaCount: 1, hasVideo: false };
+  assert.equal(automaticImportEnabled({ GPOINT_SMART_IMPORT_ENABLED: 'true' }), false);
+  assert.equal(automaticImportEnabled({ GPOINT_SMART_IMPORT_ENABLED: 'true', GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED: 'true' }), true);
+  assert.equal(automaticPublicationDecision(input), 'PUBLISH');
+  assert.equal(automaticPublicationDecision({ ...input, enabled: false }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, hasVideo: true }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, safety: [] }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, safety: ['UNCERTAIN'] }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, safety: ['EXPLICIT'] }), 'BLOCK');
+  assert.equal(automaticPublicationDecision({ ...input, safety: ['SUGGESTIVE'] }), 'PUBLISH');
+  assert.equal(automaticPublicationDecision({ ...input, revisions: [{ job, message: { ...message, caption: 'Changed' } }] }), 'REVIEW');
+  assert.deepEqual(await independentImageSafety([Buffer.from('fixture')], {}), ['UNCERTAIN']);
+});
 test('production storage guard requires HTTPS Bunny storage and signed CDN configuration', () => {
   const env = { MEDIA_STORAGE_PROVIDER: 's3', S3_ENDPOINT: 'https://storage.bunnycdn.com',
     S3_PUBLIC_BASE_URL: 'https://example.b-cdn.net', BUNNY_CDN_TOKEN_KEY: 'fixture' };
