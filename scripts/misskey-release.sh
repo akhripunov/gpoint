@@ -22,7 +22,15 @@ case "$mode" in
     # Pull by immutable digest, then verify platform and revision before mutation.
     image="$(python3 -c 'import json; print(json.load(open("infra/production/sensitive-detector/image.json"))["image"])')"
     [[ "$image" =~ ^ghcr\.io/misskey-dev/sensitive-detector@sha256:[0-9a-f]{64}$ ]]
-    ssh_remote docker pull --platform linux/amd64 "$image" >/dev/null
+    # A GitHub package token scoped to GPoint may be rejected for the public
+    # upstream package. Pull this pinned public image with an empty Docker
+    # credential store; do not alter the host's registry credentials.
+    ssh_remote bash -s -- "$image" <<'REMOTE_PULL'
+set -euo pipefail
+config="$(mktemp -d /run/gpoint-misskey-docker.XXXXXX)"
+trap 'rm -rf -- "$config"' EXIT
+docker --config "$config" pull --platform linux/amd64 "$1" >/dev/null
+REMOTE_PULL
     ssh_remote docker image inspect "$image" | python3 -c '
 import json,sys
 im=json.load(sys.stdin)[0]
