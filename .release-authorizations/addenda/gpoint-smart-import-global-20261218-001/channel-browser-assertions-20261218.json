@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "amendment_id": "channel-browser-assertions-20261218",
+  "project": "gpoint",
+  "authorization_id": "gpoint-smart-import-global-20261218-001",
+  "source_instruction_identifier": "OWNER_SMART_IMPORT_GLOBAL_20261218",
+  "owner_decision": "OWNER authorized the complete global Smart Import release. Update existing channel browser tests to assert the newly required explicit import consent, correcting the failed CI gate only.",
+  "original_authorization_record_blob_sha": "5d89c0cd268be65e68a35e3ea10a5118e7a2f5f2",
+  "scope_additions": [
+    {
+      "path": "tests/e2e/channel-connection.spec.ts",
+      "source_commit_sha": "f63631f7dcabad3058baf9c2e2ec46300886586e",
+      "patch_sha256": "ffc9c0580e3dbbe749bd0199bdc9bb0c345b44837b5c31a511809dbc040d7cb4",
+      "result_file_sha256": "fafdbe1383c876f04a038a138e6d4d45f53e79193ece35c1963582c613eb4c1c",
+      "result_blob_sha": "4e5ad8266fb6b2a20ea826c51b65469ab7cb2b01"
+    }
+  ],
+  "amendment_commitment_sha256": "e1eccbee6c6ddac788aaa0d31c3291db0729d521030df9eda0be8d06e9d8ff72"
+}
