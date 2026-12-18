@@ -17,7 +17,7 @@ for (const language of ['en', 'ru'] as const) {
     await expect(page.getByRole('link', { name: language === 'ru' ? 'условия соглашения автора' : 'Creator Agreement terms' })).toHaveAttribute('href', 'https://example.com/creator-agreement');
     await page.getByRole('button', { name: language === 'ru' ? 'Подключить канал' : 'Connect channel' }).click();
     await expect.poll(() => page.evaluate(() => (window as any).openedChannelLink)).toContain('startchannel&admin=post_messages');
-    expect(payload).toEqual({ agreementVersion: 'test-v1', accepted: true, importConsentVersion: 'channel-ai-v1' });
+    expect(payload).toEqual({ agreementVersion: 'test-v1', accepted: true, importConsentVersion: 'channel-ai-v2' });
   });
 }
 
@@ -30,11 +30,11 @@ for (const language of ['en', 'ru'] as const) {
     let payload: unknown;
     await page.route('**/creator/channel/start', route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { challengeId: 'test-challenge', status: 'WAITING_FOR_CHANNEL' } }); });
     await page.goto('/creator');
-    await expect(page.getByText(language === 'ru' ? 'Подключая канал, вы подтверждаете права, совершеннолетие и согласие изображённых лиц, а также что подходящий контент публичный и не содержит конфиденциальных данных. Вы разрешаете GPoint обрабатывать подходящий контент с помощью ИИ для импорта.' : 'By connecting a channel, you confirm rights, adult age and consent for depicted people, and that eligible content is public and non-confidential. You authorize GPoint to process eligible content with AI for import.')).toBeVisible();
+    await expect(page.getByText(language === 'ru' ? 'Подключая канал, вы подтверждаете права, совершеннолетие и согласие изображённых лиц, а также что подходящие тексты, фотографии и видео публичны и не содержат конфиденциальных данных. Вы разрешаете GPoint обрабатывать их с помощью ИИ для импорта.' : 'By connecting a channel, you confirm rights, adult age and consent for depicted people, and that eligible text, photos and videos are public and non-confidential. You authorize GPoint to process them with AI for import.')).toBeVisible();
     await expect(page.getByRole('link', { name: /Creator Agreement terms|условия соглашения автора/ })).toHaveCount(0);
     await page.getByRole('button', { name: language === 'ru' ? 'Подключить канал' : 'Connect channel' }).click();
     await expect.poll(() => page.evaluate(() => (window as any).openedChannelLink)).toContain('startchannel&admin=post_messages');
-    expect(payload).toEqual({ importConsentVersion: 'channel-ai-v1' });
+    expect(payload).toEqual({ importConsentVersion: 'channel-ai-v2' });
   });
 }
 
@@ -60,7 +60,7 @@ test('previous channel recovery verifies the installed bot without reopening Tel
   await expect(page.getByRole('button', { name: 'Connect channel', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Verify previous channel: Test channel', exact: true }).click();
   await expect(page.getByText('Connected', { exact: true })).toBeVisible();
-  expect(payload).toEqual({ recoverPrevious: true, importConsentVersion: 'channel-ai-v1' });
+  expect(payload).toEqual({ recoverPrevious: true, importConsentVersion: 'channel-ai-v2' });
   expect(checks).toBeGreaterThanOrEqual(2);
   expect(await page.evaluate(() => (window as any).nativeSelectorCalled)).toBeUndefined();
 });

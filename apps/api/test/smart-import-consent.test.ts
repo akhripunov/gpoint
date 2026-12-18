@@ -18,3 +18,11 @@ test('consent requires a real request and is bound to the exact connection', asy
   for (const change of [{ status: 'DISCONNECTED' }, { telegramChatId: '-2' }, { connectedAt: new Date('2026-02-01') }])
     assert.equal(await channelHasImportConsent(tx, { ...channel, ...change }), false);
 });
+test('legacy image consent cannot authorize videos or text', async () => {
+  const grant = { userId: 'user', metadataJson: { version: 'channel-ai-v1', scope: 'ordinary-images-only',
+    chatId: '-1', connectedAt: channel.connectedAt.toISOString(), acceptedAt: channel.connectedAt.toISOString(),
+    rightsAndParticipantConsentAttested: true, adultParticipantsAttested: true, publicNonConfidentialAttested: true, aiProcessing: true } };
+  const tx = { creatorOwner: { findMany: async () => [{ userId: 'user' }] }, productEvent: { findMany: async () => [grant] } };
+  assert.equal(await channelHasImportConsent(tx, channel), true);
+  assert.equal(await channelHasImportConsent(tx, channel, true), false);
+});

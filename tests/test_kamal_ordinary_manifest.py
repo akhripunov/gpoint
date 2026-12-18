@@ -29,11 +29,7 @@ def role_for(value):
  role=next((key for key, row in roles.items() if value.startswith(key + "-") or value == "image-" + key or row.get("baselineImageId") == value), None)
  if role is None: raise SystemExit("unknown role identity: " + value)
  return role, roles[role]
-if args[0] == "inspect" and name == "gpoint-core-sensitive-detector":
- print(json.dumps([dict(Id="d"*64,Config=dict(User="node",Image="ghcr.io/misskey-dev/sensitive-detector@sha256:e88d6aaa4f2dcd027d4a0f133dfc26f96f45398f6db7d93364ff1924e8275425",Labels={{"service":"gpoint-core-sensitive-detector"}}),State=dict(Running=True,Health=dict(Status="healthy")),HostConfig=dict(RestartPolicy=dict(Name="unless-stopped"),ReadonlyRootfs=True,CapDrop=["ALL"],Memory=2147483648,NanoCpus=1000000000,PidsLimit=128,SecurityOpt=["no-new-privileges:true"]),NetworkSettings=dict(Networks={{"kamal":{{}}}}),Mounts=[dict(Destination="/config/config.mjs",RW=False)])]))
-elif args[0:2] == ["image","inspect"] and args[2].startswith("ghcr.io/misskey-dev/sensitive-detector@"):
- print(json.dumps([dict(Os="linux",Architecture="amd64",RepoDigests=[args[2]],Config=dict(Labels={{"org.opencontainers.image.revision":"f91d4bc978bea30aee7c1be1c2b6932c5818c7ec"}}))]))
-elif args[0] == "inspect" and name == "kamal-proxy":
+if args[0] == "inspect" and name == "kamal-proxy":
  print(json.dumps([{{"Id":"proxy-id","State":{{"Running":True}},"NetworkSettings":{{"Ports":{{"80/tcp":[{{"HostPort":"80"}}],"443/tcp":[{{"HostPort":"443"}}]}}}}}}]))
 elif args[0] == "inspect" and name in ("shared_postgres_1", "shared_redis_1"):
  ident="{DB_ID}" if name == "shared_postgres_1" else "{REDIS_ID}"
@@ -198,7 +194,6 @@ def test_remote_copied_manifest_writer_loads_transferred_release_intent_and_filt
     helper = ROOT / "scripts/native_release_intent.py"
     helper_copy = scripts / "native_release_intent.py"
     shutil.copy2(helper, helper_copy)
-    shutil.copy2(ROOT / "scripts/verify-misskey-accessory.py", scripts / "verify-misskey-accessory.py")
     release_filter = ROOT / ".github/filters/native-release.json"
     filter_copy = filters / "native-release.json"
     writer_sha = hashlib.sha256(WRITER.read_bytes()).hexdigest()

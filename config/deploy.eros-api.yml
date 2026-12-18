@@ -20,7 +20,6 @@ servers:
         - /opt/gpoint/env/eros-api.env
         - /opt/gpoint/env/openrouter.env
         - /opt/gpoint/env/smart-import.env
-        - /opt/gpoint/env/sensitive-detector.env
       volume: /opt/gpoint/layer7-staging/media:/data/media
     proxy:
       path_prefixes:
@@ -34,24 +33,6 @@ servers:
 # It reaches the current Core API through Kamal's private service alias,
 # forwards only authenticated GPoint worker routes, and binds to VPS loopback.
 accessories:
-  sensitive-detector:
-    image: ghcr.io/misskey-dev/sensitive-detector@sha256:e88d6aaa4f2dcd027d4a0f133dfc26f96f45398f6db7d93364ff1924e8275425
-    host: <%= ENV.fetch("GPOINT_PRODUCTION_HOST") %>
-    network: kamal
-    files:
-      - infra/production/sensitive-detector/config.mjs:/config/config.mjs:ro
-    options:
-      env-file: /opt/gpoint/env/sensitive-detector.env
-      restart: unless-stopped
-      memory: 2g
-      cpus: 1
-      pids-limit: 128
-      read-only: true
-      cap-drop: ALL
-      security-opt: no-new-privileges:true
-      tmpfs: /tmp
-      log-opt: max-size=10m
-
   worker-proxy:
     image: ghcr.io/akhripunov/gpoint-runtime@<%= ENV.fetch("GPOINT_WORKER_PROXY_DIGEST", "sha256:0000000000000000000000000000000000000000000000000000000000000000") %>
     host: <%= ENV.fetch("GPOINT_PRODUCTION_HOST") %>

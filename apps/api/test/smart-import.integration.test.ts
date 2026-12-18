@@ -17,9 +17,7 @@ test('global smart import authorizes independent channels and fails closed', { s
   const root = await mkdtemp(join(tmpdir(), 'gpoint-global-test-'));
   Object.assign(process.env, { GPOINT_SMART_IMPORT_ENABLED: 'true', GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED: 'true', GPOINT_IMPORT_SCOPE: 'consented-channels-v1',
     GPOINT_IMPORT_MAX_CALL_USD: '0.01', GPOINT_IMPORT_DAILY_BUDGET_USD: '1', MEDIA_STORAGE_PROVIDER: 'local',
-    GPOINT_MEDIA_ROOT: root, GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'true', GPOINT_MISSKEY_ENABLED: 'true',
-    GPOINT_SAFETY_PROVIDER: 'misskey-sensitive-detector', GPOINT_SAFETY_URL: 'http://gpoint-core-sensitive-detector:3009',
-    GPOINT_SAFETY_API_KEY: 'synthetic-only' });
+    GPOINT_MEDIA_ROOT: root, GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'true', GPOINT_IMPORT_SAFETY_MODE: 'deepseek-policy-v1', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' });
   const db = new PrismaClient();
   const { writeConsent } = await import('../src/smart-import-consent.js');
   const { enqueueSmartImport } = await import('../src/smart-import-queue.js');
@@ -27,7 +25,7 @@ test('global smart import authorizes independent channels and fails closed', { s
   const fixtures: { user: string; creator: string; channel: string }[] = [];
   const image = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#555555' } }).jpeg().toBuffer();
   let calls = 0;
-  const deps = { download: async () => image, classifyOrdinary: async () => [{ classification: 'SAFE', confidence: .99 }],
+  const deps = { download: async () => image,
     analyze: async (_images: readonly Buffer[], source: string, ids: string[]) => { calls++; return { costUsd: .001,
       analysis: { decision: 'IMPORT' as const, mediaCategory: 'PERSON_PHOTO' as const, acceptedMediaIds: ids,
         rejectedMediaIds: [], reasonCode: 'CREATOR_PHOTO', confidence: .99, sourceLanguage: 'en', cleanedText: source,
@@ -58,7 +56,9 @@ test('global smart import authorizes independent channels and fails closed', { s
       assert.equal((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status, 'HIDDEN');
       assert.equal((await processSmartImport(edit.id, deps)).status, 'DONE');
       const unsafe = await enqueue(3);
-      assert.equal((await processSmartImport(unsafe.id, { ...deps, classifyOrdinary: async () => [{ classification: 'UNCERTAIN', confidence: 1 }] })).status, 'REVIEW');
+      assert.equal((await processSmartImport(unsafe.id, { ...deps, analyze: async (...args) => {
+        const r = await deps.analyze(args[0], args[1], args[2]); return { ...r, analysis: { ...r.analysis, safetyAssessment: 'UNCERTAIN' as const } };
+      } })).status, 'REVIEW');
       const failed = await enqueue(4); let attempts = 0;
       const failing = { ...deps, analyze: async () => { attempts++; throw Error('unknown provider outcome'); } };
       assert.equal((await processSmartImport(failed.id, failing)).status, 'REVIEW');
@@ -71,11 +71,25 @@ test('global smart import authorizes independent channels and fails closed', { s
       } };
       assert.notEqual((await processSmartImport(fenced.id, loseLease)).status, 'DONE');
       assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: 6 } }), 0);
+      const textMessage = { chat: { id: channel.telegramChatId }, message_id: 7, text: 'Original text' };
+      await enqueueSmartImport(db, textMessage);
+      const textJob = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 7 } });
+      assert.equal((await processSmartImport(textJob.id, deps)).status, 'DONE');
+      assert.equal((await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMessageId: 7 } })).type, 'TEXT');
+      const videoMessage = { chat: { id: channel.telegramChatId }, message_id: 8, caption: 'Hello', video: { mime_type: 'video/mp4' } };
+      await enqueueSmartImport(db, videoMessage);
+      const videoJob = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 8 } });
+      const videoDeps = { ...deps, frames: async () => Array.from({ length: 14 }, () => image),
+        analyze: async (images: readonly Buffer[], source: string, ids: string[]) => {
+          assert.ok(images.length <= 12); return deps.analyze(images, source, ids);
+        } };
+      assert.equal((await processSmartImport(videoJob.id, videoDeps)).status, 'DONE');
+      assert.equal((await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMessageId: 8 } })).type, 'VIDEO');
       const budget = await enqueue(5); process.env.GPOINT_IMPORT_DAILY_BUDGET_USD = '0.01';
       assert.equal((await processSmartImport(budget.id, deps)).status, 'BUDGET_PAUSED');
       process.env.GPOINT_IMPORT_DAILY_BUDGET_USD = '1';
     }
-    assert.equal(calls, 6);
+    assert.equal(calls, 14);
   } finally {
     for (const f of fixtures) {
       const posts = await db.post.findMany({ where: { telegramChannelId: f.channel }, select: { id: true } });

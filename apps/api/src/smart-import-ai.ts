@@ -16,13 +16,13 @@ export class SmartImportAnalyzer {
     const key = this.env.GPOINT_IMPORT_OPENROUTER_KEY || this.env.OPENROUTER_API_KEY;
     if (!key || this.env.GPOINT_IMPORT_STRICT_ZDR_CONFIRMED !== 'true' || model !== 'deepseek/deepseek-v4.1-flash-1214'
       || !provider || !/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,99}$/.test(provider)
-      || !images.length || images.length > 12 || mediaIds.length !== images.length) throw Error('import AI unavailable');
+      || (!images.length && !sourceText.trim()) || images.length > 12 || mediaIds.length !== images.length) throw Error('import AI unavailable');
     const response = await this.fetcher('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
       headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
       body: JSON.stringify({ model, temperature: 0, max_tokens: 3000, response_format: { type: 'json_object' },
         provider: { only: [provider], zdr: true, data_collection: 'deny', allow_fallbacks: false, require_parameters: true },
-        messages: [{ role: 'system', content: buildContentPolicyPrompt() + '\nAssess visible content and caption only. Rights, consent and age are verified separately. Do not infer identity or age. For video, frames are samples; never certify whole-video safety. Mark uncertainty conservatively.' + (ordinaryOnly ? '\nORDINARY IMAGES ONLY: review any romantic, sensual, intimate, sexually suggestive, nude, erotic or uncertain material; do not translate or approve it. Only ordinary non-intimate images can be IMPORT.' : '') },
+        messages: [{ role: 'system', content: buildContentPolicyPrompt() + '\nAssess visible content and caption only. Rights, consent and age are verified separately. Do not infer identity or age. For video, assess the supplied frames only; the importer checks complete frame coverage separately. Mark uncertainty conservatively.' + (ordinaryOnly ? '\nORDINARY IMAGES ONLY: review any romantic, sensual, intimate, sexually suggestive, nude, erotic or uncertain material; do not translate or approve it. Only ordinary non-intimate images can be IMPORT.' : '') },
           { role: 'user', content: [{ type: 'text', text: JSON.stringify({ sourceText, mediaIds, video }) },
             ...images.map(bytes => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + bytes.toString('base64') } }))] }] })
     });

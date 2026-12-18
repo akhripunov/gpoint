@@ -61,6 +61,7 @@ def validate(values):
         if values.get('GPOINT_SMART_IMPORT_ENABLED') != 'true' or not values.get('GPOINT_IMPORT_PROVIDER') \
                 or values.get('GPOINT_IMPORT_STRICT_ZDR_CONFIRMED') != 'true' \
                 or values.get('GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED') != 'true' \
+                or values.get('GPOINT_IMPORT_SAFETY_MODE') != 'deepseek-policy-v1' \
                 or values.get('GPOINT_IMPORT_SCOPE') != 'consented-channels-v1':
             raise ValueError('global import prerequisites missing')
     if values.get('GPOINT_SMART_IMPORT_ENABLED') == 'true' and values.get('GPOINT_IMPORT_STRICT_ZDR_CONFIRMED') != 'true':
@@ -106,7 +107,8 @@ def initialize(root=ROOT, activate_global=False, baseline=None):
     target = root / 'smart-import.env'
     if target.exists() or target.is_symlink():
         values = parse(protected_file(target))
-        validate(values)
+        if not activate_global:
+            validate(values)
     else:
         values = {
         'GPOINT_SMART_IMPORT_ENABLED': 'false',
@@ -125,12 +127,12 @@ def initialize(root=ROOT, activate_global=False, baseline=None):
         'GPOINT_IMPORT_DAILY_BUDGET_USD': '1',
         'GPOINT_IMPORT_CONCURRENCY': '1',
         }
-    if activate_global and not values.get('GPOINT_IMPORT_SCOPE'):
+    if activate_global:
         # Explicit OWNER-authorized release only. Verify the pinned ZDR route
         # before committing the protected configuration. Existing keys survive.
         values.update({'GPOINT_SMART_IMPORT_ENABLED': 'true', 'GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED': 'true',
                        'GPOINT_IMPORT_SCOPE': 'consented-channels-v1', 'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED': 'true',
-                       'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'true', 'GPOINT_IMPORT_DAILY_BUDGET_USD': '1',
+                       'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'true', 'GPOINT_IMPORT_SAFETY_MODE': 'deepseek-policy-v1', 'GPOINT_IMPORT_DAILY_BUDGET_USD': '1',
                        'GPOINT_IMPORT_CONCURRENCY': '1', 'GPOINT_SMART_IMPORT_API_URL': 'http://gpoint-core-api:3000/internal/smart-import/process'})
         verify_route(values)
         snapshot(root, baseline)

@@ -69,3 +69,37 @@ export function videoSampleTimes(duration: number, count: number, scenes: readon
     return candidates.sort((a,b) => Math.abs(a-midpoint) - Math.abs(b-midpoint))[0] ?? midpoint;
   });
 }
+
+/** Decode every video frame. Limits are resource guards; exceeding them requires review.
+ * JPEG previews never replace the original video or its audio.
+ */
+export async function videoFullFrames(bytes: Buffer): Promise<Buffer[]> {
+  const dir = await mkdtemp(join(tmpdir(), 'gpoint-import-full-'));
+  try {
+    const file = join(dir, 'input.mp4');
+    await writeFile(file, bytes, { mode: 0o600 });
+    const probe = await execute('ffprobe', ['-v','error','-protocol_whitelist','file,pipe',
+      '-select_streams','v:0','-show_entries','format=duration:stream=nb_frames','-of','json',file],
+      { timeout: 10000, maxBuffer: 4096 });
+    const info = JSON.parse(probe.stdout);
+    const duration = Number(info.format?.duration);
+    const expected = Number(info.streams?.[0]?.nb_frames);
+    if (!Number.isFinite(duration) || duration <= 0 || duration > 120 || expected > 3600) throw new UnsupportedVideoError();
+    await execute('ffmpeg', ['-nostdin','-v','error','-xerror','-threads','1','-protocol_whitelist','file,pipe',
+      '-i',file,'-map','0:v:0','-an','-sn','-dn','-vsync','0','-vf','scale=768:768:force_original_aspect_ratio=decrease',
+      '-frames:v','3601','-q:v','4',join(dir,'frame-%05d.jpg')], { timeout: 120000, maxBuffer: 4096 });
+    const { readdir, stat } = await import('node:fs/promises');
+    const names = (await readdir(dir)).filter(n => /^frame-\d{5}\.jpg$/.test(n)).sort();
+    if (!names.length || names.length > 3600 || (Number.isFinite(expected) && expected > 0 && names.length !== expected))
+      throw new UnsupportedVideoError();
+    let total = 0;
+    const frames: Buffer[] = [];
+    for (const name of names) {
+      const path = join(dir, name);
+      total += (await stat(path)).size;
+      if (total > 256 * 1024 * 1024) throw new UnsupportedVideoError();
+      frames.push(await readFile(path));
+    }
+    return frames;
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}

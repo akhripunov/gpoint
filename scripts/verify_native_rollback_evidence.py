@@ -106,15 +106,6 @@ def verify_rollback_evidence(*, deployment: dict[str, Any], statuses: list[dict[
             or candidate.get("gitSha") != expected_sha or candidate.get("appSourceSha") != expected_sha
             or attempt.get("githubDeploymentId") != str(expected_deployment_id)):
         _fail("manifest is not a passing ordinary release for the selected Deployment")
-    # Older receipts predate the accessory. New receipts must bind its exact image.
-    if "misskeyAccessory" in manifest:
-        accessory = manifest["misskeyAccessory"]
-        if (not isinstance(accessory, dict)
-                or accessory.get("image") != "ghcr.io/misskey-dev/sensitive-detector@sha256:e88d6aaa4f2dcd027d4a0f133dfc26f96f45398f6db7d93364ff1924e8275425"
-                or accessory.get("sourceRevision") != "f91d4bc978bea30aee7c1be1c2b6932c5818c7ec"
-                or not SHA256.fullmatch(accessory.get("containerId", ""))
-                or accessory.get("healthStatus") != "healthy"):
-            _fail("manifest Misskey accessory identity is invalid")
     version = candidate.get("attemptTag", "")
     attempt_run = attempt.get("runId", "")
     attempt_number = attempt.get("runAttempt", "")
@@ -189,7 +180,7 @@ def verify_rollback_evidence(*, deployment: dict[str, Any], statuses: list[dict[
             _fail(f"manifest shared component roles have inconsistent identities for {component}")
     if native_sources is not None and native_sources != component_sources:
         _fail("native Deployment manifest component sources do not match runtimeServices")
-    return {"misskey_present": "misskeyAccessory" in manifest, "target_sha": expected_sha, "version": version, "manifest_sha256": manifest_sha,
+    return {"target_sha": expected_sha, "version": version, "manifest_sha256": manifest_sha,
             "digests": digests, "run_id": int(run_match.group(2)),
             "run_attempt": int(attempt.get("runAttempt", 0)), "images": images,
             "component_versions": component_versions, "component_sources": component_sources,
@@ -222,7 +213,6 @@ def main() -> int:
     for component, version in evidence["component_versions"].items():
         print(f"{component}_version={version}")
         print(f"{component}_source_sha={evidence['component_sources'][component]}")
-    print(f"misskey_present={str(evidence['misskey_present']).lower()}")
     print(f"core_bot_enabled={str(evidence['core_bot_enabled']).lower()}")
     return 0
 

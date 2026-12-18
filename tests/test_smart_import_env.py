@@ -57,9 +57,10 @@ def test_route_requires_exact_model_provider_and_no_safety_retention():
 def test_global_scope_requires_zdr_and_image_policy():
     values = {**fixture(), 'GPOINT_SMART_IMPORT_ENABLED': 'true', 'GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED': 'true',
               'GPOINT_IMPORT_SCOPE': 'consented-channels-v1', 'GPOINT_IMPORT_PROVIDER': 'fixture',
-              'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED': 'true', 'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'true'}
+              'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED': 'true', 'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'true',
+              'GPOINT_IMPORT_SAFETY_MODE': 'deepseek-policy-v1'}
     module.validate(values)
-    for key in ('GPOINT_IMPORT_SCOPE', 'GPOINT_IMPORT_PROVIDER', 'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED', 'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED'):
+    for key in ('GPOINT_IMPORT_SCOPE', 'GPOINT_IMPORT_PROVIDER', 'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED', 'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED', 'GPOINT_IMPORT_SAFETY_MODE'):
         with pytest.raises(ValueError):
             module.validate({**values, key: ''})
 

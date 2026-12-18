@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { privateBunnyStorageConfigured, ordinaryLocalDetectorConfigured, ordinaryImageBatchSafe } from '../src/smart-import-processor.js';
+import { privateBunnyStorageConfigured, deepSeekImageSafetyConfigured } from '../src/smart-import-processor.js';
 import { automaticImportEnabled, automaticPublicationDecision } from '../src/smart-import-publication.js';
 import { channelImportGrant, ordinaryChannelImportGrant, smartImportAuthorEvidence } from '../src/smart-import-evidence.js';
 
@@ -196,23 +196,11 @@ test('ordinary image scope is separately authorized and never asserts verified a
   }
   assert.equal(ordinaryChannelImportGrant(channel, {}, now), false);
 });
-test('ordinary photos require an approved private detector and every image classified SAFE', () => {
- const env = { GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'true', GPOINT_MISSKEY_ENABLED: 'true',
-   GPOINT_SAFETY_PROVIDER: 'misskey-sensitive-detector', GPOINT_SAFETY_URL: 'http://gpoint-core-sensitive-detector:3009',
-   GPOINT_SAFETY_API_KEY: 'synthetic-key' };
- assert.equal(ordinaryLocalDetectorConfigured(env), true);
- for (const change of [{ GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'false' }, { GPOINT_MISSKEY_ENABLED: 'false' },
-   { GPOINT_SAFETY_URL: 'https://external.example' }, { GPOINT_SAFETY_API_KEY: '' }])
-   assert.equal(ordinaryLocalDetectorConfigured({ ...env, ...change }), false);
- const safe = { classification: 'SAFE', confidence: 0.99 };
- assert.equal(ordinaryImageBatchSafe([safe, safe], 2), true);
- assert.equal(ordinaryImageBatchSafe([safe], 2), false);
- for (const classification of ['SUGGESTIVE','EROTIC','EXPLICIT','UNCERTAIN'])
-   assert.equal(ordinaryImageBatchSafe([safe, { classification, confidence: 0.99 }], 2), false);
- for (const confidence of [undefined, 0.94, NaN, 1.1])
-   assert.equal(ordinaryImageBatchSafe([{ classification: 'SAFE', confidence }], 1), false);
+test('DeepSeek safety requires explicit approval and strict ZDR without a local detector', () => {
+  const env = { GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'true', GPOINT_IMPORT_SAFETY_MODE: 'deepseek-policy-v1', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
+  assert.equal(deepSeekImageSafetyConfigured(env), true);
+  for (const key of Object.keys(env)) assert.equal(deepSeekImageSafetyConfigured({ ...env, [key]: 'false' }), false);
 });
-
 test('ordinary-only analysis restricts the model instruction without changing privacy routing', async () => {
   const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
     GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
@@ -225,4 +213,32 @@ test('ordinary-only analysis restricts the model instruction without changing pr
     return Response.json({ usage: { cost: 0.001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] });
   };
   assert.equal((await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true)).analysis.decision, 'IMPORT');
+});
+
+test('text and captionless media validate without inventing captions', () => {
+  assert.equal(eligibleMessage({ chat: { id: 1 }, message_id: 2, text: 'Hello' }, channel), true);
+  assert.equal(eligibleMessage({ chat: { id: 1 }, message_id: 2, video_note: {}, text: 'Hello' }, channel), false);
+  assert.equal(validateThematicAnalysis({ ...result, mediaCategory: 'TEXT', acceptedMediaIds: [] }, { mediaIds: [], sourceText: 'Hello' }).decision, 'IMPORT');
+  assert.equal(validateThematicAnalysis({ ...result, cleanedText: '', englishText: '' }, { mediaIds: ['1'], sourceText: '' }).decision, 'IMPORT');
+  assert.throws(() => validateThematicAnalysis(result, { mediaIds: ['1'], sourceText: '' }));
+});
+test('video requires full coverage and explicit safe result', () => {
+  const analysis = validateThematicAnalysis(result, { mediaIds: ['1'], sourceText: 'Hello' });
+  const input = { enabled: true, authorized: true, safetyPolicyApproved: true, hasVideo: true, allMediaAccepted: true, analysis };
+  assert.equal(automaticPublicationDecision({ ...input, fullVideoSafetyVerified: true }), 'PUBLISH');
+  assert.equal(automaticPublicationDecision({ ...input, fullVideoSafetyVerified: false }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, fullVideoSafetyVerified: true, analysis: { ...analysis, safetyAssessment: 'UNCERTAIN' } }), 'REVIEW');
+});
+test('full video decoding retains all frames and the source', async t => {
+  const execute = promisify(execFile);
+  try { await execute('ffmpeg', ['-version']); } catch { t.skip('FFmpeg unavailable'); return; }
+  const { videoFullFrames } = await import('../src/smart-import-media.js');
+  const dir = await mkdtemp(join(tmpdir(), 'gpoint-full-test-'));
+  try {
+    const path = join(dir, 'fixture.mp4');
+    await execute('ffmpeg', ['-v','error','-f','lavfi','-i','testsrc2=s=128x96:r=10','-t','2','-pix_fmt','yuv420p','-y',path]);
+    const original = await readFile(path);
+    assert.equal((await videoFullFrames(original)).length, 20);
+    assert.deepEqual(await readFile(path), original);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
