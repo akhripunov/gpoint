@@ -1492,7 +1492,7 @@ jobs:
           if [[ "${{ github.event_name }}" == push && "$before" =~ ^[0-9a-f]{40}$ ]] && \
             git diff --name-only "$before" "$CANDIDATE_SHA" -- \
               .release-authorizations/gpoint-smart-import-global-20261218-001.json \
-              .release-authorizations/addenda/gpoint-smart-import-global-20261218-001/ci-helper-audit-20261218.json | grep -q .; then
+              .release-authorizations/addenda/gpoint-smart-import-global-20261218-001/ | grep -q .; then
             activation=(--activate-global "$baseline")
           fi
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - "${activation[@]}" < scripts/gpoint-smart-import-env.py
