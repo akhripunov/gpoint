@@ -26,3 +26,7 @@ After authorized configuration, verify a permitted photo and album publish witho
 ## Evidence and remaining gates
 
 The isolated PostgreSQL test exercises automatic publication using synthetic evidence and a mocked provider, and checks unsafe/uncertain decisions, duplicates, edits, albums, reconnect, private staging and retries. This does not establish real-world safety accuracy or a production grant. Before activation verify actual account/channel binding, applicable rights and participant consent, privacy scope, strict ZDR settings, approved image safety policy, signed storage, and the exact-SHA release gates. Full-video safety remains unconfirmed. No paid calls, production changes, push or deployment are performed by this handoff.
+
+## Architecture review follow-up
+
+The response contract now includes safetyAssessment; the prompt identifier is v2. Earlier real-media quality measurements refer to the prior contract, not this candidate. The technical release retains disabled defaults; the exact v2 contract must be checked on the authorized route before activation. Russian private-text screening uses Unicode-aware word boundaries, with regression cases for punctuation and nonmatching word prefixes. No new product rules or mandatory service are introduced.

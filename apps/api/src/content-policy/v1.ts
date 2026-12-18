@@ -1,7 +1,7 @@
 /** Immutable product rules approved for Smart Content Import. */
 export const contentPolicyV1 = Object.freeze({
   version: 'gpoint-content-policy-v1',
-  promptVersion: 'gpoint-content-analysis-prompt-v1',
+  promptVersion: 'gpoint-content-analysis-prompt-v2',
   mediaWithoutCaption: 'UNDECIDED' as const,
   minConfidence: 0.9,
   rules: Object.freeze([

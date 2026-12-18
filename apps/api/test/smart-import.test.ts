@@ -29,6 +29,11 @@ test('local privacy screen detects sensitive text before analysis', () => {
   assert.equal(containsPrivateText('payment receipt 123'), true);
   for (const text of ['пароль', 'мой паспорт', 'чек перевода', 'БАНКОВСКИЕ РЕКВИЗИТЫ']) assert.equal(containsPrivateText(text), true);
   assert.equal(containsPrivateText('card 1234 5678 9012 3456'), true);
+  assert.equal(containsPrivateText('мой паспорт'), true);
+  assert.equal(containsPrivateText('Пароль: пример'), true);
+  assert.equal(containsPrivateText('«банковские реквизиты»'), true);
+  assert.equal(containsPrivateText('чек перевода'), true);
+  assert.equal(containsPrivateText('паспортный стол'), false);
   assert.equal(containsPrivateText('A sunny afternoon ☀️'), false);
 });
 test('channel grants are scoped, current and cover future posts and participants', () => {
