@@ -34,3 +34,58 @@ test('Bunny S3 CDN requires scoped signed URLs and keeps local media readable', 
   assert.throws(() => signedBunnyMediaUrl(env.S3_PUBLIC_BASE_URL,'telegram/../secret','fixture-cdn'));
   assert.equal(mediaStorageForProvider('local', env).constructor.name,'LocalMediaStorage');
 });
+
+test('unknown and drawing detector labels cannot authorize publication', async () => {
+  const previous = globalThis.fetch;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aXcAAAAASUVORK5CYII=', 'base64');
+  try {
+    for (const className of ['Unknown', 'Drawing', 'NeutralButUnknown', '__proto__']) {
+      globalThis.fetch = async () => new Response(JSON.stringify({
+        success: true, result: { results: [{ success: true, predictions: [{ className, probability: 0.99 }] }] },
+      }), { status: 200 });
+      const result = await new MisskeySensitiveDetectorProvider('http://detector').classify({
+        text: '', mimeTypes: ['image/png'], imageBytes: png,
+      });
+      assert.equal(result.classification, 'UNCERTAIN', className);
+    }
+  } finally { globalThis.fetch = previous; }
+});
+
+test('sensitive-detector batch preserves order and fails closed on partial responses', async () => {
+  const previous = globalThis.fetch;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  const provider = new MisskeySensitiveDetectorProvider('http://detector/');
+  try {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), 'http://detector/v1/detect-images');
+      assert.equal((init?.body as FormData).getAll('image0').length, 1);
+      return new Response(JSON.stringify({success:true,result:{results:[
+        {success:true,predictions:[{className:'Sexy',probability:0.99}]},
+        {success:false,error:{code:'IMAGE_DECODE_FAILED'}},
+        {success:true,predictions:[{className:'Hentai',probability:0.99}]}
+      ]}}));
+    };
+    assert.deepEqual((await provider.classifyImages([png,png,png])).map(x=>x.classification), ['SUGGESTIVE','UNCERTAIN','EXPLICIT']);
+    globalThis.fetch = async () => new Response(JSON.stringify({success:true,result:{results:[{predictions:[{className:'Neutral',probability:0.99}]}]}}));
+    assert.deepEqual((await provider.classifyImages([png,png])).map(x=>x.classification), ['UNCERTAIN','UNCERTAIN']);
+    globalThis.fetch = async () => { throw new Error('must not fetch oversized batch'); };
+    assert.ok((await provider.classifyImages(Array(11).fill(png))).every(x=>x.classification === 'UNCERTAIN'));
+  } finally { globalThis.fetch = previous; }
+});
+
+test('ambiguous and unconfirmed detector results remain uncertain', async () => {
+  const previous = globalThis.fetch;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  const provider = new MisskeySensitiveDetectorProvider('http://detector');
+  try {
+    for (const body of [
+      { result: { results: [{ success: true, predictions: [{className:'Neutral', probability:0.99}] }] } },
+      { success: true, result: { results: [{ predictions: [{className:'Neutral', probability:0.99}] }] } },
+      { success: true, result: { results: [{ success: true, predictions: [{className:'Neutral', probability:0.9},{className:'Porn', probability:0.9}] }] } },
+      { success: true, result: { results: [{ success: true, predictions: [{className:'Neutral', probability:1.1}] }] } }
+    ]) {
+      globalThis.fetch = async () => new Response(JSON.stringify(body));
+      assert.equal((await provider.classify({ text:'', mimeTypes:['image/png'], imageBytes:png })).classification, 'UNCERTAIN');
+    }
+  } finally { globalThis.fetch = previous; }
+});

@@ -11,24 +11,45 @@ export class HttpSafetyProvider implements ContentSafetyProvider {
 export class MisskeySensitiveDetectorProvider implements ContentSafetyProvider {
   constructor(private readonly endpoint: string, private readonly apiKey?: string, private readonly timeoutMs = 60_000) {}
   async classify(input: { text: string; mimeTypes: string[]; imageBytes?: Buffer }) {
-    const startedAt = Date.now();
-    console.info('[GPoint] image safety call started', { provider: 'misskey-sensitive-detector' });
-    if (!input.imageBytes || !input.mimeTypes.some(x => x.startsWith('image/'))) return { classification: 'UNCERTAIN' as const, reason: 'image bytes required by sensitive-detector', provider: 'misskey-sensitive-detector' };
-    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    if (!input.imageBytes || !input.mimeTypes.some(x => x.startsWith('image/'))) return this.uncertain();
+    return (await this.classifyImages([input.imageBytes]))[0];
+  }
+
+  private uncertain() {
+    return { classification: 'UNCERTAIN' as const, reason: 'sensitive-detector unavailable or malformed', provider: 'misskey-sensitive-detector', failureReason: 'provider_unavailable' as const };
+  }
+
+  /** Ordered image evidence only. A batch never authorizes a video publication. */
+  async classifyImages(images: readonly Buffer[]) {
+    if (images.length < 1 || images.length > 10) return images.map(() => this.uncertain());
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      const normalized = await sharp(input.imageBytes, { limitInputPixels: 40_000_000 }).rotate().resize(299, 299, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } }).png().toBuffer();
-      const form = new FormData(); form.append('image0', new File([new Uint8Array(normalized).slice()], 'image.png', { type: 'image/png' }));
-      const response = await fetch(`${this.endpoint.replace(/\/$/, '')}/v1/detect-images`, { method: 'POST', headers: this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}, body: form, signal: controller.signal });
-      if (!response.ok) throw new Error(`detector ${response.status}`);
-      const body = await response.json() as { result?: { results?: Array<{ predictions?: Array<{ className?: string; probability?: number }> | Record<string, number>; error?: { code?: string } }> }; results?: Array<{ predictions?: Array<{ className?: string; probability?: number }> | Record<string, number>; error?: { code?: string } }> };
-      const result = (body.result?.results ?? body.results)?.[0]; if (!result?.predictions || result.error) throw new Error('malformed detector response');
-      const predictions = Array.isArray(result.predictions) ? result.predictions.map(item => [item.className?.toLowerCase() ?? '', Number(item.probability)] as const) : Object.entries(result.predictions).map(([label, value]) => [label.toLowerCase(), Number(value)] as const);
-      const max = predictions.filter(([label, value]) => Boolean(label) && Number.isFinite(value)).sort((a, b) => b[1] - a[1])[0];
-      if (!max || max[1] < 0.8) { console.warn('[GPoint] image safety uncertain', { provider: 'misskey-sensitive-detector', latencyMs: Date.now() - startedAt }); return { classification: 'UNCERTAIN' as const, reason: 'detector confidence below threshold', confidence: max?.[1], provider: 'misskey-sensitive-detector' }; }
-      const classification = /porn|explicit|hentai/.test(max[0]) ? 'EXPLICIT' : /sexy|erotic|sensitive/.test(max[0]) ? 'SUGGESTIVE' : 'SAFE';
-      console.info('[GPoint] image safety call finished', { provider: 'misskey-sensitive-detector', classification, latencyMs: Date.now() - startedAt });
-      return { classification: classification as SafetyClassification, reason: `detector:${max[0]}`, confidence: max[1], provider: 'misskey-sensitive-detector' };
-    } catch { console.warn('[GPoint] image safety call failed', { provider: 'misskey-sensitive-detector', latencyMs: Date.now() - startedAt }); return { classification: 'UNCERTAIN' as const, reason: 'sensitive-detector unavailable or malformed', provider: 'misskey-sensitive-detector', failureReason: 'provider_unavailable' }; } finally { clearTimeout(timer); }
+      const form = new FormData();
+      for (let i = 0; i < images.length; i++) {
+        const normalized = await sharp(images[i], { limitInputPixels: 40_000_000 }).rotate().resize(299, 299, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } }).png().toBuffer();
+        form.append('image' + i, new File([new Uint8Array(normalized).slice()], 'image.png', { type: 'image/png' }));
+      }
+      const response = await fetch(this.endpoint.replace(/\/$/, '') + '/v1/detect-images', { method: 'POST', headers: this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}, body: form, signal: controller.signal });
+      if (!response.ok) throw new Error('detector unavailable');
+      const body = await response.json() as { success?: boolean; result?: { results?: Array<{ success?: boolean; predictions?: Array<{ className?: string; probability?: number }> | Record<string, number>; error?: unknown }> }; results?: Array<{ success?: boolean; predictions?: Array<{ className?: string; probability?: number }> | Record<string, number>; error?: unknown }> };
+      const results = body.result?.results ?? body.results;
+      if (body.success !== true || !Array.isArray(results) || results.length !== images.length) throw new Error('incomplete batch');
+      const labels: Record<string, SafetyClassification> = { neutral: 'SAFE', sexy: 'SUGGESTIVE', porn: 'EXPLICIT', hentai: 'EXPLICIT' };
+      return results.map(result => {
+        if (!result || result.success !== true || result.error || !result.predictions) return this.uncertain();
+        const predictions = Array.isArray(result.predictions)
+          ? result.predictions.map(item => [typeof item?.className === 'string' ? item.className.toLowerCase() : '', item?.probability] as const)
+          : Object.entries(result.predictions).map(([label, probability]) => [label.toLowerCase(), probability] as const);
+        if (!predictions.length || predictions.some(([label, probability]) => !label || typeof probability !== 'number' || !Number.isFinite(probability) || probability < 0 || probability > 1)) return this.uncertain();
+        const max = predictions.reduce((a, b) => a[1]! >= b[1]! ? a : b);
+        if (predictions.filter(([, probability]) => probability === max[1]).length !== 1) return this.uncertain();
+        const classification = Object.hasOwn(labels, max[0]) ? labels[max[0]] : 'UNCERTAIN' as const;
+        if (max[1]! < 0.8) return this.uncertain();
+        return { classification, reason: 'detector:' + max[0], confidence: max[1], provider: 'misskey-sensitive-detector' };
+      });
+    } catch { return images.map(() => this.uncertain()); }
+    finally { clearTimeout(timer); }
   }
 }
 export function safetyProviderFromEnv(env: NodeJS.ProcessEnv = process.env): ContentSafetyProvider { const timeout = Number(env.GPOINT_SAFETY_TIMEOUT_MS); const boundedTimeout = Number.isFinite(timeout) && timeout >= 1000 && timeout <= 120000 ? timeout : 60_000; if (env.GPOINT_SAFETY_PROVIDER === 'misskey-sensitive-detector' && env.GPOINT_SAFETY_URL) return new MisskeySensitiveDetectorProvider(env.GPOINT_SAFETY_URL, env.GPOINT_SAFETY_API_KEY, boundedTimeout); return env.GPOINT_SAFETY_URL ? new HttpSafetyProvider(env.GPOINT_SAFETY_URL, env.GPOINT_SAFETY_API_KEY, boundedTimeout) : new UnconfiguredSafetyProvider(); }
