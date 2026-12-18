@@ -733,6 +733,7 @@ model Post {
   sanitizedText String?
   safetyClassification String @default("UNCERTAIN")
   safetyReason String?
+  moderationEvidence Json?
   ingestStatus String?
   media PostMedia[]
   creator Creator @relation(fields: [creatorId], references: [id])
@@ -951,4 +952,25 @@ model CreatorAgreementAcceptance {
   acceptedAt DateTime @default(now()) @db.Timestamptz(6)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, version])
+}
+
+model SmartImportJob {
+  id String @id @default(cuid())
+  channelId String
+  chatId String
+  messageId Int
+  groupId String?
+  version String
+  state String @default("QUEUED")
+  reason String?
+  payload Json
+  result Json?
+  usage Json?
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseUntil DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([channelId, chatId, messageId, version])
+  @@index([state, nextAttemptAt])
 }

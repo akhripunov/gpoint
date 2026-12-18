@@ -9,6 +9,11 @@ import {
   adminModeratePost,
   adminModerateVip,
   adminPosts,
+  importPreflight,
+  importIssues,
+  retryImportIssue,
+  importPreflightMedia,
+  reviewImportPreflight,
   adminVip,
   apiBase,
   creatorAnalytics,
@@ -475,6 +480,28 @@ export function CreatorDashboard() {
 export function AdminPanel() {
   const [tab, setTab] = useState("Creators");
   const [reason, setReason] = useState("");
+  const [editedCaption, setEditedCaption] = useState('');
+  const [reviewedPost, setReviewedPost] = useState<string | null>(null);
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [preflightId, setPreflightId] = useState<string | null>(null);
+  const [preflightChecks, setPreflightChecks] = useState<Record<string, boolean>>({});
+  const [preflightUrl, setPreflightUrl] = useState('');
+  const [preflightError, setPreflightError] = useState(false);
+  const issues = useQuery({ queryKey: ['import-issues'], queryFn: importIssues, enabled: tab === 'Content' });
+  const retryIssue = useMutation({ mutationFn: retryImportIssue, onSuccess: () => { void issues.refetch(); void pf.refetch(); } });
+  const pf = useQuery({ queryKey: ['import-preflight'], queryFn: importPreflight, enabled: tab === 'Content' });
+  useEffect(() => {
+    let active = true; let objectUrl = '';
+    setPreflightUrl(''); setPreflightChecks({}); setPreflightError(false);
+    if (preflightId) importPreflightMedia(preflightId).then(blob => {
+      objectUrl = URL.createObjectURL(blob); if (active) setPreflightUrl(objectUrl); else URL.revokeObjectURL(objectUrl);
+    }).catch(() => { if (active) setPreflightError(true); });
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [preflightId]);
+  const preflightMutation = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: string }) => reviewImportPreflight(id, action, reason, preflightChecks),
+    onSuccess: () => { setPreflightId(null); void pf.refetch(); }, onError: () => setPreflightError(true),
+  });
   const q = useQuery({
     queryKey: ["admin-creators"],
     queryFn: adminCreators,
@@ -497,8 +524,8 @@ export function AdminPanel() {
   });
   const pm = useMutation({
     mutationFn: ({ id, action }: { id: string; action: string }) =>
-      adminModeratePost(id, action, reason),
-    onSuccess: () => p.refetch(),
+      adminModeratePost(id, action, reason, action === "APPROVE" && reviewedPost === id ? checks : undefined, action === "APPROVE" && reviewedPost === id ? editedCaption : undefined),
+    onSuccess: () => { setReviewedPost(null); setChecks({}); return p.refetch(); },
   });
   const vm = useMutation({
     mutationFn: ({ id, action }: { id: string; action: string }) =>
@@ -539,6 +566,23 @@ export function AdminPanel() {
             <button onClick={() => act(cm, c.id, "REJECT")}>{tr("Reject")}</button>
           </article>
         ))}
+      {tab === 'Content' && issues.data?.map((job: any) => <article className="vip-card" key={job.id}>
+        <h3>{tr('Import review')} · {job.messageId}</h3><p>{job.reason}</p>
+        {['pilot-authorization-required','verified-adult-creator-required','processing-unavailable'].includes(job.reason) && !job.usage?.attempted &&
+          <button onClick={() => retryIssue.mutate(job.id)}>{tr('Retry')}</button>}
+      </article>)}
+      {tab === 'Content' && pf.data?.map((job: any) => <article className="vip-card" key={job.id}>
+        <h3>{tr('Import preflight')} · {job.messageId}</h3><p>{job.caption}</p>
+        <button onClick={() => setPreflightId(job.id)}>{tr('Manual review')}</button>
+        {preflightId === job.id && <>
+          {preflightUrl && (job.video ? <video controls src={preflightUrl} style={{ maxWidth: '100%' }} /> : <img alt={tr('Manual review')} src={preflightUrl} style={{ maxWidth: '100%' }} />)}
+          {([['rights','Rights confirmed'],['consent','Consent confirmed'],['age','Age verified'],['privacy','Privacy confirmed'],['fullMediaReviewed','Entire media reviewed']] as const).map(([key,label]) =>
+            <label key={key}><input type="checkbox" checked={!!preflightChecks[key]} onChange={e => setPreflightChecks({ ...preflightChecks, [key]: e.target.checked })} />{tr(label)}</label>)}
+          <button disabled={!preflightUrl || !reason.trim() || !['rights','consent','age','privacy','fullMediaReviewed'].every(k => preflightChecks[k])} onClick={() => preflightMutation.mutate({ id: job.id, action: 'APPROVE' })}>{tr('Approve')}</button>
+          <button disabled={!reason.trim()} onClick={() => preflightMutation.mutate({ id: job.id, action: 'REJECT' })}>{tr('Reject')}</button>
+          {preflightError && <p role="alert">{tr('Review unavailable')}</p>}
+        </>}
+      </article>)}
       {tab === "Content" &&
         p.data?.map((x: any) => (
           <article className="vip-card" key={x.id}>
@@ -551,6 +595,9 @@ export function AdminPanel() {
               {x.safetyClassification || "UNKNOWN"} ·{" "}
               {x.moderationReason || x.safetyReason || x.ingestStatus || ""}
             </p>
+            {x.source === "TELEGRAM_CHANNEL" && x.sourceText && <details>
+              <summary>{tr('Original caption')}</summary><p style={{ whiteSpace: 'pre-wrap' }}>{x.sourceText}</p>
+            </details>}
             {x.media?.map((m: any) => (
               <Preview
                 key={m.mediaAssetId}
@@ -558,7 +605,22 @@ export function AdminPanel() {
                 admin
               />
             ))}
-            <button onClick={() => act(pm, x.id, "APPROVE")}>{tr("Approve")}</button>
+            {x.source === "TELEGRAM_CHANNEL" && x.safetyReason?.startsWith("smart-import-") && <button onClick={() => {
+              setReviewedPost(x.id); setChecks({}); setEditedCaption(x.sanitizedText ?? x.caption ?? "");
+            }}>{tr("Edit cleaned caption")}</button>}
+            {x.source === "TELEGRAM_CHANNEL" && reviewedPost === x.id && x.safetyReason?.startsWith("smart-import-") &&
+              <textarea aria-label={tr("Edit cleaned caption")} value={editedCaption} onChange={e => setEditedCaption(e.target.value)} />}
+            {x.source === "TELEGRAM_CHANNEL" && (
+              <fieldset>
+                <legend>{tr("Manual review")}</legend>
+                {([["rights", "Rights confirmed"], ["consent", "Consent confirmed"], ["age", "Age verified"], ["fullMediaReviewed", "Entire media reviewed"], ["safety", "Safety confirmed"], ["contentEligible", "Content eligibility confirmed"]] as const).map(([key, label]) => (
+                  <label key={key}><input type="checkbox" checked={reviewedPost === x.id && !!checks[key]}
+                    onChange={e => { if (reviewedPost !== x.id) setEditedCaption(x.sanitizedText ?? x.caption ?? ""); setReviewedPost(x.id); setChecks({ ...(reviewedPost === x.id ? checks : {}), [key]: e.target.checked }); }} />{tr(label)}</label>
+                ))}
+              </fieldset>
+            )}
+            <button disabled={x.source === "TELEGRAM_CHANNEL" && (reviewedPost !== x.id || !["rights","consent","age","fullMediaReviewed","safety","contentEligible"].every(k => checks[k]) || !reason.trim())}
+              onClick={() => act(pm, x.id, "APPROVE")}>{tr("Approve")}</button>
             <button onClick={() => act(pm, x.id, "REJECT")}>{tr("Reject")}</button>
             <button onClick={() => act(pm, x.id, "HIDE")}>{tr("Hide")}</button>
           </article>

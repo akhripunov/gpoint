@@ -53,6 +53,9 @@ importers:
       blurhash:
         specifier: 2.0.5
         version: 2.0.5
+      bullmq:
+        specifier: ^5.34.6
+        version: 5.81.5
       fastify:
         specifier: 5.12.7
         version: 5.12.7

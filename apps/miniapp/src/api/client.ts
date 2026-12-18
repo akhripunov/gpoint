@@ -115,8 +115,13 @@ export const creatorVip=()=>request<any>('/creator/me/vip');
 export const creatorVipUpdate=(body:any)=>request<any>('/creator/me/vip',{method:'PATCH',body:JSON.stringify(body)});
 export const adminCreators=()=>request<any[]>('/admin/creators');
 export const adminModerateCreator=(id:string,action:string,reason?:string)=>request<any>(`/admin/creators/${id}/${action}`,{method:'POST',body:JSON.stringify({reason})});
-export const adminModeratePost=(id:string,action:string,reason?:string)=>request<any>(`/admin/posts/${id}/${action}`,{method:'POST',body:JSON.stringify({reason})});
+export const adminModeratePost=(id:string,action:string,reason?:string,evidence?:Record<string,boolean>,cleanedText?:string)=>request<any>(`/admin/posts/${id}/${action}`,{method:'POST',body:JSON.stringify({reason,evidence,cleanedText})});
 export const adminPosts=()=>request<any[]>('/admin/posts');
+export const importIssues=()=>request<any[]>('/internal/smart-import/issues');
+export const retryImportIssue=(id:string)=>request('/internal/smart-import/issues/'+encodeURIComponent(id)+'/retry',{method:'POST'});
+export const importPreflight=()=>request<any[]>('/internal/smart-import/preflight');
+export const reviewImportPreflight=(id:string,action:string,reason:string,evidence:Record<string,boolean>)=>request(`/internal/smart-import/preflight/${encodeURIComponent(id)}/${action}`,{method:'POST',body:JSON.stringify({reason,evidence})});
+export async function importPreflightMedia(id:string){const r=await fetch(`${apiBase}/internal/smart-import/preflight/${encodeURIComponent(id)}/media`,{headers:token?{authorization:`Bearer ${token}`}:{},cache:'no-store'});if(!r.ok)throw new ApiError(r.status,'Media unavailable');return r.blob();}
 export const adminVip=()=>request<any[]>('/admin/vip');
 export const adminModerateVip=(id:string,action:string,reason?:string)=>request<any>(`/admin/vip/${id}/${action}`,{method:'POST',body:JSON.stringify({reason})});
 export const creatorMedia=()=>request<{items:any[]}>('/creator/me/media');

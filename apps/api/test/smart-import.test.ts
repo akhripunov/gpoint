@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SmartImportAnalyzer } from '../src/smart-import-ai.js';
+import { validateThematicAnalysis, validateContentAnalysis } from '../src/content-policy/index.js';
+import { eligibleMessage, importVersion, preflightApproved, privateAnalysisText } from '../src/smart-import-queue.js';
+import { imagePreview, videoFrames, downloadImportMedia } from '../src/smart-import-media.js';
+import sharp from 'sharp';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const channel = { status: 'CONNECTED', importPaused: false, importMode: 'AUTO', importHashtag: null };
+const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
+const result = { decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
+  reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [] };
+test('prefilter excludes notes, paused channels and opt-outs; identity is message based', () => {
+  assert.equal(eligibleMessage(message, channel), true);
+  assert.equal(eligibleMessage({ ...message, video_note: {} }, channel), false);
+  assert.equal(eligibleMessage({ ...message, caption: '#nogpoint' }, channel), false);
+  assert.equal(eligibleMessage(message, { ...channel, importPaused: true }), false);
+  assert.notEqual(importVersion(message), importVersion({ ...message, caption: 'Changed' }));
+});
+test('thematic validation does not grant publication or permit invented text', () => {
+  const context = { mediaIds: ['1'], sourceText: 'Hello', rightsConfirmed: false, consentConfirmed: false, ageRequired: true, ageConfirmed: false, independentSafety: 'UNCERTAIN' as const };
+  assert.equal(validateThematicAnalysis(result, context).decision, 'IMPORT');
+  assert.throws(() => validateContentAnalysis(result, context));
+  assert.throws(() => validateThematicAnalysis({ ...result, cleanedText: 'Invented' }, context));
+  assert.throws(() => validateThematicAnalysis({ ...result, rejectedMediaIds: ['1'] }, context));
+  assert.throws(() => validateThematicAnalysis({ ...result, safetyFlags: ['PRIVATE_DATA'] }, context));
+});
+test('single pinned ZDR request, no fallback on failure or refusal', async () => {
+  let calls = 0;
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider' };
+  const fetcher: typeof fetch = async (_url, init) => {
+    calls++; const body = JSON.parse(String(init?.body));
+    assert.deepEqual(body.provider.only, ['test-provider']); assert.equal(body.provider.zdr, true);
+    assert.equal(body.provider.allow_fallbacks, false); assert.equal(body.messages[1].content.length, 2);
+    return Response.json({ usage: { cost: 0.001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] });
+  };
+  assert.equal((await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false)).analysis.decision, 'IMPORT');
+  assert.equal(calls, 1);
+  const fail: typeof fetch = async () => { calls++; return Response.json({ choices: [{ finish_reason: 'content_filter', message: {} }] }); };
+  await assert.rejects(new SmartImportAnalyzer(env, fail).analyze([Buffer.from('fixture')], 'Hello', ['1'], false));
+  assert.equal(calls, 2);
+});
+test('preflight approvals cannot be reused for another channel or edited message', () => {
+  const job = { channelId: 'channel', version: importVersion(message), result: { preflight: { reviewer: 'admin', at: 'now', rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } } };
+  assert.equal(preflightApproved(job, message), true);
+  assert.equal(preflightApproved({ ...job, result: null }, message), false);
+  assert.equal(preflightApproved(job, { ...message, caption: 'Changed' }), false);
+});
+test('analysis removes hidden links before offsets shift and preserves author wording', () => {
+  const caption = 'More than a moment ✨\nVIP https://example.com';
+  assert.equal(privateAnalysisText({ ...message, caption, caption_entities: [{ type: 'text_link', offset: 0, length: 4 }] }),
+    'than a moment ✨\nVIP');
+  assert.equal(privateAnalysisText({ ...message, caption: 'More than a moment ✨' }), 'More than a moment ✨');
+});
+test('unknown provider cost fails closed without a retry', async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = async () => { calls++; return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] }); };
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider' };
+  await assert.rejects(new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false));
+  assert.equal(calls, 1);
+});
+test('AI image preview is bounded and original remains unchanged', async () => {
+  const original = await sharp({ create: { width: 1200, height: 900, channels: 3, background: '#444444' } }).png().toBuffer();
+  const copy = Buffer.from(original);
+  const preview = await imagePreview(original);
+  const info = await sharp(preview).metadata();
+  assert.equal(info.format, 'jpeg'); assert.equal(info.width, 768);
+  assert.deepEqual(original, copy);
+});
+test('oversized Telegram media is rejected before network access', async () => {
+  let called = false;
+  await assert.rejects(downloadImportMedia({ ...message, video: { file_id: 'test', file_size: 21 * 1024 * 1024 } } as any,
+    'fixture', async () => { called = true; throw Error(); }));
+  assert.equal(called, false);
+});
+test('FFmpeg samples video without modifying original', async t => {
+  const execute = promisify(execFile);
+  try { await execute('ffmpeg', ['-version']); await execute('ffprobe', ['-version']); }
+  catch { t.skip('FFmpeg unavailable'); return; }
+  const dir = await mkdtemp(join(tmpdir(), 'gpoint-ffmpeg-test-'));
+  try {
+    const path = join(dir, 'fixture.mp4');
+    await execute('ffmpeg', ['-v','error','-f','lavfi','-i','color=c=gray:s=128x96:r=10','-t','2','-pix_fmt','yuv420p','-y',path]);
+    const original = await readFile(path);
+    const frames = await videoFrames(original);
+    assert.equal(frames.length, 5);
+    for (const frame of frames) assert.equal((await sharp(frame).metadata()).format, 'jpeg');
+    assert.deepEqual(await readFile(path), original);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

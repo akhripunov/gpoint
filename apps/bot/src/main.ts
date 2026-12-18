@@ -61,7 +61,7 @@ if (!token) {
     const message = update.channel_post ?? update.edited_channel_post;
     try {
       const media = message?.video?.file_id ?? message?.document?.file_id ?? message?.photo?.at(-1)?.file_id;
-      if (media && message) {
+      if (media && message && process.env.GPOINT_SMART_IMPORT_ENABLED !== 'true') {
         const file = await bot.api.getFile(media);
         if (file.file_path) {
           let response: Response | undefined;
@@ -90,7 +90,7 @@ if (!token) {
       redirect: 'error',
       headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': webhookSecret },
       body: JSON.stringify(update),
-    }).catch(() => undefined);
+    }).then(response => { if (!response.ok) throw Error('TELEGRAM_INGEST_FAILED'); }).catch(() => { throw Error('TELEGRAM_INGEST_FAILED'); });
   };
 
   bot.on('channel_post', ctx => forward(ctx.update));
@@ -192,7 +192,7 @@ if (!token) {
   bot.catch(error => {
     // grammY's default handler calls stop(), which confirms the last attempted update.
     // Reject the polling loop instead; Telegram can redeliver the unconfirmed update.
-    if (error.error instanceof Error && error.error.message === 'STARS_PROOF_DELIVERY_FAILED') throw error;
+    if (error.error instanceof Error && ['STARS_PROOF_DELIVERY_FAILED', 'TELEGRAM_INGEST_FAILED'].includes(error.error.message)) throw error;
     console.error('[GPoint] Telegram update handler failed', { updateId: error.ctx.update.update_id });
   });
   bot.start({
