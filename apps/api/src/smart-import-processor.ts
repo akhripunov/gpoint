@@ -22,7 +22,8 @@ export function privateBunnyStorageConfigured(env: NodeJS.ProcessEnv) {
   } catch { return false; }
 }
 export async function processSmartImport(id: string, deps: {
-  analyze?: SmartImportAnalyzer['analyze']; download?: typeof downloadImportMedia; frames?: typeof videoFrames
+  analyze?: SmartImportAnalyzer['analyze']; download?: typeof downloadImportMedia; frames?: typeof videoFrames;
+  imageSafety?: typeof independentImageSafety;
 } = {}) {
   if (!smartImportEnabled()) return { status: 'DISABLED' };
   const initial = await db.smartImportJob.findUnique({ where: { id } });
@@ -151,7 +152,7 @@ export async function processSmartImport(id: string, deps: {
     const hasVideo = selected.some(item => item.mime === 'video/mp4');
     const autoEnabled = automaticImportEnabled() && channel.importMode !== 'MANUAL';
     const safety = autoEnabled && !hasVideo && analysis.decision === 'IMPORT'
-      ? await independentImageSafety(selected.map(item => item.bytes)) : [];
+      ? await (deps.imageSafety ?? independentImageSafety)(selected.map(item => item.bytes)) : [];
     const publication = automaticPublicationDecision({ enabled: autoEnabled, analysis,
       revisions: members.map((job, i) => ({ job, message: messages[i] })), safety,
       mediaCount: selected.length, hasVideo });
@@ -213,7 +214,7 @@ export async function processSmartImport(id: string, deps: {
         provider: 'openrouter', sourceHash: createHash('sha256').update(source).digest('hex') } });
       if (publish) await tx.moderationAction.create({ data: { adminUserId: 'system:smart-import', targetType: 'POST', targetId: post.id, action: 'AUTO_APPROVE', reason: 'verified-independent-safety' } });
       for (const job of pending) await tx.smartImportJob.updateMany({ where: { id: job.id, state: 'PROCESSING', attempts: attempt },
-        data: { state: 'DONE', reason: 'pending-moderation', payload: initial.groupId ? job.payload as object : {}, leaseUntil: null,
+        data: { state: 'DONE', reason: publish ? 'published' : 'pending-moderation', payload: initial.groupId ? job.payload as object : {}, leaseUntil: null,
           result: { ...(job.result as object ?? {}), stagedKeys: job.id === ids[0] ? previousKeys : [], postId: post.id,
             ...(job.id === ids[0] ? { obsoleteAssetIds: existing?.media.map(m => m.mediaAssetId) ?? [] } : {}) } } });
       await tx.telegramChannel.update({ where: { id: channel.id }, data: { lastSuccessfulIngestAt: new Date(), lastError: null } });

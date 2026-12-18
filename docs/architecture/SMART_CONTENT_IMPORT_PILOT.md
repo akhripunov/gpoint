@@ -53,6 +53,12 @@ The importer reuses the latest verified adult age record for each Creator OWNER,
 
 Channel connection displays a rights declaration, but the persisted agreement acceptance is user-scoped and does not record an explicit channel-specific AI-processing grant or the agreement's substantive scope. Telegram administrator rights establish channel control only. Neither those records nor the owner's age establish rights, consent or age for other participants. The existing preflight remains required until a verified, applicable source covers each publication and all depicted participants. There are no new forms or repeat owner-age checks. This candidate therefore does not enable unattended import. Full-video safety and independent image safety remain separate prerequisites.
 
+## Christina pilot configuration — preparation only
+
+Use the existing secret delivery mechanism after approval. Keep `GPOINT_SMART_IMPORT_ENABLED=false` and `GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED=false`. Set `GPOINT_IMPORT_DAILY_BUDGET_USD=1` and a conservative `GPOINT_IMPORT_MAX_CALL_USD` no greater than 1. Set `GPOINT_IMPORT_PILOT_CREATOR_IDS` to Christina's verified internal Creator ID only after independently resolving the account binding. No ID is assumed here. Configure the existing pinned DeepSeek/ZDR route, worker secret and private storage as described above. No credentials or runtime configuration are changed by this handoff.
+
+The isolated integration fixture exercises publication without a moderator request after revision-bound evidence is seeded. This proves the publication branch only. Production still lacks a verified automatic source for per-publication rights, participant consent/age and privacy, plus approved independent full-media safety. The pilot cannot be represented as unattended until that evidence is available. The optional detector is disabled by default; sampled video frames never authorize publication.
+
 ## Final integration audit
 
 The local candidate removes the previously proposed mandatory Misskey accessory and its release hooks. The optional detector adapter remains in the codebase. Eros source and production deployment are unchanged. GitHub main, the last successful native deployment receipt, and read-only Layer7 Core API container identity were observed at 330d09ed28fc5b4a8cd839bd4a92c3c0f0b3321f. This is historical receipt evidence; live Layer7 state still requires read-only verification in the authorized release gate.

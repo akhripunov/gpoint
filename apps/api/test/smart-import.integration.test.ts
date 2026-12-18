@@ -169,7 +169,36 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
     } };
     assert.notEqual((await processSmartImport(fenced, fenceDeps)).status, 'DONE');
     assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: 31 } }), 0);
+    // Seed existing revision-bound evidence as a fixture. No admin action is
+    // performed by the processing path; this does not prove evidence exists in production.
+    process.env.GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED = 'true';
+    process.env.GPOINT_CREATOR_AGREEMENT_URL = 'https://example.test/terms';
+    process.env.GPOINT_CREATOR_AGREEMENT_VERSION = 'fixture-v1';
+    await db.creatorAgreementAcceptance.create({ data: { userId: user.id, version: 'fixture-v1', documentUrl: 'https://example.test/terms' } });
+    const autoMessage = { ...message, message_id: 40 };
+    await enqueueSmartImport(db, autoMessage);
+    const autoJob = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 40 } });
+    const autoDeps = { ...deps, imageSafety: async () => ['SAFE' as const] };
+    assert.equal((await processSmartImport(autoJob.id, autoDeps)).status, 'REVIEW');
+    await db.smartImportJob.update({ where: { id: autoJob.id }, data: { state: 'QUEUED', result: {
+      connectedAt: (autoJob.result as any).connectedAt,
+      preflight: { reviewer: 'fixture-evidence', at: new Date().toISOString(), rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true }
+    } } });
+    assert.equal((await processSmartImport(autoJob.id, autoDeps)).status, 'DONE');
+    assert.equal((await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMessageId: 40 } })).status, 'PUBLISHED');
+    for (const [messageId, classification] of [[41, 'EXPLICIT'], [42, 'UNCERTAIN']] as const) {
+      await enqueueSmartImport(db, { ...message, message_id: messageId });
+      const item = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId } });
+      await db.smartImportJob.update({ where: { id: item.id }, data: { state: 'QUEUED', result: {
+        connectedAt: (item.result as any).connectedAt,
+        preflight: { reviewer: 'fixture-evidence', at: new Date().toISOString(), rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true }
+      } } });
+      await processSmartImport(item.id, { ...deps, imageSafety: async () => [classification] });
+      assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: messageId, status: 'PUBLISHED' } }), 0);
+    }
   } finally {
+    await db.creatorAgreementAcceptance.deleteMany({ where: { userId: user.id } });
+    await db.moderationAction.deleteMany({ where: { adminUserId: 'system:smart-import', targetId: { in: (await db.post.findMany({ where: { telegramChannelId: channel.id }, select: { id: true } })).map(p => p.id) } } });
     await db.moderationAction.deleteMany({ where: { adminUserId: user.id } });
     await db.smartImportJob.deleteMany({ where: { channelId: channel.id } });
     await db.postMedia.deleteMany({ where: { post: { telegramChannelId: channel.id } } });
