@@ -1487,9 +1487,13 @@ jobs:
         run: |
           set -euo pipefail
           activation=()
-          if [[ "${{ github.event_name }}" == push && "${{ github.event.before }}" =~ ^[0-9a-f]{40}$ ]] && \
-            git diff --name-only "${{ github.event.before }}" "$CANDIDATE_SHA" -- .release-authorizations/gpoint-smart-import-global-20261218-001.json | grep -q .; then
-            activation=(--activate-global "${{ github.event.before }}")
+          baseline=81e5eedceb4b54dc628f7118aaa3d879f7fd6b41
+          before="${{ github.event.before }}"
+          if [[ "${{ github.event_name }}" == push && "$before" =~ ^[0-9a-f]{40}$ ]] && \
+            git diff --name-only "$before" "$CANDIDATE_SHA" -- \
+              .release-authorizations/gpoint-smart-import-global-20261218-001.json \
+              .release-authorizations/addenda/gpoint-smart-import-global-20261218-001/ci-helper-audit-20261218.json | grep -q .; then
+            activation=(--activate-global "$baseline")
           fi
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - "${activation[@]}" < scripts/gpoint-smart-import-env.py
       - name: Deploy exact immutable images with stock Kamal
