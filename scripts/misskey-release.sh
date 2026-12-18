@@ -8,9 +8,9 @@ mode="${1:?expected apply or rollback}"
 config="${2:?expected Kamal config}"
 case "$config" in config/deploy.yml|config/deploy.eros-api.yml) ;; *) exit 2 ;; esac
 ssh_remote() {
-  ssh -F /dev/null -T -i "$GPOINT_SSH_KEY" -o BatchMode=yes -o IdentitiesOnly=yes \
-    -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$GPOINT_KNOWN_HOSTS_FILE" \
-    "root@$GPOINT_PRODUCTION_HOST" "$@"
+  # GPOINT_SSH_KEY and GPOINT_KNOWN_HOSTS_FILE are paths inside the
+  # pinned Kamal container. On the runner use the already verified SSH config.
+  ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes "root@$GPOINT_PRODUCTION_HOST" "$@"
 }
 verify() {
   ssh_remote python3 - < scripts/verify-misskey-accessory.py
