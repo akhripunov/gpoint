@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SmartImportAnalyzer } from '../src/smart-import-ai.js';
+import { SmartImportAnalyzer, smartImportPilotScope } from '../src/smart-import-ai.js';
 import { validateThematicAnalysis, validateContentAnalysis } from '../src/content-policy/index.js';
-import { eligibleMessage, importVersion, preflightApproved, privateAnalysisText } from '../src/smart-import-queue.js';
+import { containsPrivateText, eligibleMessage, importVersion, preflightApproved, privateAnalysisText } from '../src/smart-import-queue.js';
 import { imagePreview, videoFrames, downloadImportMedia, videoFrameCount, videoSampleTimes } from '../src/smart-import-media.js';
 import sharp from 'sharp';
 import { execFile } from 'node:child_process';
@@ -11,13 +11,40 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { privateBunnyStorageConfigured } from '../src/smart-import-processor.js';
-import { automaticImportEnabled, automaticPublicationDecision, independentImageSafety } from '../src/smart-import-publication.js';
-import { smartImportAuthorEvidence } from '../src/smart-import-evidence.js';
+import { automaticImportEnabled, automaticPublicationDecision } from '../src/smart-import-publication.js';
+import { channelImportGrant, smartImportAuthorEvidence } from '../src/smart-import-evidence.js';
 
 const channel = { status: 'CONNECTED', importPaused: false, importMode: 'AUTO', importHashtag: null };
 const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
 const result = { decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
-  reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [] };
+  reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [], safetyAssessment: 'SAFE' };
+test('pilot scope requires both creator and channel', () => {
+  const env = { GPOINT_SMART_IMPORT_ENABLED: 'true', GPOINT_IMPORT_PILOT_CREATOR_IDS: 'creator', GPOINT_IMPORT_PILOT_CHAT_IDS: '-1' };
+  assert.equal(smartImportPilotScope('creator', '-1', env), true);
+  assert.equal(smartImportPilotScope('creator', '-2', env), false);
+  assert.equal(smartImportPilotScope('other', '-1', env), false);
+  assert.equal(smartImportPilotScope('creator', '-1', { ...env, GPOINT_SMART_IMPORT_ENABLED: 'false' }), false);
+});
+test('local privacy screen detects sensitive text before analysis', () => {
+  assert.equal(containsPrivateText('payment receipt 123'), true);
+  assert.equal(containsPrivateText('card 1234 5678 9012 3456'), true);
+  assert.equal(containsPrivateText('A sunny afternoon ☀️'), false);
+});
+test('channel grants are scoped, current and cover future posts and participants', () => {
+  const now = new Date('2026-01-02T00:00:00Z');
+  const channel = { id: 'channel', creatorId: 'creator', telegramChatId: '-1', connectedAt: new Date('2026-01-01') };
+  const grant = { creatorId: 'creator', channelId: 'channel', telegramChatId: '-1', connectedAt: channel.connectedAt.toISOString(),
+    agreementVersion: 'v1', agreementUrl: 'https://example.test/terms', evidenceReference: 'verified-fixture', rights: true,
+    aiProcessing: true, participantConsentAndAge: true, privacy: true, coversFuturePosts: true, expiresAt: '2026-02-01T00:00:00Z' };
+  const env = { GPOINT_CREATOR_AGREEMENT_URL: grant.agreementUrl, GPOINT_CREATOR_AGREEMENT_VERSION: 'v1', GPOINT_IMPORT_CHANNEL_GRANT: JSON.stringify(grant) };
+  const evidence = { adult: true, currentAgreementAccepted: true };
+  assert.equal(channelImportGrant(channel, evidence, env, now), true);
+  for (const change of [{ creatorId: 'other' }, { connectedAt: 'old' }, { participantConsentAndAge: false }, { coversFuturePosts: false },
+    { aiProcessing: false }, { privacy: false }, { expiresAt: now.toISOString() }, { agreementVersion: 'v2' }])
+    assert.equal(channelImportGrant(channel, evidence, { ...env, GPOINT_IMPORT_CHANNEL_GRANT: JSON.stringify({ ...grant, ...change }) }, now), false);
+  assert.equal(channelImportGrant(channel, { ...evidence, adult: false }, env, now), false);
+  assert.equal(channelImportGrant(channel, evidence, { ...env, GPOINT_IMPORT_CHANNEL_GRANT: '{' }, now), false);
+});
 test('author evidence reuses current verified age and exact agreement without asserting other participants', async () => {
   const now = new Date('2026-01-02T00:00:00Z');
   const env = { GPOINT_CREATOR_AGREEMENT_URL: 'https://example.test/terms', GPOINT_CREATOR_AGREEMENT_VERSION: 'v1' };
@@ -35,22 +62,21 @@ test('author evidence reuses current verified age and exact agreement without as
   assert.deepEqual(await smartImportAuthorEvidence(tx, 'creator', env, now), { adult: false, currentAgreementAccepted: false });
   assert.equal((await smartImportAuthorEvidence(tx, 'creator', {}, now)).currentAgreementAccepted, false);
 });
-test('automatic publication requires explicit opt-in, revision evidence and independent complete media safety', async () => {
+test('automatic publication requires scoped authorization and approved image safety policy', () => {
   const analysis = validateThematicAnalysis(result, { mediaIds: ['1'], sourceText: 'Hello' });
-  const job = { channelId: 'channel', version: importVersion(message), result: { preflight: {
-    reviewer: 'admin', at: 'now', rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } } };
-  const input = { enabled: true, analysis, revisions: [{ job, message }], safety: ['SAFE' as const], mediaCount: 1, hasVideo: false };
+  const input = { enabled: true, analysis, authorized: true, safetyPolicyApproved: true, hasVideo: false, allMediaAccepted: true };
   assert.equal(automaticImportEnabled({ GPOINT_SMART_IMPORT_ENABLED: 'true' }), false);
   assert.equal(automaticImportEnabled({ GPOINT_SMART_IMPORT_ENABLED: 'true', GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED: 'true' }), true);
   assert.equal(automaticPublicationDecision(input), 'PUBLISH');
   assert.equal(automaticPublicationDecision({ ...input, enabled: false }), 'REVIEW');
   assert.equal(automaticPublicationDecision({ ...input, hasVideo: true }), 'REVIEW');
-  assert.equal(automaticPublicationDecision({ ...input, safety: [] }), 'REVIEW');
-  assert.equal(automaticPublicationDecision({ ...input, safety: ['UNCERTAIN'] }), 'REVIEW');
-  assert.equal(automaticPublicationDecision({ ...input, safety: ['EXPLICIT'] }), 'BLOCK');
-  assert.equal(automaticPublicationDecision({ ...input, safety: ['SUGGESTIVE'] }), 'PUBLISH');
-  assert.equal(automaticPublicationDecision({ ...input, revisions: [{ job, message: { ...message, caption: 'Changed' } }] }), 'REVIEW');
-  assert.deepEqual(await independentImageSafety([Buffer.from('fixture')], {}), ['UNCERTAIN']);
+  assert.equal(automaticPublicationDecision({ ...input, authorized: false }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, safetyPolicyApproved: false }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, allMediaAccepted: false }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, analysis: { ...analysis, decision: 'BLOCK' } }), 'BLOCK');
+  assert.equal(automaticPublicationDecision({ ...input, analysis: { ...analysis, decision: 'REVIEW' } }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, analysis: { ...analysis, safetyAssessment: 'UNCERTAIN' } }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...input, analysis: { ...analysis, safetyAssessment: 'BLOCKED' } }), 'BLOCK');
 });
 test('production storage guard requires HTTPS Bunny storage and signed CDN configuration', () => {
   const env = { MEDIA_STORAGE_PROVIDER: 's3', S3_ENDPOINT: 'https://storage.bunnycdn.com',
@@ -77,7 +103,7 @@ test('thematic validation does not grant publication or permit invented text', (
 });
 test('single pinned ZDR request, no fallback on failure or refusal', async () => {
   let calls = 0;
-  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider' };
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
   const fetcher: typeof fetch = async (_url, init) => {
     calls++; const body = JSON.parse(String(init?.body));
     assert.deepEqual(body.provider.only, ['test-provider']); assert.equal(body.provider.zdr, true);
@@ -86,12 +112,14 @@ test('single pinned ZDR request, no fallback on failure or refusal', async () =>
   };
   assert.equal((await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false)).analysis.decision, 'IMPORT');
   assert.equal(calls, 1);
+  await assert.rejects(new SmartImportAnalyzer({ ...env, GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'false' }, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false));
+  assert.equal(calls, 1);
   const fail: typeof fetch = async () => { calls++; return Response.json({ choices: [{ finish_reason: 'content_filter', message: {} }] }); };
   await assert.rejects(new SmartImportAnalyzer(env, fail).analyze([Buffer.from('fixture')], 'Hello', ['1'], false));
   assert.equal(calls, 2);
 });
 test('preflight approvals cannot be reused for another channel or edited message', () => {
-  const job = { channelId: 'channel', version: importVersion(message), result: { preflight: { reviewer: 'admin', at: 'now', rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } } };
+  const job = { channelId: 'channel', version: importVersion(message), result: { preflight: { reviewer: 'admin', at: 'now', rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true, aiProcessing: true } } };
   assert.equal(preflightApproved(job, message), true);
   assert.equal(preflightApproved({ ...job, result: null }, message), false);
   assert.equal(preflightApproved(job, { ...message, caption: 'Changed' }), false);
@@ -105,7 +133,7 @@ test('analysis removes hidden links before offsets shift and preserves author wo
 test('unknown provider cost fails closed without a retry', async () => {
   let calls = 0;
   const fetcher: typeof fetch = async () => { calls++; return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] }); };
-  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider' };
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
   await assert.rejects(new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false));
   assert.equal(calls, 1);
 });

@@ -1,6 +1,7 @@
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { preflightApproved } from './smart-import-queue.js';
+import { channelImportGrant, smartImportAuthorEvidence } from './smart-import-evidence.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 let queue: Queue | undefined;
 export function smartImportQueue() {
@@ -67,7 +68,13 @@ export async function scheduleSmartImport(db: any) {
   // A local preflight may arrive after intake. Only resume never-attempted, exact revisions.
   const waiting = await db.smartImportJob.findMany({ where: { state: 'REVIEW', reason: 'local-preflight-required' }, take: 100 });
   for (const job of waiting) {
-    if (job.payload?.message_id && preflightApproved(job, job.payload))
+    let authorized = false;
+    if (job.payload?.message_id && !preflightApproved(job, job.payload)) {
+      const channel = await db.telegramChannel.findUnique({ where: { id: job.channelId } });
+      if (channel?.status === 'CONNECTED' && channel.connectedAt?.toISOString() === job.result?.connectedAt)
+        authorized = channelImportGrant(channel, await smartImportAuthorEvidence(db, channel.creatorId));
+    }
+    if (job.payload?.message_id && (authorized || preflightApproved(job, job.payload)))
       await db.smartImportJob.updateMany({ where: { id: job.id, state: 'REVIEW', reason: 'local-preflight-required' },
         data: { state: 'QUEUED', nextAttemptAt: new Date(), reason: null } });
   }

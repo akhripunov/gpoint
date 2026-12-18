@@ -37,13 +37,14 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
     calls++;
     return { costUsd: 0.001, analysis: { decision: 'IMPORT' as const, mediaCategory: 'PERSON_PHOTO' as const,
       acceptedMediaIds: ids, rejectedMediaIds: [], reasonCode: 'CREATOR_PHOTO', confidence: 0.99,
-      sourceLanguage: 'en', cleanedText: source, englishText: source, safetyFlags: [] } };
+      sourceLanguage: 'en', cleanedText: source, englishText: source, safetyFlags: [], safetyAssessment: 'SAFE' as const } };
   } };
   try {
     await db.userRole.create({ data: { userId: user.id, role: 'ADMIN' } });
     await db.gpointAgeAssurance.create({ data: { userId: user.id, sourceTenantId: 'fixture', ageBand: 'adult',
       status: 'verified', method: 'fixture', version: 1, verifiedAt: new Date() } });
     process.env.GPOINT_IMPORT_PILOT_CREATOR_IDS = creator.id;
+    process.env.GPOINT_IMPORT_PILOT_CHAT_IDS = channel.telegramChatId;
     assert.equal((await enqueueSmartImport(db, message)).status, 'QUEUED');
     assert.equal((await enqueueSmartImport(db, message)).status, 'DUPLICATE');
     const job = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id } });
@@ -52,7 +53,7 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
     const preflight = new SmartImportController();
     await assert.rejects(preflight.preflight(headers, job.id, 'APPROVE', { reason: 'checked' }));
     await preflight.preflight(headers, job.id, 'APPROVE', { reason: 'fixture reviewed',
-      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true, aiProcessing: true } });
     const processed = await processSmartImport(job.id, deps);
     assert.equal(processed.status, 'DONE');
     assert.equal(calls, 1);
@@ -82,7 +83,7 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
     const edited = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, state: 'QUEUED' } });
     assert.equal((await processSmartImport(edited.id, deps)).status, 'REVIEW');
     await preflight.preflight(headers, edited.id, 'APPROVE', { reason: 'fixture reviewed',
-      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true, aiProcessing: true } });
     const concurrent = await Promise.all([processSmartImport(edited.id, deps), processSmartImport(edited.id, deps)]);
     assert.equal(concurrent.filter(x => x.status === 'DONE').length, 1);
     assert.equal(calls, 2);
@@ -96,7 +97,7 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
     await db.smartImportJob.update({ where: { id: a1.id }, data: { nextAttemptAt: new Date(0) } });
     assert.equal((await processSmartImport(a1.id, deps)).status, 'REVIEW');
     await preflight.preflight(headers, a1.id, 'APPROVE', { reason: 'album reviewed',
-      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true, aiProcessing: true } });
     await db.smartImportJob.update({ where: { id: a1.id }, data: { nextAttemptAt: new Date(0) } });
     assert.equal((await processSmartImport(a1.id, deps)).status, 'DONE');
     await enqueueSmartImport(db, album2);
@@ -104,7 +105,7 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
     await db.smartImportJob.update({ where: { id: a2.id }, data: { nextAttemptAt: new Date(0) } });
     assert.equal((await processSmartImport(a2.id, deps)).status, 'REVIEW');
     await preflight.preflight(headers, a2.id, 'APPROVE', { reason: 'late part reviewed',
-      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true, aiProcessing: true } });
     await db.smartImportJob.update({ where: { id: a2.id }, data: { nextAttemptAt: new Date(0) } });
     assert.equal((await processSmartImport(a2.id, deps)).status, 'DONE');
     const albumPost = await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMediaGroupId: 'album' }, include: { media: true } });
@@ -120,7 +121,7 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
     const fresh = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 20 } });
     assert.equal((await processSmartImport(fresh.id, deps)).status, 'REVIEW');
     await preflight.preflight(headers, fresh.id, 'APPROVE', { reason: 'checked',
-      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+      evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true, aiProcessing: true } });
     await db.telegramChannel.update({ where: { id: channel.id }, data: { status: 'DISCONNECTED' } });
     assert.equal((await processSmartImport(fresh.id, deps)).status, 'SKIPPED');
     assert.equal(calls, 4);
@@ -151,7 +152,7 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
       const item = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId } });
       assert.equal((await processSmartImport(item.id, deps)).status, 'REVIEW');
       await preflight.preflight(headers, item.id, 'APPROVE', { reason: 'checked',
-        evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } });
+        evidence: { rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true, aiProcessing: true } });
       return item.id;
     };
     const failed = await approveFixture(30);
@@ -174,26 +175,24 @@ test('smart import preflight, private staging and explicit moderation', { skip: 
     process.env.GPOINT_SMART_IMPORT_AUTOPUBLISH_ENABLED = 'true';
     process.env.GPOINT_CREATOR_AGREEMENT_URL = 'https://example.test/terms';
     process.env.GPOINT_CREATOR_AGREEMENT_VERSION = 'fixture-v1';
+    process.env.GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED = 'true';
+    const liveChannel = await db.telegramChannel.findUniqueOrThrow({ where: { id: channel.id } });
+    process.env.GPOINT_IMPORT_CHANNEL_GRANT = JSON.stringify({ creatorId: creator.id, channelId: channel.id,
+      telegramChatId: channel.telegramChatId, connectedAt: liveChannel.connectedAt?.toISOString(), agreementVersion: 'fixture-v1',
+      agreementUrl: 'https://example.test/terms', evidenceReference: 'fixture-authorized-scope', rights: true,
+      aiProcessing: true, participantConsentAndAge: true, privacy: true, coversFuturePosts: true, expiresAt: new Date(Date.now()+3600000).toISOString() });
     await db.creatorAgreementAcceptance.create({ data: { userId: user.id, version: 'fixture-v1', documentUrl: 'https://example.test/terms' } });
     const autoMessage = { ...message, message_id: 40 };
     await enqueueSmartImport(db, autoMessage);
     const autoJob = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 40 } });
-    const autoDeps = { ...deps, imageSafety: async () => ['SAFE' as const] };
-    assert.equal((await processSmartImport(autoJob.id, autoDeps)).status, 'REVIEW');
-    await db.smartImportJob.update({ where: { id: autoJob.id }, data: { state: 'QUEUED', result: {
-      connectedAt: (autoJob.result as any).connectedAt,
-      preflight: { reviewer: 'fixture-evidence', at: new Date().toISOString(), rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true }
-    } } });
-    assert.equal((await processSmartImport(autoJob.id, autoDeps)).status, 'DONE');
+    assert.equal((await processSmartImport(autoJob.id, deps)).status, 'DONE');
     assert.equal((await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMessageId: 40 } })).status, 'PUBLISHED');
-    for (const [messageId, classification] of [[41, 'EXPLICIT'], [42, 'UNCERTAIN']] as const) {
+    for (const [messageId, classification] of [[41, 'BLOCKED'], [42, 'UNCERTAIN']] as const) {
       await enqueueSmartImport(db, { ...message, message_id: messageId });
       const item = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId } });
-      await db.smartImportJob.update({ where: { id: item.id }, data: { state: 'QUEUED', result: {
-        connectedAt: (item.result as any).connectedAt,
-        preflight: { reviewer: 'fixture-evidence', at: new Date().toISOString(), rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true }
-      } } });
-      await processSmartImport(item.id, { ...deps, imageSafety: async () => [classification] });
+      await processSmartImport(item.id, { ...deps, analyze: async (images, source, ids) => {
+        const response = await deps.analyze(images, source, ids); return { ...response, analysis: { ...response.analysis, safetyAssessment: classification } };
+      } });
       assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: messageId, status: 'PUBLISHED' } }), 0);
     }
   } finally {

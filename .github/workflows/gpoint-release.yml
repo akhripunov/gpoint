@@ -1471,6 +1471,11 @@ jobs:
               --image "$eros_image" --run-id "$run_identity" --acl-sha "$acl_sha" --app-image "$app_image"
             echo "EROS_WORLD_WRITER_PROVISION=PASS" >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Initialize protected Smart Import configuration
+        if: needs.tests.outputs.mode == 'DEPLOY' && steps.component_plan.outputs.deploy_core == 'true' && inputs.mode != 'rollback'
+        run: |
+          set -euo pipefail
+          ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - < scripts/gpoint-smart-import-env.py
       - name: Deploy exact immutable images with stock Kamal
         id: kamal_apply
         if: needs.tests.outputs.mode == 'DEPLOY' && ((success()) && inputs.mode != 'rollback')

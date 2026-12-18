@@ -61,7 +61,7 @@ export class SmartImportController {
     @Param('action') action: string, @Body() body: { reason?: string; evidence?: Record<string, boolean> }) {
     const reviewer = await this.admin(headers);
     if (!['APPROVE','REJECT'].includes(action) || !body.reason?.trim()) throw new BadRequestException('decision and reason required');
-    if (action === 'APPROVE' && !['rights','consent','age','privacy','fullMediaReviewed'].every(k => body.evidence?.[k] === true))
+    if (action === 'APPROVE' && !['rights','consent','age','privacy','fullMediaReviewed','aiProcessing'].every(k => body.evidence?.[k] === true))
       throw new BadRequestException('complete preflight evidence required');
     return db.$transaction(async tx => {
       const job = await tx.smartImportJob.findUnique({ where: { id } });
@@ -69,7 +69,7 @@ export class SmartImportController {
         throw new BadRequestException('preflight no longer available');
       const result = await tx.smartImportJob.updateMany({ where: { id, state: 'REVIEW', reason: 'local-preflight-required' },
         data: action === 'APPROVE' ? { result: { ...(job.result as object ?? {}), preflight: { reviewer, at: new Date().toISOString(), reason: body.reason!.trim(),
-          rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true } }, state: 'QUEUED', reason: null, nextAttemptAt: new Date() }
+          rights: true, consent: true, age: true, privacy: true, fullMediaReviewed: true, aiProcessing: true } }, state: 'QUEUED', reason: null, nextAttemptAt: new Date() }
           : { state: 'SKIPPED', reason: 'preflight-rejected', payload: {}, result: { reviewer, at: new Date().toISOString() } } });
       if (!result.count) throw new BadRequestException('preflight already reviewed');
       await tx.moderationAction.create({ data: { adminUserId: reviewer, targetType: 'SMART_IMPORT', targetId: id, action, reason: body.reason!.trim() } });

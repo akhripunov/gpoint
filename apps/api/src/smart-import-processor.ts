@@ -1,10 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 import { randomUUID, createHash } from 'node:crypto';
-import { SmartImportAnalyzer, smartImportEnabled } from './smart-import-ai.js';
+import { SmartImportAnalyzer, smartImportEnabled, smartImportPilotScope } from './smart-import-ai.js';
 import { downloadImportMedia, imagePreview, videoFrames, UnsupportedVideoError } from './smart-import-media.js';
-import { eligibleMessage, preflightApproved, privateAnalysisText } from './smart-import-queue.js';
-import { automaticImportEnabled, automaticPublicationDecision, independentImageSafety } from './smart-import-publication.js';
-import { smartImportAuthorEvidence } from './smart-import-evidence.js';
+import { containsPrivateText, eligibleMessage, preflightApproved, privateAnalysisText } from './smart-import-queue.js';
+import { automaticImportEnabled, automaticPublicationDecision } from './smart-import-publication.js';
+import { channelImportGrant, smartImportAuthorEvidence } from './smart-import-evidence.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 import { inspectImage } from './media-metadata.js';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
@@ -23,7 +23,6 @@ export function privateBunnyStorageConfigured(env: NodeJS.ProcessEnv) {
 }
 export async function processSmartImport(id: string, deps: {
   analyze?: SmartImportAnalyzer['analyze']; download?: typeof downloadImportMedia; frames?: typeof videoFrames;
-  imageSafety?: typeof independentImageSafety;
 } = {}) {
   if (!smartImportEnabled()) return { status: 'DISABLED' };
   const initial = await db.smartImportJob.findUnique({ where: { id } });
@@ -72,16 +71,16 @@ export async function processSmartImport(id: string, deps: {
       || members.some(j => (j.result as any)?.connectedAt !== channel.connectedAt?.toISOString())
       || messages.some(m => !eligibleMessage(m, channel))) return finish('SKIPPED','channel-or-settings');
     // Only explicitly authorized creators may be sent to the external provider during the pilot.
-    const authorized = (process.env.GPOINT_IMPORT_PILOT_CREATOR_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean);
-    if (!authorized.includes(channel.creatorId)) return finish('REVIEW','pilot-authorization-required');
+    if (!smartImportPilotScope(channel.creatorId, initial.chatId)) return finish('REVIEW','pilot-authorization-required');
     const authorEvidence = await smartImportAuthorEvidence(db, channel.creatorId);
     if (!authorEvidence.adult)
       return finish('REVIEW','verified-adult-creator-required');
-    // The operator must independently clear rights, consent and privacy for this exact revision
-    // before any media or caption is sent outside GPoint.
-    if (messages.some((m, i) => !preflightApproved(members[i], m))) return finish('REVIEW','local-preflight-required');
+    const channelAuthorized = channelImportGrant(channel, authorEvidence);
+    // Missing scope must not send private media to an external provider.
+    if (!channelAuthorized && messages.some((m, i) => !preflightApproved(members[i], m))) return finish('REVIEW','local-preflight-required');
     if (members.length > 10) return finish('REVIEW','album-too-large');
     if (!messages.some(m => (m.caption ?? m.text ?? '').trim())) return finish('REVIEW','caption-policy-undecided');
+    if (messages.some(m => containsPrivateText(m.caption ?? m.text ?? ''))) return finish('REVIEW','private-data-screen');
     if (process.env.NODE_ENV === 'production' && !privateBunnyStorageConfigured(process.env))
       throw Error('private storage required');
     const media: { message: TelegramChannelPost; bytes: Buffer; mime: string }[] = [];
@@ -107,8 +106,12 @@ export async function processSmartImport(id: string, deps: {
       await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
       const liveChannel = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
       if (!liveChannel || liveChannel.connectedAt?.getTime() !== channel.connectedAt?.getTime()
+        || liveChannel.creatorId !== channel.creatorId
         || liveChannel.telegramChatId !== initial.chatId || messages.some(m => !eligibleMessage(m, liveChannel)))
         throw Error('channel changed');
+      const liveEvidence = await smartImportAuthorEvidence(tx, liveChannel.creatorId);
+      if (!liveEvidence.adult || (!channelImportGrant(liveChannel, liveEvidence)
+        && messages.some((m, i) => !preflightApproved(members[i], m)))) throw Error('authorization changed');
       for (const id of [...ids].sort()) await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${id} FOR UPDATE`;
       const superseding = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
         ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
@@ -147,15 +150,13 @@ export async function processSmartImport(id: string, deps: {
       ? media.filter(item => frameIds.filter(id => id.startsWith(item.message.message_id + ':')).every(id => accepted.has(id)))
       : media;
     if (!selected.length) return finish('REVIEW','partial-media');
-    // Independent safety is evaluated on every selected original image. Video
-    // samples cannot establish safety for the complete original.
+    // A thematic result alone never establishes safety. The separately
+    // approved image policy must cover the complete image, never sampled video.
     const hasVideo = selected.some(item => item.mime === 'video/mp4');
     const autoEnabled = automaticImportEnabled() && channel.importMode !== 'MANUAL';
-    const safety = autoEnabled && !hasVideo && analysis.decision === 'IMPORT'
-      ? await (deps.imageSafety ?? independentImageSafety)(selected.map(item => item.bytes)) : [];
-    const publication = automaticPublicationDecision({ enabled: autoEnabled, analysis,
-      revisions: members.map((job, i) => ({ job, message: messages[i] })), safety,
-      mediaCount: selected.length, hasVideo });
+    const safetyPolicyApproved = process.env.GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED === 'true';
+    const publication = automaticPublicationDecision({ enabled: autoEnabled, analysis, authorized: channelAuthorized,
+      safetyPolicyApproved, hasVideo, allMediaAccepted: selected.length === media.length });
     if (publication === 'BLOCK') return finish('SKIPPED','independent-safety-blocked');
     const assets: { key: string; mime: string; size: number; metadata: object }[] = [];
     const previousKeys: string[] = Array.isArray((pending[0].result as any)?.stagedKeys) ? (pending[0].result as any).stagedKeys : [];
@@ -178,15 +179,15 @@ export async function processSmartImport(id: string, deps: {
       const newer = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
         ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
         createdAt: { gt: new Date(Math.max(...members.map(m => m.createdAt.getTime()))) }, id: { notIn: members.map(m => m.id) } } });
-      if (!current || current.telegramChatId !== initial.chatId || current.connectedAt?.getTime() !== channel.connectedAt?.getTime()
+      if (!current || current.creatorId !== channel.creatorId || current.telegramChatId !== initial.chatId || current.connectedAt?.getTime() !== channel.connectedAt?.getTime()
         || messages.some(m => !eligibleMessage(m, current)) || held !== ids.length || newer) return null;
       // Recheck ownership and age after external work and before publication.
       const checkTime = new Date();
       const currentEvidence = await smartImportAuthorEvidence(tx, channel.creatorId, process.env, checkTime);
       const publish = publication === 'PUBLISH' && automaticImportEnabled() && current.importMode !== 'MANUAL'
         && currentEvidence.adult && currentEvidence.currentAgreementAccepted
-        && (process.env.GPOINT_IMPORT_PILOT_CREATOR_IDS ?? '').split(',').map(s => s.trim()).includes(channel.creatorId)
-        && members.every((job, i) => preflightApproved(job, messages[i]));
+        && smartImportPilotScope(channel.creatorId, initial.chatId)
+        && channelImportGrant(current, currentEvidence);
       const first = messages[0];
       const existing = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,
         ...(initial.groupId ? { telegramMediaGroupId: initial.groupId } : { telegramMessageId: first.message_id }) }, include: { media: true } });
@@ -197,10 +198,10 @@ export async function processSmartImport(id: string, deps: {
         type: kinds.size > 1 ? 'MIXED' : selected[0].mime === 'video/mp4' ? 'VIDEO' : 'IMAGE', isReel: selected.length === 1 && selected[0].mime === 'video/mp4',
         caption: analysis.cleanedText, sanitizedText: analysis.cleanedText, sourceText: source,
         sourceLanguage: analysis.sourceLanguage, status: publish ? 'PUBLISHED' : 'PENDING_MODERATION', ingestStatus: publish ? 'PUBLISHED' : 'PENDING_MODERATION',
-        safetyClassification: publish ? (safety.includes('SUGGESTIVE') ? 'SUGGESTIVE' : 'SAFE') : 'UNCERTAIN',
+        safetyClassification: publish ? 'SAFE' : 'UNCERTAIN',
         safetyReason: analysis.decision === 'REVIEW' ? 'smart-import-review' : 'smart-import-v1',
-        moderationEvidence: publish ? { action: 'AUTO_APPROVE', policy: 'gpoint-content-policy-v1', independentSafety: 'misskey-sensitive-detector',
-          classifications: safety, revision: members.map(j => j.version), at: checkTime.toISOString() } : {}, publishedAt: publish ? checkTime : null };
+        moderationEvidence: publish ? { action: 'AUTO_APPROVE', policy: 'gpoint-content-policy-v1', safetyPolicy: 'approved-image-policy',
+          revision: members.map(j => j.version), at: checkTime.toISOString() } : {}, publishedAt: publish ? checkTime : null };
       const post = existing ? await tx.post.update({ where: { id: existing.id }, data }) : await tx.post.create({ data });
       await tx.postMedia.deleteMany({ where: { postId: post.id } });
       for (const [sortOrder, asset] of assets.entries()) {
@@ -212,7 +213,7 @@ export async function processSmartImport(id: string, deps: {
       await tx.postTranslation.deleteMany({ where: { postId: post.id } });
       if (analysis.englishText) await tx.postTranslation.create({ data: { postId: post.id, language: 'en', text: analysis.englishText,
         provider: 'openrouter', sourceHash: createHash('sha256').update(source).digest('hex') } });
-      if (publish) await tx.moderationAction.create({ data: { adminUserId: 'system:smart-import', targetType: 'POST', targetId: post.id, action: 'AUTO_APPROVE', reason: 'verified-independent-safety' } });
+      if (publish) await tx.moderationAction.create({ data: { adminUserId: 'system:smart-import', targetType: 'POST', targetId: post.id, action: 'AUTO_APPROVE', reason: 'scoped-authorization-and-image-policy' } });
       for (const job of pending) await tx.smartImportJob.updateMany({ where: { id: job.id, state: 'PROCESSING', attempts: attempt },
         data: { state: 'DONE', reason: publish ? 'published' : 'pending-moderation', payload: initial.groupId ? job.payload as object : {}, leaseUntil: null,
           result: { ...(job.result as object ?? {}), stagedKeys: job.id === ids[0] ? previousKeys : [], postId: post.id,

@@ -1,4 +1,4 @@
-import { smartImportEnabled } from './smart-import-ai.js';
+import { smartImportEnabled, smartImportPilotScope } from './smart-import-ai.js';
 import { enqueueSmartImport } from './smart-import-queue.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, Controller, Headers, Post, UnauthorizedException } from '@nestjs/common';
@@ -42,7 +42,10 @@ export class TelegramIngestionService {
   async ingest(update: TelegramUpdate) {
     const message = update.channel_post ?? update.edited_channel_post;
     if (!message) return { status: 'IGNORED', reason: 'unsupported-update' };
-    if (smartImportEnabled()) return enqueueSmartImport(prisma, message, Boolean(update.edited_channel_post));
+    if (smartImportEnabled()) {
+      const channel = await prisma.telegramChannel.findUnique({ where: { telegramChatId: String(message.chat.id) }, select: { creatorId: true } });
+      if (channel && smartImportPilotScope(channel.creatorId, String(message.chat.id))) return enqueueSmartImport(prisma, message, Boolean(update.edited_channel_post));
+    }
     // Legacy Telegram imports also require human approval during the pilot.
 
     const chatId = String(message.chat.id); const channel = await prisma.telegramChannel.findUnique({ where: { telegramChatId: chatId } });

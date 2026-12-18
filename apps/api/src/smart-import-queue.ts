@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
+/** Local screening before any external request. Unmatched text is not proof
+ * that an image is private-data-free. Scoped authorization remains required. */
+export function containsPrivateText(text: string) {
+  return /(?:\b(?:IBAN|SWIFT|CVV|passport|password|bank statement|payment receipt)\b|\b(?:пароль|паспорт|банковские реквизиты|чек перевода)\b|\b\d(?:[ -]?\d){12,18}\b)/iu.test(text);
+}
 /** Remove external identifiers before analysis without rewriting the author's remaining lines. */
 export function privateAnalysisText(message: TelegramChannelPost) {
   let text = message.caption ?? message.text ?? '';
@@ -20,7 +25,7 @@ export function preflightApproved(job: { channelId: string; version: string; res
   const approval = (job.result as any)?.preflight;
   return job.version === importVersion(message) && Boolean(approval?.reviewer && approval?.at
     && approval.rights === true && approval.consent === true && approval.age === true
-    && approval.privacy === true && approval.fullMediaReviewed === true);
+    && approval.privacy === true && approval.fullMediaReviewed === true && approval.aiProcessing === true);
 }
 export function supportedMedia(m: TelegramChannelPost): 'image/jpeg'|'video/mp4'|null {
   if (m.video_note) return null;

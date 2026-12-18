@@ -77,6 +77,7 @@ KNOWN_NON_RUNTIME_FILES = frozenset({
     "scripts/eros-world-writer.py",
     "scripts/eros-production-secrets.py",
     "scripts/gpoint-bot-bootstrap.sh",
+    "scripts/gpoint-smart-import-env.py",
     "scripts/gpoint-backup-policy.py",
     "scripts/gpoint-scheduled-backup.py",
     "scripts/native_release_intent.py",

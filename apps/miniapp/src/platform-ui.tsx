@@ -577,9 +577,9 @@ export function AdminPanel() {
         <button onClick={() => setPreflightId(job.id)}>{tr('Manual review')}</button>
         {preflightId === job.id && <>
           {preflightUrl && (job.video ? <video controls src={preflightUrl} style={{ maxWidth: '100%' }} /> : <img alt={tr('Manual review')} src={preflightUrl} style={{ maxWidth: '100%' }} />)}
-          {([['rights','Rights confirmed'],['consent','Consent confirmed'],['age','Age verified'],['privacy','Privacy confirmed'],['fullMediaReviewed','Entire media reviewed']] as const).map(([key,label]) =>
+          {([['rights','Rights confirmed'],['consent','Consent confirmed'],['age','Age verified'],['privacy','Privacy confirmed'],['fullMediaReviewed','Entire media reviewed'],['aiProcessing','AI processing authorized']] as const).map(([key,label]) =>
             <label key={key}><input type="checkbox" checked={!!preflightChecks[key]} onChange={e => setPreflightChecks({ ...preflightChecks, [key]: e.target.checked })} />{tr(label)}</label>)}
-          <button disabled={!preflightUrl || !reason.trim() || !['rights','consent','age','privacy','fullMediaReviewed'].every(k => preflightChecks[k])} onClick={() => preflightMutation.mutate({ id: job.id, action: 'APPROVE' })}>{tr('Approve')}</button>
+          <button disabled={!preflightUrl || !reason.trim() || !['rights','consent','age','privacy','fullMediaReviewed','aiProcessing'].every(k => preflightChecks[k])} onClick={() => preflightMutation.mutate({ id: job.id, action: 'APPROVE' })}>{tr('Approve')}</button>
           <button disabled={!reason.trim()} onClick={() => preflightMutation.mutate({ id: job.id, action: 'REJECT' })}>{tr('Reject')}</button>
           {preflightError && <p role="alert">{tr('Review unavailable')}</p>}
         </>}

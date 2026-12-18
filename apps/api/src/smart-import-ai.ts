@@ -3,6 +3,10 @@ import { buildContentPolicyPrompt, validateThematicAnalysis, type ContentAnalysi
 export function smartImportEnabled(env: NodeJS.ProcessEnv = process.env) {
   return env.GPOINT_SMART_IMPORT_ENABLED === 'true';
 }
+export function smartImportPilotScope(creatorId: string, chatId: string, env: NodeJS.ProcessEnv = process.env) {
+  const includes = (list: string | undefined, id: string) => !!id && (list ?? '').split(',').map(s => s.trim()).filter(Boolean).includes(id);
+  return smartImportEnabled(env) && includes(env.GPOINT_IMPORT_PILOT_CREATOR_IDS, creatorId) && includes(env.GPOINT_IMPORT_PILOT_CHAT_IDS, chatId);
+}
 
 /** One request per publication, including all album images or sampled video frames. */
 export class SmartImportAnalyzer {
@@ -10,7 +14,9 @@ export class SmartImportAnalyzer {
   async analyze(images: readonly Buffer[], sourceText: string, mediaIds: string[], video: boolean): Promise<{ analysis: ContentAnalysis; costUsd: number }> {
     const { GPOINT_IMPORT_MODEL: model, GPOINT_IMPORT_PROVIDER: provider } = this.env;
     const key = this.env.GPOINT_IMPORT_OPENROUTER_KEY || this.env.OPENROUTER_API_KEY;
-    if (!key || model !== 'deepseek/deepseek-v4.1-flash-1214' || !provider || !images.length || images.length > 12 || mediaIds.length !== images.length) throw Error('import AI unavailable');
+    if (!key || this.env.GPOINT_IMPORT_STRICT_ZDR_CONFIRMED !== 'true' || model !== 'deepseek/deepseek-v4.1-flash-1214'
+      || !provider || !/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,99}$/.test(provider)
+      || !images.length || images.length > 12 || mediaIds.length !== images.length) throw Error('import AI unavailable');
     const response = await this.fetcher('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
       headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },

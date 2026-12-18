@@ -15,3 +15,22 @@ export async function smartImportAuthorEvidence(tx: any, creatorId: string, env:
   }, select: { userId: true } }) : [];
   return { adult, currentAgreementAccepted: !!agreement && owners.length > 0 && owners.every(o => acceptances.some((a: any) => a.userId === o.userId)) };
 }
+
+/** Server-side authorization of an existing agreement's actual scope. The
+ * operator must verify the referenced grant covers this channel, external AI
+ * processing and all depicted participants. An allowlist alone is no grant. */
+export function channelImportGrant(channel: { id: string; creatorId: string; telegramChatId: string; connectedAt: Date | null },
+  evidence: { adult: boolean; currentAgreementAccepted: boolean }, env: NodeJS.ProcessEnv = process.env, now = new Date()) {
+  if (!evidence.adult || !evidence.currentAgreementAccepted || !channel.connectedAt) return false;
+  const agreement = creatorAgreementConfig(env);
+  try {
+    const grant = JSON.parse(env.GPOINT_IMPORT_CHANNEL_GRANT ?? 'null');
+    return !!agreement && !!grant && grant.creatorId === channel.creatorId && grant.channelId === channel.id
+      && grant.telegramChatId === channel.telegramChatId && grant.connectedAt === channel.connectedAt.toISOString()
+      && grant.agreementVersion === agreement.version && grant.agreementUrl === agreement.url
+      && typeof grant.evidenceReference === 'string' && !!grant.evidenceReference.trim()
+      && grant.coversFuturePosts === true
+      && grant.rights === true && grant.aiProcessing === true && grant.participantConsentAndAge === true
+      && grant.privacy === true && Number.isFinite(Date.parse(grant.expiresAt)) && Date.parse(grant.expiresAt) > now.getTime();
+  } catch { return false; }
+}

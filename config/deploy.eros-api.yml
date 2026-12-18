@@ -18,6 +18,8 @@ servers:
       env-file:
         - /opt/gpoint/env/production.env
         - /opt/gpoint/env/eros-api.env
+        - /opt/gpoint/env/openrouter.env
+        - /opt/gpoint/env/smart-import.env
       volume: /opt/gpoint/layer7-staging/media:/data/media
     proxy:
       path_prefixes:
