@@ -47,6 +47,12 @@ After preflight, the automatic path requires a validated thematic IMPORT and ind
 
 Before enabling automation, OWNER and architecture must approve a trustworthy revision-bound source for rights, consent, age and privacy, independently validate image safety and full-video coverage, verify private storage and ZDR, and pass the exact-SHA CI gates. Record automatic decisions in the existing moderation audit. Keep the protected pilot available for uncertain cases.
 
+## Existing evidence inventory
+
+The importer reuses the latest verified adult age record for each Creator OWNER, checking verification time and expiry. It verifies the current channel-to-Creator binding, connection generation, import settings and pilot allowlist. It can reuse acceptance of the currently configured Creator Agreement only when the owner, version and document URL match. Agreement acceptance is optional at channel connection when no agreement is configured, so absence never constitutes consent. The automatic publication branch requires current acceptance.
+
+Channel connection displays a rights declaration, but the persisted agreement acceptance is user-scoped and does not record an explicit channel-specific AI-processing grant or the agreement's substantive scope. Telegram administrator rights establish channel control only. Neither those records nor the owner's age establish rights, consent or age for other participants. The existing preflight remains required until a verified, applicable source covers each publication and all depicted participants. There are no new forms or repeat owner-age checks. This candidate therefore does not enable unattended import. Full-video safety and independent image safety remain separate prerequisites.
+
 ## Final integration audit
 
 The local candidate removes the previously proposed mandatory Misskey accessory and its release hooks. The optional detector adapter remains in the codebase. Eros source and production deployment are unchanged. GitHub main, the last successful native deployment receipt, and read-only Layer7 Core API container identity were observed at 330d09ed28fc5b4a8cd839bd4a92c3c0f0b3321f. This is historical receipt evidence; live Layer7 state still requires read-only verification in the authorized release gate.

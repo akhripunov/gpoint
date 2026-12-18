@@ -4,6 +4,7 @@ import { SmartImportAnalyzer, smartImportEnabled } from './smart-import-ai.js';
 import { downloadImportMedia, imagePreview, videoFrames, UnsupportedVideoError } from './smart-import-media.js';
 import { eligibleMessage, preflightApproved, privateAnalysisText } from './smart-import-queue.js';
 import { automaticImportEnabled, automaticPublicationDecision, independentImageSafety } from './smart-import-publication.js';
+import { smartImportAuthorEvidence } from './smart-import-evidence.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 import { inspectImage } from './media-metadata.js';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
@@ -72,10 +73,8 @@ export async function processSmartImport(id: string, deps: {
     // Only explicitly authorized creators may be sent to the external provider during the pilot.
     const authorized = (process.env.GPOINT_IMPORT_PILOT_CREATOR_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean);
     if (!authorized.includes(channel.creatorId)) return finish('REVIEW','pilot-authorization-required');
-    const owners = await db.creatorOwner.findMany({ where: { creatorId: channel.creatorId, role: 'OWNER' }, select: { userId: true } });
-    const ages = await db.gpointAgeAssurance.findMany({ where: { userId: { in: owners.map(o => o.userId) } }, orderBy: { version: 'desc' } });
-    const now = new Date();
-    if (!owners.length || owners.some(o => { const a = ages.find(x => x.userId === o.userId); return !a || a.ageBand !== 'adult' || a.status !== 'verified' || !a.verifiedAt || a.verifiedAt > now || (a.expiresAt !== null && a.expiresAt <= now); }))
+    const authorEvidence = await smartImportAuthorEvidence(db, channel.creatorId);
+    if (!authorEvidence.adult)
       return finish('REVIEW','verified-adult-creator-required');
     // The operator must independently clear rights, consent and privacy for this exact revision
     // before any media or caption is sent outside GPoint.
@@ -181,15 +180,11 @@ export async function processSmartImport(id: string, deps: {
       if (!current || current.telegramChatId !== initial.chatId || current.connectedAt?.getTime() !== channel.connectedAt?.getTime()
         || messages.some(m => !eligibleMessage(m, current)) || held !== ids.length || newer) return null;
       // Recheck ownership and age after external work and before publication.
-      const currentOwners = await tx.creatorOwner.findMany({ where: { creatorId: channel.creatorId, role: 'OWNER' }, select: { userId: true } });
-      const currentAges = await tx.gpointAgeAssurance.findMany({ where: { userId: { in: currentOwners.map(o => o.userId) } }, orderBy: { version: 'desc' } });
       const checkTime = new Date();
-      const ownerVerified = currentOwners.length > 0 && currentOwners.every(o => {
-        const a = currentAges.find(x => x.userId === o.userId);
-        return a?.ageBand === 'adult' && a.status === 'verified' && !!a.verifiedAt && a.verifiedAt <= checkTime && (a.expiresAt === null || a.expiresAt > checkTime);
-      });
+      const currentEvidence = await smartImportAuthorEvidence(tx, channel.creatorId, process.env, checkTime);
       const publish = publication === 'PUBLISH' && automaticImportEnabled() && current.importMode !== 'MANUAL'
-        && ownerVerified && (process.env.GPOINT_IMPORT_PILOT_CREATOR_IDS ?? '').split(',').map(s => s.trim()).includes(channel.creatorId)
+        && currentEvidence.adult && currentEvidence.currentAgreementAccepted
+        && (process.env.GPOINT_IMPORT_PILOT_CREATOR_IDS ?? '').split(',').map(s => s.trim()).includes(channel.creatorId)
         && members.every((job, i) => preflightApproved(job, messages[i]));
       const first = messages[0];
       const existing = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,

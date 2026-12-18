@@ -12,11 +12,29 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { privateBunnyStorageConfigured } from '../src/smart-import-processor.js';
 import { automaticImportEnabled, automaticPublicationDecision, independentImageSafety } from '../src/smart-import-publication.js';
+import { smartImportAuthorEvidence } from '../src/smart-import-evidence.js';
 
 const channel = { status: 'CONNECTED', importPaused: false, importMode: 'AUTO', importHashtag: null };
 const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
 const result = { decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
   reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [] };
+test('author evidence reuses current verified age and exact agreement without asserting other participants', async () => {
+  const now = new Date('2026-01-02T00:00:00Z');
+  const env = { GPOINT_CREATOR_AGREEMENT_URL: 'https://example.test/terms', GPOINT_CREATOR_AGREEMENT_VERSION: 'v1' };
+  let age: any = { userId: 'owner', ageBand: 'adult', status: 'verified', verifiedAt: new Date('2026-01-01'), expiresAt: null };
+  let accepted = true;
+  const tx = { creatorOwner: { findMany: async () => [{ userId: 'owner' }] },
+    gpointAgeAssurance: { findMany: async () => [age] },
+    creatorAgreementAcceptance: { findMany: async ({ where }: any) => {
+      assert.equal(where.version, 'v1'); assert.equal(where.documentUrl, 'https://example.test/terms');
+      return accepted ? [{ userId: 'owner' }] : [];
+    } } };
+  assert.deepEqual(await smartImportAuthorEvidence(tx, 'creator', env, now), { adult: true, currentAgreementAccepted: true });
+  accepted = false;
+  age = { ...age, expiresAt: now };
+  assert.deepEqual(await smartImportAuthorEvidence(tx, 'creator', env, now), { adult: false, currentAgreementAccepted: false });
+  assert.equal((await smartImportAuthorEvidence(tx, 'creator', {}, now)).currentAgreementAccepted, false);
+});
 test('automatic publication requires explicit opt-in, revision evidence and independent complete media safety', async () => {
   const analysis = validateThematicAnalysis(result, { mediaIds: ['1'], sourceText: 'Hello' });
   const job = { channelId: 'channel', version: importVersion(message), result: { preflight: {
