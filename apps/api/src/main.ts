@@ -9,7 +9,7 @@ import { mediaOptimizationStatus } from './media-delivery.js';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 
-@Controller('health') class HealthController { @Get('live') live() { return { status: 'ok' }; } @Get('ready') ready() { return { status: 'ok', imageOptimization: mediaOptimizationStatus(), imageSafety: { enabled: Boolean(process.env.GPOINT_SAFETY_URL), failClosed: true }, search: { enabled: process.env.SEARCH_ENABLED === 'true', mode: process.env.SEARCH_ENABLED === 'true' ? 'meilisearch-derived' : 'deferred' }, notifications: { enabled: process.env.NOTIFICATIONS_PROVIDER === 'novu', mode: process.env.NOTIFICATIONS_PROVIDER === 'novu' ? 'external-provider' : 'deferred' } }; } }
+@Controller('health') class HealthController { @Get('live') live() { return { status: 'ok' }; } @Get('ready') ready() { return { status: 'ok', imageOptimization: mediaOptimizationStatus(), imageSafety: { enabled: Boolean(process.env.GPOINT_SAFETY_URL) && (process.env.GPOINT_SAFETY_PROVIDER !== 'misskey-sensitive-detector' || process.env.GPOINT_MISSKEY_ENABLED === 'true'), failClosed: true }, search: { enabled: process.env.SEARCH_ENABLED === 'true', mode: process.env.SEARCH_ENABLED === 'true' ? 'meilisearch-derived' : 'deferred' }, notifications: { enabled: process.env.NOTIFICATIONS_PROVIDER === 'novu', mode: process.env.NOTIFICATIONS_PROVIDER === 'novu' ? 'external-provider' : 'deferred' } }; } }
 import { ExploreController } from './explore.js';
 import { AuthController, CreatorController, MeController, VipController } from './core-v2.js';
 import { PersonalizedReelsController } from './reels-discovery.js';

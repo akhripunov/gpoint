@@ -18,7 +18,12 @@
     "!packages/agata-client/**",
     "!packages/gpoint-codex-mcp/**",
     "!packages/db/prisma/migrations/**",
-    "!packages/db/prisma/production-approved-migrations.json"
+    "!packages/db/prisma/production-approved-migrations.json",
+    "infra/production/sensitive-detector/config.mjs",
+    "infra/production/sensitive-detector/image.json",
+    "scripts/prepare-misskey-secret.py",
+    "scripts/misskey-release.sh",
+    "scripts/verify-misskey-accessory.py"
   ],
   "miniapp": [
     "apps/miniapp/**",

@@ -65,3 +65,13 @@ test('http translation adapter returns provider output and safe fallback', async
     assert.deepEqual(await provider.translate('Русский', 'ru'), { text: 'Русский', provider: 'fallback-untranslated' });
   } finally { globalThis.fetch = original; }
 });
+
+test('restored Misskey cannot enable automatic publication without separate activation', async () => {
+  const { safetyPublicationStatus } = await import('../src/content-safety-policy.js');
+  const { safetyProviderFromEnv, UnconfiguredSafetyProvider } = await import('../src/safety-provider.js');
+  const env = { GPOINT_SAFETY_PROVIDER: 'misskey-sensitive-detector', GPOINT_SAFETY_URL: 'http://detector', GPOINT_MISSKEY_ENABLED: 'false' };
+  assert.ok(safetyProviderFromEnv(env) instanceof UnconfiguredSafetyProvider);
+  assert.equal(safetyPublicationStatus('SAFE', 'AUTO', env), 'PENDING_MODERATION');
+  assert.equal(safetyPublicationStatus('SUGGESTIVE', 'AUTO', { ...env, GPOINT_MISSKEY_ENABLED: 'true' }), 'PENDING_MODERATION');
+  assert.equal(safetyPublicationStatus('UNCERTAIN', 'AUTO', { ...env, GPOINT_MISSKEY_PUBLICATION_ENABLED: 'true' }), 'PENDING_MODERATION');
+});

@@ -14,7 +14,17 @@ The upstream [API](https://github.com/misskey-dev/sensitive-detector/blob/v0.0.2
 
 Original ONNX model SHA-256 5d301453a17e10878d412bc9d03a4a2d0e8c9a54b03158d2b714dd2d83caa6de; ONNX Runtime 1.27.0 CPU, two intra-op threads, one inter-op thread on Mac. RGB 299x299 with white padding, float32 / 255. Pillow preprocessing approximates the Sharp adapter. This is a direct model test, not a deployed HTTP service test.
 
-49 local image files yielded 29 below the historical 0.8 threshold, 15 Sexy, 2 Neutral and 3 Porn. Seven videos sampled at five uniformly spaced points yielded 35 frames, 25 below threshold, 5 Porn, 1 Sexy and 4 Neutral. No decode/inference errors were observed. These are model outputs, not verified content labels. The files are not necessarily unique publications. No personal content is included in this report.
+The retained aggregate from the earlier CPU run contains 49 image files and 35 frames from seven videos (five uniform samples per video). No new inference was run for this review.
+
+| Input | SAFE | SUGGESTIVE | UNCERTAIN / REVIEW | EXPLICIT | REVIEW share |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 49 photos | 2 | 15 | 29 | 3 | 59.18% |
+| 35 video frames | 4 | 1 | 25 | 5 | 71.43% |
+| Combined 84 observations | 6 | 16 | 54 | 8 | 64.29% |
+
+SAFE corresponds to Neutral, SUGGESTIVE to Sexy, EXPLICIT to Porn/Hentai, and below-threshold results to UNCERTAIN. No Hentai outputs were recorded. These are historical aggregate outputs, not independent policy labels. The preserved record does not bind each result to a reviewed publication or frame, and the previous independent photo relevance labels are not safety labels. Confirmed false blocks, missed violations and their rates are therefore **not determinable**. The 3 photo and 5 frame EXPLICIT outputs are candidates for review, not confirmed violations or false blocks. Sexy alone is not a block. Video frame REVIEW share is not a whole-video decision rate; all seven videos remain REVIEW under the full-video safety requirement. The files are not necessarily unique publications. No personal content is included here.
+
+An independent authorized safety annotation of each retained observation, with identity alignment and adjudication of disagreements, is required to establish false-block and miss rates. If the mapping was deleted, these rates cannot be recovered from aggregate counts. No new geometric calibration is used as evidence of classification quality.
 
 A separate synthetic 6-second 640x360 24 FPS video was decoded and inferred sequentially. Results include FFmpeg startup and decoding.
 
@@ -35,6 +45,24 @@ The adapter includes bounded ordered batches and fails closed on incomplete resu
 
 ## Release integration and rollback
 
-The current release role map and image build do not yet include a detector role. Before deployment, integrate its pinned image and private Kamal accessory lifecycle into the existing Native First workflow, including both Core configuration variants, exact artifact verification, secret injection, health/network checks, explicit scoped release authorization and rollback of the prior digest/config. Do not edit the live VPS or invoke a parallel Compose deployment. Verify API and Worker can reach the same private alias and fail closed on detector outage. Preserve Eros and existing release gates. Rollback must restore the prior verified accessory and environment state without enabling auto-publication.
+The candidate integrates the official pinned image as a private Kamal accessory in both Core configurations. The existing protected workflow performs a read-only baseline check, provisions a root-only secret, verifies the image and boots the accessory before Core deployment. The accessory is restricted to the Kamal network, with no published port, read-only filesystem, dropped capabilities, restart policy and CPU, memory and PID limits. Its upstream healthcheck and runtime identity are verified. The API and Worker share the private network. The detector and automatic publication flags remain false. An unavailable or malformed response remains UNCERTAIN. The receipt binds the running accessory identity. Rollback checks the target receipt against its Core configuration, retains the accessory for an integrated target and stops/removes it for a pre-integration target after Core rollback. The protected secret is retained. No separate deployment path is authorized.
 
-Candidate is not READY_FOR_RELEASE. Required remaining evidence includes an exact-SHA handoff gate, canonical workflow integration tests, Layer7 resource and health measurements and labeled safety calibration. No push, deployment or activation was performed.
+The rollback checks are exercised locally with mocked Docker and workflow contract tests. Real Kamal boot, private reachability, image health and rollback on Layer7 require an authorized release and remain unverified. A failure during accessory boot or rollback must stop the release for reconciliation; do not invoke a parallel deployment.
+
+## Layer7 measurement plan
+
+After an authorized deployment, establish a read-only baseline of CPU, memory, restarts and health for Core, Worker, PostgreSQL, Redis and Eros. Use only a bounded approved synthetic workload, one request at a time initially. Record wall time, process CPU, peak RSS, throughput, batch size and error/partial-response counts at 2, 5, 10 FPS and native frame rate. Monitor contention and stop on health degradation or resource pressure. Verify every ordered result; never promote an incomplete batch. Full-video safety remains REVIEW. No Layer7 measurements or live smoke were performed for this candidate.
+
+For planning only, two posts per model per day, 80% photos and 20% videos, one photo per photo post and 60-second videos at 24 FPS give the following daily demand. Actual album size, duration, frame rate and headroom can change demand substantially.
+
+| Models | Photos/day | Videos/day | Frames/day at 2 FPS | Frames/day at 24 FPS |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 160 | 40 | 4,800 | 57,600 |
+| 500 | 800 | 200 | 24,000 | 288,000 |
+| 1,000 | 1,600 | 400 | 48,000 | 576,000 |
+| 5,000 | 8,000 | 2,000 | 240,000 | 2,880,000 |
+| 10,000 | 16,000 | 4,000 | 480,000 | 5,760,000 |
+
+Add photo inference and divide by measured sustainable Layer7 throughput and available processing time. Sampling cannot guarantee detection of short scenes. Mac timing is not a Layer7 capacity estimate.
+
+Status remains LOCAL_PENDING_RELEASE. Independent labeled safety validation and Layer7 runtime measurements remain open. No push, deployment, activation or Eros changes were performed.

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -254,8 +255,23 @@ def main() -> int:
     public_ingress = {"proxy": "kamal-proxy", "httpPort": 80, "httpsPort": 443,
                       "tls": "PASS", "routes": "PASS"}
 
+    # The release host receives this verifier with the manifest writer. Bind the
+    # actual private accessory to the receipt without including its environment.
+    verifier_path = Path(__import__("native_release_intent").__file__).with_name("verify-misskey-accessory.py")
+    spec = importlib.util.spec_from_file_location("misskey_verifier", verifier_path)
+    if spec is None or spec.loader is None:
+        raise SystemExit("Misskey verifier is missing")
+    verifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verifier)
+    detector = docker_json("inspect", verifier.NAME)[0]
+    detector_image = docker_json("image", "inspect", verifier.IMAGE)[0]
+    verifier.validate(detector, detector_image)
+    misskey_receipt = {"image": verifier.IMAGE, "sourceRevision": verifier.REVISION,
+                       "containerId": detector["Id"], "healthStatus": "healthy"}
+
     manifest = {
         "schema": "gpoint-kamal-production-manifest/v2",
+        "misskeyAccessory": misskey_receipt,
         "operationMode": "ordinary",
         "result": "PASS",
         "verifiedAtUtc": datetime.now(timezone.utc).isoformat(),
