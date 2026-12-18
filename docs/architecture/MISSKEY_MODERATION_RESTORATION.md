@@ -66,3 +66,51 @@ For planning only, two posts per model per day, 80% photos and 20% videos, one p
 Add photo inference and divide by measured sustainable Layer7 throughput and available processing time. Sampling cannot guarantee detection of short scenes. Mac timing is not a Layer7 capacity estimate.
 
 Status remains LOCAL_PENDING_RELEASE. Independent labeled safety validation and Layer7 runtime measurements remain open. No push, deployment, activation or Eros changes were performed.
+
+## Calibration review
+
+The original model was rerun locally on the existing export, with Sharp 299×299
+preprocessing and the same five uniform frame positions per video. No media or
+per-item scores are stored in Git. A visual-only preliminary annotation was
+frozen before inference. It is not independent expert adjudication or proof of
+rights, age or consent. Three photo observations were marked REVIEW, and the
+remaining observations provisionally ALLOW. There is no confirmed BLOCK
+control. The same author and correlated video frames limit generalization.
+The photo split was 35/14 and the video split four/three whole videos (20/15
+frames). A cross-photo near-duplicate split audit and independent labeling
+remain necessary. No threshold is approved from this sample.
+
+With the current contain/white-pad preprocessing, top classes for photos
+were Sexy 35, Neutral 6, Porn 8; for frames Porn 9, Sexy 12, Neutral 14.
+Drawing and Hentai were never top. Median maximum scores were 0.781 and
+0.625 respectively. The 0.8 cutoff alone marked 30/49 photos and 25/35 frames
+uncertain. This new Sharp run differs by one photo from the historical Pillow
+run; resizing and decoder differences matter. Scores are not calibrated
+probabilities of a policy violation. Mean score vectors in
+Drawing/Hentai/Neutral/Porn/Sexy order were 0.008/0.005/0.171/0.202/0.614
+for photos and 0.016/0.009/0.387/0.286/0.302 for frames.
+
+For comparison, stretch and center-crop changed photo low-score counts to
+24 and 23 and frame counts to 28 and 27. Cropping discards evidence and
+stretching distorts it. Neither is adopted.
+
+Preliminary decisions below combine 49 photos and 35 frames. Counts are
+ALLOW / REVIEW / BLOCK, and false blocks refer only to provisional ALLOW
+annotations. REVIEW annotations are not proven violations.
+
+| Threshold | Calibration (55) | Holdout (29) | Provisional false blocks, calibration / holdout |
+| --- | --- | --- | --- |
+| 0.8 | 16 / 35 / 4 | 5 / 20 / 4 | 4 / 3 |
+| 0.7 | 31 / 20 / 4 | 7 / 18 / 4 | 4 / 3 |
+| 0.6 | 37 / 12 / 6 | 12 / 13 / 4 | 6 / 3 |
+| 0.5 | 41 / 7 / 7 | 18 / 4 / 7 | 6 / 6 |
+
+At 0.5, one provisional REVIEW observation in each split becomes ALLOW.
+There are no independently confirmed forbidden positives, so miss rate is
+undefined at every threshold. The 10% unnecessary-REVIEW target cannot be
+validated. Keep 0.8 and the existing preprocessing, safety gates and disabled
+publication flags. Video decisions require full-video safety review even
+when individual frames are ALLOW. For launch, obtain independently
+adjudicated authorized positive and negative controls, deduplicate and split
+by publication/creator, then verify private Layer7 health and resource limits
+through the authorized pipeline. No deployment or activation was performed.
