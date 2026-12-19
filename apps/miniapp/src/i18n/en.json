@@ -687,5 +687,22 @@
   "By connecting a channel, you confirm you have rights to its content.": "By connecting a channel, you confirm you have rights to its content.",
   "By verifying this channel again, you confirm rights to its content.": "By verifying this channel again, you confirm rights to its content.",
   "GPoint automatically imports and analyzes eligible posts with AI (DeepSeek).": "GPoint automatically imports and analyzes eligible posts with AI (DeepSeek).",
-  "Channel connection needs attention. Check the bot permissions in Telegram.": "Channel connection needs attention. Check the bot permissions in Telegram."
+  "Channel connection needs attention. Check the bot permissions in Telegram.": "Channel connection needs attention. Check the bot permissions in Telegram.",
+  "Comments": "Comments",
+  "Add a comment": "Add a comment",
+  "Send": "Send",
+  "Comment actions": "Comment actions",
+  "Delete comment": "Delete comment",
+  "Report comment": "Report comment",
+  "Report submitted": "Report submitted",
+  "Post actions": "Post actions",
+  "Preferences saved": "Preferences saved",
+  "Share via Telegram": "Share via Telegram",
+  "System share": "System share",
+  "Report post": "Report post",
+  "SPAM": "SPAM",
+  "SAFETY": "SAFETY",
+  "PRIVACY": "PRIVACY",
+  "OTHER": "OTHER",
+  "Post unavailable": "Post unavailable"
 }

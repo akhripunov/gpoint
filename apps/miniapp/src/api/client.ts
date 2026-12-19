@@ -171,3 +171,10 @@ export const createPremiumInvoice = () => request<{ invoiceUrl: string; subscrip
 export const setPremiumRenewal = (canceled: boolean) => request<{ renewalStatus: 'ON' | 'OFF' }>('/premium/renewal', { method: 'POST', body: JSON.stringify({ canceled }) });
 
 export const updateAppLanguage = (language: AppLanguage | null) => request<{ appLanguage: AppLanguage | null }>('/me/language', { method: 'PATCH', body: JSON.stringify({ language }) });
+
+export type PostCommentDTO = { id: string; name: string; avatarUrl?: string | null; text: string; createdAt: string; canDelete: boolean };
+export const postComments = (id: string, cursor?: string) => request<{items:PostCommentDTO[];nextCursor:string|null}>(`/feed/${encodeURIComponent(id)}/comments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
+export const addPostComment = (id: string, text: string) => request<PostCommentDTO>(`/feed/${encodeURIComponent(id)}/comments`, {method:'POST',body:JSON.stringify({text})});
+export const deletePostComment = (id: string, commentId: string) => request(`/feed/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, {method:'DELETE'});
+export const reportContent = (id: string, reason: string, commentId?: string) => request(`/feed/${encodeURIComponent(id)}${commentId ? `/comments/${encodeURIComponent(commentId)}` : ''}/report`, {method:'POST',body:JSON.stringify({reason})});
+export const getFeedPost = (id: string) => request<any>(`/feed/${encodeURIComponent(id)}`);

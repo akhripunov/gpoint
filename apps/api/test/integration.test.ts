@@ -945,3 +945,18 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
     await prisma.creator.delete({ where: { id: creator.id } });
   }
 });
+
+test('post comments enforce ownership and persist reports', async () => {
+  await prisma.creatorProfile.update({where:{creatorId},data:{status:'APPROVED'}});
+  const post = await prisma.post.create({data:{creatorId,type:'TEXT',status:'PUBLISHED',caption:'Comment fixture'}});
+  const created = await call(`/feed/${post.id}/comments`, creatorToken, 'POST', {text:'Integration comment'});
+  assert.equal(created.response.status, 201);
+  const list = await call(`/feed/${post.id}/comments`, creatorToken);
+  assert.ok(list.data.items.some((x:any) => x.id === created.data.id && x.canDelete));
+  const forbidden = await call(`/feed/${post.id}/comments/${created.data.id}`, otherToken, 'DELETE');
+  assert.equal(forbidden.response.status, 404);
+  const report = await call(`/feed/${post.id}/comments/${created.data.id}/report`, otherToken, 'POST', {reason:'OTHER'});
+  assert.equal(report.response.status, 201);
+  const removed = await call(`/feed/${post.id}/comments/${created.data.id}`, creatorToken, 'DELETE');
+  assert.equal(removed.response.status, 200);
+});

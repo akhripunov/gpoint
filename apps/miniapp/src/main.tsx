@@ -1,3 +1,4 @@
+import { PostCard } from "./post-card";
 import { ChannelConnection } from "./channel-connection";
 import { tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
 import { updateAppLanguage } from "./api/client";
@@ -15,6 +16,7 @@ import {
 } from "@tanstack/react-query";
 import {
   auth,
+  getFeedPost,
   ageAssuranceState,
   acceptCreatorPolicy,
   type AgeAssuranceDTO,
@@ -77,7 +79,7 @@ import {
   AdminPanel,
   CreatorWorkspaceDashboard,
 } from "./platform-ui";
-import { AvatarImage, BackButton, BottomNav, GPointMenu, ProfileModeSwitch } from "./ui";
+import { AvatarImage, BackButton, BottomNav, GPointMenu, GPointToastProvider, ProfileModeSwitch } from "./ui";
 import { creatorChannelAvatarSource } from "./avatar-display.js";
 import { MessagesInbox, ModelChat } from "./messages-ui";
 import { GiftSheet } from "./gifts-ui";
@@ -497,7 +499,8 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
           <button type="button" className={layout === "list" ? "selected" : ""} aria-label={tr("List view")} aria-pressed={layout === "list"} onClick={() => setLayout("list")}><List size={20} aria-hidden="true" /></button>
         </div>
       </div>
-      {tab === "Posts" && (
+      {tab === "Posts" && layout === "list" && <div className="model-profile-post-list">{profilePosts.map(post => <PostCard key={post.id} post={{...post, creator:c}} />)}</div>}
+      {tab === "Posts" && layout === "grid" && (
         <div className={`free-grid model-profile-content-${layout}`}>
           {profilePosts.map((post) => <ProfilePostTile key={post.id} post={post} />)}
         </div>
@@ -1096,132 +1099,13 @@ function TelegramStarsActivity({ back }: { back: () => void }) {
     </section>
   );
 }
-function FeedCard({
-  post,
-  open,
-  mode,
-  prioritizeMedia,
-}: {
-  post: any;
-  open: (c: any) => void;
-  mode: "for-you" | "following";
-  prioritizeMedia: boolean;
-}) {
-  const qc = useQueryClient();
-  const [liked, setLiked] = useState(!!post.likedByMe);
-  const [likes, setLikes] = useState(post.likesCount ?? 0);
-  const like = useMutation<any, Error, void, { liked: boolean; likes: number }>(
-    {
-      mutationFn: () => (liked ? unlikePost(post.id) : likePost(post.id)),
-      onMutate: async () => {
-        const previous = { liked, likes };
-        setLiked(!liked);
-        setLikes(Math.max(0, likes + (liked ? -1 : 1)));
-        return previous;
-      },
-      onError: (_e, _v, ctx) => {
-        if (ctx) {
-          setLiked(ctx.liked);
-          setLikes(ctx.likes);
-        }
-      },
-      onSuccess: (r: any) => {
-        setLiked(r.likedByMe);
-        setLikes(r.likesCount);
-      },
-    },
-  );
-  const f = useMutation({
-    mutationFn: () => follow(post.creator.id, !post.following),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }),
-  });
-  useEffect(() => {
-    engagement(
-      "POST_IMPRESSION",
-      "POST",
-      post.id,
-      mode === "for-you" ? "FOR_YOU" : "FOLLOWING",
-    ).catch(() => undefined);
-  }, [post.id, mode]);
-  return (
-    <article
-      className="post-card"
-      tabIndex={0}
-      aria-label={`Post by ${post.creator.displayName}. Open model profile.`}
-      onClick={(event) => {
-        if ((event.target as HTMLElement).closest("button, a, video, details")) return;
-        open(post.creator);
-      }}
-      onKeyDown={(event) => {
-        if (
-          (event.key === "Enter" || event.key === " ") &&
-          event.target === event.currentTarget
-        ) {
-          event.preventDefault();
-          open(post.creator);
-        }
-      }}
-    >
-      <div className="post-header">
-        <button className="post-creator" onClick={() => open(post.creator)}>
-          <AvatarImage src={post.creator.avatarUrl} name={post.creator.displayName} imageClassName="avatar tiny" fallbackClassName="avatar tiny" fallbackLength={2} />
-          <span className="post-identity">
-            <strong>{post.creator.displayName}</strong>
-            {post.creator.verified && <V on />}
-          </span>
-        </button>
-        <button className="post-follow" onClick={() => f.mutate()}>
-          {post.following ? "Following" : "Follow"}
-        </button>
-        <PreferenceMenu
-          entityType="POST"
-          entityId={post.id}
-          creatorId={post.creator.id}
-        />
-      </div>
-      {post.media?.map((m: any) => (
-        <div className="post-media" key={m.id}>
-          {m.kind === "VIDEO" ? (
-            <video
-              muted
-              playsInline
-              preload="metadata"
-              src={mediaUrl(m.readUrl)}
-            />
-          ) : (
-            <BlurHashImage
-              hash={m.blurHash}
-              alt={`${post.creator.displayName} post`}
-              src={mediaUrl(m.readUrl)}
-              width={m.width}
-              height={m.height}
-              prioritize={prioritizeMedia}
-            />
-          )}
-        </div>
-      ))}
-      <div className="post-actions">
-        <button
-          aria-label={liked ? "Unlike" : "Like"}
-          onClick={() => like.mutate()}
-        >
-          {liked ? "♥" : "♡"} <span>{likes}</span>
-        </button>
-        <button aria-label={tr("Comment")} disabled>
-          ◌
-        </button>
-        <button aria-label={tr("Share")} disabled>
-          ↗
-        </button>
-      </div>
-      {post.caption && (
-        <p className="post-caption">
-          <strong>{post.creator.displayName}</strong> {post.caption}
-        </p>
-      )}
-    </article>
-  );
+function LinkedPost({ id, open }: { id: string; open: (c: any) => void }) {
+  const post = useQuery({ queryKey:["linked-post",id], queryFn:() => getFeedPost(id), retry:false });
+  if (post.isLoading) return <p role="status">{tr("Loading…")}</p>;
+  if (post.isError || !post.data) return <p role="alert">{tr("Post unavailable")}</p>;
+  return <PostCard post={post.data} open={open} prioritizeMedia />;
 }
+
 function FeedTabs({
   mode,
   go,
@@ -1327,7 +1211,7 @@ function Feed({
     <section className="feed">
       <FeedTabs mode={mode} go={go} />
       {items.map((p: any, index: number) => (
-        <FeedCard key={p.id} post={p} open={open} mode={mode} prioritizeMedia={index < 2} />
+        <PostCard key={p.id} post={p} open={open} prioritizeMedia={index < 2} />
       ))}
       {mode === "for-you" && (
         <div className="feed-discovery">
@@ -1339,6 +1223,11 @@ function Feed({
 }
 function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (user: any) => void }) {
   const qc = useQueryClient();
+  const [linkedPostId, setLinkedPostId] = useState(() => {
+    const path = window.location.pathname.match(/^\/post\/([a-zA-Z0-9_-]{1,128})\/?$/)?.[1];
+    const start = telegramModelStartParam()?.match(/^post_([a-zA-Z0-9_-]{1,128})$/)?.[1];
+    return path ?? start ?? null;
+  });
   const [launchStartParam] = useState(() => telegramModelStartParam());
   const [premiumPreview] = useState(() => readPremiumReferralPreview(window.location.search, import.meta.env.DEV));
   const [initialMessagesRoute] = useState(() => messagesRouteFromLocation(window.location.pathname));
@@ -1417,6 +1306,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
   const navigate = (next: Screen) => {
+    setLinkedPostId(null);
     const path = next === "admin" ? "/admin" : next === "account" ? "/creator" : next === "messages" ? "/messages" : "/";
     if (next !== "stars" && window.location.pathname !== path) window.history.pushState({ gpoint: true }, "", path);
     setScreen(next);
@@ -1443,6 +1333,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     if (window.location.pathname.startsWith("/model/")) {
       window.history.replaceState(window.history.state, "", "/");
     }
+    setLinkedPostId(null);
     setScreen("for-you");
   };
   const open = (c: any) => {
@@ -1485,7 +1376,8 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
       />}
       {screen === "account" && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={(mode) => setAccountView(mode)} />}
       <main className={`page${messagesView ? " messages-page" : ""}`}>
-        {screen === "for-you" && (
+        {linkedPostId && screen === "for-you" ? <LinkedPost id={linkedPostId} open={open} /> : null}
+        {!linkedPostId && screen === "for-you" && (
           <Feed mode="for-you" open={open} go={navigate} />
         )}{" "}
         {screen === "following" && (
@@ -1736,7 +1628,7 @@ function AuthenticatedApp() {
 }
 const root = createRoot(document.getElementById("root")!);
 markBootStage("REACT_ROOT_CREATED");
-root.render(<BootErrorBoundary><QueryClientProvider client={new QueryClient()}><AuthenticatedApp /></QueryClientProvider></BootErrorBoundary>);
+root.render(<BootErrorBoundary><QueryClientProvider client={new QueryClient()}><GPointToastProvider><AuthenticatedApp /></GPointToastProvider></QueryClientProvider></BootErrorBoundary>);
 markBootStage("REACT_RENDER_CALLED");
 import { decode } from "blurhash";
 function BlurHashImage({

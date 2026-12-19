@@ -710,3 +710,28 @@ body:has(.messages-screen) .bottom-nav{display:grid}
   padding: 8px 12px 12px;
 }
 .profile-language-options [aria-pressed="true"] { border-color: var(--gpoint-accent, #efb6aa); }
+
+/* Feed Post Card V2 */
+.post-card-v2 .post-header { gap:8px; padding:4px 8px 4px 12px; }
+.post-card-v2 .post-creator { flex:1; width:auto; min-width:0; gap:10px; min-height:44px; }
+.post-card-v2 .post-creator strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.post-card-v2 .post-creator .avatar { width:36px; height:36px; }
+.post-card-v2 .post-follow, .post-card-v2 .post-icon, .post-card-v2 .post-actions button { min-height:44px; min-width:44px; display:inline-flex; align-items:center; justify-content:center; gap:5px; }
+.post-card-v2 .post-icon { background:none; border:0; color:var(--sub); }
+.post-card-v2 .post-actions { gap:8px; padding:4px 8px; }
+.post-card-v2 .post-actions button { color:var(--sub); }
+.post-card-v2 .post-actions button.is-liked { color:var(--accent); }
+.post-card-v2 .post-add-comment { border:0; background:none; color:var(--muted); padding:0 12px 8px; min-height:44px; text-align:left; }
+.post-comments { display:grid; gap:12px; max-height:60vh; overflow:auto; }
+.post-comment { display:flex; align-items:flex-start; gap:8px; }
+.post-comment > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.post-comment time { font-size:11px; color:var(--muted); }
+.post-comment p { margin:4px 0; white-space:pre-wrap; }
+.post-comments form { display:flex; gap:8px; }
+.post-comments input { flex:1; min-width:0; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:12px; }
+.post-comments button { min-height:44px; }
+
+.feed-screen .feed, .model-profile-post-list { padding-bottom:calc(var(--nav, 68px) + 24px + env(safe-area-inset-bottom)); }
+.post-comment-actions { display:flex; flex-wrap:wrap; gap:4px; }
+.post-comment-actions button { background:none; border:0; color:var(--accent); font-size:12px; }
+.feed-screen .feed, .feed-screen .post-card-v2, .post-card-v2 .post-header { min-width:0; max-width:100%; }

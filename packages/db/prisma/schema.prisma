@@ -23,6 +23,7 @@ model User {
   owners CreatorOwner[]
   follows Follow[]
   likes PostLike[]
+  comments PostComment[]
   events ProductEvent[]
   roles UserRole[]
   discoveryPreferences UserPreference[]
@@ -740,6 +741,7 @@ model Post {
   telegramChannel TelegramChannel? @relation(fields: [telegramChannelId], references: [id])
   translations PostTranslation[]
   likes PostLike[]
+  comments PostComment[]
   @@unique([telegramChannelId, telegramSourceChatId, telegramMessageId], map: "Post_telegram_source_message_key")
   @@index([source, ingestStatus])
 }
@@ -973,4 +975,29 @@ model SmartImportJob {
   updatedAt DateTime @updatedAt
   @@unique([channelId, chatId, messageId, version])
   @@index([state, nextAttemptAt])
+}
+
+model PostComment {
+  id String @id @default(cuid())
+  postId String
+  userId String
+  text String
+  status String @default("VISIBLE")
+  createdAt DateTime @default(now())
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([postId, status, createdAt, id])
+  @@index([userId])
+}
+
+model ContentReport {
+  id String @id @default(cuid())
+  reporterId String
+  targetType String
+  targetId String
+  reason String
+  status String @default("PENDING")
+  createdAt DateTime @default(now())
+  @@unique([reporterId, targetType, targetId])
+  @@index([status, createdAt])
 }
