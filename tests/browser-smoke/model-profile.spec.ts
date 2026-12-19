@@ -105,3 +105,23 @@ test("F — post click, 3-column grid, bottom nav and 390×844 layout", async ({
   expect(runtimeErrors.get(page)).toEqual([]);
   console.log("LAYOUT_PASS", JSON.stringify(layout));
 });
+
+test("shared profile content switcher preserves Mini App grid and layout", async ({ page }, testInfo) => {
+  await page.goto("/model/models_hub");
+  await expect(page.getByRole("heading", { name: "Models Hub" })).toBeVisible();
+  const selector = page.locator(".model-profile-selector");
+  await selector.locator("summary").click();
+  await selector.getByRole("button", { name: "Reels", exact: true }).click();
+  await expect(selector.locator("summary")).toHaveText("Reels");
+  await expect(page.getByText("No reels yet.", { exact: true })).toBeVisible();
+  await selector.locator("summary").click();
+  await selector.getByRole("button", { name: "Media", exact: true }).click();
+  await expect(selector.locator("summary")).toHaveText("Media");
+  await selector.locator("summary").click();
+  await selector.getByRole("button", { name: "Posts", exact: true }).click();
+  await page.getByRole("button", { name: "List view" }).click();
+  await expect(page.locator(".model-profile-post-list .post-card").first()).toBeVisible();
+  await page.getByRole("button", { name: "Grid view" }).click();
+  await page.screenshot({ path: testInfo.outputPath("miniapp-model-390.png"), fullPage: true });
+  expect(runtimeErrors.get(page)).toEqual([]);
+});

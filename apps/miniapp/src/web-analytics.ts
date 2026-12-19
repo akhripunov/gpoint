@@ -1,4 +1,4 @@
-export type WebAnalyticsEvent = 'page_view' | 'model_view' | 'post_view' | 'reel_view' |
+export type WebAnalyticsEvent = 'telegram_message_click' | 'page_view' | 'model_view' | 'post_view' | 'reel_view' |
   'user_registration' | 'creator_registration' | 'channel_connected' | 'creator_follow' |
   'purchase_started' | 'purchase_completed';
 

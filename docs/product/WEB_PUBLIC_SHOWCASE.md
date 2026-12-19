@@ -42,3 +42,15 @@ and reel page views. Registration, payment and channel events belong to the
 Telegram flows and require separate consent and instrumentation there.
 Google and Bing account verification, conversion setup and GTM publishing
 require owner access. UTM source and medium are restricted to an allowlist.
+
+## Shared presentation
+
+ModelProfileHeader, ModelProfileContentHeading, ModelProfileSwitcher,
+ModelProfileGrid, ModelProfileTile and ModelProfileAbout are shared by the
+Mini App and web. Web supplies the Telegram Message link and URL-based content
+selection. Mini App retains its follow, share, layout and optional creator actions.
+ReelFrame and PostCardFrame provide shared presentation structures. Web
+navigation and responsive page sizing remain web-specific.
+
+With a configured GTM container and consent, Message emits
+`telegram_message_click` without model identifiers or message contents.

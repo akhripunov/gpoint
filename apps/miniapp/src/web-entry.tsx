@@ -45,7 +45,7 @@ function WebApp() {
     return ()=>{observer.disconnect();videos.forEach(v=>v.pause());};
   },[data.items.length,data.kind]);
   const refresh=async()=> {
-    const fresh=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:data.kind, ...(data.id?{id:data.id}:{}),lang:data.lang}));
+    const fresh=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:data.kind, ...(data.id?{id:data.id}:{}),lang:data.lang,...(data.profileTab?{tab:data.profileTab}:{})}));
     setData(fresh);
   };
   useEffect(()=>{ if(token) void refresh().catch(()=>{token=null;sessionStorage.removeItem(key);}); },[]);
@@ -76,7 +76,7 @@ function WebApp() {
         const r=await api<{accessToken:string}>('/auth/telegram-web',{method:'POST',body:JSON.stringify(user)});
         token=r.accessToken;sessionStorage.setItem(key,token);setDialog(null);
         await refresh(); if(pending) {
-          const fresh=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:pending.p.isReel?'reel':'post',id:pending.p.id,lang:data.lang}));
+          const fresh=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:pending.p.isReel?'reel':'post',id:pending.p.id,lang:data.lang,...(data.profileTab?{tab:data.profileTab}:{})}));
           await perform(fresh.items[0],pending.action);
         }
       } catch {setError(ru?'Ошибка входа':'Login failed');}
@@ -101,12 +101,13 @@ function WebApp() {
     if(!data.nextCursor||busy)return;
     setBusy(true);
     try {
-      const next=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:data.kind,...(data.id?{id:data.id}:{}),lang:data.lang,cursor:data.nextCursor}));
+      const next=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:data.kind,...(data.id?{id:data.id}:{}),lang:data.lang,cursor:data.nextCursor,...(data.profileTab?{tab:data.profileTab}:{})}));
       setData(d=>({...d,items:[...d.items,...next.items],nextCursor:next.nextCursor}));
     } catch {setError('Could not load more');} finally {setBusy(false);}
   }
   return <><ShowcasePage data={data} actions={{like:p=>void perform(p,'like'),comment:p=>void perform(p,'comment'),more:()=>void more(),
       share:p=>{const url=location.origin+'/'+(p.isReel?'reel':'post')+'/'+encodeURIComponent(p.id);void (navigator.share?navigator.share({url}):navigator.clipboard.writeText(url)).catch(()=>setError('Could not share'));},
+      message:()=>analytics?.emit('telegram_message_click'),
       report:p=>void perform(p,'report')}}/>
     {data.analyticsContainerId&&<details className="showcase-privacy"><summary>{ru?'Настройки аналитики':'Analytics preferences'}</summary><button onClick={()=>analytics?.consent(true)}>{ru?'Разрешить аналитику':'Allow analytics'}</button> <button onClick={()=>analytics?.consent(false)}>{ru?'Отклонить аналитику':'Decline analytics'}</button></details>}
     <BaseDialog.Root open={!!dialog} onOpenChange={open=>{if(!open){setDialog(null);setError('');}}}>

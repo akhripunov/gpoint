@@ -23,6 +23,28 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-languages a[aria-current]{color:var(--gpoint-accent-primary)}
 @media(max-width:700px){.showcase-languages{margin:0;gap:6px}.showcase-nav{flex-wrap:wrap}}
 .showcase-counts{color:var(--gpoint-text-secondary);font-size:14px}
-.showcase-main section h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;margin:24px 12px 8px}
+.showcase-main section:not(.showcase-model) h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;margin:24px 12px 8px}
 
 .showcase-privacy{max-width:760px;margin:12px auto;padding:10px 16px;color:#b9b5b3;font-size:13px}.showcase-privacy summary{cursor:pointer}.showcase-privacy button{margin:8px 4px 0;padding:7px 12px;border:1px solid #474449;border-radius:8px;background:#111317;color:#f7f5f3}
+/* The profile uses the Mini App's shared structure and token styles. */
+.showcase-model{max-width:590px;margin:auto}
+.showcase-model .model-profile-main{padding:8px 16px 24px}
+.showcase-model>.model-profile-main:first-child{padding:8px 16px 0}
+.showcase-model .model-profile-message{flex:1;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--gpoint-border-subtle);border-radius:999px;color:var(--gpoint-text-primary);text-decoration:none;font-weight:600}
+.showcase-model .model-profile-controls{justify-content:center}
+.showcase-model-bio{color:var(--gpoint-text-secondary);font:400 14px/1.5 Inter,system-ui,sans-serif;white-space:pre-line}
+.model-profile-tile-media{display:block;width:100%;height:100%}
+.showcase-model .model-profile-tile{display:block;color:inherit;text-decoration:none}
+.showcase-reels .reel-card{position:relative;overflow:hidden;height:min(690px,78vh);min-height:320px;margin:12px auto 24px;max-width:390px;border-radius:16px;background:var(--gpoint-surface-primary)}
+.showcase-reels .reel-visual,.showcase-reels .reel-visual video{width:100%;height:100%;object-fit:contain;background:#050607}
+.showcase-reels .reel-overlay{position:absolute;inset:auto 0 0;padding:72px 16px 16px;background:linear-gradient(transparent,rgba(5,6,7,.9));pointer-events:none}
+.showcase-reels .reel-overlay a{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none;pointer-events:auto}
+.showcase-reels .reel-overlay p{margin:8px 0 0;color:var(--gpoint-text-primary)}
+.showcase-reel-actions{position:absolute;right:10px;bottom:110px;display:grid;gap:8px}
+.showcase-reel-actions button{display:grid;place-items:center;gap:3px;min-width:42px;min-height:42px;border:1px solid var(--gpoint-border-subtle);border-radius:24px;background:var(--gpoint-surface-primary);color:var(--gpoint-text-primary)}
+.showcase-shell .post-actions{position:relative}
+.showcase-post-menu{position:relative;margin-left:auto}
+.showcase-post-menu summary{list-style:none;cursor:pointer;padding:7px}
+.showcase-post-menu[open]{z-index:3}
+.showcase-post-menu button{display:block;white-space:nowrap;background:var(--gpoint-surface-primary);padding:8px}
+.showcase-heading h1{font:600 22px/1.3 Inter,system-ui,sans-serif}

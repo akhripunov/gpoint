@@ -1129,3 +1129,8 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 /* The test chat owns the viewport while its lazy panel is mounted. */
 body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
 .creator-dashboard:has(.my-ai-test-chat) .content-tabs{display:none!important}
+.model-profile-selector{position:relative;font:inherit}
+.model-profile-selector summary{list-style:none;cursor:pointer}
+.model-profile-selector-options{position:absolute;z-index:5;top:100%;left:0;min-width:120px;padding:5px;border:1px solid var(--gpoint-border-subtle);border-radius:12px;background:var(--gpoint-surface-primary)}
+.model-profile-selector-options :is(a,button){display:block;width:100%;padding:9px;border:0;background:transparent;color:var(--gpoint-text-primary);text-align:left;text-decoration:none;font:500 14px/20px Inter,system-ui,sans-serif}
+.model-profile-heading-title{color:#f2b9aa;font:700 20px/26px Inter,system-ui,sans-serif;letter-spacing:-.02em}

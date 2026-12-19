@@ -1,3 +1,6 @@
+import { ModelProfileContentHeading, ModelProfileGrid, ModelProfileTile, ModelProfileSwitcher, ModelProfileAbout } from "../../../packages/contracts/src/model-profile-content.js";
+import { ReelFrame } from "../../../packages/contracts/src/reel-frame.js";
+import { ModelProfileHeader } from "../../../packages/contracts/src/model-profile-header.js";
 import { PostCard } from "./post-card";
 import { ChannelConnection } from "./channel-connection";
 import { tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
@@ -449,32 +452,22 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
   return (
     <section className="profile-view model-profile" aria-label={`${c.displayName} model profile`}>
       <GPointAppHeader centered onHome={back} logo={<GPointLogo variant="monogram" />} className="model-profile-header" />
+      <ModelProfileHeader
+        avatar={<AvatarImage src={creatorChannelAvatarSource(c)} name={c.displayName} fallbackLength={2} alt={`${c.displayName} avatar`} />}
+        name={c.displayName} verified={c.verified}
+        verification={<BadgeCheck size={19} className="model-profile-verified" aria-label={tr("Verified")} />}
+        controls={<>
+          <button type="button" className={`model-profile-follow${c.following ? " following" : ""}`} disabled={f.isPending} onClick={() => f.mutate(!c.following)}>{c.following ? "Following" : "Follow"}</button>
+          <button type="button" className="model-profile-message" onClick={() => message(c.slug)} aria-label={`Message ${c.displayName}`}><MessageCircle size={18} strokeWidth={1.8} aria-hidden="true" />{tr("Message")}</button>
+          <button type="button" className="model-profile-share" onClick={shareProfile} aria-label={`Share ${c.displayName}'s model profile`}><Share2 size={20} strokeWidth={1.7} aria-hidden="true" /></button>
+        </>}
+        afterControls={<>
+          {canSendGift && <GiftSheet creatorName={c.displayName} creatorId={c.id} source="profile" triggerClassName="model-profile-gift" />}
+          {shareStatus && <small className="model-profile-share-status" role="status">{shareStatus}</small>}
+        </>}
+        stats={<><span><strong>{postCount}</strong><small>{tr("Posts")}</small></span><span><strong>{Intl.NumberFormat(getLanguage(), { notation: "compact" }).format(c.followersCount)}</strong><small>{tr("Followers")}</small></span></>}
+      />
       <div className="model-profile-main">
-        <div className="model-profile-overview">
-          <span className="model-profile-avatar">
-            <AvatarImage src={creatorChannelAvatarSource(c)} name={c.displayName} fallbackLength={2} alt={`${c.displayName} avatar`} />
-          </span>
-          <div className="model-profile-details">
-            <h1>{c.displayName}{c.verified && <BadgeCheck size={19} className="model-profile-verified" aria-label={tr("Verified")} />}</h1>
-          </div>
-        </div>
-        <div className="model-profile-controls">
-          <button type="button" className={`model-profile-follow${c.following ? " following" : ""}`} disabled={f.isPending} onClick={() => f.mutate(!c.following)}>
-            {c.following ? "Following" : "Follow"}
-          </button>
-          <button type="button" className="model-profile-message" onClick={() => message(c.slug)} aria-label={`Message ${c.displayName}`}>
-            <MessageCircle size={18} strokeWidth={1.8} aria-hidden="true" />{tr("Message")}
-          </button>
-          <button type="button" className="model-profile-share" onClick={shareProfile} aria-label={`Share ${c.displayName}'s model profile`}>
-            <Share2 size={20} strokeWidth={1.7} aria-hidden="true" />
-          </button>
-        </div>
-        {canSendGift && <GiftSheet creatorName={c.displayName} creatorId={c.id} source="profile" triggerClassName="model-profile-gift" />}
-        {shareStatus && <small className="model-profile-share-status" role="status">{shareStatus}</small>}
-        <div className="model-profile-stats">
-          <span><strong>{postCount}</strong><small>{tr("Posts")}</small></span>
-          <span><strong>{Intl.NumberFormat(getLanguage(), { notation: "compact" }).format(c.followersCount)}</strong><small>{tr("Followers")}</small></span>
-        </div>
       {c.vipOffer && (
         <div className="vip-card">
           <div>
@@ -492,54 +485,50 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
           <small>{tr("Payment happens in the creator's Telegram seller flow.")}</small>
         </div>
       )}
-      <div className="model-profile-post-heading">
-        <h2><GPointMenu trigger={<button type="button" className="model-profile-type-trigger" aria-label={tr("Choose content type, current {tab}", { tab: tr(tab) })}>{tr(tab)}<ChevronDown size={16} aria-hidden="true" /></button>} items={["Posts", "Media", "Reels"].map((label) => ({ label, onSelect: () => setTab(label) }))} /></h2>
-        <div className="model-profile-view-toggle" role="group" aria-label={tr("Post layout")}>
+      <ModelProfileContentHeading
+        selector={<ModelProfileSwitcher active={tab.toLowerCase() as 'posts'|'media'|'reels'}
+          labels={{posts:tr("Posts"),media:tr("Media"),reels:tr("Reels")}}
+          onChange={next=>setTab(({posts:"Posts",media:"Media",reels:"Reels"})[next])} />}
+        layout={<div className="model-profile-view-toggle" role="group" aria-label={tr("Post layout")}>
           <button type="button" className={layout === "grid" ? "selected" : ""} aria-label={tr("Grid view")} aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}><Grid3X3 size={19} aria-hidden="true" /></button>
           <button type="button" className={layout === "list" ? "selected" : ""} aria-label={tr("List view")} aria-pressed={layout === "list"} onClick={() => setLayout("list")}><List size={20} aria-hidden="true" /></button>
-        </div>
-      </div>
+        </div>}
+      />
       {tab === "Posts" && layout === "list" && <div className="model-profile-post-list">{profilePosts.map(post => <PostCard key={post.id} post={{...post, creator:c}} />)}</div>}
       {tab === "Posts" && layout === "grid" && (
-        <div className={`free-grid model-profile-content-${layout}`}>
+        <ModelProfileGrid layout={layout}>
           {profilePosts.map((post) => <ProfilePostTile key={post.id} post={post} />)}
-        </div>
+        </ModelProfileGrid>
       )}
       {tab === "Media" && (
-        <div className={`free-grid model-profile-content-${layout}`}>
+        <ModelProfileGrid layout={layout}>
           {mediaPosts.map(({ media, post }) => <ProfileMediaTile key={media.id} media={media} name={c.displayName} caption={post.caption} />)}
-        </div>
+        </ModelProfileGrid>
       )}
       {tab === "Reels" && (
-        <div className={`free-grid model-profile-content-${layout}`}>
+        <ModelProfileGrid layout={layout}>
           {reelPosts.map(({ media, post }) => <ProfileMediaTile key={media.id} media={media} name={c.displayName} caption={post.caption} />)}
-        </div>
+        </ModelProfileGrid>
       )}
       {(tab === "Posts" && !profilePosts.length || tab === "Media" && !mediaPosts.length || tab === "Reels" && !reelPosts.length) &&
         <p className="model-profile-empty">{tr(tab === "Posts" ? "No posts yet." : tab === "Media" ? "No media yet." : "No reels yet.")}</p>}
-      {(c.bio || c.tags.length > 0 || c.telegramUsername || c.telegramTitle || c.telegramDescription) && <details className="model-profile-about">
-        <summary>{tr("About")} {c.displayName}</summary>
-        {c.bio && <p>{c.bio}</p>}
+      {(c.bio || c.tags.length > 0 || c.telegramUsername || c.telegramTitle || c.telegramDescription) && <ModelProfileAbout label={`${tr("About")} ${c.displayName}`} bio={c.bio}>
         {c.telegramUsername && <p>{tr("Telegram · @")}{c.telegramUsername}</p>}
         {c.telegramTitle && c.telegramTitle !== c.displayName && <p>{tr("Telegram channel ·")} {c.telegramTitle}</p>}
         {c.telegramDescription && c.telegramDescription !== c.bio && <p>{c.telegramDescription}</p>}
         {c.tags.length > 0 && <div className="model-profile-tags">{c.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>}
-      </details>}
+      </ModelProfileAbout>}
       </div>
     </section>
   );
 }
 function ProfileMediaTile({ media, name, caption }: { media: PostDTO["media"][number]; name: string; caption: string | null }) {
-  return <div className="model-profile-tile">
-    {media.kind === "IMAGE"
-      ? <img src={mediaUrl(media.readUrl)} alt={caption || `${name} post`} loading="lazy" />
-      : <><video src={mediaUrl(media.readUrl)} muted playsInline preload="metadata" aria-label={caption || `${name} reel`} /><span className="model-profile-video-mark" aria-hidden="true"><Play size={13} fill="currentColor" />{tr("Reel")}</span></>}
-  </div>;
+  return <ModelProfileTile src={mediaUrl(media.readUrl)} kind={media.kind} name={name} caption={caption} />;
 }
 function ProfilePostTile({ post }: { post: PostDTO }) {
   const media = post.media[0];
-  if (media) return <ProfileMediaTile media={media} name={post.creator?.displayName || "Model"} caption={post.caption} />;
-  return <div className="model-profile-tile model-profile-text-tile"><p>{post.caption || "Post"}</p></div>;
+  return <ModelProfileTile src={media ? mediaUrl(media.readUrl) : undefined} kind={media?.kind}
+    name={post.creator?.displayName || "Model"} caption={post.caption} />;
 }
 function Reels({ open }: { open: (slug: string) => void }) {
   const q = useQuery({ queryKey: ["reels"], queryFn: () => reels() });
@@ -634,7 +623,7 @@ function ReelCard({
   index: number;
   open: (slug: string) => void;
 }) {
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const node = ref.current;
@@ -661,8 +650,8 @@ function ReelCard({
       : video.current.pause();
   };
   return (
-    <article ref={ref} className="reel-card">
-      <div className={"reel-visual visual-" + (i % 4)}>
+    <div ref={ref} className="reel-observer">
+      <ReelFrame media={<>
         {media ? (
           <>
             <video
@@ -694,25 +683,15 @@ function ReelCard({
         ) : (
           <span className="reel-play">▶</span>
         )}
-      </div>
-      <div className="reel-overlay">
+      </>} overlay={<>
         <button onClick={() => open(r.creator.slug)}>
-          <span className="avatar tiny">
-            {r.creator.displayName.slice(0, 2).toUpperCase()}
-          </span>
+          <span className="avatar tiny">{r.creator.displayName.slice(0, 2).toUpperCase()}</span>
           <strong>{r.creator.displayName}</strong>
         </button>
         <p>{r.caption}</p>
-        {r.creator.vipOffer && (
-          <VipButton offerId={r.creator.vipOffer.id} placement="REEL" />
-        )}
-      </div>
-      <PreferenceMenu
-        entityType="REEL"
-        entityId={r.id}
-        creatorId={r.creator.id}
-      />
-    </article>
+        {r.creator.vipOffer && <VipButton offerId={r.creator.vipOffer.id} placement="REEL" />}
+      </>} actions={<PreferenceMenu entityType="REEL" entityId={r.id} creatorId={r.creator.id} />} />
+    </div>
   );
 }
 function CreatorArea() {

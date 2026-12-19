@@ -33,7 +33,7 @@ function pathFor(kind:string, id:string) { return '/' + kind + '/' + encodeURICo
 @Controller('showcase')
 export class ShowcaseController {
   @Get('data') async data(@Query('kind') kind = 'feed', @Query('id') id?: string, @Query('cursor') cursor?: string,
-    @Query('lang') lang?: string, @Headers() headers?: Record<string,string|undefined>): Promise<ShowcaseData> {
+    @Query('lang') lang?: string, @Headers() headers?: Record<string,string|undefined>, @Query('tab') tab?:string): Promise<ShowcaseData> {
     if (!['feed','reels','model','post','reel'].includes(kind)) throw new NotFoundException();
     const l=language(lang,headers?.['accept-language']);
     const uid=resolveSession(headers?.authorization?.replace(/^Bearer\s+/i,'')) ?? undefined;
@@ -42,22 +42,24 @@ export class ShowcaseController {
       const c=await db.creator.findFirst({where:{slug:id ?? '',profile:publicProfile},include:{profile:true}});
       if (!c) throw new NotFoundException();
       const avatars=await connectedTelegramChannelAvatarUrls([c.id],db);
-      const [postsCount,reelsCount]=await Promise.all([
+      const [postsCount,reelsCount,followersCount]=await Promise.all([
         db.post.count({where:{...publicPost,creatorId:c.id,isReel:false}}),
-        db.post.count({where:{...publicPost,creatorId:c.id,isReel:true}})
+        db.post.count({where:{...publicPost,creatorId:c.id,isReel:true}}),
+        db.follow.count({where:{creatorId:c.id}})
       ]);
-      model={id:c.id,slug:c.slug,displayName:c.displayName,bio:c.profile?.bio ?? null,avatarUrl:avatars.get(c.id) ?? null,postsCount,reelsCount};
+      model={id:c.id,slug:c.slug,displayName:c.displayName,bio:c.profile?.bio ?? null,avatarUrl:avatars.get(c.id) ?? null,postsCount,reelsCount,followersCount};
     }
     const where:any={...publicPost};
     if (kind === 'feed' || kind === 'reels') where.isReel=kind==='reels';
-    if (kind === 'model') where.creatorId=model!.id;
+    if (kind === 'reels') where.media={some:{media:{kind:'VIDEO',status:'READY'}}};
+    if (kind === 'model') { where.creatorId=model!.id; if(tab==='reels') where.isReel=true; }
     if (kind === 'post' || kind === 'reel') { where.id=id ?? ''; where.isReel=kind==='reel'; }
     if (cursor && !await db.post.findFirst({where:{...where,id:cursor},select:{id:true}})) throw new NotFoundException('cursor unavailable');
     const rows=await db.post.findMany({where,include,orderBy:[{publishedAt:'desc'},{id:'desc'}],take:13,
       ...(cursor ? {cursor:{id:cursor},skip:1} : {})});
     if ((kind==='post'||kind==='reel') && !rows.length) throw new NotFoundException();
     const page=rows.slice(0,12);
-    return { kind:kind as ShowcaseData['kind'], id:id ?? null, lang:l, analyticsContainerId:/^GTM-[A-Z0-9]+$/.test(process.env.GPOINT_GTM_CONTAINER_ID ?? '') ? process.env.GPOINT_GTM_CONTAINER_ID! : null, loginEnabled:process.env.GPOINT_WEB_TELEGRAM_LOGIN_ENABLED === 'true' && Boolean(process.env.TELEGRAM_BOT_TOKEN) && !telegramStarsTestMode(), model, items:await Promise.all(page.map(p=>dto(p,l,uid))),
+    return { kind:kind as ShowcaseData['kind'], id:id ?? null, lang:l, ...(kind==='model'?{profileTab:tab==='media'||tab==='reels'?tab:'posts'}:{}), analyticsContainerId:/^GTM-[A-Z0-9]+$/.test(process.env.GPOINT_GTM_CONTAINER_ID ?? '') ? process.env.GPOINT_GTM_CONTAINER_ID! : null, loginEnabled:process.env.GPOINT_WEB_TELEGRAM_LOGIN_ENABLED === 'true' && Boolean(process.env.TELEGRAM_BOT_TOKEN) && !telegramStarsTestMode(), model, items:await Promise.all(page.map(p=>dto(p,l,uid))),
       nextCursor:rows.length>12 ? page.at(-1)!.id : null };
   }
   @Get('comments/:id') async comments(@Param('id') id:string,@Query('cursor') cursor?:string,@Headers() headers?:Record<string,string|undefined>) {
@@ -85,11 +87,11 @@ export class ShowcaseController {
     return res.type('application/xml').header('Cache-Control','no-store').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
       paths.flatMap(p=>['en','ru'].map(l=>'<url><loc>'+escapeHtml(origin+p+'?lang='+l)+'</loc></url>')).join('')+'</urlset>');
   }
-  @Get('page') async page(@Query('path') path:string,@Query('lang') lang:string,@Res() res:any) {
+  @Get('page') async page(@Query('path') path:string,@Query('lang') lang:string,@Res() res:any,@Query('tab') tab?:string) {
     const match=/^\/(?:((?:model|post|reel))\/([a-zA-Z0-9_-]{1,128})|(reels))?\/?$/.exec(path ?? '/');
     if (!match) return res.code(404).send();
     let data:ShowcaseData;
-    try { data=await this.data(match[1] ?? (match[3]?'reels':'feed'),match[2],undefined,lang); }
+    try { data=await this.data(match[1] ?? (match[3]?'reels':'feed'),match[2],undefined,lang,undefined,tab); }
     catch (e) { if(e instanceof NotFoundException) return res.code(404).send(); throw e; }
     const title=data.model ? data.model.displayName+' · GPoint' : data.items.length && (data.kind==='post'||data.kind==='reel') ? data.items[0].creator.displayName+' · GPoint' : data.kind==='reels' ? 'Reels · GPoint' : 'GPoint — Discover creators';
     const description=(data.model?.bio || ((data.kind==='post'||data.kind==='reel') && data.items[0]?.caption) || 'Explore public creator posts and Reels on GPoint.').slice(0,300);
