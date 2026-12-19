@@ -127,9 +127,9 @@ export function GPointDialog({ trigger, title, description, children, className 
   </BaseDialog.Root>;
 }
 
-export function GPointDrawer({ trigger, title, description, children, className = "", onOpenChange }: { trigger: React.ReactElement; title: string; description?: string; children: ReactNode; className?: string; onOpenChange?: (open: boolean) => void }) {
-  return <BaseDrawer.Root onOpenChange={onOpenChange}>
-    <BaseDrawer.Trigger render={trigger} />
+export function GPointDrawer({ trigger, title, description, children, className = "", open, onOpenChange }: { trigger?: React.ReactElement; title: string; description?: string; children: ReactNode; className?: string; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+  return <BaseDrawer.Root open={open} onOpenChange={onOpenChange}>
+    {trigger && <BaseDrawer.Trigger render={trigger} />}
     <BaseDrawer.Portal>
       <BaseDrawer.Backdrop className="gpoint-dialog-backdrop" />
       <BaseDrawer.Viewport className="gpoint-drawer-viewport">
@@ -146,13 +146,13 @@ export function GPointDrawer({ trigger, title, description, children, className 
   </BaseDrawer.Root>;
 }
 
-export function GPointMenu({ trigger, items }: { trigger: React.ReactElement; items: Array<{ label: string; onSelect: () => void; destructive?: boolean; disabled?: boolean }> }) {
+export function GPointMenu({ trigger, items }: { trigger: React.ReactElement; items: Array<{ label: string; icon?: ReactNode; onSelect: () => void; destructive?: boolean; disabled?: boolean }> }) {
   return <BaseMenu.Root>
     <BaseMenu.Trigger render={trigger} />
     <BaseMenu.Portal>
       <BaseMenu.Positioner className="gpoint-menu-positioner" sideOffset={5}>
         <BaseMenu.Popup className="gpoint-menu-popup">
-          <BaseMenu.List>{items.map((item) => <BaseMenu.Item key={item.label} disabled={item.disabled} className={`gpoint-menu-item${item.destructive ? " is-destructive" : ""}`} onClick={item.onSelect}>{tr(item.label)}</BaseMenu.Item>)}</BaseMenu.List>
+          <BaseMenu.List>{items.map((item) => <BaseMenu.Item key={item.label} disabled={item.disabled} className={`gpoint-menu-item${item.destructive ? " is-destructive" : ""}`} onClick={item.onSelect}>{item.icon && <span className="gpoint-menu-item-icon" aria-hidden="true">{item.icon}</span>}{tr(item.label)}</BaseMenu.Item>)}</BaseMenu.List>
         </BaseMenu.Popup>
       </BaseMenu.Positioner>
     </BaseMenu.Portal>

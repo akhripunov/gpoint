@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 
-test("feed card interactions and responsive layout", async ({ page }) => {
+test("feed card interactions and responsive layout", async ({ page }, testInfo) => {
   await installMiniAppBrowserMocks(page);
   let liked = false;
   let comments: Array<{id:string;name:string;text:string;createdAt:string;canDelete:boolean}> = [];
@@ -24,6 +24,11 @@ test("feed card interactions and responsive layout", async ({ page }) => {
   await expect(card.getByRole("button",{name:"Unlike"})).toHaveAttribute("aria-pressed","true");
   await card.getByRole("button",{name:"Comments"}).click();
   const dialog=page.getByRole("dialog");
+  await expect(dialog.getByText("No comments yet")).toBeVisible();
+  const close = await dialog.getByRole("button",{name:"Close"}).boundingBox();
+  const send = await dialog.getByRole("button",{name:"Send"}).boundingBox();
+  expect(close && send && close.y + close.height <= send.y).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath("comments.png")});
   await dialog.getByRole("textbox",{name:"Add a comment"}).fill("Hello");
   await dialog.getByRole("button",{name:"Send"}).click();
   await expect(dialog.getByText("Hello")).toBeVisible();
@@ -32,10 +37,31 @@ test("feed card interactions and responsive layout", async ({ page }) => {
   await dialog.getByRole("button",{name:"Close"}).click();
   await card.getByRole("button",{name:"Post actions"}).click();
   await expect(page.getByRole("menuitem",{name:"Not interested"})).toBeVisible();
-  await page.keyboard.press("Escape");
-  for (const width of [320,360,390,430]) {
+  await expect(page.getByRole("menuitem")).toHaveCount(3);
+  await page.screenshot({path:testInfo.outputPath("options.png")});
+  await page.getByRole("menuitem",{name:"Report",exact:true}).click();
+  await expect(page.getByRole("dialog",{name:"Report post"})).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath("report.png")});
+  await page.getByRole("dialog").getByRole("button",{name:"Safety concern"}).click();
+  await expect(page.getByRole("dialog",{name:"Report post"})).toHaveCount(0);
+  await card.getByRole("button",{name:"Share",exact:true}).click();
+  await expect(page.getByRole("menuitem",{name:"Share",exact:true})).toBeVisible();
+  await expect(page.getByRole("menuitem",{name:"Copy link",exact:true})).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath("share.png")});
+  await page.getByRole("menuitem",{name:"Share",exact:true}).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__sharedUrl)).toContain("post_p1");
+  await card.getByRole("button",{name:"Share",exact:true}).click();
+  await page.getByRole("menuitem",{name:"Copy link",exact:true}).click();
+  for (const width of [320,375,390,430,1280]) {
     await page.setViewportSize({width,height:844});
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await card.getByRole("button",{name:"Comments"}).click();
+    const sheet = page.getByRole("dialog",{name:"Comments"});
+    const inputBox = await sheet.getByRole("textbox",{name:"Add a comment"}).boundingBox();
+    const closeBox = await sheet.getByRole("button",{name:"Close"}).boundingBox();
+    expect(inputBox && closeBox && closeBox.y + closeBox.height <= inputBox.y).toBeTruthy();
+    expect(inputBox && inputBox.x >= 0 && inputBox.x + inputBox.width <= width).toBeTruthy();
+    await sheet.getByRole("button",{name:"Close"}).click();
   }
   await card.screenshot({path:"/private/tmp/gpoint-feed-card-v2-preview.png"});
 });

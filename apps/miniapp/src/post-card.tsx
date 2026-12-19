@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BlurHashImage } from "./blurhash-image";
-import { Heart, MessageCircle, Send, MoreHorizontal } from "lucide-react";
+import { Heart, MessageCircle, Send, MoreHorizontal, EyeOff, UserRoundX, Flag, Share2, Link2 } from "lucide-react";
 import { AvatarImage, GPointDrawer, GPointMenu, useGPointToast } from "./ui";
 import { tr, getLanguage } from "./i18n";
 import { addPostComment, deletePostComment, postComments, reportContent, likePost, unlikePost, follow, setPreference, mediaUrl, engagement } from "./api/client";
 
 export function postLink(id: string) { return `https://t.me/gpointappbot?startapp=post_${encodeURIComponent(id)}`; }
-async function copyLink(id: string) {
-  await navigator.clipboard.writeText(postLink(id));
-}
+async function copyLink(id: string) { await navigator.clipboard.writeText(postLink(id)); }
+
 function Comments({ id, onCount }: { id: string; onCount: (delta: number) => void }) {
   const qc = useQueryClient();
   const toast = useGPointToast();
@@ -20,21 +19,26 @@ function Comments({ id, onCount }: { id: string; onCount: (delta: number) => voi
   const create = useMutation({mutationFn:() => addPostComment(id,text),onSuccess:() => { setText(""); onCount(1); void refresh(); },onError:() => toast.error(tr("Something went wrong"))});
   const remove = useMutation({mutationFn:(commentId:string) => deletePostComment(id,commentId),onSuccess:() => {onCount(-1); void refresh();},onError:() => toast.error(tr("Something went wrong"))});
   const report = useMutation({mutationFn:(commentId:string) => reportContent(id,"OTHER",commentId),onSuccess:() => toast.success(tr("Report submitted")),onError:() => toast.error(tr("Something went wrong"))});
+  const rows = comments.data?.pages.flatMap(p => p.items);
   return <div className="post-comments">
-    {comments.isLoading && <p role="status">{tr("Loading…")}</p>}
-    {comments.isError && <button onClick={() => void comments.refetch()}>{tr("Retry")}</button>}
-    {comments.data?.pages.flatMap(p => p.items).map(c => <div className="post-comment" key={c.id}>
-      <AvatarImage src={c.avatarUrl ? mediaUrl(c.avatarUrl) : null} name={c.name} imageClassName="avatar tiny" fallbackClassName="avatar tiny" fallbackLength={2}/>
-      <div><strong>{c.name}</strong> <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString(getLanguage())}</time><p>{c.text}</p></div>
-      <div className="post-comment-actions">
-        {c.canDelete && <button type="button" onClick={() => remove.mutate(c.id)}>{tr("Delete comment")}</button>}
-        <button type="button" onClick={() => report.mutate(c.id)}>{tr("Report comment")}</button>
-      </div>
-    </div>)}
-    {comments.hasNextPage && <button onClick={() => void comments.fetchNextPage()}>{tr("Load more")}</button>}
-    <form onSubmit={e => {e.preventDefault(); if(text.trim() && !create.isPending) create.mutate();}}>
+    <div className="post-comments-list" aria-live="polite">
+      {comments.isLoading && <p role="status">{tr("Loading…")}</p>}
+      {comments.isError && <button onClick={() => void comments.refetch()}>{tr("Retry")}</button>}
+      {comments.isSuccess && rows?.length === 0 && <p className="post-comments-empty">{tr("No comments yet")}</p>}
+      {rows?.map(c => <div className="post-comment" key={c.id}>
+        <AvatarImage src={c.avatarUrl ? mediaUrl(c.avatarUrl) : null} name={c.name} imageClassName="avatar tiny" fallbackClassName="avatar tiny" fallbackLength={2}/>
+        <div><strong>{c.name}</strong> <time dateTime={c.createdAt}>{new Date(c.createdAt).toLocaleString(getLanguage())}</time><p>{c.text}</p>
+          <div className="post-comment-actions">
+            {c.canDelete && <button type="button" onClick={() => remove.mutate(c.id)}>{tr("Delete comment")}</button>}
+            <button type="button" onClick={() => report.mutate(c.id)}>{tr("Report comment")}</button>
+          </div>
+        </div>
+      </div>)}
+      {comments.hasNextPage && <button onClick={() => void comments.fetchNextPage()}>{tr("Load more")}</button>}
+    </div>
+    <form className="post-comments-composer" onSubmit={e => {e.preventDefault(); if(text.trim() && !create.isPending) create.mutate();}}>
       <input aria-label={tr("Add a comment")} placeholder={tr("Add a comment")} maxLength={1000} value={text} onChange={e => setText(e.target.value)}/>
-      <button disabled={!text.trim() || create.isPending} type="submit">{tr("Send")}</button>
+      <button className="post-comment-send" aria-label={tr("Send")} disabled={!text.trim() || create.isPending} type="submit"><Send size={20} aria-hidden="true"/></button>
     </form>
   </div>;
 }
@@ -46,6 +50,7 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
   const [likes,setLikes] = useState(post.likesCount ?? 0);
   const [count,setCount] = useState(post.commentsCount ?? 0);
   const [following,setFollowing] = useState(!!post.following);
+  const [reportOpen,setReportOpen] = useState(false);
   useEffect(() => {setLiked(!!post.likedByMe);setLikes(post.likesCount ?? 0);setCount(post.commentsCount ?? 0);setFollowing(!!post.following);}, [post.id,post.likedByMe,post.likesCount,post.commentsCount,post.following]);
   useEffect(() => { if (mode) void engagement("POST_IMPRESSION","POST",post.id, mode === "for-you" ? "FOR_YOU" : "FOLLOWING").catch(() => undefined); }, [post.id, mode]);
   const like = useMutation({mutationFn:(next:boolean) => next ? likePost(post.id) : unlikePost(post.id),
@@ -55,8 +60,16 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
   const followAction = useMutation({mutationFn:() => follow(post.creator.id,!following),onSuccess:r => {setFollowing(r.following);void qc.invalidateQueries({queryKey:["feed"]});},onError:() => toast.error(tr("Something went wrong"))});
   const preference = useMutation({mutationFn:(creator:boolean) => setPreference(creator ? "DO_NOT_RECOMMEND_CREATOR" : "NOT_INTERESTED",creator ? "CREATOR" : "POST",creator ? post.creator.id : post.id),
     onSuccess:() => {toast.success(tr("Preferences saved")); void qc.invalidateQueries({queryKey:["feed"]});},onError:() => toast.error(tr("Something went wrong"))});
-  const report = useMutation({mutationFn:(reason:string) => reportContent(post.id,reason),onSuccess:() => toast.success(tr("Report submitted")),onError:() => toast.error(tr("Something went wrong"))});
+  const report = useMutation({mutationFn:(reason:string) => reportContent(post.id,reason),onSuccess:() => {setReportOpen(false); toast.success(tr("Report submitted"));},onError:() => toast.error(tr("Something went wrong"))});
   const copy = () => { void copyLink(post.id).then(() => toast.success(tr("Link copied"))).catch(() => toast.error(tr("Could not copy link"))); };
+  const share = () => {
+    const tg = (window as any).Telegram?.WebApp;
+    if (tg?.openTelegramLink && tg?.initData) {
+      tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(postLink(post.id))}`);
+    } else if (navigator.share) {
+      void navigator.share({url:postLink(post.id)}).catch((error:Error) => { if(error.name !== "AbortError") copy(); });
+    } else copy();
+  };
   return <article className="post-card post-card-v2" aria-label={`Post by ${post.creator?.displayName ?? "Creator"}`}>
     <header className="post-header">
       <button type="button" className="post-creator" onClick={() => open?.(post.creator)} disabled={!open}>
@@ -65,23 +78,25 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
       </button>
       {open && <button type="button" className="post-follow" disabled={followAction.isPending} onClick={() => followAction.mutate()}>{tr(following ? "Following" : "Follow")}</button>}
       <GPointMenu trigger={<button type="button" className="post-icon" aria-label={tr("Post actions")}><MoreHorizontal size={24}/></button>}
-        items={[{label:"Copy link",onSelect:copy},{label:"Not interested",onSelect:() => preference.mutate(false)},{label:"Don't recommend this creator",onSelect:() => preference.mutate(true)},...(["SPAM","SAFETY","PRIVACY","OTHER"] as const).map(reason => ({label:`${tr("Report post")} · ${tr(reason)}`,onSelect:() => report.mutate(reason),destructive:true}))]}/>
+        items={[{label:"Not interested",icon:<EyeOff size={19}/>,onSelect:() => preference.mutate(false)},{label:"Hide creator",icon:<UserRoundX size={19}/>,onSelect:() => preference.mutate(true)},{label:"Report",icon:<Flag size={19}/>,onSelect:() => setReportOpen(true)}]}/>
     </header>
     {post.media?.map((m:any) => <div className="post-media" key={m.id}>{m.kind === "VIDEO"
       ? <video controls playsInline preload="metadata" src={mediaUrl(m.readUrl)}/>
       : <BlurHashImage hash={m.blurHash} alt={`${post.creator?.displayName ?? "Creator"} post`} width={m.width} height={m.height} prioritize={prioritizeMedia} src={mediaUrl(m.readUrl)}/>}</div>)}
     <div className="post-actions">
       <button type="button" className={liked ? "is-liked" : ""} aria-label={tr(liked ? "Unlike" : "Like")} aria-pressed={liked} disabled={like.isPending} onClick={() => like.mutate(!liked)}><Heart size={24} fill={liked ? "currentColor" : "none"}/><span>{likes}</span></button>
-      <GPointDrawer title="Comments" trigger={<button type="button" aria-label={tr("Comments")}><MessageCircle size={24}/><span>{count}</span></button>}>
+      <GPointDrawer title="Comments" className="post-comments-sheet" trigger={<button type="button" aria-label={tr("Comments")}><MessageCircle size={24}/><span>{count}</span></button>}>
         <Comments id={post.id} onCount={delta => setCount((n: number) => Math.max(0,n+delta))}/>
       </GPointDrawer>
       <GPointMenu trigger={<button type="button" aria-label={tr("Share")}><Send size={24}/></button>}
-        items={[{label:"Share via Telegram",onSelect:() => {const url=`https://t.me/share/url?url=${encodeURIComponent(postLink(post.id))}`; const tg=(window as any).Telegram?.WebApp; if(tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url,"_blank","noopener,noreferrer");}},
-          {label:"System share",disabled:!navigator.share,onSelect:() => {void navigator.share({url:postLink(post.id)}).catch(() => undefined);}},{label:"Copy link",onSelect:copy}]}/>
+        items={[{label:"Share",icon:<Share2 size={19}/>,onSelect:share},{label:"Copy link",icon:<Link2 size={19}/>,onSelect:copy}]}/>
     </div>
     <p className="post-caption" onClick={() => open?.(post.creator)}><strong>{post.creator?.displayName}</strong> {post.caption}</p>
-    <GPointDrawer title="Comments" trigger={<button type="button" className="post-add-comment">{tr("Add a comment")}</button>}>
+    <GPointDrawer title="Comments" className="post-comments-sheet" trigger={<button type="button" className="post-add-comment">{tr("Add a comment")}</button>}>
       <Comments id={post.id} onCount={delta => setCount((n: number) => Math.max(0,n+delta))}/>
+    </GPointDrawer>
+    <GPointDrawer title="Report post" className="post-report-sheet" open={reportOpen} onOpenChange={setReportOpen}>
+      <div className="post-report-reasons">{(["SPAM","SAFETY","PRIVACY","OTHER"] as const).map(reason => <button type="button" key={reason} disabled={report.isPending} onClick={() => report.mutate(reason)}>{tr(({SPAM:"Spam",SAFETY:"Safety concern",PRIVACY:"Privacy concern",OTHER:"Other"} as const)[reason])}</button>)}</div>
     </GPointDrawer>
   </article>;
 }

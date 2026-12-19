@@ -735,3 +735,85 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 .post-comment-actions { display:flex; flex-wrap:wrap; gap:4px; }
 .post-comment-actions button { background:none; border:0; color:var(--accent); font-size:12px; }
 .feed-screen .feed, .feed-screen .post-card-v2, .post-card-v2 .post-header { min-width:0; max-width:100%; }
+
+/* Feed sheets share the app's live Telegram/visual viewport geometry. */
+.gpoint-drawer-viewport:has(.post-comments-sheet, .post-report-sheet) {
+  inset:var(--gpoint-visual-top, 0px) 0 auto;
+  height:var(--gpoint-viewport-height, 100dvh);
+  padding:0;
+}
+.gpoint-drawer-popup.post-comments-sheet,
+.gpoint-drawer-popup.post-report-sheet {
+  display:flex;
+  flex-direction:column;
+  max-height:calc(100% - var(--gpoint-safe-top, 0px));
+  padding:0;
+  overflow:hidden;
+}
+.post-comments-sheet > div:first-child, .post-report-sheet > div:first-child {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  width:100%;
+}
+.post-comments-sheet .gpoint-dialog-title, .post-report-sheet .gpoint-dialog-title {
+  min-height:66px;
+  padding:20px 70px 16px 18px;
+  border-bottom:1px solid var(--gpoint-border-subtle);
+  flex:none;
+}
+.post-comments-sheet .gpoint-dialog-close, .post-report-sheet .gpoint-dialog-close {
+  top:11px; right:14px;
+}
+.post-comments-sheet .post-comments {
+  display:flex; flex-direction:column; gap:0;
+  min-height:0; max-height:none; overflow:hidden;
+}
+.post-comments-sheet .post-comments-list {
+  overflow-y:auto; overscroll-behavior:contain;
+  min-height:80px; max-height:min(48dvh, 480px);
+  display:flex; flex-direction:column; gap:14px;
+  padding:16px 18px;
+}
+.post-comments-empty {
+  margin:auto; color:var(--gpoint-text-secondary); font-size:14px;
+}
+.post-comments-sheet .post-comments-composer {
+  flex:none; align-items:center; gap:10px;
+  padding:12px 18px calc(12px + var(--gpoint-safe-bottom, 0px));
+  border-top:1px solid var(--gpoint-border-subtle);
+}
+.post-comments-sheet .post-comments-composer input {
+  min-height:44px; padding:10px 15px; border-radius:999px;
+  font-size:16px; background:var(--gpoint-surface-primary, #19191d);
+  border:1px solid var(--gpoint-border-subtle); color:var(--gpoint-text-primary);
+  -webkit-appearance:none; appearance:none;
+}
+.post-comments-sheet .post-comment-send {
+  width:44px; height:44px; flex:none; display:grid; place-items:center;
+  border:0; border-radius:50%; padding:0;
+  background:var(--gpoint-accent-primary); color:#21120e;
+}
+.post-comment-send:disabled { opacity:.55; }
+.post-comments-sheet :is(input,button):focus-visible,
+.post-report-sheet button:focus-visible,
+.gpoint-menu-item:focus-visible {
+  outline:2px solid var(--gpoint-accent-primary); outline-offset:2px;
+}
+.post-report-reasons { display:grid; gap:6px; padding:12px 18px calc(16px + var(--gpoint-safe-bottom, 0px)); }
+.post-report-reasons button {
+  min-height:44px; text-align:left; padding:10px 14px;
+  border:1px solid var(--gpoint-border-subtle); border-radius:12px;
+  background:transparent; color:var(--gpoint-text-primary);
+}
+.gpoint-menu-item:has(.gpoint-menu-item-icon) { justify-content:flex-start; }
+.gpoint-menu-item-icon { display:inline-flex; color:var(--gpoint-accent-primary); flex:none; }
+@media (min-width:700px) {
+  .gpoint-drawer-viewport:has(.post-comments-sheet, .post-report-sheet) { justify-content:center; }
+  .gpoint-drawer-popup.post-comments-sheet, .gpoint-drawer-popup.post-report-sheet { width:min(100%, 560px); }
+}
+.post-comments-sheet .post-comments-list {
+  flex:1 1 auto;
+  min-height:0;
+  max-height:min(calc(var(--gpoint-viewport-height, 100dvh) * .48), 480px);
+}
