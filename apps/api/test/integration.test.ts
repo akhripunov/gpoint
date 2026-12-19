@@ -436,7 +436,10 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     const ownerUserId = (await prisma.creatorOwner.findFirstOrThrow({ where: { creatorId } })).userId;
     assert.equal(await prisma.creatorAgreementAcceptance.count({ where: { userId: ownerUserId } }), 0);
     process.env.GPOINT_CREATOR_AGREEMENT_URL = 'https://gpoint.example/creator-agreement'; process.env.GPOINT_CREATOR_AGREEMENT_VERSION = 'test-v1';
-    assert.equal((await call('/creator/channel/start', creatorToken, 'POST', {})).response.status, 400);
+    const optionalAgreement = await call('/creator/channel/start', creatorToken, 'POST', {});
+    assert.equal(optionalAgreement.response.status, 201);
+    assert.equal(await prisma.creatorAgreementAcceptance.count({ where: { userId: ownerUserId } }), 0);
+    created.push(optionalAgreement.data.challengeId);
     const startChannel = await call('/creator/channel/start', creatorToken, 'POST', { accepted: true, agreementVersion: 'test-v1' });
     assert.equal(startChannel.response.status, 201); assert.equal(startChannel.data.status, 'WAITING_FOR_CHANNEL'); created.push(startChannel.data.challengeId);
     const wrongActorStart = await fetch(`${base}/internal/telegram/my-chat-member`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'test-webhook-secret' }, body: JSON.stringify({ updateId: 9001, from: { id: 'wrong-user' }, chat: { id: 123, type: 'channel' }, new_chat_member: { status: 'administrator', can_post_messages: true } }) });
