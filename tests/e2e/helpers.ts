@@ -82,10 +82,10 @@ export async function expectEmptyImportedContent(page: Page) {
   await expect(content.getByRole('heading', { name: 'Imported Content', exact: true })).toBeVisible();
   await expect(content.getByText('Posts and reels imported from Telegram.', { exact: true })).toBeVisible();
   const totals = content.getByLabel('Imported content totals');
-  await expect(totals.locator('.imported-content-stat span')).toHaveText(['Total imported', 'Posts', 'Reels']);
-  await expect(totals.locator('.imported-content-stat strong')).toHaveText(['0', '0', '0']);
+  await expect(totals.locator('.imported-content-stat span')).toHaveText(['Total imported', 'Posts', 'Reels', 'Needs attention']);
+  await expect(totals.locator('.imported-content-stat strong')).toHaveText(['0', '0', '0', '0']);
   const filters = content.getByRole('group', { name: 'Filter imported content' });
-  await expect(filters.getByRole('button')).toHaveText(['All', 'Posts', 'Reels']);
+  await expect(filters.getByRole('button')).toHaveText(['All', 'Published', 'In progress', 'Needs attention', 'Hidden', 'Posts', 'Reels']);
   await expect(filters.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(content.getByText('No imported content yet.', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Create a (post|reel)/i })).toHaveCount(0);
