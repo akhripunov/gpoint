@@ -88,9 +88,20 @@ def test_postgres_rehearsal_checks_global_policy_legacy_state_and_archive_non_tr
 
 
 def test_global_self_attestation_version_accounts_for_legacy_non_global_age_rows():
-    source = (ROOT / "apps/api/src/gpoint-chat-store.ts").read_text()
-    assert "where: { sourceTenantId: tenantId, userId }, orderBy: [{ version: 'desc'" in source
-    assert "jurisdiction" not in source
+    # The database uniqueness constraint is per user across all scopes, not
+    # per tenant. Both entry and chat attestations must allocate the next
+    # version under the same user-row lock, including legacy age rows.
+    schema = (ROOT / "packages/db/prisma/schema.prisma").read_text()
+    age_model = schema.split("model GpointAgeAssurance {", 1)[1].split("\n}", 1)[0]
+    assert "@@unique([userId, version]" in age_model
+    for path in ("apps/api/src/gpoint-chat-store.ts", "apps/api/src/app-age-store.ts"):
+        source = (ROOT / path).read_text()
+        lock = 'SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE'
+        lookup = "tx.gpointAgeAssurance.findFirst({ where: { userId }, orderBy: { version: 'desc' } })"
+        create = "tx.gpointAgeAssurance.create("
+        assert source.index(lock) < source.index(lookup) < source.index(create)
+        assert "version: (latest?.version ?? 0) + 1" in source
+        assert "jurisdiction" not in source
 
 
 def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
