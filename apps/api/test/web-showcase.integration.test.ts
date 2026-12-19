@@ -39,7 +39,7 @@ test('public browsing, SSR, visibility and sitemap',async()=>{
   assert.equal(feed.status,200);assert.ok(feed.body.items.some((p:any)=>p.id===postId));
   assert.equal((await call('/showcase/data?kind=post&id='+hiddenId)).status,404);
   const page=await fetch(base+'/showcase/page?path=/post/'+postId+'&lang=ru');
-  const html=await page.text();assert.match(html,/<html lang="en">/);assert.match(html,/rel="canonical" href="https:\/\/gpoint.one\/post\//);assert.doesNotMatch(html,/hreflang|showcase-languages/);assert.match(html,/gpoint-logo-approved.png/);assert.equal(page.status,200);assert.match(html,/application\/ld\+json/);assert.match(html,/post-card-v2/);
+  const html=await page.text();assert.match(html,/<html lang="en">/);assert.match(html,/rel="canonical" href="https:\/\/gpoint.one\/post\//);assert.doesNotMatch(html,/hreflang|showcase-languages/);assert.match(html,/rel="icon"[^>]+gpoint-favicon\.png/);assert.equal(page.status,200);assert.match(html,/application\/ld\+json/);assert.match(html,/post-card-v2/);
   const xml=await (await fetch(base+'/showcase/sitemap.xml')).text();assert.ok(xml.includes(postId));assert.ok(!xml.includes('lang=ru'));assert.ok(!xml.includes('lang=en'));assert.ok(!xml.includes(hiddenId));
   assert.equal((await call('/showcase/data?kind=reel&id='+reelId)).status,200);
   await db.post.update({where:{id:postId},data:{status:'HIDDEN'}});
