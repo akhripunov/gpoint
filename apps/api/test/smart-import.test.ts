@@ -209,12 +209,30 @@ test('ordinary-only analysis restricts the model instruction without changing pr
   const fetcher: typeof fetch = async (_url, init) => {
     const body = JSON.parse(String(init?.body));
     assert.match(body.messages[0].content, /ORDINARY CONTENT ONLY/);
+    assert.match(body.messages[0].content, /Historical ordinary-images-only scope/);
+    assert.match(body.messages[0].content, /Explicit pornography must be BLOCK/);
     assert.equal(body.provider.zdr, true);
     assert.equal(body.provider.data_collection, 'deny');
     assert.equal(body.provider.allow_fallbacks, false);
     return Response.json({ usage: { cost: 0.001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] });
   };
   assert.equal((await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true)).analysis.decision, 'IMPORT');
+});
+
+test('broad channel rights allow non-explicit non-intimate creator imagery without relaxing consent gates', async () => {
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
+    GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
+  const fetcher: typeof fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.match(body.messages[0].content, /ORDINARY CONTENT ONLY/);
+    assert.match(body.messages[0].content, /Non-nude, non-intimate and non-explicit/);
+    assert.match(body.messages[0].content, /ORDINARY_CONTENT/);
+    assert.match(body.messages[0].content, /CONSENT_UNCONFIRMED/);
+    assert.match(body.messages[0].content, /Explicit pornography must be BLOCK/);
+    assert.doesNotMatch(body.messages[0].content, /Historical ordinary-images-only scope/);
+    return Response.json({ usage: { cost: 0.001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ ...result, reasonCode: 'ORDINARY_CONTENT' }) } }] });
+  };
+  assert.equal((await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true, true)).analysis.reasonCode, 'ORDINARY_CONTENT');
 });
 
 test('text and captionless media validate without inventing captions', () => {

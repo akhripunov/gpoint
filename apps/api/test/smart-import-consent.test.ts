@@ -56,3 +56,13 @@ test('recovery requires a rights request bound to the exact successful connectio
   assert.equal(await recoverConnectionConsent(extended, channel), false);
   assert.equal(grants.length, 1);
 });
+
+test('historical ordinary image grant stays eligible only within its original scope', async () => {
+  const { tx, grants } = store();
+  grants.push({ userId: 'owner', metadataJson: { version: 'channel-ai-v1', scope: 'ordinary-images-only',
+    chatId: channel.telegramChatId, connectedAt: channel.connectedAt.toISOString(), acceptedAt: channel.connectedAt.toISOString(),
+    aiProcessing: true, rightsAndParticipantConsentAttested: true, adultParticipantsAttested: true, publicNonConfidentialAttested: true } });
+  assert.equal(await channelHasImportConsent(tx, channel, false), true);
+  assert.equal(await channelHasImportConsent(tx, channel, true), false);
+  assert.equal(await channelHasImportConsent(tx, channel, true, true), false);
+});

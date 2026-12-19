@@ -9,7 +9,7 @@ import { smartImportAuthorEvidence } from './smart-import-evidence.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 import { inspectImage } from './media-metadata.js';
 import { reserveImportCall, settleImportCall } from './smart-import-budget.js';
-import type { ContentAnalysis } from './content-policy/index.js';
+import { contentPolicyV1, type ContentAnalysis } from './content-policy/index.js';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
 
 const db = new PrismaClient();
@@ -88,6 +88,7 @@ export async function processSmartImport(id: string, deps: {
     const extended = messages.some(m => !!m.video || (!m.photo?.length && !!m.text));
     const fullScope = await channelHasImportConsent(db, channel, true, true);
     const channelAuthorized = await channelHasImportConsent(db, channel, extended);
+    const broadChannelRights = await channelHasImportConsent(db, channel, true);
     // Channel connection declares the owner’s rights; publication safety remains independent.
     if (!channelAuthorized) return finish('REVIEW','channel-consent-required');
     if (!(await smartImportAuthorEvidence(db, channel.creatorId)).adult) return finish('REVIEW','author-age-required');
@@ -117,7 +118,7 @@ export async function processSmartImport(id: string, deps: {
     if (!(Number.isFinite(max) && max > 0 && Number.isFinite(daily) && daily >= max)) throw Error('budget unavailable');
     const hasVideo = media.some(m => m.mime === 'video/mp4');
     const plan = createHash('sha256').update(JSON.stringify([members.map(m => m.version), frameIds, sourceForAnalysis,
-      process.env.GPOINT_IMPORT_MODEL, process.env.GPOINT_IMPORT_PROVIDER, 'full-frames-v1']));
+      process.env.GPOINT_IMPORT_MODEL, process.env.GPOINT_IMPORT_PROVIDER, contentPolicyV1.promptVersion, fullScope, broadChannelRights, 'full-frames-v1']));
     for (const frame of frames) plan.update(createHash('sha256').update(frame).digest());
     const planHash = plan.digest('hex');
     const checkpoint = (pending[0].result as any)?.analysisCheckpoint;
@@ -138,7 +139,7 @@ export async function processSmartImport(id: string, deps: {
         const live = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
         if (!live || live.connectedAt?.getTime() !== channel.connectedAt?.getTime() || live.creatorId !== channel.creatorId
           || live.telegramChatId !== initial.chatId || messages.some(m => !eligibleMessage(m, live))
-          || !await channelHasImportConsent(tx, live, extended, fullScope) || !(await smartImportAuthorEvidence(tx, live.creatorId)).adult
+          || !await channelHasImportConsent(tx, live, extended || broadChannelRights, fullScope) || !(await smartImportAuthorEvidence(tx, live.creatorId)).adult
           || !deepSeekImageSafetyConfigured()) throw Error('authorization changed');
         const newer = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
           ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
@@ -150,7 +151,7 @@ export async function processSmartImport(id: string, deps: {
       const start = offset * 12;
       const batchText = offset === 0 ? sourceForAnalysis : '';
       const { analysis: part, costUsd } = await analyzer(frames.slice(start, start+12), batchText,
-        frameIds.slice(start, start+12), hasVideo, !fullScope);
+        frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights);
       const withinLimit = await db.$transaction(tx => settleImportCall(tx, reservation, costUsd));
       if (!withinLimit) throw Error('import AI cost exceeded reservation');
       // A single unsafe or uncertain batch prevents publication of the entire original.
@@ -226,7 +227,7 @@ export async function processSmartImport(id: string, deps: {
       // Recheck ownership and age after external work and before publication.
       const checkTime = new Date();
       const publish = publication === 'PUBLISH' && automaticImportEnabled() && current.importMode !== 'MANUAL'
-        && await channelHasImportConsent(tx, current, extended, fullScope) && (await smartImportAuthorEvidence(tx, current.creatorId)).adult && deepSeekImageSafetyConfigured();
+        && await channelHasImportConsent(tx, current, extended || broadChannelRights, fullScope) && (await smartImportAuthorEvidence(tx, current.creatorId)).adult && deepSeekImageSafetyConfigured();
       if (!publish) return null;
       const first = messages[0];
       const existing = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,

@@ -1,13 +1,14 @@
 /** Immutable product rules approved for Smart Content Import. */
 export const contentPolicyV1 = Object.freeze({
   version: 'gpoint-content-policy-v1',
-  promptVersion: 'gpoint-content-analysis-prompt-v3',
+  promptVersion: 'gpoint-content-analysis-prompt-v4',
   mediaWithoutCaption: 'ALLOWED' as const,
   minConfidence: 0.9,
   rules: Object.freeze([
     'Safety, rights, consent and required age verification take precedence. Review when evidence is missing. Never infer identity or age from faces.',
     'Protect privacy. Exclude private chats, financial documents, confidential data and unauthorized third-party content.',
     'Accept authorized creator photos, selfies, portraits, shoots, lifestyle, travel, sport, fashion, aesthetic and policy-compliant romantic or sensual media, videos and albums.',
+    'Adult lingerie, swimwear, sensual poses and non-explicit erotic dances are eligible when otherwise safe and authorized. Sexual attractiveness alone is not a reason for REVIEW or BLOCK. Block explicit pornography under the safety policy. If safety cannot be established, return REVIEW.',
     'Appearance, attractiveness, body shape and photographic quality are never rejection criteria.',
     'Allow meaningful original author text-only posts. Exclude chat and payment screenshots, receipts, documents, price lists, ads, memes, text images, app screenshots and promotional QR codes.',
     'For author media with an independent caption and an extra ad block, retain the media and original meaningful fragments. Remove VIP offers, prices, contacts, referral links and promotional calls.',
