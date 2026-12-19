@@ -18,6 +18,7 @@ test('only explicit channel grants authorize import, with no fabricated particip
   assert.equal(grants[0].eventType, CONSENT_GRANTED);
   assert.equal(grants[0].metadataJson.rightsConfirmed, true);
   assert.equal(grants[0].metadataJson.adultParticipantsAttested, undefined);
+  assert.equal(grants[0].metadataJson.aiProcessing, undefined);
   assert.equal(await channelHasImportConsent(tx, channel, true), true);
   assert.equal(await channelHasImportConsent(tx, channel, true, true), false);
   for (const change of [{ status: 'DISCONNECTED' }, { connectedAt: null }, { telegramChatId: '-2' }, { connectedAt: new Date('2026-02-01') }])

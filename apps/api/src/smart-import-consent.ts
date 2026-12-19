@@ -1,6 +1,7 @@
 /** Grants are scoped to the connected channel, owner and connection generation. */
 export const SMART_IMPORT_CONSENT_VERSION = 'channel-ai-v2';
-export const CHANNEL_RIGHTS_VERSION = 'channel-ai-v3';
+export const CHANNEL_RIGHTS_VERSION = 'channel-rights-v4';
+const PREVIOUS_RIGHTS_VERSION = 'channel-ai-v3';
 export const CONSENT_REQUEST = 'SMART_IMPORT_CONSENT_REQUEST';
 export const CONSENT_GRANTED = 'SMART_IMPORT_CHANNEL_CONSENT';
 type Channel = { id: string; creatorId: string; telegramChatId: string; connectedAt: Date | null; status: string };
@@ -16,7 +17,7 @@ export async function writeChannelRights(tx: any, userId: string, channel: Chann
   await tx.productEvent.create({ data: { userId, creatorId: channel.creatorId, eventType: CONSENT_GRANTED,
     entityType: 'TELEGRAM_CHANNEL', entityId: channel.id, metadataJson: { version: CHANNEL_RIGHTS_VERSION,
       chatId: channel.telegramChatId, connectedAt: channel.connectedAt.toISOString(), acceptedAt: acceptedAt.toISOString(),
-      scope: 'public-text-images-video', rightsConfirmed: true, aiProcessing: true } } });
+      scope: 'public-text-images-video', rightsConfirmed: true } } });
   return true;
 }
 /** Read/write the historical explicitly attested v2 contract only. */
@@ -36,11 +37,12 @@ export async function channelHasImportConsent(tx: any, channel: Channel, extende
   return grants.some((g: any) => {
     const m = g.metadataJson;
     if (!owners.some(o => o.userId === g.userId) || !m || m.chatId !== channel.telegramChatId
-      || m.connectedAt !== channel.connectedAt!.toISOString() || m.aiProcessing !== true
+      || m.connectedAt !== channel.connectedAt!.toISOString()
       || typeof m.acceptedAt !== 'string' || !Number.isFinite(Date.parse(m.acceptedAt))) return false;
-    if (m.version === CHANNEL_RIGHTS_VERSION) return !participants && m.scope === 'public-text-images-video' && m.rightsConfirmed === true;
+    if (m.version === CHANNEL_RIGHTS_VERSION || (m.version === PREVIOUS_RIGHTS_VERSION && m.aiProcessing === true))
+      return !participants && m.scope === 'public-text-images-video' && m.rightsConfirmed === true;
     const scope = (m.version === SMART_IMPORT_CONSENT_VERSION && m.scope === 'public-text-images-video')
       || (!extended && m.version === 'channel-ai-v1' && m.scope === 'ordinary-images-only');
-    return scope && m.rightsAndParticipantConsentAttested === true && m.adultParticipantsAttested === true && m.publicNonConfidentialAttested === true;
+    return scope && m.aiProcessing === true && m.rightsAndParticipantConsentAttested === true && m.adultParticipantsAttested === true && m.publicNonConfidentialAttested === true;
   });
 }

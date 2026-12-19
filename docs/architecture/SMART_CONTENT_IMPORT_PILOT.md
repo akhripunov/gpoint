@@ -8,8 +8,10 @@ A recorded rejection, minor or expired status prevents access.
 Connecting a channel through the existing Telegram flow confirms the
 owner's rights to channel content and authorizes import and AI processing.
 The server verifies the Telegram administrator and bot permissions before
-marking the channel connected. The connection flow records the rights and AI
-processing declaration for that channel and connection generation. Existing
+marking the channel connected. The connection flow records the rights declaration for that channel and
+connection generation. No separate AI confirmation is requested. The import
+worker still sends eligible content to the configured DeepSeek provider for
+analysis and translation under the existing ZDR configuration. Existing
 channels use their actual recorded grants; channels without a matching grant
 remain unpublished until the existing Re-verify action records authorization.
 No historical consent event is fabricated. A connection does not establish

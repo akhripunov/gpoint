@@ -1,5 +1,4 @@
 {
-  "By connecting a channel, you confirm you have rights to its content and authorize GPoint to import and analyze it with AI.": "Подключая канал, вы подтверждаете права на его контент и разрешаете GPoint импортировать и анализировать его с помощью ИИ.",
   "AGE ASSURANCE": "ПОДТВЕРЖДЕНИЕ ВОЗРАСТА",
   "AI Assistant": "ИИ-ассистент",
   "AI character": "ИИ-персонаж",
@@ -685,5 +684,6 @@
   "You also accept the": "Вы также принимаете",
   "By connecting a channel, you confirm rights, adult age and consent for depicted people, and that eligible text, photos and videos are public and non-confidential. You authorize GPoint to process them with AI for import.": "Подключая канал, вы подтверждаете права, совершеннолетие и согласие изображённых лиц, а также что подходящие тексты, фотографии и видео публичны и не содержат конфиденциальных данных. Вы разрешаете GPoint обрабатывать их с помощью ИИ для импорта.",
   "By verifying this channel again, you confirm rights, adult age and consent for depicted people, and that eligible text, photos and videos are public and non-confidential. You authorize GPoint to process them with AI for import.": "При повторной проверке канала вы подтверждаете права, совершеннолетие и согласие изображённых лиц, а также что подходящие тексты, фотографии и видео публичны и не содержат конфиденциальных данных. Вы разрешаете GPoint обрабатывать их с помощью ИИ для импорта.",
-  "By verifying this channel again, you confirm rights to its content and authorize GPoint to import and analyze it with AI.": "При повторной проверке канала вы подтверждаете права на его контент и разрешаете GPoint импортировать и анализировать его с помощью ИИ."
+  "By connecting a channel, you confirm you have rights to its content.": "Подключая канал, вы подтверждаете права на публикуемый контент.",
+  "By verifying this channel again, you confirm rights to its content.": "При повторной проверке канала вы подтверждаете права на его контент."
 }
