@@ -54,6 +54,15 @@ test('web always uses English and falls back to the original caption without a s
   await db.postTranslation.create({data:{postId,language:'en',text:'English caption',provider:'saved',sourceHash:createHash('sha256').update(source).digest('hex')}});
   assert.equal((await read()).items[0].caption,'English caption');
 });
+test('web follow uses the shared creator relationship',async()=>{
+  const read=async(token?:string)=>(await call('/showcase/data?kind=post&id='+postId,token)).body.items[0].creator.following;
+  assert.equal(await read(),false);
+  assert.equal((await call('/creators/'+creatorId+'/follow',undefined,'POST')).status,401);
+  assert.equal((await call('/creators/'+creatorId+'/follow',web,'POST')).status,201);
+  assert.equal(await read(web),true);
+  assert.equal((await call('/creators/'+creatorId+'/follow',mini,'DELETE')).status,200);
+  assert.equal(await read(web),false);
+});
 test('shared likes and comments across sessions and reels',async()=>{
   assert.equal((await call('/auth/telegram-web',undefined,'POST',{...signed(Number(stamp)),hash:'0'.repeat(64)})).status,401);
   for(const id of [postId,reelId]) {

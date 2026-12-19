@@ -55,11 +55,19 @@ export async function bootstrap() {
     const method = req.method;
     const allowed = (method === 'GET' && (/^\/showcase\/(data|comments\/[a-zA-Z0-9_-]+)$/.test(path) || path === '/app-age/state'))
       || (method === 'POST' && path === '/app-age/self-attest')
+      || (['POST','DELETE'].includes(method) && /^\/creators\/[a-zA-Z0-9_-]+\/follow$/.test(path))
       || (['POST','DELETE'].includes(method) && /^\/feed\/[a-zA-Z0-9_-]+\/like$/.test(path))
       || (method === 'POST' && /^\/feed\/[a-zA-Z0-9_-]+\/comments$/.test(path))
       || (method === 'DELETE' && /^\/feed\/[a-zA-Z0-9_-]+\/comments\/[a-zA-Z0-9_-]+$/.test(path))
       || (method === 'POST' && /^\/feed\/[a-zA-Z0-9_-]+\/(?:report|comments\/[a-zA-Z0-9_-]+\/report)$/.test(path));
     if (!allowed) return reply.code(403).send({message:'Web session scope denied'});
+    if (path.startsWith('/creators/')) {
+      const age = await appAgeState(webDb, resolveSession(token)!);
+      if (age.required) return reply.code(403).send({code:'AGE_ASSURANCE_REQUIRED'});
+      const creatorId = path.split('/')[2];
+      if (!await webDb.creator.findFirst({where:{id:creatorId,profile:{status:'APPROVED',isTestPersona:false}},select:{id:true}}))
+        return reply.code(404).send({message:'Creator unavailable'});
+    }
     if (path.startsWith('/feed/')) {
       const age = await appAgeState(webDb, resolveSession(token)!);
       if (age.required) return reply.code(403).send({code:'AGE_ASSURANCE_REQUIRED'});

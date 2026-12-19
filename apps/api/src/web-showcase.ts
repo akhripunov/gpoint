@@ -19,10 +19,13 @@ const include = { translations: true, creator: { include: { profile: true } }, m
 
 async function dto(p: any, lang: string, uid?: string) {
   const avatars = await connectedTelegramChannelAvatarUrls([p.creatorId], db);
-  const liked = uid ? !!await db.postLike.findUnique({ where: { userId_postId: { userId: uid, postId: p.id } }, select: { id: true } }) : false;
+  const [liked, following] = uid ? await Promise.all([
+    db.postLike.findUnique({ where: { userId_postId: { userId: uid, postId: p.id } }, select: { id: true } }).then(Boolean),
+    db.follow.findUnique({ where: { userId_creatorId: { userId: uid, creatorId: p.creatorId } }, select: { creatorId: true } }).then(Boolean)
+  ]) : [false, false];
   return { id:p.id, isReel:p.isReel, caption:localizedPostCaption(p,lang), publishedAt:p.publishedAt?.toISOString() ?? null,
     likesCount:p._count.likes, commentsCount:p._count.comments, likedByMe:liked,
-    creator:{ id:p.creator.id, slug:p.creator.slug, displayName:p.creator.displayName, bio:p.creator.profile?.bio, avatarUrl:avatars.get(p.creatorId) ?? null },
+    creator:{ id:p.creator.id, slug:p.creator.slug, displayName:p.creator.displayName, following, bio:p.creator.profile?.bio, avatarUrl:avatars.get(p.creatorId) ?? null },
     media:p.media.filter((m:any) => m.media.status === 'READY' && m.media.creatorId === p.creatorId).map((m:any) => ({
       id:m.media.id, kind:m.media.kind, width:m.media.width, height:m.media.height, blurHash:m.media.blurHash, readUrl:imageUrl(m.media.id,'FEED')
     })) };
