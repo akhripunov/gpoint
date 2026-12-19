@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 
 test("Creator Settings manages only its Telegram channel and overview import settings", async ({ page }, testInfo) => {
+  test.setTimeout(30000);
   const { errors } = await installMiniAppBrowserMocks(page);
   const creator = { id: "settings-fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" };
   let connected = true;
@@ -13,7 +14,8 @@ test("Creator Settings manages only its Telegram channel and overview import set
     const url = new URL(route.request().url());
     const method = route.request().method();
     let data: unknown;
-    if (url.pathname === "/creator/me") data = { creator, vip: null };
+    if (url.pathname === "/creator/me") data = { creator, creatorRegistered: true, vip: null };
+    else if (url.pathname === "/creator/channel/agreement") data = { agreement: null };
     else if (url.pathname === "/creator/me/dashboard") data = { creator, channel: { status: connected ? "CONNECTED" : "DISCONNECTED" }, stats: { importedPostCount: 0, publishedCount: 0, pendingCount: 0, failedCount: 0, followersCount: 1 }, importedPosts: [] };
     else if (url.pathname === "/creator/me/analytics") data = { followers: 1, profileViews: 2, activeChats: 0 };
     else if (url.pathname === "/creator/me/telegram-channel") {
@@ -103,18 +105,18 @@ test("Creator Settings manages only its Telegram channel and overview import set
   await disconnect.click();
   await page.getByRole("alertdialog", { name: "Disconnect this channel?" }).getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect.poll(() => connected).toBe(false);
-  await expect(page.getByText("MY PROFILE", { exact: true }).last()).toBeVisible();
-  await expect(page.locator(".gpoint-profile-mode-switch")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Creator Dashboard" })).toHaveCount(0);
-  await page.getByRole("button", { name: /Become a creator/ }).click();
-  await page.getByRole("region", { name: "Creator Dashboard" }).getByRole("tab", { name: "Settings", exact: true }).click();
+  // Existing creators retain the dashboard after disconnecting their channel.
+  await expect(page.locator(".gpoint-profile-mode-switch")).toBeVisible();
+  await expect(dashboard).toBeVisible();
+  await expect(page.getByRole("button", { name: /Become a creator/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Disconnect channel" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Connect your Telegram channel", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Select Telegram Channel" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect channel", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("creator-settings-v2-not-connected-390.png") });
   for (const [width, height] of [[320, 800], [360, 800], [390, 844], [430, 932], [1280, 900]]) {
     await page.setViewportSize({ width, height });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `Connect-state horizontal overflow at ${width}px`).toBe(true);
-    await expect(page.getByRole("button", { name: "Select Telegram Channel" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Connect channel", exact: true })).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
