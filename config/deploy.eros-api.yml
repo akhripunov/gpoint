@@ -10,6 +10,7 @@ servers:
     env:
       clear:
         RELEASE_SHA: <%= ENV.fetch("GPOINT_APP_SOURCE_SHA") %>
+        GPOINT_WEB_TELEGRAM_LOGIN_ENABLED: "true"
     options:
       network:
         - shared_internal

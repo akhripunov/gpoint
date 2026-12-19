@@ -1649,10 +1649,13 @@ jobs:
         run: |
           set -euo pipefail
           curl --retry 12 --retry-connrefused --retry-delay 5 --connect-timeout 5 --max-time 15 --retry-max-time 90 --fail --silent --show-error https://gpoint.one/api/health/live | grep -F '"status":"ok"' >/dev/null
-          for path in / /creators; do
+          for path in / /reels; do
             curl --retry 6 --retry-connrefused --retry-delay 2 --connect-timeout 5 --max-time 15 --retry-max-time 45 --fail --silent --show-error "https://gpoint.one$path" \
-              | grep -F '<title>GPoint</title>' >/dev/null
+              | grep -F 'id="showcase-data"' >/dev/null
           done
+          curl --retry 6 --retry-connrefused --retry-delay 2 --connect-timeout 5 --max-time 15 --retry-max-time 45 --fail --silent --show-error https://gpoint.one/miniapp/ | grep -F '<title>GPoint</title>' >/dev/null
+          curl --fail --silent --show-error https://gpoint.one/assets/web.js >/dev/null
+          curl --fail --silent --show-error https://gpoint.one/assets/web.css >/dev/null
           media_body="$RUNNER_TEMP/gpoint-media-route-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
           media_status="$(curl --retry 6 --retry-connrefused --retry-delay 2 --connect-timeout 5 --max-time 15 --retry-max-time 45 --silent --show-error \
             --output "$media_body" --write-out '%{http_code}' \

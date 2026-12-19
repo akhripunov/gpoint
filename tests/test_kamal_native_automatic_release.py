@@ -352,8 +352,13 @@ def test_runtime_smokes_validate_the_public_miniapp_on_ordinary_and_rollback_pat
                   if step.get("name") == "Verify public routes and exact running services")
     rollback = next(step["run"] for step in workflow["jobs"]["deploy"]["steps"]
                     if step.get("name") == "Verify rollback Runtime and preserve databases before SUCCESS")
+    assert 'for path in / /reels; do' in verify
+    assert 'id="showcase-data"' in verify
+    assert 'https://gpoint.one/miniapp/' in verify
+    assert 'https://gpoint.one/assets/web.js' in verify
+    assert 'https://gpoint.one/assets/web.css' in verify
+    assert 'for path in / /creators; do' in rollback
     for script in (verify, rollback):
-        assert 'for path in / /creators; do' in script
         assert 'curl --retry' in script and '--fail --silent --show-error "https://gpoint.one$path"' in script
         assert "<title>GPoint</title>" in script
 
