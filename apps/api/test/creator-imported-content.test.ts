@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { localizedPostCaption } from '../src/post-localization.js';
 import { createSession } from '../src/session.js';
 import { creatorImportedContentForSession, hideImportedContentForSession, IMPORTED_CONTENT_PAGE_SIZE } from '../src/creator-imported-content.js';
 
@@ -44,20 +46,21 @@ test('imported content reports whole-library totals and only returns Telegram-so
   const sql = db.calls.find(([name]) => name === 'query')?.[1];
   assert.match(sql.sql, /p\."source" = 'TELEGRAM_CHANNEL'/);
   assert.match(sql.sql, /p\."isReel" = false/);
+  assert.match(sql.sql, /p\."status" = 'PUBLISHED'/);
   assert.match(sql.sql, /COALESCE\(p\."telegramPublishedAt", p\."publishedAt", p\."createdAt"\) DESC, p\."id" DESC/);
   assert.deepEqual(db.calls.filter(([name]) => name === 'count').map(([, args]) => args.where), [
-    { creatorId: 'creator-a', source: 'TELEGRAM_CHANNEL', isReel: false },
-    { creatorId: 'creator-a', source: 'TELEGRAM_CHANNEL', isReel: true },
+    { creatorId: 'creator-a', source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED', isReel: false },
+    { creatorId: 'creator-a', source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED', isReel: true },
   ]);
   assert.deepEqual(db.calls.find(([name]) => name === 'findMany')?.[1].where, {
-    id: { in: ['post-a'] }, creatorId: 'creator-a', source: 'TELEGRAM_CHANNEL',
+    id: { in: ['post-a'] }, creatorId: 'creator-a', source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED',
   });
 });
 
 test('pagination uses stable date and id cursor and returns the last visible row cursor', async () => {
   const at = new Date('2026-12-09T15:00:00.000Z');
   const rows = Array.from({ length: IMPORTED_CONTENT_PAGE_SIZE + 1 }, (_, index) => ({ id: `post-${index}`, sortAt: new Date(at.getTime() - index) }));
-  const db = makeDb({ rows, records: rows.slice(0, IMPORTED_CONTENT_PAGE_SIZE).map((row) => ({ ...row, isReel: true, caption: null, status: 'PENDING_MODERATION', media: [] })) });
+  const db = makeDb({ rows, records: rows.slice(0, IMPORTED_CONTENT_PAGE_SIZE).map((row) => ({ ...row, isReel: true, caption: null, status: 'PUBLISHED', media: [] })) });
   const result = await creatorImportedContentForSession(createSession('owner'), { filter: 'REELS' }, db as any);
   assert.equal(result.items.length, IMPORTED_CONTENT_PAGE_SIZE);
   assert.equal(result.items[0].type, 'REEL');
@@ -89,4 +92,18 @@ test('hiding affects only an imported post owned by the authenticated creator', 
   await assert.rejects(hideImportedContentForSession(undefined, 'telegram-post', db as any), UnauthorizedException);
   await assert.rejects(hideImportedContentForSession(createSession('other-user'), 'foreign-post', makeDb({ updateCount: 0 }) as any), NotFoundException);
   await assert.rejects(hideImportedContentForSession(createSession('owner'), 'manual-post', makeDb({ updateCount: 0 }) as any), NotFoundException);
+});
+
+test('saved English translation is selected only for the current source revision', async () => {
+  const sourceText = 'Привет';
+  const post = { sourceText, sanitizedText: sourceText, caption: 'old', translations: [
+    { language: 'en', text: 'Hello', sourceHash: createHash('sha256').update(sourceText).digest('hex') },
+  ] };
+  assert.equal(localizedPostCaption(post, 'en-US,en;q=0.9'), 'Hello');
+  assert.equal(localizedPostCaption(post, 'ru'), sourceText);
+  assert.equal(localizedPostCaption({ ...post, sourceText: 'Изменено' }, 'en'), sourceText);
+  assert.equal(localizedPostCaption({ ...post, translations: [] }, 'en'), sourceText);
+  const db = makeDb({ rows: [{ id: 'a', sortAt: new Date() }], records: [{ id: 'a', ...post, media: [] }] });
+  const result = await creatorImportedContentForSession(createSession('owner'), {}, db as any, 'en');
+  assert.equal(result.items[0].caption, 'Hello');
 });

@@ -1009,42 +1009,32 @@ function importedContentStatus(status: string) {
 }
 
 function ImportedContentThumbnail({ media, type }: { media?: { id: string; kind: "IMAGE" | "VIDEO"; readUrl: string }; type: "POST" | "REEL" }) {
-  const [url, setUrl] = useState("");
-  const sentinel = useRef<HTMLSpanElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [videoVisible, setVideoVisible] = useState(false);
+  const frame = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (!media?.id || !sentinel.current) return;
-    const controller = new AbortController();
-    let objectUrl = "";
-    let observer: IntersectionObserver | undefined;
-    const load = () => {
-      const headers: Record<string, string> = {};
-      const token = getToken();
-      if (token) headers.authorization = `Bearer ${token}`;
-      fetch(mediaUrl(media.readUrl), { headers, signal: controller.signal })
-        .then((response) => response.ok ? response.blob() : Promise.reject())
-        .then((blob) => { objectUrl = URL.createObjectURL(blob); setUrl(objectUrl); })
-        .catch(() => {});
-    };
-    if ("IntersectionObserver" in window) {
-      observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) { observer?.disconnect(); load(); }
-      }, { rootMargin: "160px" });
-      observer.observe(sentinel.current);
-    } else load();
-    return () => { observer?.disconnect(); controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [media?.id, media?.readUrl]);
-
-  return <span ref={sentinel} className="imported-content-thumb-frame" data-imported-media={media?.id ?? "none"}>
-    {url && media?.kind === "IMAGE" ? <img className="imported-content-thumb" src={url} alt="" />
-      : url && media?.kind === "VIDEO" ? <span className="imported-content-video-frame"><video className="imported-content-thumb" src={url} muted playsInline preload="metadata" aria-label={tr("Reel preview")} /><span aria-hidden="true"><Video size={15} /></span></span>
-        : <span className={`imported-content-thumb imported-content-thumb-fallback${type === "REEL" ? " is-reel" : ""}`} aria-hidden="true">{type === "REEL" ? <Video size={21} /> : <ImageIcon size={21} />}</span>}
+    setFailed(false);
+    setVideoVisible(false);
+    if (media?.kind !== "VIDEO" || !frame.current) return;
+    if (!("IntersectionObserver" in window)) { setVideoVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setVideoVisible(true); observer.disconnect(); }
+    }, { rootMargin: "160px" });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, [media?.id, media?.readUrl, media?.kind]);
+  return <span ref={frame} className="imported-content-thumb-frame" data-imported-media={media?.id ?? "none"}>
+    {media?.readUrl && !failed ? media.kind === "IMAGE"
+      ? <img className="imported-content-thumb" src={mediaUrl(media.readUrl)} alt="" loading="lazy" onError={() => setFailed(true)} />
+      : <span className="imported-content-video-frame"><video className="imported-content-thumb" src={videoVisible ? mediaUrl(media.readUrl) : undefined} muted playsInline preload="metadata" aria-label={tr("Reel preview")} onError={() => setFailed(true)} /><span aria-hidden="true"><Video size={15} /></span></span>
+      : <span className={`imported-content-thumb imported-content-thumb-fallback${type === "REEL" ? " is-reel" : ""}`} aria-hidden="true">{type === "REEL" ? <Video size={21} /> : <ImageIcon size={21} />}</span>}
   </span>;
 }
 
 function CreatorContentManager() {
   const [filter, setFilter] = useState<"ALL" | "POSTS" | "REELS">("ALL");
   const content = useInfiniteQuery({
-    queryKey: ["creator-imported-content", filter],
+    queryKey: ["creator-imported-content", filter, getLanguage()],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => creatorImportedContent(filter, pageParam),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,

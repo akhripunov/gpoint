@@ -1,6 +1,7 @@
 import { BadRequestException, Controller, Get, Headers, NotFoundException, Param, Patch, Query, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
+import { localizedPostCaption } from './post-localization.js';
 
 const prisma = new PrismaClient();
 export const IMPORTED_CONTENT_PAGE_SIZE = 24;
@@ -60,6 +61,7 @@ export async function creatorImportedContentForSession(
   authorization: string | undefined,
   query: { filter?: string; cursor?: string },
   database: ImportedContentDb = prisma,
+  acceptLanguage?: string,
 ) {
   const userId = resolveSession(authorization?.replace(/^Bearer\s+/i, ''));
   if (!userId) throw new UnauthorizedException();
@@ -79,12 +81,12 @@ export async function creatorImportedContentForSession(
     : Prisma.empty;
 
   const [totalPosts, totalReels, rows] = await Promise.all([
-    database.post.count({ where: { creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', isReel: false } }),
-    database.post.count({ where: { creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', isReel: true } }),
+    database.post.count({ where: { creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED', isReel: false } }),
+    database.post.count({ where: { creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED', isReel: true } }),
     database.$queryRaw<OrderedPost[]>(Prisma.sql`
       SELECT p."id", COALESCE(p."telegramPublishedAt", p."publishedAt", p."createdAt") AS "sortAt"
       FROM "Post" p
-      WHERE p."creatorId" = ${owner.creatorId} AND p."source" = 'TELEGRAM_CHANNEL'
+      WHERE p."creatorId" = ${owner.creatorId} AND p."source" = 'TELEGRAM_CHANNEL' AND p."status" = 'PUBLISHED'
       ${typeClause} ${cursorClause}
       ORDER BY COALESCE(p."telegramPublishedAt", p."publishedAt", p."createdAt") DESC, p."id" DESC
       LIMIT ${IMPORTED_CONTENT_PAGE_SIZE + 1}
@@ -95,8 +97,8 @@ export async function creatorImportedContentForSession(
   const pageRows = rows.slice(0, IMPORTED_CONTENT_PAGE_SIZE);
   const orderedIds = pageRows.map((row) => row.id);
   const records = orderedIds.length ? await database.post.findMany({
-    where: { id: { in: orderedIds }, creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL' },
-    include: { media: { include: { media: true }, orderBy: { sortOrder: 'asc' } }, telegramChannel: { select: { username: true } } },
+    where: { id: { in: orderedIds }, creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED' },
+    include: { translations: { where: { language: 'en' }, orderBy: { updatedAt: 'desc' } }, media: { include: { media: true }, orderBy: { sortOrder: 'asc' } }, telegramChannel: { select: { username: true } } },
   }) : [];
   const byId = new Map(records.map((post: any) => [post.id, post]));
   const items = pageRows.flatMap((ordered) => {
@@ -108,7 +110,7 @@ export async function creatorImportedContentForSession(
     return [{
       id: post.id,
       type: post.isReel ? 'REEL' : 'POST',
-      caption: post.caption ?? null,
+      caption: localizedPostCaption(post, acceptLanguage),
       status: post.status,
       publishedAt: ordered.sortAt.toISOString(),
       telegramUrl,
@@ -131,7 +133,7 @@ export async function creatorImportedContentForSession(
 export class CreatorImportedContentController {
   @Get('me/imported-content')
   async list(@Headers() headers: Record<string, string | undefined>, @Query('filter') filter?: string, @Query('cursor') cursor?: string) {
-    return creatorImportedContentForSession(headers.authorization, { filter, cursor });
+    return creatorImportedContentForSession(headers.authorization, { filter, cursor }, prisma, headers['accept-language']);
   }
 
   @Patch('me/imported-content/:id/hide')
