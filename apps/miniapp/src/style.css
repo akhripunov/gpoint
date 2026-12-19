@@ -821,3 +821,6 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 .imported-content-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
 .imported-content-filters{flex-wrap:wrap}
 .imported-content-copy small{display:block;color:var(--gpoint-text-secondary);overflow-wrap:anywhere}
+
+.imported-channel-settings{border:0;background:none;color:var(--gpoint-text-primary);text-decoration:underline;font:inherit;cursor:pointer;padding:2px 0;margin-left:4px}
+.imported-channel-settings:focus-visible{outline:2px solid var(--gpoint-accent,#e2a6bd);outline-offset:2px}

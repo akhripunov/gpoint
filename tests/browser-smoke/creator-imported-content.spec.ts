@@ -8,7 +8,7 @@ const today = new Date().toISOString().slice(0, 10);
 const items = [
   { id: "post-new", type: "POST", caption: "A new photo from the Telegram channel", postId: "post-new", status: "PUBLISHED", publishedAt: `${today}T14:35:00.000Z`, telegramUrl: "https://t.me/models_hub/902", media: [{ id: "fixture-image", kind: "IMAGE", readUrl: "/media/assets/fixture-image" }] },
   { id: "reel-new", type: "REEL", caption: "Behind the scenes at the studio", postId: null, reason: "The content check could not reach a safe decision.", status: "REVIEW", publishedAt: `${today}T13:20:00.000Z`, telegramUrl: null, media: [{ id: "fixture-video", kind: "VIDEO", readUrl: "/media/assets/fixture-video" }] },
-  { id: "post-hidden", type: "POST", caption: "An older hidden post", postId: "post-hidden", status: "HIDDEN", publishedAt: "2026-12-09T10:00:00.000Z", telegramUrl: null, media: [] },
+  { id: "post-hidden", channelStatus: "DISCONNECTED", type: "POST", caption: "An older hidden post", postId: "post-hidden", status: "HIDDEN", publishedAt: "2026-12-09T10:00:00.000Z", telegramUrl: null, media: [] },
   { id: "job-queued", type: "POST", caption: null, postId: null, status: "QUEUED", publishedAt: `${today}T12:00:00.000Z`, telegramUrl: null, media: [] },
   { id: "job-retry", type: "POST", caption: null, postId: null, status: "RETRY", reason: "Daily import budget reached.", nextAttemptAt: `${today}T23:59:00.000Z`, publishedAt: `${today}T11:00:00.000Z`, telegramUrl: null, media: [] },
   { id: "job-skip", type: "POST", caption: null, postId: null, status: "NOT_PUBLISHED", reason: "The publication was not selected by the import rules.", publishedAt: `${today}T10:00:00.000Z`, telegramUrl: null, media: [] },
@@ -65,6 +65,7 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   await expect(dashboard.getByRole("tab", { name: "Posts", exact: true })).toHaveCount(0);
   await expect(dashboard.getByRole("tab", { name: "Reels", exact: true })).toHaveCount(0);
   await expect(page.getByText("An older hidden post")).toBeVisible();
+  await expect(page.locator(".imported-content-card").filter({ hasText: "An older hidden post" }).getByText("Telegram not connected")).toBeVisible();
   await expect(page.getByText("Hidden", { exact: true }).last()).toBeVisible();
   await expect(page.locator(".imported-content-card").getByText("Queued", { exact: true })).toBeVisible();
   await expect(page.locator(".imported-content-card").getByText("Retry scheduled", { exact: true })).toBeVisible();

@@ -114,21 +114,37 @@ export async function creatorImportedContentForSession(
     : filter === 'HIDDEN' ? Prisma.sql`AND "displayStatus" = 'HIDDEN'`
     : filter === 'PROCESSING' ? Prisma.sql`AND "displayStatus" IN ('QUEUED','PROCESSING','RETRY')`
     : Prisma.sql`AND "displayStatus" IN ('REVIEW','NOT_PUBLISHED')`;
-  type Row = { key: string; postId: string | null; jobId: string | null; sortAt: Date; displayStatus: string; reason: string | null; nextAttemptAt: Date | null; reel: boolean; messageId: number | null; username: string | null };
+  type Row = { key: string; postId: string | null; jobId: string | null; sortAt: Date; displayStatus: string; reason: string | null; nextAttemptAt: Date | null; reel: boolean; messageId: number | null; username: string | null; channelStatus: string };
   type Totals = { posts: number; reels: number; attention: number; processing: number };
   const rows = await database.$queryRaw<{ totals: Totals; page: Row[] }[]>(Prisma.sql`
     WITH channels AS (
-      SELECT * FROM "TelegramChannel" WHERE "creatorId" = ${owner.creatorId} AND status = 'CONNECTED'
+      SELECT * FROM "TelegramChannel" WHERE "creatorId" = ${owner.creatorId}
+    ), posts AS (
+      SELECT p.* FROM "Post" p
+      WHERE p."creatorId" = ${owner.creatorId} AND p.source = 'TELEGRAM_CHANNEL' AND p.status IN ('PUBLISHED','HIDDEN')
+    ), owned_jobs AS (
+      SELECT j.* FROM "SmartImportJob" j JOIN channels c ON c.id = j."channelId"
+      WHERE
+        c."telegramChatId" = j."chatId"
+        OR EXISTS (
+          SELECT 1 FROM "ProductEvent" e WHERE e."creatorId" = ${owner.creatorId}
+            AND e."eventType" = 'SMART_IMPORT_CHANNEL_CONSENT' AND e."entityType" = 'TELEGRAM_CHANNEL'
+            AND e."entityId" = j."channelId" AND e."metadataJson"->>'chatId' = j."chatId"
+            AND e."metadataJson"->>'connectedAt' = j.result->>'connectedAt'
+        )
+        OR EXISTS (
+          SELECT 1 FROM posts p WHERE p."telegramChannelId" = j."channelId" AND p."telegramSourceChatId" = j."chatId"
+            AND (p."telegramMessageId" = j."messageId" OR (j."groupId" IS NOT NULL AND p."telegramMediaGroupId" = j."groupId"))
+        )
     ), latest AS (
       SELECT DISTINCT ON (j."channelId", j."chatId", COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text)) j.*
-      FROM "SmartImportJob" j JOIN channels c ON c.id = j."channelId" AND c."telegramChatId" = j."chatId"
-      WHERE j."createdAt" >= COALESCE(c."connectedAt", 'infinity'::timestamp)
+      FROM owned_jobs j
       ORDER BY j."channelId", j."chatId", COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text), j."createdAt" DESC, j.id DESC
-    ), posts AS (
-      SELECT p.* FROM "Post" p JOIN channels c ON c.id = p."telegramChannelId" AND c."telegramChatId" = p."telegramSourceChatId"
-      WHERE p."creatorId" = ${owner.creatorId} AND p.source = 'TELEGRAM_CHANNEL' AND p.status IN ('PUBLISHED','HIDDEN')
     ), linked AS (
-      SELECT j.*, p.id AS "postId", p.status AS "postStatus", p."isReel" AS "postReel", c.username,
+      SELECT j.*, p.id AS "postId", p.status AS "postStatus", p."isReel" AS "postReel",
+        COALESCE(p."telegramSourceUsername", CASE WHEN c."telegramChatId" = j."chatId" THEN c.username END) AS username,
+        CASE WHEN c."telegramChatId" IS DISTINCT FROM j."chatId" THEN 'PREVIOUS'
+          WHEN c.status = 'CONNECTED' THEN 'CONNECTED' ELSE 'DISCONNECTED' END AS "channelStatus",
         ROW_NUMBER() OVER (PARTITION BY j."channelId",j."chatId",COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text) ORDER BY p.id) AS rn
       FROM latest j JOIN channels c ON c.id = j."channelId"
       LEFT JOIN posts p ON p."telegramChannelId" = j."channelId" AND p."telegramSourceChatId" = j."chatId"
@@ -137,20 +153,22 @@ export async function creatorImportedContentForSession(
           OR (j."groupId" IS NULL AND p."telegramMessageId" = j."messageId"))
     ), unified AS (
       SELECT 'j:' || j."channelId" || ':' || j."chatId" || ':' || COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text) AS key,
-        CASE WHEN j.state = 'DONE' THEN j."postId" ELSE NULL END AS "postId", j.id AS "jobId", j."createdAt" AS "sortAt",
-        CASE WHEN j.state = 'DONE' AND j."postStatus" = 'PUBLISHED' THEN 'PUBLISHED'
-          WHEN j.state = 'DONE' AND j."postStatus" = 'HIDDEN' THEN 'HIDDEN'
+        j."postId" AS "postId", j.id AS "jobId", j."createdAt" AS "sortAt",
+        CASE WHEN j."postStatus" = 'PUBLISHED' THEN 'PUBLISHED'
+          WHEN j."postStatus" = 'HIDDEN' THEN 'HIDDEN'
           WHEN j.state = 'QUEUED' THEN 'QUEUED' WHEN j.state = 'PROCESSING' THEN 'PROCESSING'
           WHEN j.state = 'RETRY' THEN CASE WHEN j."nextAttemptAt" > CURRENT_TIMESTAMP THEN 'RETRY' ELSE 'QUEUED' END
           WHEN j.state = 'SKIPPED' THEN 'NOT_PUBLISHED' ELSE 'REVIEW' END AS "displayStatus",
         j.reason, CASE WHEN j.state = 'RETRY' THEN j."nextAttemptAt" ELSE NULL END AS "nextAttemptAt",
         COALESCE(j."postReel", (j.payload ? 'video' AND j."groupId" IS NULL), false) AS reel,
-        j."messageId", j.username
+        j."messageId", j.username, j."channelStatus"
       FROM linked j WHERE rn = 1
       UNION ALL
       SELECT 'p:' || p.id, p.id, NULL, COALESCE(p."telegramPublishedAt",p."publishedAt",p."createdAt"),
-        p.status, NULL, NULL, p."isReel", p."telegramMessageId", p."telegramSourceUsername"
-      FROM posts p WHERE NOT EXISTS (SELECT 1 FROM linked j WHERE j."postId" = p.id)
+        p.status, NULL, NULL, p."isReel", p."telegramMessageId", p."telegramSourceUsername",
+        CASE WHEN c."telegramChatId" IS DISTINCT FROM p."telegramSourceChatId" OR c.id IS NULL THEN 'PREVIOUS'
+          WHEN c.status = 'CONNECTED' THEN 'CONNECTED' ELSE 'DISCONNECTED' END
+      FROM posts p LEFT JOIN channels c ON c.id = p."telegramChannelId" WHERE NOT EXISTS (SELECT 1 FROM linked j WHERE j."postId" = p.id)
     ), totals AS (
       SELECT count(*) FILTER (WHERE "displayStatus"='PUBLISHED' AND NOT reel)::int AS posts,
         count(*) FILTER (WHERE "displayStatus"='PUBLISHED' AND reel)::int AS reels,
@@ -170,7 +188,7 @@ export async function creatorImportedContentForSession(
     const status = (r.displayStatus === 'PUBLISHED' || r.displayStatus === 'HIDDEN') && !post ? 'REVIEW' : r.displayStatus;
     const visible = !!post && (status === 'PUBLISHED' || status === 'HIDDEN');
     return { id: r.key, postId: visible ? post.id : null, type: r.reel ? 'REEL' : 'POST',
-      caption: visible ? localizedPostCaption(post, contentLanguage(query.language)) : null, status,
+      channelStatus: r.channelStatus, caption: visible ? localizedPostCaption(post, contentLanguage(query.language)) : null, status,
       reason: ['PUBLISHED','HIDDEN','QUEUED','PROCESSING'].includes(status) ? null : importedReason(r.reason),
       nextAttemptAt: status === 'RETRY' && r.nextAttemptAt ? new Date(r.nextAttemptAt).toISOString() : null,
       publishedAt: new Date(r.sortAt).toISOString(),

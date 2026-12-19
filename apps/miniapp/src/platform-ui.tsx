@@ -1036,7 +1036,7 @@ function ImportedContentThumbnail({ media, type }: { media?: { id: string; kind:
   </span>;
 }
 
-function CreatorContentManager() {
+function CreatorContentManager({ onSettings }: { onSettings: () => void }) {
   const [filter, setFilter] = useState<import("./api/client").CreatorImportedContentFilter>("ALL");
   const content = useInfiniteQuery({
     queryKey: ["creator-imported-content", filter, getLanguage()],
@@ -1083,7 +1083,8 @@ function CreatorContentManager() {
         ];
         return <article className="imported-content-card" key={item.id}>
           <ImportedContentThumbnail media={item.media[0]} type={item.type} />
-          <div className="imported-content-copy"><div className="imported-content-meta"><span className={item.type === "REEL" ? "is-reel" : ""}>{item.type === "REEL" ? <Video size={13} /> : <FileText size={13} />}{tr(item.type === "REEL" ? "Reel" : "Post")}</span><time dateTime={item.publishedAt}>{new Intl.DateTimeFormat(getLanguage(), { hour: "numeric", minute: "2-digit" }).format(timestamp)}</time></div><p>{item.caption?.trim() || tr(item.type === "REEL" ? "Video from Telegram" : "Post from Telegram")}</p>
+          <div className="imported-content-copy"><div className="imported-content-meta"><span className={item.type === "REEL" ? "is-reel" : ""}>{item.type === "REEL" ? <Video size={13} /> : <FileText size={13} />}{tr(item.type === "REEL" ? "Reel" : "Post")}</span><time dateTime={item.publishedAt}>{new Intl.DateTimeFormat(getLanguage(), { hour: "numeric", minute: "2-digit" }).format(timestamp)}</time></div><p>{item.caption?.trim() || tr("Content unavailable")}</p>
+          {item.channelStatus && item.channelStatus !== "CONNECTED" && <small>{tr(item.channelStatus === "PREVIOUS" ? "Previous Telegram channel" : "Telegram not connected")} <button type="button" className="imported-channel-settings" onClick={onSettings}>{tr("Channel settings")}</button></small>}
           {item.reason && <small>{tr(item.reason)}</small>}
           {item.nextAttemptAt && <small>{tr("Next attempt")}: {new Intl.DateTimeFormat(getLanguage(), { dateStyle: "short", timeStyle: "short" }).format(new Date(item.nextAttemptAt))}</small>}
           {status && <DesignStatusBadge status={status.label} tone={status.tone} />}</div>
@@ -1545,7 +1546,7 @@ function CreatorWorkspaceDashboardContent() {
       {tab === 'Earnings' && <CreatorEarningsPanel />}
       {tab === 'Settings' && <TelegramChannelControls />}
       {tab === 'My AI' && <CreatorMyAiPanel creatorId={creator.id} creatorName={creator.displayName} avatarUrl={creator.avatarUrl ?? creator.photoUrl ?? creator.avatarReadUrl ?? null} onDirtyChange={setMyAiDirty} onChatActiveChange={setMyAiChatActive} />}
-      {tab === 'Content' && <CreatorContentManager />}
+      {tab === 'Content' && <CreatorContentManager onSettings={() => changeDashboardTab("Settings")} />}
       </Tabs>
     </section>
   );
