@@ -1,0 +1,133 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-kristina-slug-retry-20261219-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-19_RETRY_KRISTINA_PROFILE_SLUG_RELEASE",
+  "owner_task_reference": "OWNER: \"Исправляй и выкатывай\" after the failed GitHub release checks; owner explicitly authorized SQL data-migration CI no-op handling and dependency-parser regression coverage.",
+  "task": "Correct the failed Kristina profile slug candidate and release it through the canonical GitHub workflow.",
+  "production_baseline_sha": "5b22f80fc1793954a5ded2bfb365c6e628918f3f",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-kristina-slug-retry-20261219-001.json",
+    ".release-authorizations/gpoint-kristina-slug-20261219-001.json",
+    "packages/db/prisma/migrations/20261219220000_creator_slug_kristina/migration.sql",
+    "packages/db/prisma/production-approved-migrations.json",
+    "scripts/verify-kamal-migration-parity.py",
+    "tests/test_kamal_migration_parity_dependencies.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Change only Kristina public profile slug from models-hub to kristina; do not alter any other creator data.",
+    "The data migration must pass against an empty CI database and update the matching production row atomically; slug collisions and inconsistent state fail closed.",
+    "The SQL dependency gate must recognize data-table dependencies in Prisma SQL migrations and have a regression test.",
+    "Canonical backup, tests, build, deploy, and runtime verification pass.",
+    "Verify the new profile route, old route 404 without redirect, and sitemap after deployment."
+  ],
+  "exclusions": [
+    "No schema changes, unrelated app/source edits, direct production SQL, redirect or legacy alias, manual deployment outside GitHub."
+  ],
+  "risk_contracts": {
+    "database_migration": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-kristina-slug-retry-20261219-001.json",
+        ".release-authorizations/gpoint-kristina-slug-20261219-001.json",
+        "packages/db/prisma/migrations/20261219220000_creator_slug_kristina/migration.sql",
+        "packages/db/prisma/production-approved-migrations.json",
+        "scripts/verify-kamal-migration-parity.py",
+        "tests/test_kamal_migration_parity_dependencies.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "5b22f80fc1793954a5ded2bfb365c6e628918f3f",
+      "risk_description": "One approved Prisma data-only slug update for Kristina. SQL updates only the Creator row whose current slug is models-hub and displayName is Kristina; it safely no-ops on an empty test database and when the exact Kristina row already has the target slug, while rejecting collisions or inconsistent duplicate state.",
+      "required_gates": [
+        "The complete production-to-candidate diff is limited to this authorization and the listed paths; the exact production baseline remains 5b22f80fc1793954a5ded2bfb365c6e628918f3f.",
+        "Hosted Python and workspace jobs pass, including PostgreSQL application of all Prisma migrations to an empty database and the SQL data-migration dependency check.",
+        "The migration checksum is exact in both the production allowlist and this authorization; canonical protected encrypted database backup and restore/readability checks pass before production Apply.",
+        "Canonical Native First immutable build, protected Kamal Deploy, database migration verification, and runtime health checks pass.",
+        "After runtime verification, /model/kristina returns the Kristina profile, /model/models-hub returns HTTP 404 without redirect, and sitemap contains the new slug and omits the old slug."
+      ],
+      "backup_plan": "Use the established protected canonical encrypted PostgreSQL backup and restore-verification gates in GitHub Deploy before apply; keep database data out of repository and workflow artifacts.",
+      "rollback_plan": "If Apply has not started, production remains unchanged. If migration result or runtime is uncertain, stop and inspect through the canonical read-only procedure. If update applied and verification fails, use only authorized canonical recovery; never restore an old whole-database backup over newer writes. A corrective slug update must preserve one creator row and be protected by the same unique slug constraint.",
+      "stop_conditions": [
+        "Production source SHA or Prisma history differs from the recorded baseline/prefix.",
+        "Migration checksum or allowed path set differs.",
+        "Backup/restore verification fails or is ambiguous.",
+        "Migration result is unknown, slug is occupied by another creator, both slugs exist, or exact row counts are unexpected.",
+        "Any test, build, migration, health, new-route, old-route, or sitemap verification fails."
+      ],
+      "production_database_baselines": [
+        {
+          "database": "gpoint",
+          "prisma_head": "20261219090000_post_comments",
+          "successful_migration_count": 23,
+          "head_sha256": "b4c6e5f95fc1891f1030b0fbfb40d57992354909c570850905719d294bfb3b18",
+          "unfinished_or_failed_migrations": 0,
+          "full_history_and_checksums": "Read from live production in the canonical Deploy preflight; must match the candidate prefix exactly."
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "GPoint Prisma",
+          "target_head": "20261219220000_creator_slug_kristina",
+          "target_migration": "packages/db/prisma/migrations/20261219220000_creator_slug_kristina/migration.sql",
+          "target_sha256": "b4569bcb39931b58dcc8efbc83140d149507959c39cdc0544b7e7e3732e09727"
+        }
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-kristina-slug-retry-20261219-001.json",
+        ".release-authorizations/gpoint-kristina-slug-20261219-001.json",
+        "packages/db/prisma/migrations/20261219220000_creator_slug_kristina/migration.sql",
+        "packages/db/prisma/production-approved-migrations.json",
+        "scripts/verify-kamal-migration-parity.py",
+        "tests/test_kamal_migration_parity_dependencies.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "5b22f80fc1793954a5ded2bfb365c6e628918f3f",
+      "risk_description": "No deployment infrastructure behavior change; use only the established Native First GitHub/Kamal flow for the exact approved data-only migration.",
+      "required_gates": [
+        "The complete production-to-candidate diff is limited to this authorization and the listed paths; the exact production baseline remains 5b22f80fc1793954a5ded2bfb365c6e628918f3f.",
+        "Hosted Python and workspace jobs pass, including PostgreSQL application of all Prisma migrations to an empty database and the SQL data-migration dependency check.",
+        "The migration checksum is exact in both the production allowlist and this authorization; canonical protected encrypted database backup and restore/readability checks pass before production Apply.",
+        "Canonical Native First immutable build, protected Kamal Deploy, database migration verification, and runtime health checks pass.",
+        "After runtime verification, /model/kristina returns the Kristina profile, /model/models-hub returns HTTP 404 without redirect, and sitemap contains the new slug and omits the old slug."
+      ],
+      "backup_plan": "Use the established protected canonical encrypted PostgreSQL backup and restore-verification gates in GitHub Deploy before apply; keep database data out of repository and workflow artifacts.",
+      "rollback_plan": "If Apply has not started, production remains unchanged. If migration result or runtime is uncertain, stop and inspect through the canonical read-only procedure. If update applied and verification fails, use only authorized canonical recovery; never restore an old whole-database backup over newer writes. A corrective slug update must preserve one creator row and be protected by the same unique slug constraint.",
+      "stop_conditions": [
+        "Production source SHA or Prisma history differs from the recorded baseline/prefix.",
+        "Migration checksum or allowed path set differs.",
+        "Backup/restore verification fails or is ambiguous.",
+        "Migration result is unknown, slug is occupied by another creator, both slugs exist, or exact row counts are unexpected.",
+        "Any test, build, migration, health, new-route, old-route, or sitemap verification fails."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "owner_task_commitment_sha256": "21df0d224f5bba5bff7016c1652e6bd21eb9fd3d779a40c0fade175c4aa8840a"
+}
