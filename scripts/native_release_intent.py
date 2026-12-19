@@ -44,7 +44,7 @@ OPERATIONAL_PREFIXES = (
 SCHEMA_FILENAMES = frozenset({"schema.prisma"})
 TEST_DIRECTORY_NAMES = frozenset({"test", "tests"})
 # Exact standalone configuration for the isolated signed Telegram referral E2E.
-TEST_ROOT_FILES = frozenset({"playwright.user-referral-stage-b.config.ts"})
+TEST_ROOT_FILES = frozenset({"playwright.user-referral-stage-b.config.ts", "playwright.browser-smoke.config.ts"})
 PRISMA_MIGRATION = re.compile(
     r"^packages/db/prisma/migrations/[0-9]{14}_[a-z0-9_]+/migration\.sql$"
 )
@@ -61,6 +61,7 @@ GOLDEN_DESIGN_EVIDENCE = re.compile(r"^design/golden/[a-zA-Z0-9][a-zA-Z0-9_.-]*\
 KNOWN_NON_RUNTIME_FILES = frozenset({
     # Sample configuration only; .dockerignore excludes .env* from images.
     ".env.example",
+    ".gitignore",
     ".github/actionlint.yaml",
     ".kamal/hooks/post-app-boot",
     ".kamal/hooks/pre-app-boot",
@@ -305,7 +306,7 @@ def _path_kind(path: str) -> str:
         return "schema"
     if normalized in TEST_ROOT_FILES or any(part in TEST_DIRECTORY_NAMES for part in parts):
         return "test"
-    if normalized in {".dockerignore", ".env.example"}:
+    if normalized in {".dockerignore", ".env.example", ".gitignore"}:
         return "ops"
     if normalized.startswith("packages/gpoint-codex-mcp/"):
         return "ops"
