@@ -103,6 +103,17 @@ function WebApp() {
   return <><ShowcasePage data={data} actions={{like:p=>void perform(p,'like'),comment:p=>void perform(p,'comment'),more:()=>void more(),
       share:p=>{const url=location.origin+'/'+(p.isReel?'reel':'post')+'/'+encodeURIComponent(p.id);void (navigator.share?navigator.share({url}):navigator.clipboard.writeText(url)).catch(()=>setError('Could not share'));},
       message:()=>analytics?.emit('telegram_message_click'),
+      shareModel:model=>{
+        const url='https://gpoint.one/model/'+encodeURIComponent(model.slug);
+        void (async()=>{
+          try {
+            if(navigator.share) await navigator.share({title:model.displayName,url});
+            else {await navigator.clipboard.writeText(url);setError('Profile link copied');}
+          } catch(error) {
+            if(!(error instanceof DOMException && error.name==='AbortError')) setError('Could not share profile');
+          }
+        })();
+      },
       report:p=>void perform(p,'report')}}/>
     {data.analyticsContainerId&&<details className="showcase-privacy"><summary>{'Analytics preferences'}</summary><button onClick={()=>analytics?.consent(true)}>{'Allow analytics'}</button> <button onClick={()=>analytics?.consent(false)}>{'Decline analytics'}</button></details>}
     <BaseDialog.Root open={!!dialog} onOpenChange={open=>{if(!open){setDialog(null);setError('');}}}>

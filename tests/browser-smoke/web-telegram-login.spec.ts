@@ -24,6 +24,16 @@ for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
         "(()=>{const s=document.currentScript;const f=document.createElement('iframe');f.title='Log in with Telegram';f.srcdoc='<button>Log in with Telegram</button>';s.after(f);})();"}));
       await page.goto('/web-login-test');
     });
+    test('model profile offers Telegram follow, message and share', async ({page}) => {
+      await page.route('**/model-profile-test', route=>route.fulfill({contentType:'text/html',body:
+        `<html><body><div id="showcase"></div><script id="showcase-data" type="application/json">${JSON.stringify({...data,kind:'model',model:post.creator,items:[]})}</script><script type="module">import Refresh from '/@react-refresh';Refresh.injectIntoGlobalHook(window);window.__vite_plugin_react_preamble_installed__=true;window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;import('/src/web-entry.tsx');</script></body></html>`}));
+      await page.goto('/model-profile-test');
+      await expect(page.getByRole('link',{name:'Follow in Telegram'})).toHaveAttribute('href','https://t.me/gpointappbot?startapp=model_example');
+      await expect(page.getByRole('link',{name:'Message'})).toHaveAttribute('href','https://t.me/gpointappbot?startapp=message_example');
+      await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:async (data:ShareData)=>{(window as any).sharedUrl=data.url;}});});
+      await page.getByRole('button',{name:'Share model profile'}).click();
+      await expect.poll(()=>page.evaluate(()=>(window as any).sharedUrl)).toBe('https://gpoint.one/model/example');
+    });
     test('navigation has no dividing border', async ({page}) => {
       const nav=page.locator('.showcase-nav');
       await expect(nav).toHaveCSS('border-right-width','0px');

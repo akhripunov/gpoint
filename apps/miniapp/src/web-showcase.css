@@ -70,3 +70,6 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .telegram-login-widget{min-height:0;margin:16px 0}
 .showcase-dialog-close{display:block;margin:18px 0 0 auto;cursor:pointer}
 .showcase-shell .post-header a.showcase-follow{display:inline-flex;align-items:center;text-decoration:none}
+.showcase-model .model-profile-controls{display:flex;align-items:center;gap:8px}
+.showcase-model .model-profile-controls a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.showcase-model .model-profile-share{display:inline-flex;align-items:center;justify-content:center;color:var(--gpoint-accent-primary);border-radius:50%}

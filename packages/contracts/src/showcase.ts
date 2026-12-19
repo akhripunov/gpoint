@@ -13,7 +13,7 @@ const el = h;
 const path = (kind:string,id:string) => '/' + kind + '/' + encodeURIComponent(id);
 const w={feed:'Feed',reels:'Reels',message:'Message',more:'Load more',comments:'Comments',login:'Continue with Telegram',add:'Add a comment',send:'Send',empty:'Nothing published yet',like:'Like',close:'Close',share:'Share',error:'Something went wrong'};
 export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
-  like:(p:ShowcasePost)=>void; comment:(p:ShowcasePost)=>void; more:()=>void; share?:(p:ShowcasePost)=>void; report?:(p:ShowcasePost)=>void; message?:()=>void;
+  like:(p:ShowcasePost)=>void; comment:(p:ShowcasePost)=>void; more:()=>void; share?:(p:ShowcasePost)=>void; report?:(p:ShowcasePost)=>void; message?:()=>void; shareModel?:(model:ShowcaseModel)=>void;
 }}) {
   const nav=(href:string,label:string,icon:ReactNode,active:boolean)=>el('a',{href,'aria-current':active?'page':undefined},icon,label);
   const avatar=(c:ShowcaseModel)=>c.avatarUrl?el('img',{className:'avatar tiny',src:c.avatarUrl,alt:''}):el('span',{className:'avatar tiny'},c.displayName.slice(0,2).toUpperCase());
@@ -48,7 +48,10 @@ export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
     el('main',{className:'showcase-main'},
       model ? el('section',{className:'model-profile showcase-model','aria-label':model.displayName},
         el(ModelProfileHeader,{avatar:model.avatarUrl?el('img',{src:model.avatarUrl,alt:model.displayName+' avatar'}):model.displayName.slice(0,2).toUpperCase(),name:model.displayName,
-          controls:el('a',{className:'model-profile-message',href:'https://t.me/gpointappbot?startapp='+encodeURIComponent('message_'+model.slug),onClick:()=>actions?.message?.()},el(MessageCircle,{size:18}),w.message),
+          controls:el(ReactFragment,null,
+            el('a',{className:'model-profile-follow',href:'https://t.me/gpointappbot?startapp='+encodeURIComponent('model_'+model.slug),'aria-label':'Follow in Telegram'},'Follow'),
+            el('a',{className:'model-profile-message',href:'https://t.me/gpointappbot?startapp='+encodeURIComponent('message_'+model.slug),onClick:()=>actions?.message?.()},el(MessageCircle,{size:18}),w.message),
+            el('button',{type:'button',className:'model-profile-share','aria-label':'Share model profile',onClick:()=>actions?.shareModel?.(model)},el(Share2,{size:20}))),
           stats:el(ReactFragment,null,el('span',null,el('strong',null,model.postsCount??0),el('small',null,'Posts')),el('span',null,el('strong',null,model.followersCount??0),el('small',null,'Followers')))}),
         el('div',{className:'model-profile-main'},
           el(ModelProfileContentHeading,{selector}),
