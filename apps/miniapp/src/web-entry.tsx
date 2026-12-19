@@ -102,6 +102,7 @@ function WebApp() {
   }
   return <><ShowcasePage data={data} actions={{like:p=>void perform(p,'like'),comment:p=>void perform(p,'comment'),more:()=>void more(),
       share:p=>{const url=location.origin+'/'+(p.isReel?'reel':'post')+'/'+encodeURIComponent(p.id);void (navigator.share?navigator.share({url}):navigator.clipboard.writeText(url)).catch(()=>setError('Could not share'));},
+      followClick:()=>analytics?.emit('telegram_follow_click'),
       message:()=>analytics?.emit('telegram_message_click'),
       shareModel:model=>{
         const url='https://gpoint.one/model/'+encodeURIComponent(model.slug);

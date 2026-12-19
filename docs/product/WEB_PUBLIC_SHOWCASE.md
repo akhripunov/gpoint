@@ -33,15 +33,30 @@ link on a Telegram client during owner acceptance.
 
 ## Analytics setup
 
-Set GPOINT_GTM_CONTAINER_ID to the owner's GTM container ID to enable the
-consent controls. The container is loaded only after consent. Configure GA4 in
-GTM with analytics consent required, automatic page views disabled, and the
-named dataLayer events mapped to GA4. Do not configure user identifiers or
-automatic collection of form contents. The showcase emits page, model, post
-and reel page views. Registration, payment and channel events belong to the
-Telegram flows and require separate consent and instrumentation there.
-Google and Bing account verification, conversion setup and GTM publishing
-require owner access. UTM source and medium are restricted to an allowlist.
+Set `GPOINT_GA4_MEASUREMENT_ID=G-…` in the Core production environment
+file managed by the operator. Supply the actual web stream Measurement ID
+there. No credentials or IDs need to be committed. A malformed configured ID
+disables analytics. The existing `GPOINT_GTM_CONTAINER_ID` remains supported
+when no GA4 ID is set. Only one loader is used.
+
+The existing privacy preferences control loading. No analytics script is
+loaded before consent. Events contain route categories and allowlisted campaign
+source/medium only. Page location and referrer are sanitized. Follow and
+Message emit `telegram_follow_click` and `telegram_message_click` respectively.
+For GTM, require analytics consent, map these events and page_view to GA4,
+use the sanitized page_location, page_referrer and page_title variables, disable
+automatic page views and enhanced history page views, and disable automatic
+collection of form and outbound-link data. Configure the same enhanced
+measurement settings for direct GA4. Do not send user IDs or content.
+
+For Search Console create a Domain property for gpoint.one, copy its unique
+DNS TXT verification value into the authoritative DNS zone, and verify in
+Search Console. Keep the TXT record. Submit
+https://gpoint.one/sitemap.xml under Sitemaps after verification. The value
+comes from the owner's Google account and is never stored in Git. Verify
+GA4 Realtime/DebugView for page_view and both click events after authorized
+release and consent. Google account verification and submission remain pending
+until confirmed in the respective consoles.
 
 ## Shared presentation
 

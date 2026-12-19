@@ -11,6 +11,15 @@ import { ShowcasePage, type ShowcaseData } from '@gpoint/contracts/showcase';
 
 const db = new PrismaClient();
 const origin = 'https://gpoint.one';
+// Prefer the direct GA4 destination when configured. Never load two tags.
+export function analyticsId(env:NodeJS.ProcessEnv=process.env) {
+  const ga=env.GPOINT_GA4_MEASUREMENT_ID?.trim();
+  const gtm=env.GPOINT_GTM_CONTAINER_ID?.trim();
+  if (ga && /^G-[A-Z0-9]{6,20}$/.test(ga)) return ga;
+  if (ga) return null;
+  return gtm && /^GTM-[A-Z0-9]+$/.test(gtm) ? gtm : null;
+}
+
 export const publicProfile = { status: 'APPROVED', isTestPersona: false };
 export const publicPost = { status: 'PUBLISHED', creator: { profile: publicProfile } };
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -61,7 +70,7 @@ export class ShowcaseController {
       ...(cursor ? {cursor:{id:cursor},skip:1} : {})});
     if ((kind==='post'||kind==='reel') && !rows.length) throw new NotFoundException();
     const page=rows.slice(0,12);
-    return { kind:kind as ShowcaseData['kind'], id:id ?? null, lang:l, ...(kind==='model'?{profileTab:tab==='media'||tab==='reels'?tab:'posts'}:{}), analyticsContainerId:/^GTM-[A-Z0-9]+$/.test(process.env.GPOINT_GTM_CONTAINER_ID ?? '') ? process.env.GPOINT_GTM_CONTAINER_ID! : null, loginEnabled:process.env.GPOINT_WEB_TELEGRAM_LOGIN_ENABLED === 'true' && Boolean(process.env.TELEGRAM_BOT_TOKEN) && !telegramStarsTestMode(), model, items:await Promise.all(page.map(p=>dto(p,l,uid))),
+    return { kind:kind as ShowcaseData['kind'], id:id ?? null, lang:l, ...(kind==='model'?{profileTab:tab==='media'||tab==='reels'?tab:'posts'}:{}), analyticsContainerId:analyticsId(), loginEnabled:process.env.GPOINT_WEB_TELEGRAM_LOGIN_ENABLED === 'true' && Boolean(process.env.TELEGRAM_BOT_TOKEN) && !telegramStarsTestMode(), model, items:await Promise.all(page.map(p=>dto(p,l,uid))),
       nextCursor:rows.length>12 ? page.at(-1)!.id : null };
   }
   @Get('comments/:id') async comments(@Param('id') id:string,@Query('cursor') cursor?:string,@Headers() headers?:Record<string,string|undefined>) {

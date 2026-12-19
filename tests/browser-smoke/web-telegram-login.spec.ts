@@ -24,6 +24,26 @@ for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
         "(()=>{const s=document.currentScript;const f=document.createElement('iframe');f.title='Log in with Telegram';f.srcdoc='<button>Log in with Telegram</button>';s.after(f);})();"}));
       await page.goto('/web-login-test');
     });
+    test('analytics consent controls one event per Telegram click', async ({page}) => {
+      await page.route('**/analytics-test*', route=>route.fulfill({contentType:'text/html',body:
+        `<html><body><div id="showcase"></div><script id="showcase-data" type="application/json">${JSON.stringify({...data,kind:'model',model:post.creator,items:[],analyticsContainerId:'G-ABC1234567'})}</script><script type="module">import Refresh from '/@react-refresh';Refresh.injectIntoGlobalHook(window);window.__vite_plugin_react_preamble_installed__=true;window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;import('/src/web-entry.tsx');</script></body></html>`}));
+      let requests=0;
+      await page.route('https://www.googletagmanager.com/**',route=>{requests++;return route.fulfill({contentType:'application/javascript',body:''});});
+      await page.goto('/analytics-test?token=private');
+      await expect(page.getByRole('link',{name:'Follow in Telegram'})).toBeVisible();
+      expect(requests).toBe(0);
+      await page.getByText('Analytics preferences').click();
+      await page.getByRole('button',{name:'Allow analytics'}).click();
+      await expect.poll(()=>requests).toBe(1);
+      await page.evaluate(()=>document.addEventListener('click',e=>{if((e.target as Element).closest('a[href^="https://t.me/"]'))e.preventDefault();},true));
+      await page.getByRole('link',{name:'Follow in Telegram'}).click();
+      await page.getByRole('link',{name:'Message'}).click();
+      const events=await page.evaluate(()=>((window as any).dataLayer as any[]).filter(x=>x[0]==='event').map(x=>[x[1],x[2]]));
+      expect(events.filter(x=>x[0]==='page_view')).toHaveLength(1);
+      expect(events.filter(x=>x[0]==='telegram_follow_click')).toHaveLength(1);
+      expect(events.filter(x=>x[0]==='telegram_message_click')).toHaveLength(1);
+      expect(JSON.stringify(events)).not.toContain('private');
+    });
     test('model profile offers Telegram follow, message and share', async ({page}) => {
       await page.route('**/model-profile-test', route=>route.fulfill({contentType:'text/html',body:
         `<html><body><div id="showcase"></div><script id="showcase-data" type="application/json">${JSON.stringify({...data,kind:'model',model:post.creator,items:[]})}</script><script type="module">import Refresh from '/@react-refresh';Refresh.injectIntoGlobalHook(window);window.__vite_plugin_react_preamble_installed__=true;window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;import('/src/web-entry.tsx');</script></body></html>`}));
