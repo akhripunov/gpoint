@@ -74,11 +74,14 @@ export async function resumeReconnectedImport(db: any, job: any) {
       || channel.telegramChatId !== job.chatId || !await channelHasImportConsent(tx, channel)) return false;
     await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${job.id} FOR UPDATE`;
     const current = await tx.smartImportJob.findUnique({ where: { id: job.id } });
-    if (!current || current.state !== 'REVIEW' || current.reason !== 'channel-consent-required') return false;
+    if (!current || current.channelId !== channel.id || current.chatId !== channel.telegramChatId
+      || current.state !== 'REVIEW' || current.reason !== 'channel-consent-required') return false;
     const result = current.result ?? {};
-    if (!result.connectedAt || result.connectedAt === channel.connectedAt.toISOString()
-      || new Date(result.connectedAt) >= channel.connectedAt || result.analysisCheckpoint
-      || (current.usage as any)?.attempted || (current.usage as any)?.eventId) return false;
+    const previousConnectedAt = typeof result.connectedAt === 'string' ? Date.parse(result.connectedAt) : NaN;
+    if (!Number.isFinite(previousConnectedAt) || previousConnectedAt >= channel.connectedAt.getTime()
+      || result.analysisCheckpoint || result.postId || result.stagedKeys?.length || current.usage != null) return false;
+    // The durable budget journal is authoritative even if a job's usage was lost.
+    if (await tx.productEvent.findFirst({ where: { eventType: 'SMART_IMPORT_AI_COST', entityType: 'SMART_IMPORT_JOB', entityId: current.id } })) return false;
     const message = current.payload as any;
     if (!message?.message_id || message.message_id !== current.messageId || String(message.chat?.id) !== current.chatId) return false;
     const newer = await tx.smartImportJob.findFirst({ where: { channelId: current.channelId, chatId: current.chatId,
