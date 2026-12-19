@@ -28,7 +28,7 @@ test('creator dashboard exposes the canonical workspace surface', async ({ page 
     await content.getByRole('button', { name: filter, exact: true }).click();
     await expect(content.getByRole('button', { name: filter, exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(content.getByText('No imported content yet.', { exact: true })).toBeVisible();
-    await expect(content.getByLabel('Imported content totals').locator('.imported-content-stat strong')).toHaveText(['0', '0', '0']);
+    await expect(content.getByLabel('Imported content totals').locator('.imported-content-stat strong')).toHaveText(['0', '0', '0', '0']);
   }
   await dashboard.getByRole('tab', { name: 'Overview', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Creator analytics overview' })).toBeVisible();
