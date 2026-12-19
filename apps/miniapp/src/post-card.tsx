@@ -16,7 +16,7 @@ function Comments({ id, onCount }: { id: string; onCount: (delta: number) => voi
   const [text, setText] = useState("");
   const comments = useInfiniteQuery({ queryKey:["post-comments",id], initialPageParam:undefined as string|undefined,
     queryFn:({pageParam}) => postComments(id,pageParam), getNextPageParam:page => page.nextCursor ?? undefined });
-  const refresh = () => qc.invalidateQueries({queryKey:["post-comments",id]});
+  const refresh = () => { void qc.invalidateQueries({predicate:q => ["feed","posts","creator","linked-post"].includes(String(q.queryKey[0]))}); return qc.invalidateQueries({queryKey:["post-comments",id]}); };
   const create = useMutation({mutationFn:() => addPostComment(id,text),onSuccess:() => { setText(""); onCount(1); void refresh(); },onError:() => toast.error(tr("Something went wrong"))});
   const remove = useMutation({mutationFn:(commentId:string) => deletePostComment(id,commentId),onSuccess:() => {onCount(-1); void refresh();},onError:() => toast.error(tr("Something went wrong"))});
   const report = useMutation({mutationFn:(commentId:string) => reportContent(id,"OTHER",commentId),onSuccess:() => toast.success(tr("Report submitted")),onError:() => toast.error(tr("Something went wrong"))});
@@ -46,11 +46,12 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
   const [likes,setLikes] = useState(post.likesCount ?? 0);
   const [count,setCount] = useState(post.commentsCount ?? 0);
   const [following,setFollowing] = useState(!!post.following);
+  useEffect(() => {setLiked(!!post.likedByMe);setLikes(post.likesCount ?? 0);setCount(post.commentsCount ?? 0);setFollowing(!!post.following);}, [post.id,post.likedByMe,post.likesCount,post.commentsCount,post.following]);
   useEffect(() => { if (mode) void engagement("POST_IMPRESSION","POST",post.id, mode === "for-you" ? "FOR_YOU" : "FOLLOWING").catch(() => undefined); }, [post.id, mode]);
   const like = useMutation({mutationFn:(next:boolean) => next ? likePost(post.id) : unlikePost(post.id),
     onMutate:async next => { const previous={liked,likes}; setLiked(next); setLikes(Math.max(0,likes+(next?1:-1))); return previous; },
     onError:(_e,_v,previous) => {if(previous){setLiked(previous.liked);setLikes(previous.likes);} toast.error(tr("Something went wrong"));},
-    onSuccess:r => {setLiked(r.likedByMe);setLikes(r.likesCount);} });
+    onSuccess:r => {setLiked(r.likedByMe);setLikes(r.likesCount);void qc.invalidateQueries({predicate:q => ["feed","posts","creator","linked-post"].includes(String(q.queryKey[0]))});} });
   const followAction = useMutation({mutationFn:() => follow(post.creator.id,!following),onSuccess:r => {setFollowing(r.following);void qc.invalidateQueries({queryKey:["feed"]});},onError:() => toast.error(tr("Something went wrong"))});
   const preference = useMutation({mutationFn:(creator:boolean) => setPreference(creator ? "DO_NOT_RECOMMEND_CREATOR" : "NOT_INTERESTED",creator ? "CREATOR" : "POST",creator ? post.creator.id : post.id),
     onSuccess:() => {toast.success(tr("Preferences saved")); void qc.invalidateQueries({queryKey:["feed"]});},onError:() => toast.error(tr("Something went wrong"))});

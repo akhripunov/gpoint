@@ -11,7 +11,7 @@ test("prioritizes the first feed photos and reserves their image space while the
   });
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  const firstImage = page.locator(".post-card img").first();
+  const firstImage = page.locator(".post-card .post-media img").first();
   await expect(firstImage).toHaveAttribute("loading", "eager");
   await expect(firstImage).toHaveAttribute("fetchpriority", "high");
   await expect(firstImage).toHaveAttribute("width", "960");
