@@ -1,0 +1,54 @@
+import { test, expect } from '@playwright/test';
+
+const post = {id:'post1',isReel:false,caption:'Example',publishedAt:null,likesCount:0,commentsCount:0,likedByMe:false,
+  creator:{id:'creator1',slug:'example',displayName:'Example',bio:null,avatarUrl:null},media:[]};
+const data = {kind:'feed',id:null,lang:'en',loginEnabled:true,analyticsContainerId:null,items:[post],nextCursor:null};
+
+for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
+  test.describe('Telegram web login '+viewport.width, () => {
+    test.use({viewport});
+    test.beforeEach(async ({page}) => {
+      await page.route('**/web-login-test', route=>route.fulfill({contentType:'text/html',body:
+        `<html><body><div id="showcase"></div><script id="showcase-data" type="application/json">${JSON.stringify(data)}</script><script type="module">import Refresh from '/@react-refresh';Refresh.injectIntoGlobalHook(window);window.__vite_plugin_react_preamble_installed__=true;window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;import('/src/web-entry.tsx');</script></body></html>`}));
+      let liked=false;
+      await page.route('http://127.0.0.1:5389/api/**', async route=>{
+        const url=route.request().url();
+        if(url.includes('/like')) liked=true;
+        const body=url.includes('/auth/telegram-web')?{accessToken:'test-session'}:
+          url.includes('/app-age/state')?{required:false}:
+          url.includes('/showcase/comments/')?{items:[],nextCursor:null}:
+          url.includes('/like')?{likedByMe:true,likesCount:1}:{...data,items:[{...post,likedByMe:liked,likesCount:liked?1:0}]};
+        await route.fulfill({json:body});
+      });
+      await page.route('https://telegram.org/js/telegram-widget.js*', route=>route.fulfill({contentType:'application/javascript',body:
+        "(()=>{const s=document.currentScript;const f=document.createElement('iframe');f.title='Log in with Telegram';f.srcdoc='<button>Log in with Telegram</button>';s.after(f);})();"}));
+      await page.goto('/web-login-test');
+    });
+    test('like and comment open widget, close and reopen, then resume', async ({page}) => {
+      await page.getByRole('button',{name:'Like',exact:true}).click();
+      await expect(page.locator('.telegram-login-widget iframe')).toBeVisible();
+      await page.getByRole('button',{name:'Close',exact:true}).click();
+      await page.getByRole('button',{name:'Comments',exact:true}).click();
+      await expect(page.locator('.telegram-login-widget iframe')).toBeVisible();
+      await page.evaluate(()=>window.onGPointTelegramAuth?.({id:123}));
+      await expect(page.getByPlaceholder('Add a comment')).toBeVisible();
+    });
+    test('successful login resumes like', async ({page}) => {
+      await page.getByRole('button',{name:'Like',exact:true}).click();
+      await expect(page.locator('.telegram-login-widget iframe')).toBeVisible();
+      await page.evaluate(()=>window.onGPointTelegramAuth?.({id:123}));
+      await expect(page.getByRole('button',{name:'Like',exact:true})).toHaveAttribute('aria-pressed','true');
+    });
+    test('failed script can be retried', async ({page}) => {
+      await page.unroute('https://telegram.org/js/telegram-widget.js*');
+      await page.route('https://telegram.org/js/telegram-widget.js*',route=>route.abort());
+      await page.getByRole('button',{name:'Like',exact:true}).click();
+      await expect(page.getByRole('alert')).toContainText('could not load');
+      await page.unroute('https://telegram.org/js/telegram-widget.js*');
+      await page.route('https://telegram.org/js/telegram-widget.js*', route=>route.fulfill({contentType:'application/javascript',body:
+        "(()=>{const s=document.currentScript;const f=document.createElement('iframe');f.title='Log in with Telegram';s.after(f);})();"}));
+      await page.getByRole('button',{name:'Try again'}).click();
+      await expect(page.locator('.telegram-login-widget iframe')).toBeVisible();
+    });
+  });
+}

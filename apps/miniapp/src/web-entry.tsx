@@ -4,6 +4,7 @@ import { hydrateRoot } from 'react-dom/client';
 import { ShowcasePage, type ShowcaseData, type ShowcasePost } from '../../../packages/contracts/src/showcase.js';
 import { startWebAnalytics } from './web-analytics.js';
 import { BaseDialog } from './ui';
+import { TelegramLoginWidget } from './telegram-login-widget';
 import './style.css';
 import './ui/tokens.css';
 import './web-showcase.css';
@@ -68,25 +69,20 @@ function WebApp() {
       }
     } catch {setError('Something went wrong');}
   }
-  useEffect(()=>{
-    if(dialog!=='login'||!data.loginEnabled)return;
-    const host=document.getElementById('telegram-login');
-    if(!host)return;
-    const bot=import.meta.env.VITE_TELEGRAM_BOT_NAME || 'gpointappbot';
-    (window as any).onGPointTelegramAuth=async (user:unknown)=>{
-      try {
-        const r=await api<{accessToken:string}>('/auth/telegram-web',{method:'POST',body:JSON.stringify(user)});
-        token=r.accessToken;sessionStorage.setItem(key,token);setDialog(null);
-        await refresh(); if(pending) {
-          const fresh=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:pending.p.isReel?'reel':'post',id:pending.p.id,lang:data.lang,...(data.profileTab?{tab:data.profileTab}:{})}));
-          await perform(fresh.items[0],pending.action);
-        }
-      } catch {setError('Login failed');}
-    };
-    const script=document.createElement('script');script.src='https://telegram.org/js/telegram-widget.js?22';
-    script.async=true;script.setAttribute('data-telegram-login',bot);script.setAttribute('data-onauth','onGPointTelegramAuth(user)');script.setAttribute('data-size','large');host.replaceChildren(script);
-    return ()=>{host.replaceChildren();delete (window as any).onGPointTelegramAuth;};
-  },[dialog,pending,data.loginEnabled]);
+  async function onTelegramAuth(user:unknown) {
+    setError('');
+    try {
+      const r=await api<{accessToken:string}>('/auth/telegram-web',{method:'POST',body:JSON.stringify(user)});
+      token=r.accessToken;sessionStorage.setItem(key,token);setDialog(null);
+      if(pending) {
+        const fresh=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:pending.p.isReel?'reel':'post',id:pending.p.id,lang:data.lang}));
+        const post=fresh.items[0];
+        if(!post) {setError('This post is no longer available');return;}
+        await perform(post,pending.action);
+      }
+      await refresh().catch(()=>undefined);
+    } catch {setError('Login or action failed. Please try again.');}
+  }
   async function send() {
     if(!pending||!text.trim()||busy)return;
     if(!token){setDialog('login');return;}
@@ -115,7 +111,7 @@ function WebApp() {
     <BaseDialog.Root open={!!dialog} onOpenChange={open=>{if(!open){setDialog(null);setError('');}}}>
       <BaseDialog.Portal><BaseDialog.Backdrop className="gpoint-dialog-backdrop"/><BaseDialog.Popup className="gpoint-dialog-popup showcase-dialog">
         <BaseDialog.Title className="gpoint-dialog-title">{dialog==='login'?'Telegram':dialog==='age'?('Confirm your age'):('Comments')}</BaseDialog.Title>
-        {dialog==='login'&&(data.loginEnabled ? <div id="telegram-login"/> : <p role="status">{'Telegram sign-in is currently unavailable.'}</p>)}
+        {dialog==='login'&&(data.loginEnabled ? <TelegramLoginWidget onAuth={user=>void onTelegramAuth(user)}/> : <p role="status">{'Telegram sign-in is currently unavailable.'}</p>)}
         {dialog==='age'&&<button onClick={async()=>{try {const state=await api<{required:boolean}>('/app-age/self-attest',{method:'POST',body:JSON.stringify({confirmed18Plus:true})});if(state.required){setError('Access unavailable');return;}setDialog(null);if(pending)await perform(pending.p,pending.action);}catch{setError('Access unavailable');}}}>{'I am 18 or older'}</button>}
         {dialog==='comments'&&<><div className="post-comments">{comments.map(c=><CommentRow key={c.id} name={c.name} text={c.text} createdAt={c.createdAt} lang="en"
             avatar={c.avatarUrl?<img className="avatar tiny" src={c.avatarUrl} alt=""/>:<span className="avatar tiny">{c.name.slice(0,2)}</span>}
@@ -125,7 +121,7 @@ function WebApp() {
           {<form onSubmit={e=>{e.preventDefault();void send();}}><input value={text} maxLength={1000} onChange={e=>setText(e.target.value)} placeholder={'Add a comment'} required/><button disabled={busy||!text.trim()}>{'Send'}</button></form>}
           <small>{'Your comment will appear on the website and in the Mini App.'}</small></>}
         {error&&<p role="alert">{error}</p>}
-        <BaseDialog.Close>{'Close'}</BaseDialog.Close>
+        <BaseDialog.Close className="gpoint-dialog-button showcase-dialog-close">{'Close'}</BaseDialog.Close>
       </BaseDialog.Popup></BaseDialog.Portal>
     </BaseDialog.Root>{error&&!dialog&&<p role="alert">{error}</p>}</>;
 }
