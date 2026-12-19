@@ -1,0 +1,124 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-kristina-slug-20261219-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-19_KRISTINA_PROFILE_SLUG_UPDATE_GITHUB",
+  "owner_task_reference": "OWNER requested replacing Kristina's public profile URL from /model/models-hub to /model/kristina, removing the old URL without redirect, and instructed to proceed through the established GitHub release flow.",
+  "task": "Change only the existing Kristina Creator.slug from models-hub to kristina.",
+  "production_baseline_sha": "5b22f80fc1793954a5ded2bfb365c6e628918f3f",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-kristina-slug-20261219-001.json",
+    "packages/db/prisma/migrations/20261219220000_creator_slug_kristina/migration.sql",
+    "packages/db/prisma/production-approved-migrations.json"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "The exact current production creator row with slug models-hub and displayName Kristina is changed to slug kristina, with exactly one row affected.",
+    "The slug kristina must be unclaimed before the update; any missing, duplicate, or conflicting row aborts the transaction.",
+    "After release, https://gpoint.one/model/kristina resolves to Kristina and https://gpoint.one/model/models-hub returns 404 with no redirect.",
+    "The public sitemap contains the new profile URL and omits the old URL.",
+    "Canonical GitHub tests, protected backup, migration apply, deployment, runtime verification, and post-deploy URL checks pass."
+  ],
+  "exclusions": [
+    "No display-name, Telegram channel, profile, post, follower, or other creator data changes.",
+    "No redirect or alias for /model/models-hub.",
+    "No schema changes, direct production SQL, unrelated source edits, or manual deployment outside the established GitHub workflow."
+  ],
+  "risk_contracts": {
+    "database_migration": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-kristina-slug-20261219-001.json",
+        "packages/db/prisma/migrations/20261219220000_creator_slug_kristina/migration.sql",
+        "packages/db/prisma/production-approved-migrations.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "5b22f80fc1793954a5ded2bfb365c6e628918f3f",
+      "risk_description": "Single-row data-only update to the existing public Creator.slug. No schema or media change. SQL aborts atomically unless exactly one Creator with slug models-hub and displayName Kristina exists and slug kristina is unused.",
+      "required_gates": [
+        "Production source SHA and Prisma head/checksums must match the recorded baseline and exact candidate prefix.",
+        "Canonical encrypted production database backup and restore/readability verification must pass before apply.",
+        "Only this exact approved pending Prisma migration checksum may be applied once.",
+        "Hosted tests, immutable build, protected GitHub/Kamal deployment, database migration verification, and runtime health checks must pass.",
+        "Verify new profile returns 200, old profile returns 404 without redirect, and sitemap contains only the new profile slug."
+      ],
+      "backup_plan": "Use the existing protected canonical encrypted PostgreSQL backup and restore-verification gates in the GitHub Deploy workflow before applying the migration; do not export or store production data in the repository or artifacts.",
+      "rollback_plan": "If the migration has not applied, stop with production unchanged. If it applied but the runtime or URL verification fails, stop and inspect the exact database state; use only the canonical protected recovery procedure. For a confirmed single-row update and no conflicting use of kristina, restore the slug to models-hub with an authorized forward corrective migration; never blindly restore an older whole-database backup over newer writes.",
+      "stop_conditions": [
+        "Production SHA, Prisma history, target row, uniqueness check, candidate scope, or approved migration checksum differs from this record.",
+        "Backup or restore verification fails or is ambiguous.",
+        "Migration apply result is unknown, affects other than exactly one row, or reports an unexpected state.",
+        "Any required test, deployment, health, profile route, old-route 404, or sitemap verification fails."
+      ],
+      "production_database_baselines": [
+        {
+          "database": "gpoint",
+          "prisma_head": "20261219090000_post_comments",
+          "successful_migration_count": 23,
+          "head_sha256": "b4c6e5f95fc1891f1030b0fbfb40d57992354909c570850905719d294bfb3b18",
+          "unfinished_or_failed_migrations": 0,
+          "full_history_and_checksums": "Must be read from production during the canonical read-only Deploy preflight and match the candidate prefix exactly."
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "GPoint Prisma",
+          "target_head": "20261219220000_creator_slug_kristina",
+          "target_migration": "packages/db/prisma/migrations/20261219220000_creator_slug_kristina/migration.sql",
+          "target_sha256": "95a2971d80308e2328c9efa1c58be90061abf6de722e1d68a3f36d5f44438d30"
+        }
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-kristina-slug-20261219-001.json",
+        "packages/db/prisma/migrations/20261219220000_creator_slug_kristina/migration.sql",
+        "packages/db/prisma/production-approved-migrations.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "5b22f80fc1793954a5ded2bfb365c6e628918f3f",
+      "risk_description": "No release infrastructure behavior changes. This record only binds the exact authorized, protected Prisma data migration to the established Native First GitHub/Kamal release path.",
+      "required_gates": [
+        "Production source SHA and Prisma head/checksums must match the recorded baseline and exact candidate prefix.",
+        "Canonical encrypted production database backup and restore/readability verification must pass before apply.",
+        "Only this exact approved pending Prisma migration checksum may be applied once.",
+        "Hosted tests, immutable build, protected GitHub/Kamal deployment, database migration verification, and runtime health checks must pass.",
+        "Verify new profile returns 200, old profile returns 404 without redirect, and sitemap contains only the new profile slug."
+      ],
+      "backup_plan": "Use the existing protected canonical encrypted PostgreSQL backup and restore-verification gates in the GitHub Deploy workflow before applying the migration; do not export or store production data in the repository or artifacts.",
+      "rollback_plan": "If the migration has not applied, stop with production unchanged. If it applied but the runtime or URL verification fails, stop and inspect the exact database state; use only the canonical protected recovery procedure. For a confirmed single-row update and no conflicting use of kristina, restore the slug to models-hub with an authorized forward corrective migration; never blindly restore an older whole-database backup over newer writes.",
+      "stop_conditions": [
+        "Production SHA, Prisma history, target row, uniqueness check, candidate scope, or approved migration checksum differs from this record.",
+        "Backup or restore verification fails or is ambiguous.",
+        "Migration apply result is unknown, affects other than exactly one row, or reports an unexpected state.",
+        "Any required test, deployment, health, profile route, old-route 404, or sitemap verification fails."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "owner_task_commitment_sha256": "0f9098e7ce8f90481340a31444cfe2b1a8b2d563d58ad7a3f65229e5b3fd9732"
+}
