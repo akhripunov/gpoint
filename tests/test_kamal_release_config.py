@@ -174,7 +174,7 @@ def test_miniapp_nginx_proxies_media_without_rewriting_uri_or_losing_auth():
     assert "proxy_set_header Authorization $http_authorization;" in nginx
     assert "proxy_set_header Cookie $http_cookie;" in nginx
     assert "location = /media" in nginx and "return 404;" in nginx
-    assert "try_files $uri $uri/ /index.html;" in nginx
+    assert "try_files /index.html =404;" in nginx
     dockerfile = (ROOT / "infra/production/Gpoint.Dockerfile").read_text()
     assert "COPY infra/production/nginx-miniapp.conf /etc/nginx/conf.d/default.conf" in dockerfile
 
