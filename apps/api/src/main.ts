@@ -1,3 +1,4 @@
+import { AppAgeController, TelegramAppAgeController } from './app-age.js';
 import { recoverRevenueIntents, revenueEnabled, closeRevenuePeriod } from './creator-revenue.js';
 import { MonetizationMonitorController } from './monetization-monitor.js';
 import { PremiumController, recoverPremiumPayments } from './premium-subscription.js';
@@ -34,7 +35,7 @@ import { startErosGenomeProvisioning } from './eros-genome-provisioning.js';
 import { TelegramStarsController } from './telegram-stars.js';
 import { GiftsController } from './gifts.js';
 import { MyAiTestChatController } from './my-ai-test-chat.js';
-@Module({ controllers: [MonetizationMonitorController, PremiumController, UserReferralController, HealthController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, SmartImportController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, MessagesController, AgeAssuranceController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
+@Module({ controllers: [MonetizationMonitorController, PremiumController, UserReferralController, HealthController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, SmartImportController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, MessagesController, AgeAssuranceController, AppAgeController, TelegramAppAgeController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
 export async function bootstrap() {
   // Log only rollout switches. Never emit credentials, account IDs or prices.
   const switches = ['GPOINT_MONETIZATION_SHADOW', 'GPOINT_PREMIUM_PURCHASE', 'GPOINT_PREMIUM_ENTITLEMENT',

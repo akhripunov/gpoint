@@ -44,6 +44,31 @@ if (!token) {
     .then(() => console.info('[GPoint] Telegram Mini App menu button synchronized', { releaseShaPresent: Boolean(releaseSha) }))
     .catch(error => console.error('[GPoint] Telegram Mini App menu button sync failed', { reason: error instanceof Error ? error.message : 'UNKNOWN' }));
 
+  const appAge = async (telegramUserId: number, confirmed18Plus = false) => {
+    const url = telegramInternalUrl('app-age', { baseUrl: process.env.GPOINT_INGEST_URL, production, testMode: starsTestMode });
+    if (!url || !webhookSecret) throw Error('APP_AGE_UNAVAILABLE');
+    const response = await fetch(url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': webhookSecret },
+      body: JSON.stringify({ telegramUserId: String(telegramUserId), confirmed18Plus }) });
+    if (!response.ok) throw Error('APP_AGE_UNAVAILABLE');
+    return await response.json() as { eligible: boolean; selfAttestationAllowed: boolean };
+  };
+  const showAge = async (reply: (text: string, options?: any) => Promise<unknown>, allowed: boolean, ru: boolean) => {
+    await reply(allowed
+      ? (ru ? 'Подтвердите, что вам есть 18 лет.' : 'Confirm that you are at least 18.')
+      : (ru ? 'Доступ пока недоступен.' : 'Access is currently unavailable.'),
+      allowed ? { reply_markup: new InlineKeyboard().text(ru ? 'Мне 18+' : 'I am 18+', 'gpoint_age_18') } : {});
+  };
+  bot.callbackQuery('gpoint_age_18', async ctx => {
+    if (ctx.chat?.type !== 'private') { await ctx.answerCallbackQuery(); return; }
+    try {
+      const age = await appAge(ctx.from.id, true);
+      await ctx.answerCallbackQuery();
+      if (age.eligible) await ctx.reply('Welcome to GPoint.', { reply_markup: openKeyboard });
+      else await showAge(ctx.reply.bind(ctx), age.selfAttestationAllowed, ctx.from.language_code === 'ru');
+    } catch { await ctx.answerCallbackQuery({ text: 'Please try again.' }).catch(() => undefined); }
+  });
+
   bot.command('start', async ctx => {
     const payload = typeof ctx.match === 'string' ? ctx.match.trim() : '';
     if (payload.startsWith('codex_')) {
@@ -53,7 +78,12 @@ if (!token) {
         : 'Could not authorize Codex. Return to Codex and request a new link.');
       return;
     }
-    await ctx.reply('Welcome to GPoint — a creator-first feed.', { reply_markup: openKeyboard });
+    if (ctx.chat.type !== 'private' || !ctx.from) return;
+    try {
+      const age = await appAge(ctx.from.id);
+      if (!age.eligible) { await showAge(ctx.reply.bind(ctx), age.selfAttestationAllowed, ctx.from.language_code === 'ru'); return; }
+      await ctx.reply('Welcome to GPoint — a creator-first feed.', { reply_markup: openKeyboard });
+    } catch { await ctx.reply('Could not check your age status. Please try /start again.'); }
   });
 
   const forward = async (update: any) => {

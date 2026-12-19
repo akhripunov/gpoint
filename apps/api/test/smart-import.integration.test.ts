@@ -1,3 +1,4 @@
+import { writeChannelRights } from '../src/smart-import-consent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -19,7 +20,6 @@ test('global smart import authorizes independent channels and fails closed', { s
     GPOINT_IMPORT_MAX_CALL_USD: '0.01', GPOINT_IMPORT_DAILY_BUDGET_USD: '1', MEDIA_STORAGE_PROVIDER: 'local',
     GPOINT_MEDIA_ROOT: root, GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED: 'true', GPOINT_IMPORT_SAFETY_MODE: 'deepseek-policy-v1', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' });
   const db = new PrismaClient();
-  const { writeConsent } = await import('../src/smart-import-consent.js');
   const { enqueueSmartImport } = await import('../src/smart-import-queue.js');
   const { processSmartImport } = await import('../src/smart-import-processor.js');
   const fixtures: { user: string; creator: string; channel: string }[] = [];
@@ -28,7 +28,7 @@ test('global smart import authorizes independent channels and fails closed', { s
   const deps = { download: async () => image,
     analyze: async (_images: readonly Buffer[], source: string, ids: string[]) => { calls++; return { costUsd: .001,
       analysis: { decision: 'IMPORT' as const, mediaCategory: 'PERSON_PHOTO' as const, acceptedMediaIds: ids,
-        rejectedMediaIds: [], reasonCode: 'CREATOR_PHOTO', confidence: .99, sourceLanguage: 'en', cleanedText: source,
+        rejectedMediaIds: [], reasonCode: 'ORDINARY_CONTENT', confidence: .99, sourceLanguage: 'en', cleanedText: source,
         englishText: source, safetyFlags: [], safetyAssessment: 'SAFE' as const } }; } };
   try {
     for (let i=0;i<2;i++) {
@@ -39,14 +39,15 @@ test('global smart import authorizes independent channels and fails closed', { s
       const channel = await db.telegramChannel.create({ data: { creatorId: creator.id, telegramChatId: '-' + stamp,
         status: 'CONNECTED', importMode: 'AUTO', connectedAt: new Date() } });
       fixtures.push({ user: user.id, creator: creator.id, channel: channel.id });
-      await db.gpointAgeAssurance.create({ data: { userId: user.id, sourceTenantId: 'fixture', ageBand: 'adult',
-        status: 'verified', method: 'fixture', version: 1, verifiedAt: new Date() } });
+      await writeChannelRights(db, user.id, channel, new Date());
+      await db.gpointAgeAssurance.create({ data: { userId: user.id, sourceTenantId: 'gpoint-app-entry-age-v1', ageBand: 'adult',
+        status: 'self_attested', method: 'self_attested', version: 1, assertedAt: new Date() } });
       const message = { chat: { id: channel.telegramChatId }, message_id: 1, caption: 'Hello', photo: [{ file_id: 'fixture' }] };
       const enqueue = async (id: number, edit=false) => { await enqueueSmartImport(db, { ...message, message_id: id, ...(edit ? { edit_date: 123, caption: 'Edited' } : {}) }, edit);
         return db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: id }, orderBy: { createdAt: 'desc' } }); };
+      // A scoped connection grant authorizes ordinary content without per-post approval.
       const unapproved = await enqueue(2);
-      assert.equal((await processSmartImport(unapproved.id, deps)).status, 'REVIEW');
-      await writeConsent(db, user.id, channel, new Date());
+      assert.equal((await processSmartImport(unapproved.id, deps)).status, 'DONE');
       const job = await enqueue(1);
       assert.equal((await enqueueSmartImport(db, message)).status, 'DUPLICATE');
       assert.equal((await processSmartImport(job.id, deps)).status, 'DONE');
@@ -89,7 +90,7 @@ test('global smart import authorizes independent channels and fails closed', { s
       assert.equal((await processSmartImport(budget.id, deps)).status, 'BUDGET_PAUSED');
       process.env.GPOINT_IMPORT_DAILY_BUDGET_USD = '1';
     }
-    assert.equal(calls, 14);
+    assert.equal(calls, 16);
   } finally {
     for (const f of fixtures) {
       const posts = await db.post.findMany({ where: { telegramChannelId: f.channel }, select: { id: true } });

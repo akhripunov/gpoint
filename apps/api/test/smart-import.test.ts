@@ -1,5 +1,6 @@
 import test from 'node:test';
 import './smart-import-consent.test.js';
+import './app-age.test.js';
 import assert from 'node:assert/strict';
 import { SmartImportAnalyzer, smartImportScope } from '../src/smart-import-ai.js';
 import { validateThematicAnalysis, validateContentAnalysis } from '../src/content-policy/index.js';
@@ -56,7 +57,7 @@ test('author evidence reuses current verified age and exact agreement without as
   let age: any = { userId: 'owner', ageBand: 'adult', status: 'verified', verifiedAt: new Date('2026-01-01'), expiresAt: null };
   let accepted = true;
   const tx = { creatorOwner: { findMany: async () => [{ userId: 'owner' }] },
-    gpointAgeAssurance: { findMany: async () => [age] },
+    gpointAgeAssurance: { findMany: async () => [{ ...age, sourceTenantId: 'gpoint-app-entry-age-v1' }] },
     creatorAgreementAcceptance: { findMany: async ({ where }: any) => {
       assert.equal(where.version, 'v1'); assert.equal(where.documentUrl, 'https://example.test/terms');
       return accepted ? [{ userId: 'owner' }] : [];
@@ -206,7 +207,7 @@ test('ordinary-only analysis restricts the model instruction without changing pr
     GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
   const fetcher: typeof fetch = async (_url, init) => {
     const body = JSON.parse(String(init?.body));
-    assert.match(body.messages[0].content, /ORDINARY IMAGES ONLY/);
+    assert.match(body.messages[0].content, /ORDINARY CONTENT ONLY/);
     assert.equal(body.provider.zdr, true);
     assert.equal(body.provider.data_collection, 'deny');
     assert.equal(body.provider.allow_fallbacks, false);

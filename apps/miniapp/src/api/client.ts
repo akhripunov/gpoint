@@ -52,8 +52,8 @@ export async function prepareCreatorChannelSelection(){if(preparedChannelSelecti
 export const creatorChannelSelectionStatus=(challengeId:string)=>request<any>(`/creator/channel/selection/${encodeURIComponent(challengeId)}`);
 export const completeCreatorChannelSelection=(challengeId:string)=>request<any>('/creator/channel/selection/complete',{method:'POST',body:JSON.stringify({challengeId})});
 export const creatorAgreement=()=>request<{agreement:{version:string;url:string}|null}>('/creator/channel/agreement');
-export const startTelegramChannelConnection=(agreementVersion?:string,recoverPrevious=false)=>request<any>('/creator/channel/start',{method:'POST',body:JSON.stringify({importConsentVersion:'channel-ai-v2',...(agreementVersion ? {agreementVersion,accepted:true} : {}),...(recoverPrevious ? {recoverPrevious:true} : {})})});
-export const prepareCreatorChannelReverification=()=>request<{status:'CONNECTED'}>('/creator/channel/reverify',{method:'POST',body:JSON.stringify({importConsentVersion:'channel-ai-v2'})});
+export const startTelegramChannelConnection=(agreementVersion?:string,recoverPrevious=false)=>request<any>('/creator/channel/start',{method:'POST',body:JSON.stringify({importConsentVersion:'channel-ai-v3',...(agreementVersion ? {agreementVersion,accepted:true} : {}),...(recoverPrevious ? {recoverPrevious:true} : {})})});
+export const prepareCreatorChannelReverification=()=>request<{status:'CONNECTED'}>('/creator/channel/reverify',{method:'POST',body:JSON.stringify({importConsentVersion:'channel-ai-v3'})});
 export const telegramChannelConnectionStatus=(challengeId:string)=>request<any>(`/creator/channel/start/${encodeURIComponent(challengeId)}`);
 export const openTelegramStartChannel=()=>{const url='https://t.me/gpointappbot?startchannel&admin=post_messages';const webApp=telegramWebApp();if(typeof webApp?.openTelegramLink!=='function')throw new ApiError(426,'Update Telegram to connect a channel.');webApp.openTelegramLink(url);};
 export function requestCreatorTelegramChannel(requestId: string) {
@@ -67,9 +67,9 @@ export const creator=(slug:string)=>request<CreatorProfileDTO>(`/creators/${enco
 export const messagesState=()=>request<MessagesStateDTO>('/messages/state');
 export type CreatorPolicyNoticeDTO={accepted:boolean;termsAccepted:boolean;privacyAccepted:boolean;disclosureAccepted:boolean;termsVersion:string;privacyVersion:string;disclosureVersion:number;termsUrl:string;privacyUrl:string};
 export type AgeAssuranceDTO={required:boolean;eligible:boolean;status:'pending'|'verified'|'self_attested'|'expired'|'rejected';method:string;assertedAt:string|null;expiresAt:string|null;selfAttestationAllowed:boolean;creatorPolicyNotice?:CreatorPolicyNoticeDTO|null};
-export const ageAssuranceState=()=>request<AgeAssuranceDTO>('/age-assurance/state');
+export const ageAssuranceState=()=>request<AgeAssuranceDTO>('/app-age/state');
 export const acceptCreatorPolicy=(notice:CreatorPolicyNoticeDTO)=>request<CreatorPolicyNoticeDTO|null>('/age-assurance/policy-acceptance',{method:'POST',body:JSON.stringify({termsAccepted:true,privacyAccepted:true,termsVersion:notice.termsVersion,privacyVersion:notice.privacyVersion,disclosureVersion:notice.disclosureVersion})});
-export const selfAttest18Plus=()=>request<AgeAssuranceDTO>('/age-assurance/self-attest',{method:'POST',body:JSON.stringify({confirmed18Plus:true})});
+export const selfAttest18Plus=()=>request<AgeAssuranceDTO>('/app-age/self-attest',{method:'POST',body:JSON.stringify({confirmed18Plus:true})});
 export const revokeMessagesConsent=(purpose:'chat_history'|'long_term_memory')=>request<MessagesStateDTO>('/messages/consent/revoke',{method:'POST',body:JSON.stringify({purpose})});
 export const messages=(cursor?:string)=>request<MessageThreadListDTO>(`/messages${cursor?`?cursor=${encodeURIComponent(cursor)}`:''}`);
 export const creatorMessages=(creatorId:string,cursor?:string,limit=50)=>request<ChatHistoryDTO>(`/messages/creator/${encodeURIComponent(creatorId)}?limit=${limit}${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`);

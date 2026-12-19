@@ -86,11 +86,11 @@ export async function processSmartImport(id: string, deps: {
       || members.some(j => (j.result as any)?.connectedAt !== channel.connectedAt?.toISOString())
       || messages.some(m => !eligibleMessage(m, channel))) return finish('SKIPPED','channel-or-settings');
     const extended = messages.some(m => !!m.video || (!m.photo?.length && !!m.text));
-    const fullScope = await channelHasImportConsent(db, channel, true);
-    const channelAuthorized = fullScope || (!extended && await channelHasImportConsent(db, channel));
-    // Connection consent covers ordinary images. Other material needs a separate
-    // applicable rights/safety review; a channel owner cannot certify every participant.
-    if (!channelAuthorized || !(await smartImportAuthorEvidence(db, channel.creatorId)).adult) return finish('REVIEW','channel-consent-required');
+    const fullScope = await channelHasImportConsent(db, channel, true, true);
+    const channelAuthorized = await channelHasImportConsent(db, channel, extended);
+    // Channel connection declares the owner’s rights; publication safety remains independent.
+    if (!channelAuthorized) return finish('REVIEW','channel-consent-required');
+    if (!(await smartImportAuthorEvidence(db, channel.creatorId)).adult) return finish('REVIEW','author-age-required');
     if (!deepSeekImageSafetyConfigured()) return finish('REVIEW','safety-unavailable');
     if (members.length > 10) return finish('REVIEW','album-too-large');
     if (messages.some(m => containsPrivateText(m.caption ?? m.text ?? ''))) return finish('REVIEW','private-data-screen');
@@ -138,7 +138,7 @@ export async function processSmartImport(id: string, deps: {
         const live = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
         if (!live || live.connectedAt?.getTime() !== channel.connectedAt?.getTime() || live.creatorId !== channel.creatorId
           || live.telegramChatId !== initial.chatId || messages.some(m => !eligibleMessage(m, live))
-          || !await channelHasImportConsent(tx, live, fullScope || extended) || !(await smartImportAuthorEvidence(tx, live.creatorId)).adult
+          || !await channelHasImportConsent(tx, live, extended, fullScope) || !(await smartImportAuthorEvidence(tx, live.creatorId)).adult
           || !deepSeekImageSafetyConfigured()) throw Error('authorization changed');
         const newer = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
           ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
@@ -154,6 +154,7 @@ export async function processSmartImport(id: string, deps: {
       const withinLimit = await db.$transaction(tx => settleImportCall(tx, reservation, costUsd));
       if (!withinLimit) throw Error('import AI cost exceeded reservation');
       // A single unsafe or uncertain batch prevents publication of the entire original.
+      if (!fullScope && part.decision === 'IMPORT' && part.reasonCode !== 'ORDINARY_CONTENT') return finish('REVIEW','participant-consent-unconfirmed');
       if (part.decision === 'BLOCK' || part.safetyAssessment === 'BLOCKED' || part.safetyFlags.includes('SAFETY_VIOLATION'))
         return finish('SKIPPED','semantic-block');
       if (part.decision === 'SKIP') return finish('SKIPPED','semantic-skip');
@@ -225,7 +226,7 @@ export async function processSmartImport(id: string, deps: {
       // Recheck ownership and age after external work and before publication.
       const checkTime = new Date();
       const publish = publication === 'PUBLISH' && automaticImportEnabled() && current.importMode !== 'MANUAL'
-        && await channelHasImportConsent(tx, current, fullScope || extended) && (await smartImportAuthorEvidence(tx, current.creatorId)).adult && deepSeekImageSafetyConfigured();
+        && await channelHasImportConsent(tx, current, extended, fullScope) && (await smartImportAuthorEvidence(tx, current.creatorId)).adult && deepSeekImageSafetyConfigured();
       if (!publish) return null;
       const first = messages[0];
       const existing = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,

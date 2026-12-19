@@ -1,18 +1,27 @@
 # Smart Content Import — global authorized channels
 
-The existing Telegram connection screen records an explicit, versioned rights,
-participant adulthood/consent and AI-processing attestation. The server binds
-it to the authenticated user, successful Telegram administrator verification,
-Creator, channel and connection generation. Existing connections without this
-attestation require the existing Re-verify action with the updated notice.
-Historical connection status is never converted into consent.
+All users confirm 18+ at bot or Mini App entry. The self-attestation is
+stored once on the GPoint user account. Existing valid verified age records
+and chat self-attestations permitted by the active policy are reused.
+A recorded rejection, minor or expired status prevents access.
+
+Connecting a channel through the existing Telegram flow confirms the
+owner's rights to channel content and authorizes import and AI processing.
+The server verifies the Telegram administrator and bot permissions before
+marking the channel connected. The connection flow records the rights and AI
+processing declaration for that channel and connection generation. Existing
+channels use their actual recorded grants; channels without a matching grant
+remain unpublished until the existing Re-verify action records authorization.
+No historical consent event is fabricated. A connection does not establish
+the age, rights or consent of other participants. Ordinary content can proceed
+with a rights/AI grant and an affirmative ordinary-content assessment. Intimate
+or uncertain material requires applicable participant evidence or stays in REVIEW.
+Uncertain privacy, rights or safety results remain unpublished.
 
 When enabled, the Bot routes authorized connected-channel posts to the durable
 queue. Text, photos, videos and albums use the same policy and publication gate.
-The v2 connection attestation covers public text, photos and video. Existing v1
-grants remain limited to ordinary photos until the owner uses the existing
-re-verification flow. No historical consent is manufactured. The worker
-rechecks ownership, verified adult owner and scoped participant attestations.
+Waiting jobs resume when the owner completes the entry age confirmation.
+The independent content checks and release flags remain in force.
 
 Video decoding examines every decoded visual frame in bounded batches of up to
 12. The original video and audio are retained. The model assesses only the

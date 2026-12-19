@@ -1,6 +1,7 @@
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { preflightApproved } from './smart-import-queue.js';
+import { smartImportAuthorEvidence } from './smart-import-evidence.js';
 import { channelHasImportConsent } from './smart-import-consent.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 let queue: Queue | undefined;
@@ -65,12 +66,12 @@ export async function reconcileStagedMedia(db: any) {
 }
 export async function scheduleSmartImport(db: any) {
   await db.smartImportJob.updateMany({ where: { state: 'PROCESSING', leaseUntil: { lte: new Date() } }, data: { state: 'RETRY', leaseUntil: null, nextAttemptAt: new Date(), reason: 'lease-expired' } });
-  // Resume only unattempted jobs after a genuine connection grant is recorded.
-  const waiting = await db.smartImportJob.findMany({ where: { state: 'REVIEW', reason: 'channel-consent-required' }, take: 100 });
+  // Resume waiting jobs once the connected owner has completed entry age confirmation.
+  const waiting = await db.smartImportJob.findMany({ where: { state: 'REVIEW', reason: { in: ['channel-consent-required', 'author-age-required'] } }, take: 100 });
   for (const job of waiting) {
     const channel = await db.telegramChannel.findUnique({ where: { id: job.channelId } });
-    if (channel && channel.connectedAt?.toISOString() === job.result?.connectedAt && await channelHasImportConsent(db, channel))
-      await db.smartImportJob.updateMany({ where: { id: job.id, state: 'REVIEW', reason: 'channel-consent-required' },
+    if (channel && channel.connectedAt?.toISOString() === job.result?.connectedAt && await channelHasImportConsent(db, channel) && (await smartImportAuthorEvidence(db, channel.creatorId)).adult)
+      await db.smartImportJob.updateMany({ where: { id: job.id, state: 'REVIEW', reason: job.reason },
         data: { state: 'QUEUED', nextAttemptAt: new Date(), reason: null } });
   }
   // Expire only new import staging payloads. Published posts are never deleted.

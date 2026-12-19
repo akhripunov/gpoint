@@ -15,7 +15,7 @@ const policy = {
 
 function syntheticPolicyDatabase() {
   const ages: Array<Record<string, unknown>> = [];
-  return {
+  const db = {
     ages,
     gpointChatPolicyProfile: { findMany: async () => [policy] },
     gpointChatConsent: { findMany: async () => [] },
@@ -25,7 +25,10 @@ function syntheticPolicyDatabase() {
       findFirst: async () => [...ages].sort((a, b) => Number(b.version) - Number(a.version))[0] ?? null,
       create: async ({ data }: { data: Record<string, unknown> }) => { ages.push(data); return data; },
     },
-  } as unknown as PrismaClient & { ages: Array<Record<string, unknown>> };
+    $queryRaw: async () => {},
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  };
+  return db as unknown as PrismaClient & { ages: Array<Record<string, unknown>> };
 }
 
 test('age assurance is GPoint-owned and persists an explicit 18+ attestation once', async () => {

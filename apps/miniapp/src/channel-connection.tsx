@@ -36,7 +36,7 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
   return <section className="account channel-connection" aria-label={tr('Connect Telegram channel')}>
     <h1>{tr('Connect your Telegram channel')}</h1>
     <p className="profile-bio">{tr('Choose your channel and grant the GPoint bot administrator rights to automatically import posts.')}</p>
-    <p className="profile-bio">{tr('By connecting a channel, you confirm rights, adult age and consent for depicted people, and that eligible text, photos and videos are public and non-confidential. You authorize GPoint to process them with AI for import.')}{agreement.data?.agreement && <> {tr('You also accept the')} <a href={agreement.data.agreement.url} target="_blank" rel="noopener noreferrer">{tr('Creator Agreement terms')}</a>.</>}</p>
+    <p className="profile-bio">{tr('By connecting a channel, you confirm you have rights to its content and authorize GPoint to import and analyze it with AI.')}{agreement.data?.agreement && <> {tr('You also accept the')} <a href={agreement.data.agreement.url} target="_blank" rel="noopener noreferrer">{tr('Creator Agreement terms')}</a>.</>}</p>
     <Button onClick={() => void connect()} disabled={opening || agreement.isLoading}>{tr('Connect channel')}</Button>
     {previousChannelTitle && <Button variant="secondary" onClick={() => void connect(true)} disabled={opening || agreement.isLoading}>{tr('Verify previous channel')}: {previousChannelTitle}</Button>}
     {challengeId && <p role="status">{tr('Verifying connection…')}</p>}

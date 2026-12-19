@@ -1641,14 +1641,20 @@ function AuthenticatedApp() {
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [ageState, setAgeState] = useState<"loading" | "required" | "ready" | "failed">("loading");
   const [ageSubmitting, setAgeSubmitting] = useState(false);
+  const [ageAllowed, setAgeAllowed] = useState(true);
   const [policyNotice, setPolicyNotice] = useState<CreatorPolicyNoticeDTO | null>(null);
   const [policyError, setPolicyError] = useState(false);
   const applyAgeState = (age: AgeAssuranceDTO) => {
+    setAgeAllowed(age.selfAttestationAllowed);
     setPolicyNotice(age.creatorPolicyNotice ?? null);
     setAgeState(age.required ? "required" : "ready");
   };
   useEffect(() => {
-    const requireAgeAssurance = () => setAgeState("required");
+    const requireAgeAssurance = () => {
+      // Chat may require a stronger policy than application entry. Do not
+      // repeatedly ask for an already recorded entry attestation.
+      ageAssuranceState().then(applyAgeState).catch(() => setAgeState("failed"));
+    };
     window.addEventListener("gpoint:age-assurance-required", requireAgeAssurance);
     return () => window.removeEventListener("gpoint:age-assurance-required", requireAgeAssurance);
   }, []);
@@ -1688,7 +1694,7 @@ function AuthenticatedApp() {
         {!notice.privacyAccepted && <p>{tr("By continuing, you acknowledge the current Privacy Policy.")}</p>}
         {notice.termsAccepted && notice.privacyAccepted && !notice.disclosureAccepted && <p>{tr("By continuing, you acknowledge the notice about AI and creator access to conversations.")}</p>}</>}
       {policyError && <p role="alert">{tr("Could not save acceptance. Please try again.")}</p>}
-      <button type="button" disabled={ageSubmitting} onClick={async () => {
+      <button type="button" disabled={ageSubmitting || (requiresAge && !ageAllowed)} onClick={async () => {
         setAgeSubmitting(true); setPolicyError(false);
         try {
           if (requiresAge) {

@@ -1,3 +1,4 @@
+import { APP_AGE_SCOPE } from './app-age-store.js';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, HttpException } from '@nestjs/common';
 import type { PrismaClient } from '@prisma/client';
@@ -30,13 +31,17 @@ function disabledChatState() {
 export async function loadGpointChatState(db: PrismaClient, userId: string) {
   if (process.env.EROS_ENABLED !== 'true') return disabledChatState();
   const tenantId = tenantPinned();
-  const [policies, consents, ages, receipts] = await Promise.all([
+  const [policies, consents, ages, receipts, entryAges] = await Promise.all([
     db.gpointChatPolicyProfile.findMany({ where: { sourceTenantId: tenantId }, orderBy: [{ effectiveFrom: 'desc' }, { id: 'desc' }] }),
     db.gpointChatConsent.findMany({ where: { userId, sourceTenantId: tenantId }, orderBy: [{ grantedAt: 'desc' }, { id: 'desc' }] }),
     db.gpointAgeAssurance.findMany({ where: { userId, sourceTenantId: tenantId }, orderBy: [{ version: 'desc' }, { id: 'desc' }] }),
     db.gpointAiDisclosureReceipt.findMany({ where: { userId, sourceTenantId: tenantId }, orderBy: [{ displayedAt: 'desc' }, { id: 'desc' }] }),
+    db.gpointAgeAssurance.findMany({ where: { userId, sourceTenantId: APP_AGE_SCOPE }, orderBy: [{ version: 'desc' }, { id: 'desc' }] }),
   ]);
-  return buildGpointMessagesState({ policies, consents, ages, receipts, erosEnabled: process.env.EROS_ENABLED === 'true' });
+  // The existing chat policy still decides whether self-attestation is allowed.
+  // Never override a recorded rejection or a newer chat-specific age decision.
+  const effectiveAges = ages.length ? ages : entryAges.slice(0, 1).map(age => ({ ...age, sourceTenantId: tenantId }));
+  return buildGpointMessagesState({ policies, consents, ages: effectiveAges, receipts, erosEnabled: process.env.EROS_ENABLED === 'true' });
 }
 
 export async function recordGpointChatConsent(
@@ -110,11 +115,14 @@ export async function recordGpointSelfAttestation(db: PrismaClient, userId: stri
   if (!state.selfAttestationAllowed) throw new HttpException({ code: 'AGE_ASSURANCE_REQUIRED' }, 403);
   const tenantId = tenantPinned();
   const now = new Date();
-  const latest = await db.gpointAgeAssurance.findFirst({ where: { sourceTenantId: tenantId, userId }, orderBy: [{ version: 'desc' }, { id: 'desc' }] });
-  await db.gpointAgeAssurance.create({ data: {
-    id: randomUUID(), sourceTenantId: tenantId, userId, ageBand: 'adult', status: 'self_attested',
-    method: 'self_attested', assertedAt: now, version: (latest?.version ?? 0) + 1,
-  } });
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+    const latest = await tx.gpointAgeAssurance.findFirst({ where: { userId }, orderBy: { version: 'desc' } });
+    await tx.gpointAgeAssurance.create({ data: {
+      id: randomUUID(), sourceTenantId: tenantId, userId, ageBand: 'adult', status: 'self_attested',
+      method: 'self_attested', assertedAt: now, version: (latest?.version ?? 0) + 1,
+    } });
+  });
   return loadGpointAgeAssurance(db, userId);
 }
 

@@ -3,7 +3,7 @@ const PRE_CHECKOUT_API_TIMEOUT_MS = 4000;
 const MAX_RECOVERY_PAGES = 100;
 const RECOVERY_PAGE_SIZE = 100;
 
-export function allowedTelegramUpdates(current = ['message', 'channel_post', 'edited_channel_post', 'my_chat_member']) {
+export function allowedTelegramUpdates(current = ['message', 'channel_post', 'edited_channel_post', 'my_chat_member', 'callback_query']) {
   return current.includes('pre_checkout_query') ? current : [...current, 'pre_checkout_query'];
 }
 

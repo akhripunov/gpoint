@@ -1,3 +1,4 @@
+import { appAgeState } from './app-age-store.js';
 import { BadRequestException, Controller, Get, Headers, HttpException, NotFoundException, Param, Query, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -110,7 +111,7 @@ export async function creatorServiceNotice(userId: string, db = prisma) {
 
 export async function acceptCreatorServiceNotice(userId: string, body: { termsAccepted?: unknown; privacyAccepted?: unknown; termsVersion?: unknown; privacyVersion?: unknown; disclosureVersion?: unknown }, db = prisma) {
   if (body?.termsAccepted !== true || body?.privacyAccepted !== true) throw new BadRequestException({ code: 'explicit_policy_acceptance_required' });
-  const age = await loadGpointAgeAssurance(db, userId);
+  const age = await appAgeState(db, userId);
   if (!age.eligible) throw new HttpException({ code: 'AGE_ASSURANCE_REQUIRED' }, 403);
   await db.$transaction(async tx => {
     const policy = await publishedGpointPolicy(tx);
