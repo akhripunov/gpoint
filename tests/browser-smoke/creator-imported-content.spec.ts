@@ -12,7 +12,7 @@ const items = [
   { id: "reel-new", type: "REEL", caption: "Behind the scenes at the studio", status: "PUBLISHED", publishedAt: `${today}T13:20:00.000Z`, telegramUrl: null, media: [{ id: "fixture-video", kind: "VIDEO", readUrl: "/media/assets/fixture-video" }] },
   { id: "post-hidden", type: "POST", caption: "An older hidden post", status: "HIDDEN", publishedAt: "2026-12-09T10:00:00.000Z", telegramUrl: null, media: [] },
 ];
-const stats = { totalImported: 2, posts: 1, reels: 1 };
+const stats = { totalImported: 3, posts: 2, reels: 1 };
 
 async function openContent(page: Parameters<typeof installMiniAppBrowserMocks>[0]) {
   await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
@@ -22,6 +22,7 @@ async function openContent(page: Parameters<typeof installMiniAppBrowserMocks>[0
 }
 
 test("Imported Content V2 filters, paginates, hides locally and fits mobile dashboard", async ({ page }) => {
+  test.setTimeout(45_000); // Includes repeated navigation at five viewport widths.
   const { errors } = await installMiniAppBrowserMocks(page);
   await mkdir(screenshotDir, { recursive: true });
   let empty = false;
@@ -39,8 +40,8 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
       const cursor = url.searchParams.get("cursor");
       let result = empty ? [] : filter === "POSTS" ? [items[0]] : filter === "REELS" ? [items[1]] : items.slice(0, 2);
       if (cursor === "older") result = [{ id: "post-older", type: "POST", caption: "An older imported channel post", status: "PUBLISHED", publishedAt: "2026-12-08T11:00:00.000Z", telegramUrl: null, media: [] }];
-      result = result.map((item) => hidden.has(item.id) ? { ...item, status: "HIDDEN" } : item);
-      await route.fulfill({ json: { stats: empty ? { totalImported: 0, posts: 0, reels: 0 } : stats, items: result, nextCursor: !empty && !cursor && filter !== "REELS" ? "older" : null } });
+      result = result.filter((item) => !hidden.has(item.id));
+      await route.fulfill({ json: { stats: empty ? { totalImported: 0, posts: 0, reels: 0 } : { ...stats, totalImported: stats.totalImported - hidden.size, posts: stats.posts - hidden.size }, items: result, nextCursor: !empty && !cursor && filter !== "REELS" ? "older" : null } });
       return;
     }
     if (route.request().method() === "PATCH" && url.pathname === "/creator/me/imported-content/post-new/hide") {
@@ -56,8 +57,8 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   await expect(page.getByRole("heading", { name: "Imported Content" })).toBeVisible();
   await expect(page.getByText("Posts and reels imported from Telegram.")).toBeVisible();
   await expect(page.getByText("Total imported")).toBeVisible();
-  await expect(page.getByText("2", { exact: true })).toBeVisible();
-  await expect(page.locator('.imported-content-stat').nth(1)).toContainText("1");
+  await expect(page.locator(".imported-content-stat").nth(0)).toContainText("3");
+  await expect(page.locator('.imported-content-stat').nth(1)).toContainText("2");
   await expect(page.locator('.imported-content-stat').nth(2)).toContainText("1");
   await expect(page.getByText("Create a post")).toHaveCount(0);
   await expect(page.getByText("Create a Reel")).toHaveCount(0);
@@ -70,7 +71,7 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
 
   await page.locator(".imported-content-filters").getByRole("button", { name: "Posts", exact: true }).click();
   await expect(page.getByText("Behind the scenes at the studio")).toHaveCount(0);
-  await expect(page.getByText("2", { exact: true })).toBeVisible();
+  await expect(page.locator(".imported-content-stat").nth(0)).toContainText("3");
   await page.screenshot({ path: join(screenshotDir, "imported-content-posts-390.png"), fullPage: true });
 
   await page.locator(".imported-content-filters").getByRole("button", { name: "Reels", exact: true }).click();
@@ -86,6 +87,8 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   await page.getByRole("menuitem", { name: "Hide from GPoint" }).click();
   await expect.poll(() => contentRequests).toBeGreaterThan(3);
   expect(hidden.has("post-new")).toBe(true);
+  await expect(page.getByText("A new photo from the Telegram channel")).toHaveCount(0);
+  await expect(page.locator(".imported-content-stat").nth(0)).toContainText("2");
 
   empty = true;
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -96,6 +99,7 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   await page.screenshot({ path: join(screenshotDir, "imported-content-empty-390.png"), fullPage: true });
 
   empty = false;
+  hidden.clear();
   for (const width of [320, 360, 390, 430, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.reload({ waitUntil: "domcontentloaded" });
