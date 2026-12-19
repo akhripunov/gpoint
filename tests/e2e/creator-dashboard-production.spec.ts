@@ -8,7 +8,7 @@ test('default creator dashboard route renders live metrics and never exposes pre
   let serverImportHashtag: string | null = 'gpoint';
   let channelConnected = true;
   const importPatches: Array<Record<string, unknown>> = [];
-  await page.route('**/age-assurance/state', (route) => route.fulfill({
+  await page.route('**/app-age/state', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ required: false, eligible: true, status: 'verified', method: 'e2e', jurisdiction: 'test', assertedAt: null, expiresAt: null, selfAttestationAllowed: false }),

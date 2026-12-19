@@ -823,7 +823,7 @@ export function TelegramChannelControls() {
     </div>
     {c.lastError && <p className="dashboard-error" role="alert">{tr("Channel connection needs attention. Try verifying again.")}</p>}
     {disconnect.isError && <p className="dashboard-error" role="alert">{tr("Couldn't disconnect the channel. Try again.")}</p>}
-    <p className="profile-bio">{tr("By verifying this channel again, you confirm rights to its content.")}</p>
+    <p className="profile-bio">{tr("By verifying this channel again, you confirm rights to its content.")} {tr("GPoint automatically imports and analyzes eligible posts with AI (DeepSeek).")}</p>
     <div className="creator-settings-channel-actions">
       <CreatorReverifyAction onSuccess={() => q.refetch()} />
       <AlertConfirmation

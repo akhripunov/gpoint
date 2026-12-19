@@ -87,11 +87,11 @@ export async function installMiniAppBrowserMocks(
     else if (apiPath === "/creators/models_hub") data = creator;
     else if (apiPath === "/creators/unknown-model") { status = 404; data = { message: "Creator unavailable" }; }
     else if (apiPath === "/creators/browser-smoke-model-id/posts") data = { items, nextCursor: null };
-    else if (apiPath === "/age-assurance/state") {
+    else if (apiPath === "/app-age/state") {
       if (options.ageAssuranceDelayMs) await new Promise((resolve) => setTimeout(resolve, options.ageAssuranceDelayMs));
       data = { required: ageAssuranceRequired, eligible: !ageAssuranceRequired, status: ageAssuranceRequired ? "pending" : "self_attested", method: ageAssuranceRequired ? "unknown" : "self_attested", assertedAt: ageAssuranceRequired ? null : "2026-09-27T10:00:00.000Z", expiresAt: null, selfAttestationAllowed: true, ...(options.creatorPolicyNotice ? { creatorPolicyNotice: options.creatorPolicyNotice } : {}) };
     }
-    else if (apiPath === "/age-assurance/self-attest" && route.request().method() === "POST") {
+    else if (apiPath === "/app-age/self-attest" && route.request().method() === "POST") {
       if (options.ageAttestationWriteStatus) {
         status = options.ageAttestationWriteStatus;
         data = { code: "AGE_ASSURANCE_UNAVAILABLE" };

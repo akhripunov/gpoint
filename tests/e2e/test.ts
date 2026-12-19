@@ -17,7 +17,7 @@ export async function useDeterministicTelegramSdk(page: Page): Promise<void> {
 export async function useDefaultAgeAssuranceState(page: Page): Promise<void> {
   if (ageAssurancePages.has(page)) return;
   ageAssurancePages.add(page);
-  await page.route('**/age-assurance/state', (route) => route.fulfill({
+  await page.route('**/app-age/state', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({

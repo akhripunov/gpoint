@@ -9,7 +9,7 @@ Connecting a channel through the existing Telegram flow confirms the
 owner's rights to channel content and authorizes import and AI processing.
 The server verifies the Telegram administrator and bot permissions before
 marking the channel connected. The connection flow records the rights declaration for that channel and
-connection generation. No separate AI confirmation is requested. The import
+connection generation, including the disclosed AI processing. No separate AI confirmation is requested. The import
 worker still sends eligible content to the configured DeepSeek provider for
 analysis and translation under the existing ZDR configuration. Existing
 channels use their actual recorded grants; channels without a matching grant

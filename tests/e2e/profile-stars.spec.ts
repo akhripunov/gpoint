@@ -33,7 +33,7 @@ async function mockProfileAndStars(page: Page, starsReply: (url: URL) => unknown
       await route.fulfill({ status: 200, json: { totalUnread: 0, items: [] } });
       return;
     }
-    if (requestUrl.pathname === '/age-assurance/state') {
+    if (requestUrl.pathname === '/app-age/state') {
       await route.fulfill({ status: 200, json: { required: false, eligible: true, status: 'verified', method: 'e2e', assertedAt: null, expiresAt: null, selfAttestationAllowed: false } });
       return;
     }

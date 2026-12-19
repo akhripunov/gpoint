@@ -17,7 +17,7 @@ export async function writeChannelRights(tx: any, userId: string, channel: Chann
   await tx.productEvent.create({ data: { userId, creatorId: channel.creatorId, eventType: CONSENT_GRANTED,
     entityType: 'TELEGRAM_CHANNEL', entityId: channel.id, metadataJson: { version: CHANNEL_RIGHTS_VERSION,
       chatId: channel.telegramChatId, connectedAt: channel.connectedAt.toISOString(), acceptedAt: acceptedAt.toISOString(),
-      scope: 'public-text-images-video', rightsConfirmed: true } } });
+      scope: 'public-text-images-video', rightsConfirmed: true, aiProcessing: true } } });
   return true;
 }
 /** Read/write the historical explicitly attested v2 contract only. */
@@ -39,7 +39,7 @@ export async function channelHasImportConsent(tx: any, channel: Channel, extende
     if (!owners.some(o => o.userId === g.userId) || !m || m.chatId !== channel.telegramChatId
       || m.connectedAt !== channel.connectedAt!.toISOString()
       || typeof m.acceptedAt !== 'string' || !Number.isFinite(Date.parse(m.acceptedAt))) return false;
-    if (m.version === CHANNEL_RIGHTS_VERSION || (m.version === PREVIOUS_RIGHTS_VERSION && m.aiProcessing === true))
+    if ((m.version === CHANNEL_RIGHTS_VERSION || m.version === PREVIOUS_RIGHTS_VERSION) && m.aiProcessing === true)
       return !participants && m.scope === 'public-text-images-video' && m.rightsConfirmed === true;
     const scope = (m.version === SMART_IMPORT_CONSENT_VERSION && m.scope === 'public-text-images-video')
       || (!extended && m.version === 'channel-ai-v1' && m.scope === 'ordinary-images-only');

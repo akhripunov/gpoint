@@ -1,7 +1,7 @@
 import { test, expect } from './test';
 
 test('an age-gate scenario can override the default E2E adult state', async ({ page }) => {
-  await page.route('**/age-assurance/state', (route) => route.fulfill({
+  await page.route('**/app-age/state', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({
@@ -36,12 +36,12 @@ test('one entry screen records age, current Terms and Privacy, and AI disclosure
   };
   let ageWrites = 0;
   let policyWrites = 0;
-  await page.route('**/age-assurance/state', (route) => route.fulfill({
+  await page.route('**/app-age/state', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ required: true, eligible: false, status: 'pending', method: 'unknown', assertedAt: null, expiresAt: null, selfAttestationAllowed: true, creatorPolicyNotice: notice }),
   }));
-  await page.route('**/age-assurance/self-attest', async (route) => {
+  await page.route('**/app-age/self-attest', async (route) => {
     ageWrites++;
     await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ required: false, eligible: true, status: 'self_attested', method: 'self_attested', assertedAt: '2026-12-07T00:00:00.000Z', expiresAt: null, selfAttestationAllowed: true, creatorPolicyNotice: notice }) });
   });
@@ -73,7 +73,7 @@ test('one entry screen records age, current Terms and Privacy, and AI disclosure
 });
 
 test('current age and policy acceptance do not prompt again on the next entry', async ({ page }) => {
-  await page.route('**/age-assurance/state', (route) => route.fulfill({
+  await page.route('**/app-age/state', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ required: false, eligible: true, status: 'verified', method: 'document', assertedAt: null, expiresAt: null, selfAttestationAllowed: true,

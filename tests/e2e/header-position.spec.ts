@@ -9,7 +9,7 @@ const initialInsets = { device: 59, content: 46 };
 
 const apiResponse = (url: string) => {
   const pathname = new URL(url).pathname.replace(/^\/__mock-api/, "");
-  if (pathname === "/age-assurance/state") return { required: false, eligible: true, status: "verified", method: "e2e", selfAttestationAllowed: false };
+  if (pathname === "/app-age/state") return { required: false, eligible: true, status: "verified", method: "e2e", selfAttestationAllowed: false };
   if (pathname === "/auth/browser") return { accessToken: "header-geometry-test-token" };
   if (pathname === "/me") return { id: "header-test-user", displayName: "Test User", username: "test", initials: "TU", avatarColor: 1 };
   if (pathname === "/messages/unread") return { items: [], totalUnread: 0 };

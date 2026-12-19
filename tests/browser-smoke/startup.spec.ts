@@ -17,7 +17,7 @@ test("launch keeps one dark splash through first paint, Telegram auth and age-st
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const splash = page.locator(".gpoint-boot-splash");
   await expect(splash).toBeVisible();
-  await expect(splash).toContainText("Открываем GPoint…");
+  await expect(splash).toContainText("Opening GPoint…");
   await expect(splash).toHaveCSS("background-color", "rgb(9, 13, 22)");
   await expect(page.locator(".bottom-nav")).toHaveCount(0);
 
