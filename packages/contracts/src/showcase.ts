@@ -13,7 +13,7 @@ const el = h;
 const path = (kind:string,id:string) => '/' + kind + '/' + encodeURIComponent(id);
 const w={feed:'Feed',reels:'Reels',message:'Message',more:'Load more',comments:'Comments',login:'Continue with Telegram',add:'Add a comment',send:'Send',empty:'Nothing published yet',like:'Like',close:'Close',share:'Share',error:'Something went wrong'};
 export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
-  like:(p:ShowcasePost)=>void; comment:(p:ShowcasePost)=>void; more:()=>void; follow?:(p:ShowcasePost)=>void; share?:(p:ShowcasePost)=>void; report?:(p:ShowcasePost)=>void; message?:()=>void;
+  like:(p:ShowcasePost)=>void; comment:(p:ShowcasePost)=>void; more:()=>void; share?:(p:ShowcasePost)=>void; report?:(p:ShowcasePost)=>void; message?:()=>void;
 }}) {
   const nav=(href:string,label:string,icon:ReactNode,active:boolean)=>el('a',{href,'aria-current':active?'page':undefined},icon,label);
   const avatar=(c:ShowcaseModel)=>c.avatarUrl?el('img',{className:'avatar tiny',src:c.avatarUrl,alt:''}):el('span',{className:'avatar tiny'},c.displayName.slice(0,2).toUpperCase());
@@ -25,7 +25,7 @@ export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
       el('button',{'aria-label':w.comments,onClick:()=>actions?.comment(p)},el(MessageCircle,{size:22}),p.commentsCount),
       el('button',{'aria-label':w.share,onClick:()=>actions?.share?.(p)},el(Send,{size:22}))) });
   const card=(p:ShowcasePost)=>el(PostCardFrame,{key:p.id,label:p.creator.displayName,
-    header:el(ReactFragment,null,el('a',{className:'post-creator',href:path('model',p.creator.slug)},avatar(p.creator),el('strong',null,p.creator.displayName)),el('button',{type:'button',className:'showcase-follow','aria-pressed':!!p.creator.following,onClick:()=>actions?.follow?.(p)},p.creator.following?'Following':'Follow'),el('details',{className:'showcase-post-menu'},el('summary',{'aria-label':'Post actions'},el(MoreHorizontal,{size:24})),
+    header:el(ReactFragment,null,el('a',{className:'post-creator',href:path('model',p.creator.slug)},avatar(p.creator),el('strong',null,p.creator.displayName)),el('a',{className:'showcase-follow',href:'https://t.me/gpointappbot?startapp='+encodeURIComponent('model_'+p.creator.slug),'aria-label':p.creator.following?'View followed model in Telegram':'Follow in Telegram'},p.creator.following?'Following':'Follow'),el('details',{className:'showcase-post-menu'},el('summary',{'aria-label':'Post actions'},el(MoreHorizontal,{size:24})),
         el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.share?.(p);}},el(Share2,{size:16}),w.share),
         el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.report?.(p);}},'Report')),),
     media:el('div',{className:'post-media'},...p.media.map(m=>m.kind==='VIDEO'

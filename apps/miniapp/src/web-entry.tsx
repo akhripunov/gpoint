@@ -22,7 +22,7 @@ function WebApp() {
   const [analytics,setAnalytics]=useState<ReturnType<typeof startWebAnalytics>|null>(null);
   useEffect(()=>{setAnalytics(startWebAnalytics(initial.analyticsContainerId,initial.kind,location.search));},[]);
   const [dialog,setDialog]=useState<'login'|'comments'|'age'|null>(null);
-  const [pending,setPending]=useState<{p:ShowcasePost;action:'like'|'comment'|'report'|'follow'}|null>(null);
+  const [pending,setPending]=useState<{p:ShowcasePost;action:'like'|'comment'|'report'}|null>(null);
   const [comments,setComments]=useState<Array<{id:string;name:string;text:string;createdAt:string;avatarUrl?:string|null;canDelete?:boolean}>>([]);
   const [text,setText]=useState('');
   const [error,setError]=useState('');
@@ -49,7 +49,7 @@ function WebApp() {
     setData(fresh);
   };
   useEffect(()=>{ if(token) void refresh().catch(()=>{token=null;sessionStorage.removeItem(key);}); },[]);
-  async function perform(p:ShowcasePost,action:'like'|'comment'|'report'|'follow') {
+  async function perform(p:ShowcasePost,action:'like'|'comment'|'report') {
     if (!token) {setPending({p,action});setDialog('login');return;}
     try {
       const age=await api<{required:boolean}>('/app-age/state');
@@ -57,9 +57,6 @@ function WebApp() {
       if(action==='report') {
         await api('/feed/'+p.id+'/report',{method:'POST',body:JSON.stringify({reason:'OTHER'})});
         setDialog(null);setError('Report submitted');
-      } else if(action==='follow') {
-        const r=await api<{following:boolean}>('/creators/'+encodeURIComponent(p.creator.id)+'/follow',{method:p.creator.following?'DELETE':'POST'});
-        setData(d=>({...d,items:d.items.map(x=>x.creator.id===p.creator.id?{...x,creator:{...x.creator,...r}}:x)}));setDialog(null);
       } else if(action==='like') {
         const r=await api<{likedByMe:boolean;likesCount:number}>('/feed/'+p.id+'/like',{method:p.likedByMe?'DELETE':'POST'});
         setData(d=>({...d,items:d.items.map(x=>x.id===p.id?{...x,...r}:x)}));setDialog(null);
@@ -103,7 +100,7 @@ function WebApp() {
       setData(d=>({...d,items:[...d.items,...next.items],nextCursor:next.nextCursor}));
     } catch {setError('Could not load more');} finally {setBusy(false);}
   }
-  return <><ShowcasePage data={data} actions={{like:p=>void perform(p,'like'),comment:p=>void perform(p,'comment'),more:()=>void more(),follow:p=>void perform(p,'follow'),
+  return <><ShowcasePage data={data} actions={{like:p=>void perform(p,'like'),comment:p=>void perform(p,'comment'),more:()=>void more(),
       share:p=>{const url=location.origin+'/'+(p.isReel?'reel':'post')+'/'+encodeURIComponent(p.id);void (navigator.share?navigator.share({url}):navigator.clipboard.writeText(url)).catch(()=>setError('Could not share'));},
       message:()=>analytics?.emit('telegram_message_click'),
       report:p=>void perform(p,'report')}}/>

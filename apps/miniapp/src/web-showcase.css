@@ -69,3 +69,4 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-shell .post-header .showcase-follow[aria-pressed=true]{color:var(--gpoint-text-secondary)}
 .telegram-login-widget{min-height:0;margin:16px 0}
 .showcase-dialog-close{display:block;margin:18px 0 0 auto;cursor:pointer}
+.showcase-shell .post-header a.showcase-follow{display:inline-flex;align-items:center;text-decoration:none}
