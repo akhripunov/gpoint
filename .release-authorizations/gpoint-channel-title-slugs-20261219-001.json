@@ -1,0 +1,73 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-channel-title-slugs-20261219-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-19_CHANNEL_TITLE_SLUG_RELEASE",
+  "owner_task_reference": "OWNER approved deriving creator profile URLs from the Telegram channel title on first channel connection, then instructed: ВЫКАТЫВАЙ.",
+  "task": "Use the connected Telegram channel title as a creator's public profile slug on first connection, with stable collision handling.",
+  "production_baseline_sha": "58f7724a796719818a1b407732245b87fd8ac5d3",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-channel-title-slugs-20261219-001.json",
+    "apps/api/package.json",
+    "apps/api/src/telegram-channel-slug.ts",
+    "apps/api/src/telegram-channel.ts",
+    "apps/api/test/telegram-channel-slug.test.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "On first Telegram channel connection, the public profile slug is derived from the connected channel title, not its @username; Cyrillic titles are transliterated to a URL-safe Latin slug.",
+    "If a slug is already used, the first available numeric suffix is selected without exceeding the slug length limit.",
+    "A channel title change does not rename a previously registered or previously connected creator profile URL.",
+    "The two channel connection flows use the same slug rules and all new slug decision branches have unit regression coverage.",
+    "Canonical hosted Tests, immutable Build, protected Deploy, Runtime Verify, and applicable public smoke pass for the exact current-main candidate."
+  ],
+  "exclusions": [
+    "Do not rename already registered or previously connected creator profile URLs.",
+    "No database/schema migration, bulk slug rewrite, redirects, unrelated profile data changes, secrets, release-infrastructure changes, or manual VPS operations."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-channel-title-slugs-20261219-001.json",
+        "apps/api/package.json",
+        "apps/api/src/telegram-channel-slug.ts",
+        "apps/api/src/telegram-channel.ts",
+        "apps/api/test/telegram-channel-slug.test.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "58f7724a796719818a1b407732245b87fd8ac5d3",
+      "risk_description": "No release-infrastructure behavior changes. The application-only change updates a profile slug during first channel connection for never-registered draft/pending creator profiles; registered and previously connected profiles retain stable URLs. No schema or production-data migration is introduced.",
+      "required_gates": [
+        "The complete production-to-candidate diff contains only this authorization record, the scoped API slug implementation, and its focused tests.",
+        "The successful production baseline remains 58f7724a796719818a1b407732245b87fd8ac5d3; the canonical workflow must prove the live component baseline and exact candidate identity before Apply.",
+        "Hosted workspace and Python tests, immutable image publication, protected Native First Deploy, Runtime Verify, and public smoke pass; no migrations are pending for this change."
+      ],
+      "backup_plan": "No database or schema changes are authorized. Rely on the canonical protected release workflow and retained immutable rollback images; do not make manual production changes.",
+      "rollback_plan": "If Apply has not started, production remains unchanged. If Runtime Verify fails or deployment outcome is ambiguous, stop and inspect the canonical read-only runtime state; use only the established protected rollback flow. Do not edit production data or blindly retry an ambiguous Apply.",
+      "stop_conditions": [
+        "Production source SHA or live component baseline differs from the recorded successful baseline or is ambiguous.",
+        "The complete path diff includes anything outside the allowed paths, or any database/schema migration becomes pending.",
+        "Any required test, immutable build/provenance, protected Deploy, Runtime Verify, or public smoke check fails or has an ambiguous result."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "state": "ACTIVE",
+  "owner_task_commitment_sha256": "97800da5f96512ecb3a371933f6b0a9e24bf3214a06b6bad9dc18227fc1043e3"
+}
