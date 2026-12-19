@@ -1338,6 +1338,7 @@ function Feed({
   );
 }
 function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (user: any) => void }) {
+  const qc = useQueryClient();
   const [launchStartParam] = useState(() => telegramModelStartParam());
   const [premiumPreview] = useState(() => readPremiumReferralPreview(window.location.search, import.meta.env.DEV));
   const [initialMessagesRoute] = useState(() => messagesRouteFromLocation(window.location.pathname));
@@ -1370,6 +1371,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     const resolved = resolveLanguage(lang, telegramLanguage);
     setLanguagePreference(lang);
     setLanguage(resolved); setUiLanguage(resolved);
+    void qc.invalidateQueries({ predicate: q => ["feed", "posts", "creator", "reels"].includes(String(q.queryKey[0])) });
     try { const result = await updateAppLanguage(lang); onUserUpdate({ ...user, ...result }); }
     catch (error) { setLanguagePreference(previousPreference); setLanguage(previous); setUiLanguage(previous); throw error; }
   };
