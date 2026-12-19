@@ -60,7 +60,7 @@ export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
           })}),
           model.bio&&el(ModelProfileAbout,{label:'About '+model.displayName,bio:model.bio})))
       : el(ReactFragment,null,
-        el('header',{className:'showcase-heading'},el('h1',null,data.kind==='reels'?w.reels:data.kind==='reel'?w.reels:data.kind==='post'?w.feed:w.feed)),
+        data.kind==='feed'||data.kind==='reels' ? el('h1',{className:'showcase-visually-hidden'},data.kind==='reels'?w.reels:w.feed) : null,
         el('section',{className:data.kind==='reels'||data.kind==='reel'?'showcase-reels':'showcase-feed'},...data.items.map(p=>data.kind==='reels'||data.kind==='reel'?reel(p):card(p)))),
       !data.items.length&&el('p',null,w.empty),
       data.nextCursor&&el('button',{type:'button',onClick:()=>actions?.more()},w.more)));
