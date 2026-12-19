@@ -24,6 +24,11 @@ for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
         "(()=>{const s=document.currentScript;const f=document.createElement('iframe');f.title='Log in with Telegram';f.srcdoc='<button>Log in with Telegram</button>';s.after(f);})();"}));
       await page.goto('/web-login-test');
     });
+    test('navigation has no dividing border', async ({page}) => {
+      const nav=page.locator('.showcase-nav');
+      await expect(nav).toHaveCSS('border-right-width','0px');
+      await expect(nav).toHaveCSS('border-bottom-width','0px');
+    });
     test('follow opens the selected model in Telegram', async ({page}) => {
       await expect(page.getByRole('link',{name:'Follow in Telegram'}))
         .toHaveAttribute('href','https://t.me/gpointappbot?startapp=model_example');

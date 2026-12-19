@@ -1,6 +1,6 @@
 body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primary);color:var(--gpoint-text-primary)}
 .showcase-shell{min-height:100vh;display:grid;grid-template-columns:220px minmax(0,1fr);max-width:1500px;margin:auto}
-.showcase-nav{position:sticky;top:0;height:100vh;border-right:1px solid var(--gpoint-border-subtle);padding:30px 20px;box-sizing:border-box}
+.showcase-nav{position:sticky;top:0;height:100vh;padding:30px 20px;box-sizing:border-box}
 .showcase-brand{display:flex;width:100%;align-items:center;justify-content:center;min-height:48px;color:var(--gpoint-text-primary);text-decoration:none}
 .showcase-nav nav{display:grid;gap:8px;margin-top:32px}
 .showcase-nav nav a,.showcase-message{display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--gpoint-radius-m);color:var(--gpoint-text-secondary);text-decoration:none;min-height:44px}
@@ -19,7 +19,7 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-dialog form{display:flex;gap:8px}
 @media(max-width:700px){
   .showcase-shell{display:block}
-  .showcase-nav{height:65px;position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:8px 14px;background:var(--gpoint-background-primary);border-right:0;border-bottom:1px solid var(--gpoint-border-subtle)}
+  .showcase-nav{height:65px;position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:8px 14px;background:var(--gpoint-background-primary);border:0}
   .showcase-brand{flex:none;width:auto}
   .showcase-nav nav{position:fixed;z-index:6;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;justify-content:center;gap:4px;margin:0;padding:6px 8px;width:min(184px,calc(100% - 24px));border:1px solid rgba(232,178,166,.32);border-radius:28px;background:rgba(20,21,25,.97);box-shadow:0 -8px 28px rgba(0,0,0,.22)}
   .showcase-nav nav a{flex:1;flex-direction:column;justify-content:center;gap:4px;min-height:56px;padding:4px 8px;border-radius:20px;font-size:11px;line-height:14px}
