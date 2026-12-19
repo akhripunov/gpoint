@@ -4,7 +4,7 @@ import { ModelProfileContentHeading, ModelProfileGrid, ModelProfileTile, ModelPr
 import { ModelProfileHeader } from './model-profile-header.js';
 import { Heart, MessageCircle, SquarePlay, House, Play, Send, Share2, MoreHorizontal } from 'lucide-react';
 import { ReelFrame } from './reel-frame.js';
-import { PostCardFrame } from './post-card-frame.js';
+import { PostCardFrame, PostCommentPrompt } from './post-card-frame.js';
 
 export type ShowcaseModel = { id:string; slug:string; displayName:string; bio:string|null; avatarUrl:string|null; postsCount?:number; reelsCount?:number; followersCount?:number; verified?:boolean };
 export type ShowcasePost = { id:string; isReel:boolean; caption:string|null; publishedAt:string|null; likesCount:number; commentsCount:number; likedByMe:boolean; creator:ShowcaseModel; media:Array<{id:string;kind:string;width:number|null;height:number|null;readUrl:string}> };
@@ -25,18 +25,18 @@ export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
       el('button',{'aria-label':w.comments,onClick:()=>actions?.comment(p)},el(MessageCircle,{size:22}),p.commentsCount),
       el('button',{'aria-label':w.share,onClick:()=>actions?.share?.(p)},el(Send,{size:22}))) });
   const card=(p:ShowcasePost)=>el(PostCardFrame,{key:p.id,label:p.creator.displayName,
-    header:el('a',{className:'post-creator',href:path('model',p.creator.slug)},avatar(p.creator),el('strong',null,p.creator.displayName)),
+    header:el(ReactFragment,null,el('a',{className:'post-creator',href:path('model',p.creator.slug)},avatar(p.creator),el('strong',null,p.creator.displayName)),el('details',{className:'showcase-post-menu'},el('summary',{'aria-label':'Post actions'},el(MoreHorizontal,{size:24})),
+        el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.share?.(p);}},el(Share2,{size:16}),w.share),
+        el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.report?.(p);}},'Report')),),
     media:el('div',{className:'post-media'},...p.media.map(m=>m.kind==='VIDEO'
       ?el('video',{key:m.id,...(p.isReel?{'data-src':m.readUrl,muted:true}:{src:m.readUrl}),controls:true,playsInline:true,preload:'none'})
       :el('img',{key:m.id,src:m.readUrl,alt:p.creator.displayName,loading:'lazy',width:m.width??undefined,height:m.height??undefined}))),
     actions:el(ReactFragment,null,
-      el('button',{type:'button','aria-label':w.like,'aria-pressed':p.likedByMe,onClick:()=>actions?.like(p)},el(Heart,{size:22,fill:p.likedByMe?'currentColor':'none'}),p.likesCount),
-      el('button',{type:'button','aria-label':w.comments,onClick:()=>actions?.comment(p)},el(MessageCircle,{size:22}),p.commentsCount),
-      el('details',{className:'showcase-post-menu'},el('summary',{'aria-label':'Post actions'},el(MoreHorizontal,{size:22})),
-        el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.share?.(p);}},el(Share2,{size:16}),w.share),
-        el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.report?.(p);}},'Report')),
-      el('button',{type:'button','aria-label':w.share,onClick:()=>actions?.share?.(p)},el(Send,{size:22}))),
-    caption:el('p',{className:'post-caption'},el('strong',null,p.creator.displayName),' ',p.caption)
+      el('button',{type:'button','aria-label':w.like,'aria-pressed':p.likedByMe,onClick:()=>actions?.like(p)},el(Heart,{size:24,fill:p.likedByMe?'currentColor':'none'}),p.likesCount),
+      el('button',{type:'button','aria-label':w.comments,onClick:()=>actions?.comment(p)},el(MessageCircle,{size:24}),p.commentsCount),
+      el('button',{type:'button','aria-label':w.share,onClick:()=>actions?.share?.(p)},el(Send,{size:24}))),
+    caption:el('p',{className:'post-caption'},el('strong',null,p.creator.displayName),' ',p.caption),
+    footer:el(PostCommentPrompt,{label:w.add,onClick:()=>actions?.comment(p)})
   });
   const model=data.model;
   const tabNames = {posts:'Posts',media:'Media',reels:'Reels'};

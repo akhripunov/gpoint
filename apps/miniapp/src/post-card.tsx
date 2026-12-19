@@ -1,4 +1,4 @@
-import { PostCardFrame } from "../../../packages/contracts/src/post-card-frame.js";
+import { PostCardFrame, PostCommentPrompt } from "../../../packages/contracts/src/post-card-frame.js";
 import React, { useEffect, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BlurHashImage } from "./blurhash-image";
@@ -90,7 +90,7 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
       </GPointDrawer>
       <GPointMenu trigger={<button type="button" aria-label={tr("Share")}><Send size={24}/></button>}
         items={[{label:"Share",icon:<Share2 size={19}/>,onSelect:share},{label:"Copy link",icon:<Link2 size={19}/>,onSelect:copy}]}/>
-    </>} caption={<p className="post-caption" onClick={() => open?.(post.creator)}><strong>{post.creator?.displayName}</strong> {post.caption}</p>} footer={<><GPointDrawer title="Comments" className="post-comments-sheet" trigger={<button type="button" className="post-add-comment">{tr("Add a comment")}</button>}>
+    </>} caption={<p className="post-caption" onClick={() => open?.(post.creator)}><strong>{post.creator?.displayName}</strong> {post.caption}</p>} footer={<><GPointDrawer title="Comments" className="post-comments-sheet" trigger={<PostCommentPrompt label={tr("Add a comment")}/>}>
       <Comments id={post.id} onCount={delta => setCount((n: number) => Math.max(0,n+delta))}/>
     </GPointDrawer>
     <GPointDrawer title="Report post" className="post-report-sheet" open={reportOpen} onOpenChange={setReportOpen}>
