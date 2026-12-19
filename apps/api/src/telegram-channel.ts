@@ -1,1 +1,615 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éí×Î5á:-jZ.¶›­–)Ş³V–×÷'B²4„ääTÅõ$”t…E5õdU%4”ôâÂ4ôå4TåEõ$UTU5BÂ&V6÷&D6öææV7F–öä6öç6VçBÂw&—FT6†ææVÅ&–v‡G2Òg&öÒrâ÷6Ö'BÖ–×÷'BÖ6öç6VçBæ§2s°¦–×÷'B²7&VFT†6‚Â&æFöÔ–çBÒg&öÒvæöFS¦7'—Fòs°¦–×÷'B²&E&WVW7DW†6WF–öâÂ&öG’Â6öçG&öÆÆW"ÂFVÆWFRÂvWBÂ†VFW'2Â&ÒÂF6‚Â÷7BÂVæWF†÷&—¦VDW†6WF–öâÒg&öÒtæW7F§2ö6öÖÖöâs°¦–×÷'B²&—6Ö6Æ–VçBÒg&öÒt&—6Öö6Æ–VçBs°¦–×÷'B²&W6öÇfU6W76–öâÒg&öÒrâ÷6W76–öâæ§2s°¦–×÷'B²WFõV&Æ—6…fW&–f–VD7&VF÷%&öf–ÆRÒg&öÒrâö7&VF÷"×V&Æ–6F–öâ×öÆ–7’æ§2s°¦–×÷'B²ÖVF–7F÷&vTg&öÔVçbÒg&öÒrâöÖVF–×7F÷&vRæ§2s°¦–×÷'B²VçVWVTW&÷4vVæöÖU&÷f—6–öæ–ærÂW&÷4vVæöÖTæÖTæVVG57–æ2ÂW&÷4vVæöÖU&÷f—6–öæ–æu7FFRÂÒg&öÒrâöW&÷2ÖvVæöÖR×&÷f—6–öæ–æræ§2s°¦–×÷'B²&V6öæ6–ÆUFVÆVw&Ô6†ææVÄÖWFFFÂG—RFVÆVw&Ô6†ææVÄÖWFFF6÷W&6RÒg&öÒrâ÷FVÆVw&ÒÖ6†ææVÂÖÖWFFFæ§2s°¦–×÷'B²6öææV7FVD6†ææVÅW6W'DFFÒg&öÒrâ÷FVÆVw&ÒÖ6†ææVÂ×w&—FRæ§2s°¦–×÷'B²&WVW7D6†ææVÄF—66öææV7BÂ&WG'•VæF–æt6†ææVÄÆVfW2Òg&öÒrâ÷FVÆVw&ÒÖ6†ææVÂÖF—66öææV7Bæ§2s°¦–×÷'B²6†ææVÅ6ÇVrÂ6†÷VÆD76–väf—'7D6†ææVÅ6ÇVrÂVæ—VT6†ææVÅ6ÇVrÒg&öÒrâ÷FVÆVw&ÒÖ6†ææVÂ×6ÇVræ§2s°¦W‡÷'B²&V6öæ6–ÆUFVÆVw&Ô6†ææVÄÖWFFFÒg&öÒrâ÷FVÆVw&ÒÖ6†ææVÂÖÖWFFFæ§2s° ¦6öç7B&—6ÖÒæWr&—6Ö6Æ–VçB‚“°¦6öç7B7F÷&vRÒÖVF–7F÷&vTg&öÔVçb‚“°¦6öç7BÖöFW2ÒæWr6WB…²tUDòrÂt„4…DrrÂtÔåTÂuÒ“°¦6öç7B6†ÆÆVævTÆ–fWF–ÖT×2Ò¢có°¦W‡÷'B6öç7BFVÆVw&Ô•F–ÖV÷WD×2Ò…ó°¦W‡÷'B6öç7BFVÆVw&Õ†÷FôF÷væÆöEF–ÖV÷WD×2Ò…ó°¦W‡÷'B6öç7BFVÆVw&Õ†÷FôF÷væÆöDGFV×G2ÒC°¦6öç7BFVÆVw&Õ†÷FôÖ„'—FW2Ò¢#B¢#C°¦W‡÷'B6öç7BFVÆVw&Ô6†ææVÄÖWFFF7–æ4–çFW'fÄ×2ÒR¢có°¦W‡÷'B6öç7BFVÆVw&Ô6†ææVÄÖWFFF7–æ5F–6´×2Òcó°¦W‡÷'B6öç7BFVÆVw&Ô6†ææVÄÖWFFF7–æ4&F6…6—¦RÒ°¦W‡÷'B6öç7BFVÆVw&Ô6†ææVÄÖWFFF7–æ4FVÆ”×2Ò#S°¦6öç7BW6W$6†ææVÄFÖ–æ—7G&F÷%&–v‡G2Ò²—5öæöç–Ö÷W3¢fÇ6RÂ6åöÖævUö6†C¢G'VRÂ6åöFVÆWFUöÖW76vW3¢fÇ6RÂ6åöÖævU÷f–FVõö6†G3¢fÇ6RÂ6å÷&W7G&–7EöÖVÖ&W'3¢fÇ6RÂ6å÷&öÖ÷FUöÖVÖ&W'3¢fÇ6RÂ6åö6†ævUö–æfó¢fÇ6RÂ6åö–çf—FU÷W6W'3¢fÇ6RÂ6å÷÷7E÷7F÷&–W3¢fÇ6RÂ6åöVF—E÷7F÷&–W3¢fÇ6RÂ6åöFVÆWFU÷7F÷&–W3¢fÇ6RÂ6å÷6VæE÷vVÆ6öÖUöÖW76vW3¢fÇ6RÂ6å÷÷7EöÖW76vW3¢fÇ6RÒ26öç7C°¦W‡÷'BgVæ7F–öâ&W&VD6†ææVÄ'WGFöâ‡&WVW7D–C¢çVÖ&W"’²–b‚çVÖ&W"æ—4–çFVvW"‡&WVW7D–B’ÇÂ&WVW7D–BÂÓ%óCuóCƒ5ócC‚ÇÂ&WVW7D–Bâ%óCuóCƒ5ócCr’F‡&÷ræWrW'&÷"‚w&WVW7Eö–B×W7B&R6–væVB3"Ö&—B–çFVvW"r“²&WGW&â²FW‡C¢u6VÆV7BFVÆVw&Ò6†ææVÂrÂ&WVW7Eö6†C¢²&WVW7Eö–C¢&WVW7D–BÂ6†Eö—5ö6†ææVÃ¢G'VRÂ&WVW7E÷F—FÆS¢G'VRÂ&WVW7E÷W6W&æÖS¢G'VRÂ&WVW7E÷†÷Fó¢G'VRÂW6W%öFÖ–æ—7G&F÷%÷&–v‡G3¢W6W$6†ææVÄFÖ–æ—7G&F÷%&–v‡G2ÒÓ²Ğ¦W‡÷'BgVæ7F–öâ&W&VD'WGFöä–B‡&W7VÇC¢²–Có¢Væ¶æ÷vâÒ’²–b‡G—Vöb&W7VÇBæ–BÓÒw7G&–ærrÇÂ&W7VÇBæ–BæÆVæwF‚ÓÓÒ’F‡&÷ræWrW'&÷"‚uFVÆVw&Ò&WGW&æVBâ–çfÆ–B&W&VD¶W–&ö&D'WGFöâr“²&WGW&â&W7VÇBæ–C²Ğ¦gVæ7F–öâW6W$–B†ƒ¢&V6÷&CÇ7G&–ærÂ7G&–ærÂVæFVf–æVCâ’²6öç7B–BÒ&W6öÇfU6W76–öâ†‚æWF†÷&—¦F–öãòç&WÆ6R‚õä&V&W%Ç2²ö’Ârr’“²–b‚–B’F‡&÷ræWrVæWF†÷&—¦VDW†6WF–öâ‚“²&WGW&â–C²Ğ¦7–æ2gVæ7F–öâWF†VçF–6FVB†ƒ¢&V6÷&CÇ7G&–ærÂ7G&–ærÂVæFVf–æVCâ’²6öç7B–BÒW6W$–B†‚“²6öç7BW6W"Òv—B&—6ÖçW6W"æf–æEVæ—VR‡²v†W&S¢²–BÒÂ6VÆV7C¢²–C¢G'VRÂFVÆVw&ÕW6W$–C¢G'VRÒÒ“²–b‚W6W"’F‡&÷ræWrVæWF†÷&—¦VDW†6WF–öâ‚“²&WGW&â²W6W$–C¢–BÂW6W"Ó²Ğ¦7–æ2gVæ7F–öâ÷væVB†ƒ¢&V6÷&CÇ7G&–ærÂ7G&–ærÂVæFVf–æVCâ’²6öç7B²W6W$–C¢–BÒÒv—BWF†VçF–6FVB†‚“²6öç7B÷væW"Òv—B&—6Öæ7&VF÷$÷væW"æf–æDf—'7B‡²v†W&S¢²W6W$–C¢–BÒÂ6VÆV7C¢²7&VF÷$–C¢G'VRÒÒ“²–b‚÷væW"’F‡&÷ræWrVæWF†÷&—¦VDW†6WF–öâ‚“²&WGW&â²7&VF÷$–C¢÷væW"æ7&VF÷$–BÂW6W$–C¢–BÓ²Ğ¦gVæ7F–öâ&÷EFö¶Vâ‚’²6öç7BfÇVRÒ&ö6W72æVçbåDTÄTu$Õô$õEõDô´Tã²–b‚fÇVR’F‡&÷ræWr&E&WVW7DW†6WF–öâ‚uFVÆVw&Ò&÷B—2æ÷B6öæf–wW&VBr“²&WGW&âfÇVS²Ğ¦7–æ2gVæ7F–öâFVÆVw&Ô“ÅCâ†ÖWF†öC¢7G&–ærÂ&öG“¢&V6÷&CÇ7G&–ærÂVæ¶æ÷vãâ“¢&öÖ—6SÅCâ²6öç7B7F'FVDBÒFFRææ÷r‚“²6öç7B6öçG&öÆÆW"ÒæWr&÷'D6öçG&öÆÆW"‚“²6öç7BF–ÖW"Ò6WEF–ÖV÷WB‚‚’Óâ6öçG&öÆÆW"æ&÷'B‚’ÂFVÆVw&Ô•F–ÖV÷WD×2“²6öç6öÆRæ–æfò‚uµFVÆVw&ÕÒ&÷B’7F'FVBrÂ²ÖWF†öBÂ7F'FVDC¢æWrFFR‡7F'FVDB’çFô•4õ7G&–ær‚’Ò“²G'’²6öç7B&W7öç6RÒv—BfWF6‚†‡GG3¢òö’çFVÆVw&Òæ÷&rö&÷BG¶&÷EFö¶Vâ‚—ÒòG¶ÖWF†öGÖÂ²ÖWF†öC¢uõ5BrÂ†VFW'3¢²v6öçFVçB×G—Rs¢vÆ–6F–öâö§6öârÒÂ&öG“¢¥4ôâç7G&–æv–g’†&öG’’Â6–væÃ¢6öçG&öÆÆW"ç6–væÂÒ“²6öç7BFFÒv—B&W7öç6Ræ§6öâ‚’2²ö³ó¢&ööÆVã²&W7VÇCó¢C²W'&÷%ö6öFSó¢çVÖ&W#²FW67&—F–öãó¢7G&–ærÓ²6öç6öÆRæ–æfò‚uµFVÆVw&ÕÒ&÷B’f–æ—6†VBrÂ²ÖWF†öBÂf–æ—6†VDC¢æWrFFR‚’çFô•4õ7G&–ær‚’ÂÆFVæ7”×3¢FFRææ÷r‚’Ò7F'FVDBÂ‡GG7FGW3¢&W7öç6Rç7FGW2Âö³¢FFæö²ÓÓÒG'VRÒ“²–b‚&W7öç6Ræö²ÇÂFFæö²ÇÂFFç&W7VÇBÓÓÒVæFVf–æVB’²6öç6öÆRæW'&÷"‚uµFVÆVw&ÕÒ&÷B’f–ÇW&RrÂ²ÖWF†öBÂ‡GG7FGW3¢&W7öç6Rç7FGW2ÂW'&÷$6öFS¢FFæW'&÷%ö6öFRóòçVÆÂÂFW67&—F–öã¢FFæFW67&—F–öâóòçVÆÂÒ“²F‡&÷ræWr&E&WVW7DW†6WF–öâ†FFæFW67&—F–öâóòFVÆVw&ÒG¶ÖWF†öGÒf–ÆVF“²Ò&WGW&âFFç&W7VÇC²Ò6F6‚†W'&÷"’²6öç7BF–ÖVD÷WBÒW'&÷"–ç7Fæ6VöbDôÔW†6WF–öâbbW'&÷"ææÖRÓÓÒt&÷'DW'&÷"s²6öç6öÆRæW'&÷"‚uµFVÆVw&ÕÒ&÷B’&WVW7Bf–ÆVBrÂ²ÖWF†öBÂf–æ—6†VDC¢æWrFFR‚’çFô•4õ7G&–ær‚’ÂÆFVæ7”×3¢FFRææ÷r‚’Ò7F'FVDBÂ&V6öã¢F–ÖVD÷WBòuD”ÔTõUBr¢tU%$õ"rÒ“²–b‡F–ÖVD÷WB’F‡&÷ræWr&E&WVW7DW†6WF–öâ†FVÆVw&ÒG¶ÖWF†öGÒF–ÖVB÷WF“²F‡&÷rW'&÷#²Òf–æÆÇ’²6ÆV%F–ÖV÷WB‡F–ÖW"“²ÒĞ§G—RFVÆVw&Ôf–ÆTfWF6‚ÒG—VöbfWF6ƒ°§G—RFVÆVw&Õ6ÆVWÒ†×3¢çVÖ&W"’Óâ&öÖ—6SÇfö–Cã°¦6öç7B6ÆVWÒ†×3¢çVÖ&W"’ÓâæWr&öÖ—6SÇfö–Câ‡&W6öÇfRÓâ6WEF–ÖV÷WB‡&W6öÇfRÂ×2’“°¦gVæ7F–öâF÷væÆöDW'&÷$6öFR†W'&÷#¢Væ¶æ÷vâ’°¢6öç7B6öFRÒW'&÷"bbG—VöbW'&÷"ÓÓÒvö&¦V7Brbbv6W6Rr–âW'&÷"bb†W'&÷"2²6W6Só¢²6öFSó¢Væ¶æ÷vâÒÒ’æ6W6Sòæ6öFS°¢&WGW&âG—Vöb6öFRÓÓÒw7G&–ærrò6öFR¢W'&÷"–ç7Fæ6VöbW'&÷"òW'&÷"ææÖR¢uTä´äõtâs°§Ğ¦gVæ7F–öâ—5G&ç6–VçDF÷væÆöDW'&÷"†W'&÷#¢Væ¶æ÷vâ’°¢6öç7B6öFRÒF÷væÆöDW'&÷$6öFR†W'&÷"“°¢&WGW&â6öFRÓÓÒt&÷'DW'&÷"rÇÂõâ„T4ôäå$U4UGÄUD”ÔTDõUGÄT•ôt”çÄT4ôäå$TeU4TGÅTäEôU%%ô4ôääT5EõD”ÔTõUGÅTäEôU%%õ4ô4´UB’BòçFW7B†6öFR“°§Ğ¦gVæ7F–öâ—4ÆÆ÷vVEFVÆVw&Ô–ÖvT6öçFVçEG—R‡fÇVS¢7G&–ærÂçVÆÂ’°¢&WGW&âfÇVRÇÂfÇVRÓÓÒvÆ–6F–öâöö7FWB×7G&VÒrÇÂfÇVRç7F'G5v—F‚‚v–ÖvRòr“°§Ğ¦W‡÷'B7–æ2gVæ7F–öâF÷væÆöEFVÆVw&Ôf–ÆR†f–ÆUFƒ¢7G&–ærÂFö¶Vã¢7G&–ærÂfWF6„–×Ã¢FVÆVw&Ôf–ÆTfWF6‚ÒfWF6‚Â6ÆVW–×Ã¢FVÆVw&Õ6ÆVWÒ6ÆVW’°¢ÆWBÆ7DW'&÷#¢Væ¶æ÷vâÒçVÆÃ°¢f÷"†ÆWBGFV×BÒ²GFV×BÃÒFVÆVw&Õ†÷FôF÷væÆöDGFV×G3²GFV×B³Ò’°¢6öç7B6öçG&öÆÆW"ÒæWr&÷'D6öçG&öÆÆW"‚“°¢6öç7BF–ÖW"Ò6WEF–ÖV÷WB‚‚’Óâ6öçG&öÆÆW"æ&÷'B‚’ÂFVÆVw&Õ†÷FôF÷væÆöEF–ÖV÷WD×2“°¢ÆWB&W7öç6U7FGW3¢çVÖ&W"ÂçVÆÂÒçVÆÃ°¢ÆWB&W7öç6T6öçFVçEG—S¢7G&–ærÂçVÆÂÒçVÆÃ°¢ÆWB&W7öç6T6öçFVçDÆVæwFƒ¢çVÖ&W"ÂçVÆÂÒçVÆÃ°¢G'’°¢6öç7B&W7öç6RÒv—BfWF6„–×Â†‡GG3¢òö’çFVÆVw&Òæ÷&röf–ÆRö&÷BG·Fö¶VçÒòG¶f–ÆUF‡ÖÂ²6–væÃ¢6öçG&öÆÆW"ç6–væÂÒ“°¢&W7öç6U7FGW2Ò&W7öç6Rç7FGW3°¢&W7öç6T6öçFVçEG—RÒ&W7öç6Ræ†VFW'2ævWB‚v6öçFVçB×G—Rr“°¢6öç7B&tÆVæwF‚Ò&W7öç6Ræ†VFW'2ævWB‚v6öçFVçBÖÆVæwF‚r“°¢&W7öç6T6öçFVçDÆVæwF‚Ò&tÆVæwF‚òçVÖ&W"‡&tÆVæwF‚’¢çVÆÃ°¢6öç7B&WG'–&ÆU7FGW2Ò&W7öç6Rç7FGW2ÓÓÒC#’ÇÂ&W7öç6Rç7FGW2ãÒS°¢–b‚&W7öç6Ræö²’°¢Æ7DW'&÷"ÒæWrW'&÷"†FVÆVw&Òf–ÆR…EEG·&W7öç6Rç7FGW7Ö“°¢–b‚&WG'–&ÆU7FGW2’F‡&÷ræWr&E&WVW7DW†6WF–öâ‚uFVÆVw&Ò6†ææVÂ†÷FòF÷væÆöBf–ÆVBr“°¢F‡&÷rÆ7DW'&÷#°¢Ğ¢–b‡&W7öç6T6öçFVçDÆVæwF‚ÓÒçVÆÂbb‚çVÖ&W"æ—4f–æ—FR‡&W7öç6T6öçFVçDÆVæwF‚’ÇÂ&W7öç6T6öçFVçDÆVæwF‚ÃÒÇÂ&W7öç6T6öçFVçDÆVæwF‚âFVÆVw&Õ†÷FôÖ„'—FW2’’°¢F‡&÷ræWr&E&WVW7DW†6WF–öâ‚uFVÆVw&Ò6†ææVÂ†÷Fò—2–çfÆ–Br“°¢Ğ¢–b‚—4ÆÆ÷vVEFVÆVw&Ô–ÖvT6öçFVçEG—R‡&W7öç6T6öçFVçEG—R’’F‡&÷ræWr&E&WVW7DW†6WF–öâ‚uFVÆVw&Ò6†ææVÂ†÷Fò—2–çfÆ–Br“°¢6öç7B'—FW2Ò'VffW"æg&öÒ†v—B&W7öç6Ræ'&”'VffW"‚’“°¢–b†'—FW2æÆVæwF‚ÓÓÒÇÂ'—FW2æÆVæwF‚âFVÆVw&Õ†÷FôÖ„'—FW2’F‡&÷ræWr&E&WVW7DW†6WF–öâ‚uFVÆVw&Ò6†ææVÂ†÷Fò—2–çfÆ–Br“°¢6öç6öÆRæ–æfò‚uµFVÆVw&ÕÒ6†ææVÂ†÷FòF÷væÆöB7V66VVFVBrÂ²GFV×BÂ‡GG7FGW3¢&W7öç6U7FGW2Â6öçFVçEG—S¢&W7öç6T6öçFVçEG—RóòuTä´äõtârÂ6öçFVçDÆVæwFƒ¢&W7öç6T6öçFVçDÆVæwF‚Â&öG”'—FW3¢'—FW2æÆVæwF‚Ò“°¢&WGW&â'—FW3°¢Ò6F6‚†W'&÷"’°¢Æ7DW'&÷"ÒW'&÷#°¢6öç7B&WG'–&ÆRÒ‡&W7öç6U7FGW2ÓÓÒC#’ÇÂ‡&W7öç6U7FGW2ÓÒçVÆÂbb&W7öç6U7FGW2ãÒS’’ÇÂ—5G&ç6–VçDF÷væÆöDW'&÷"†W'&÷"“°¢6öç6öÆRçv&â‚uµFVÆVw&ÕÒ6†ææVÂ†÷FòF÷væÆöBGFV×Bf–ÆVBrÂ²GFV×BÂ‡GG7FGW3¢&W7öç6U7FGW2ÂW'&÷$6Æ73¢W'&÷"–ç7Fæ6Vöb&E&WVW7DW†6WF–öâòt…EEôõ%õdÄ”DD”ôâr¢F÷væÆöDW'&÷$6öFR†W'&÷"’ÂF–ÖV÷WC¢F÷væÆöDW'&÷$6öFR†W'&÷"’ÓÓÒt&÷'DW'&÷"rÂ6öçFVçEG—S¢&W7öç6T6öçFVçEG—RóòuTä´äõtârÂ6öçFVçDÆVæwFƒ¢&W7öç6T6öçFVçDÆVæwF‚Â&WG'–&ÆRÒ“°¢–b‚&WG'–&ÆRÇÂGFV×BÓÓÒFVÆVw&Õ†÷FôF÷væÆöDGFV×G2’'&V³°¢v—B6ÆVW–×Âƒ¢"¢¢†GFV×BÒ’“°¢Òf–æÆÇ’°¢6ÆV%F–ÖV÷WB‡F–ÖW"“°¢Ğ¢Ğ¢F‡&÷ræWr&E&WVW7DW†6WF–öâ‚uFVÆVw&Ò6†ææVÂ†÷FòF÷væÆöBf–ÆVBr“°§Ğ¦7–æ2gVæ7F–öâFVÆVw&Õ†÷Fô'—FW2†f–ÆT–C¢7G&–ær’°¢6öç7Bf–ÆRÒv—BFVÆVw&Ô“Ç²f–ÆU÷Fƒó¢7G&–ærÓâ‚vvWDf–ÆRrÂ²f–ÆUö–C¢f–ÆT–BÒ“°¢–b‚f–ÆRæf–ÆU÷F‚’F‡&÷ræWr&E&WVW7DW†6WF–öâ‚uFVÆVw&Ò6†ææVÂ†÷FòF‚Væf–Æ&ÆRr“°¢G'’°¢&WGW&âv—BF÷væÆöEFVÆVw&Ôf–ÆR†f–ÆRæf–ÆU÷F‚Â&÷EFö¶Vâ‚’“°¢Ò6F6‚†W'&÷"’°¢–b‚†W'&÷"–ç7Fæ6Vöb&E&WVW7DW†6WF–öâ’’F‡&÷rW'&÷#°¢òòFVÆVw&Òf–ÆRF‡26âW‡—&RâöæR&÷VæFVBg&W6‚vWDf–ÆR7–6ÆR—26fRæ@¢òò¶VW2G&ç6–VçBf–ÆRÖVæGö–çBf–ÇW&Rg&öÒ'&V¶–ær6†ææVÂ‡–G&F–öâà¢6öç7B&Vg&W6†VBÒv—BFVÆVw&Ô“Ç²f–ÆU÷Fƒó¢7G&–ærÓâ‚vvWDf–ÆRrÂ²f–ÆUö–C¢f–ÆT–BÒ“°¢–b‚&Vg&W6†VBæf–ÆU÷F‚ÇÂ&Vg&W6†VBæf–ÆU÷F‚ÓÓÒf–ÆRæf–ÆU÷F‚’F‡&÷rW'&÷#°¢&WGW&âF÷væÆöEFVÆVw&Ôf–ÆR‡&Vg&W6†VBæf–ÆU÷F‚Â&÷EFö¶Vâ‚’ÂfWF6‚Â6ÆVW“°¢Ğ§Ğ¦7–æ2gVæ7F–öâVæ—VU6ÇVr‡Gƒ¢ç’ÂfÇVS¢7G&–ærÂW†6WD7&VF÷$–Có¢7G&–ær’°¢6öç7B&6RÒ6†ææVÅ6ÇVr‡fÇVR“°¢v—BG‚âGVW'•&v4TÄT5BuöGf—6÷'•÷†7EöÆö6²††6‡FW‡B‚G¶7&VF÷"×6ÇVs¢G¶&6WÖÒ’–°¢&WGW&âVæ—VT6†ææVÅ6ÇVr‡fÇVRÂ7–æ26ÇVrÓâ°¢6öç7BW†—7F–ærÒv—BG‚æ7&VF÷"æf–æEVæ—VR‡²v†W&S¢²6ÇVrÒÂ6VÆV7C¢²–C¢G'VRÒÒ“°¢&WGW&â&ööÆVâ†W†—7F–ærbbW†—7F–æræ–BÓÒW†6WD7&VF÷$–B“°¢Ò“°§Ğ¦7–æ2gVæ7F–öâ76–väf—'7D6†ææVÅ6ÇVr‡Gƒ¢ç’Â7&VF÷$–C¢7G&–ærÂF—FÆS¢7G&–ærÂW†—7F–æt6†ææVÃó¢²7FGW3ó¢7G&–æs²6öææV7FVDCó¢FFRÂçVÆÃ²F—66öææV7FVDCó¢FFRÂçVÆÂÒÂçVÆÂ’°¢6öç7B&öf–ÆRÒv—BG‚æ7&VF÷%&öf–ÆRæf–æEVæ—VR‡²v†W&S¢²7&VF÷$–BÒÂ6VÆV7C¢²7FGW3¢G'VRÂ6†ææVÅ&Vv—7FW&VDC¢G'VRÒÒ“°¢–b‚6†÷VÆD76–väf—'7D6†ææVÅ6ÇVr‡&öf–ÆRÂW†—7F–æt6†ææVÂ’’&WGW&ã°¢6öç7B6ÇVrÒv—BVæ—VU6ÇVr‡G‚ÂF—FÆRÂ7&VF÷$–B“°¢v—BG‚æ7&VF÷"çWFFR‡²v†W&S¢²–C¢7&VF÷$–BÒÂFF¢²6ÇVrÒÒ“°§Ğ¦W‡÷'BgVæ7F–öâV&Æ–46†ææVÂ†3¢ç’’²–b‚2’&WGW&âçVÆÃ²&WGW&â²–C¢2æ–BÂF—FÆS¢2çF—FÆRÂW6W&æÖS¢2çW6W&æÖRÂFW67&—F–öã¢2æFW67&—F–öâóòçVÆÂÂ7FGW3¢2ç7FGW2ÂF—66öææV7EVæF–æs¢&ööÆVâ†2æÆVfT6†E&WVW7FVDBbb2æÆVfT6†D6öæf—&ÖVDBbb2ç7FGW2ÓÓÒtD•44ôääT5DTBr’ÂfF%W&Ã¢2æfF$ÖVF––BòöÖVF–ö76WG2òG¶Væ6öFUU$”6ö×öæVçB†2æfF$ÖVF––B—Ö¢çVÆÂÂ–×÷'DÖöFS¢2æ–×÷'DÖöFRÂ–×÷'EW6VC¢2æ–×÷'EW6VBóòfÇ6RÂ–×÷'D†6‡Fs¢2æ–×÷'D†6‡FrÂ6öææV7FVDC¢2æ6öææV7FVDBÂF—66öææV7FVDC¢2æF—66öææV7FVDBÂÆ7E÷7E&V6V—fVDC¢2æÆ7E÷7E&V6V—fVDBÂÆ7E7V66W76gVÄ–ævW7DC¢2æÆ7E7V66W76gVÄ–ævW7DBÂÆ7DW'&÷#¢2æÆ7DW'&÷"Ó²Ğ¦7–æ2gVæ7F–öâ&W&T6†ææVÄfF"†7&VF÷$–C¢7G&–ærÂ6†D–C¢7G&–ærÂ†÷Fóó¢²&–uöf–ÆUö–Có¢7G&–æs²6ÖÆÅöf–ÆUö–Có¢7G&–ærÒ’°¢6öç7Bf–ÆT–BÒ†÷Fóòæ&–uöf–ÆUö–Bóò†÷Fóòç6ÖÆÅöf–ÆUö–C°¢–b‚f–ÆT–B’&WGW&âçVÆÃ°¢6öç7B'—FW2Òv—BFVÆVw&Õ†÷Fô'—FW2†f–ÆT–B“°¢6öç7BfW'6–öâÒ&ö6W72æVçbäÔTD”õ5Dõ$tUõ$õd”DU"ÓÓÒw32rò7&VFT†6‚‚w6†#Sbr’çWFFR†'—FW2’æF–vW7B‚v†W‚r’²ræ§rr¢vfF"æ§rs°¢6öç7B7F÷&vT¶W’ÒFVÆVw&Òö6†ææVÇ2òG¶6†D–GÒòG·fW'6–öçÖ°¢–b‡&ö6W72æVçbäÔTD”õ5Dõ$tUõ$õd”DU"ÓÓÒw32r’v—B7F÷&vRçWD'—FW2‡7F÷&vT¶W’Âv–ÖvRö§VrrÂ'—FW2“°¢VÇ6R²G'’²v—B7F÷&vRçWD'—FW2‡7F÷&vT¶W’Âv–ÖvRö§VrrÂ'—FW2“²Ò6F6‚²v—B7F÷&vRæFVÆWFR‡7F÷&vT¶W’’æ6F6‚‚‚’ÓâVæFVf–æVB“²v—B7F÷&vRçWD'—FW2‡7F÷&vT¶W’Âv–ÖvRö§VrrÂ'—FW2“²ÒĞ¢&WGW&â²7F÷&vT¶W’Âf–ÆU6—¦S¢'—FW2æÆVæwF‚Ó°§Ğ¦7–æ2gVæ7F–öâGF6„6†ææVÄfF"‡Gƒ¢ç’Â7&VF÷$–C¢7G&–ærÂfF#¢²7F÷&vT¶W“¢7G&–æs²f–ÆU6—¦S¢çVÖ&W"ÒÂçVÆÂÂW†—7F–ætfF$ÖVF––Có¢7G&–ærÂçVÆÂ’°¢–b‚fF"’&WGW&âW†—7F–ætfF$ÖVF––BóòçVÆÃ°¢6öç7BW†—7F–ærÒv—BG‚æÖVF–76WBæf–æDf—'7B‡²v†W&S¢²7&VF÷$–BÂ7F÷&vT¶W“¢fF"ç7F÷&vT¶W’Â7F÷&vU&÷f–FW#¢&ö6W72æVçbäÔTD”õ5Dõ$tUõ$õd”DU"óòvÆö6ÂrÒÒ“°¢–b†W†—7F–ær’°¢v—BG‚æÖVF–76WBçWFFR‡²v†W&S¢²–C¢W†—7F–æræ–BÒÂFF¢²f–ÆU6—¦S¢fF"æf–ÆU6—¦RÂÖ–ÖUG—S¢v–ÖvRö§VrrÂ7FGW3¢u$TE’rÒÒ“°¢&WGW&âW†—7F–æræ–C°¢Ğ¢6öç7B7&VFVBÒv—BG‚æÖVF–76WBæ7&VFR‡²FF¢²7&VF÷$–BÂ¶–æC¢t”ÔtRrÂ7F÷&vU&÷f–FW#¢&ö6W72æVçbäÔTD”õ5Dõ$tUõ$õd”DU"óòvÆö6ÂrÂ7F÷&vT¶W“¢fF"ç7F÷&vT¶W’ÂÖ–ÖUG—S¢v–ÖvRö§VrrÂf–ÆU6—¦S¢fF"æf–ÆU6—¦RÂ7FGW3¢u$TE’rÒÒ“°¢&WGW&â7&VFVBæ–C°§Ğ¦7–æ2gVæ7F–öâ‡–G&FT6öææV7FVD6†ææVÄfF"†6†ææVÃ¢ç’’°¢–b‚6†ææVÂÇÂ6†ææVÂç7FGW2ÓÒt4ôääT5DTBr’&WGW&â6†ææVÃ°¢–b†6†ææVÂæfF$ÖVF––B’°¢–b‡&ö6W72æVçbäÔTD”õ5Dõ$tUõ$õd”DU"ÓÒw32r’&WGW&â6†ææVÃ°¢6öç7B&Wf–÷W2Òv—B&—6ÖæÖVF–76WBæf–æDf—'7B‡²v†W&S¢²–C¢6†ææVÂæfF$ÖVF––BÂ7&VF÷$–C¢6†ææVÂæ7&VF÷$–BÒÂ6VÆV7C¢²7F÷&vU&÷f–FW#¢G'VRÂ7FGW3¢G'VRÒÒ“°¢–b‡&Wf–÷W3òç7F÷&vU&÷f–FW"ÓÓÒw32rbb&Wf–÷W2ç7FGW2ÓÓÒu$TE’r’&WGW&â6†ææVÃ°¢Ğ¢G'’°¢6öç7B6†BÒv—BFVÆVw&Ô“Ç²†÷Fóó¢²&–uöf–ÆUö–Có¢7G&–æs²6ÖÆÅöf–ÆUö–Có¢7G&–ærÒÓâ‚vvWD6†BrÂ²6†Eö–C¢6†ææVÂçFVÆVw&Ô6†D–BÒ“°¢6öç7BfF"Òv—B&W&T6†ææVÄfF"†6†ææVÂæ7&VF÷$–BÂ6†ææVÂçFVÆVw&Ô6†D–BÂ6†Bç†÷Fò“°¢–b‚fF"’&WGW&â6†ææVÃ°¢6öç7BfF$ÖVF––BÒv—B&—6ÖâGG&ç67F–öâ†7–æ2G‚Óâ°¢6öç7BÖVF––BÒv—BGF6„6†ææVÄfF"‡G‚Â6†ææVÂæ7&VF÷$–BÂfF"ÂçVÆÂ“°¢v—BG‚çFVÆVw&Ô6†ææVÂçWFFR‡²v†W&S¢²–C¢6†ææVÂæ–BÒÂFF¢²fF$ÖVF––C¢ÖVF––BÒÒ“°¢&WGW&âÖVF––C°¢Ò“°¢&WGW&â²ââæ6†ææVÂÂfF$ÖVF––BÓ°¢Ò6F6‚†W'&÷"’°¢6öç6öÆRçv&â‚u´uö–çEÒ6öææV7FVB6†ææVÂfF"‡–G&F–öâf–ÆVBrÂ²&V6öã¢W'&÷"–ç7Fæ6VöbW'&÷"òW'&÷"æÖW76vR¢uTä´äõtârÒ“°¢&WGW&â6†ææVÃ°¢Ğ§Ğ§G—RFVÆVw&ÔgVÆÄ6†BÒFVÆVw&Ô6†ææVÄÖWFFF6÷W&6Rb²†÷Fóó¢FVÆVw&Ô6†ææVÄÖWFFF6÷W&6U²w†÷FòuÒb²&–uöf–ÆUö–Có¢7G&–æs²6ÖÆÅöf–ÆUö–Có¢7G&–ærÒÓ°¦ÆWBÖWFFF7–æ5F–ÖW#¢&WGW&åG—SÇG—Vöb6WD–çFW'fÃâÂçVÆÂÒçVÆÃ°¦ÆWBÖWFFF7–æ5F–6µ'Vææ–ærÒfÇ6S° ¢ò¢¢&Vg&W6‚öæR7F&ÆR6†B–FVçF—G’g&öÒFVÆVw&Òâ6ÆÆVB'’F†R&÷VæFVB’×&ö6W72&V6öæ6–Æ–F–öâF–6²â¢ğ¦W‡÷'B7–æ2gVæ7F–öâ&Vg&W6„6öææV7FVEFVÆVw&Ô6†ææVÄÖWFFF†6†ææVÄ–C¢7G&–ær’°¢6öç7B6†ææVÄFVÆVvFRÒ&—6ÖçFVÆVw&Ô6†ææVÂ2ç“°¢6öç7B6†ææVÂÒv—B6†ææVÄFVÆVvFRæf–æEVæ—VR‡°¯8×‹h‘éì¶»§q«^tè¡…±±•¹”¹¥ô°É•…Ñ”èì¥è¡…±±•¹”¹¥°Á½¥¹ÑUÍ•É%è¥°Ñ•±•É…µUÍ•É%èÕÍ•È¹Ñ•±•É…µUÍ•É%°•áÁ¥É•ÍĞè¡…±±•¹”¹•áÁ¥É•ÍĞô°ÕÁ‘…Ñ”èìÑ•±•É…µUÍ•É%èÕÍ•È¹Ñ•±•É…µUÍ•É%°ÍÑ…Ñ”è€]%Q%9}=I}Q1I4œ°•áÁ¥É•ÍĞè¡…±±•¹”¹•áÁ¥É•ÍĞ°½µÁ±•Ñ•‘Ğè¹Õ±°ôô¤ì(€€€€€É•ÑÕÉ¸ì¡…±±•¹•%è¡…±±•¹”¹¥°•áÁ¥É•ÍĞè¡…±±•¹”¹•áÁ¥É•ÍĞ°ÍÑ…ÑÕÌèÉ•½Ù•È€ü€YI%e%9œ€è€]%Q%9}=I}!990œôì(€€€ô¤ì(€ô((€•Ğ ÍÑ…ÉĞ¼é¡…±±•¹•%œ¤(€…Íå¹ŒÍÑ…ÉÑ¡…¹¹•±MÑ…ÑÕÌ¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø°A…É…´ ¡…±±•¹•%œ¤¡…±±•¹•%èÍÑÉ¥¹œ¤ì(€€€½¹ÍĞìÕÍ•É%è¥°ÕÍ•Èô€ô…İ…¥Ğ…ÕÑ¡•¹Ñ¥…Ñ•¡ ¤ì½¹ÍĞ¡…±±•¹”€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ½¹¹•Ñ¥½¹¡…±±•¹”¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èì¥è¡…±±•¹•%ôô¤ì(€€€¥˜€ …¡…±±•¹”ñğ¡…±±•¹”¹ÕÍ•É%€„ôô¥ñğ¡…±±•¹”¹ÁÉ•Á…É•‘	ÕÑÑ½¹%¤Ñ¡É½Ü¹•ÜU¹…ÕÑ¡½É¥é•‘á•ÁÑ¥½¸ ¤ì(€€€¥˜€¡¡…±±•¹”¹ÕÍ•‘Ğ¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€=99Qœôì¥˜€¡¡…±±•¹”¹•áÁ¥É•ÍĞ¹•ÑQ¥µ” ¤€ğô…Ñ”¹¹½Ü ¤¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€%1œ°µ•ÍÍ…”è€Q•±•É…´¡…¹¹•°½¹¹•Ñ¥½¸•áÁ¥É•¸œôì¥˜€ …¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€]%Q%9}=I}!990œôì(€€€ÑÉäì(€€€€€½¹ÍĞÉ•ÍÕ±Ğ€ô…İ…¥ĞÉ•½¹¥±•É•…Ñ½É¡…¹¹•±½¹¹•Ñ¥½¸¡¡…±±•¹”°ÕÍ•È¹Ñ•±•É…µUÍ•É%¹Ñ½MÑÉ¥¹œ ¤°¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%°íô¤ì(€€€€€É•ÑÕÉ¸É•ÍÕ±Ğ¹ÍÑ…ÑÕÌ€ôôô€=99Qœ€üÉ•ÍÕ±Ğ€èìÍÑ…ÑÕÌè€YI%e%9œ°¡…¹¹•°èÉ•ÍÕ±Ğ¹¡…¹¹•°€üü¹Õ±°°µ•ÍÍ…”è€Y•É¥™å¥¹œQ•±•É…´¡…¹¹•°…•ÍÌ¸œôì(€€€ô…Ñ €¡•ÉÉ½È¤ì(€€€€€½¹Í½±”¹•ÉÉ½È mA½¥¹ÑtÉ•…Ñ½È¡…¹¹•°É•½¹¥±¥…Ñ¥½¸™…¥±•œ°ìÉ•…Í½¸è•ÉÉ½È¥¹ÍÑ…¹•½˜ÉÉ½È€ü•ÉÉ½È¹µ•ÍÍ…”€è€U9-9=]8œô¤ì(€€€€€É•ÑÕÉ¸ìÍÑ…ÑÕÌè€YI%e%9œ°µ•ÍÍ…”è€½Õ±¹½ĞÙ•É¥™äÑ¡”½¹¹•Ñ¥½¸å•Ğ¸œôì(€€€ô(€ô((€A½ÍĞ É•½¹¥±”œ¤(€…Íå¹ŒÉ•½¹¥±”¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø°	½‘ä ¤‰½‘äèì¡…±±•¹•%üèÍÑÉ¥¹œô¤ì(€€€½¹ÍĞìÕÍ•É%è¥°ÕÍ•Èô€ô…İ…¥Ğ…ÕÑ¡•¹Ñ¥…Ñ•¡ ¤ì¥˜€ …‰½‘ä¹¡…±±•¹•%¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ ¡…±±•¹•%É•ÅÕ¥É•œ¤ì(€€€½¹ÍĞ¡…±±•¹”€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ½¹¹•Ñ¥½¹¡…±±•¹”¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èì¥è‰½‘ä¹¡…±±•¹•%ôô¤ì(€€€¥˜€ …¡…±±•¹”ñğ¡…±±•¹”¹ÕÍ•É%€„ôô¥ñğ¡…±±•¹”¹ÁÉ•Á…É•‘	ÕÑÑ½¹%ñğ€…¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€]%Q%9}=I}!990œôì(€€€¥˜€¡¡…±±•¹”¹ÕÍ•‘Ğ¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€=99Qœôì(€€€ÑÉäìÉ•ÑÕÉ¸…İ…¥ĞÉ•½¹¥±•É•…Ñ½É¡…¹¹•±½¹¹•Ñ¥½¸¡¡…±±•¹”°ÕÍ•È¹Ñ•±•É…µUÍ•É%¹Ñ½MÑÉ¥¹œ ¤°¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%°íô¤ìô(€€€…Ñ €¡•ÉÉ½È¤ì½¹Í½±”¹•ÉÉ½È mA½¥¹ÑtÉ•…Ñ½È¡…¹¹•°É•½¹¥±¥…Ñ¥½¸™…¥±•œ°ìÉ•…Í½¸è•ÉÉ½È¥¹ÍÑ…¹•½˜ÉÉ½È€ü•ÉÉ½È¹µ•ÍÍ…”€è€U9-9=]8œô¤ìÉ•ÑÕÉ¸ìÍÑ…ÑÕÌè€%1œ°µ•ÍÍ…”è€½Õ±¹½ĞÙ•É¥™äÑ¡”½¹¹•Ñ¥½¸å•Ğ¸œôìô(€ô((€A½ÍĞ Í•±•Ñ¥½¸½ÁÉ•Á…É”œ¤(€…Íå¹ŒÁÉ•Á…É”¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø¤ì(€€€½¹ÍĞÍÑ…ÉÑ•‘Ğ€ô…Ñ”¹¹½Ü ¤ì½¹Í½±”¹¥¹™¼ mA½¥¹Ñt¡…¹¹•°ÁÉ•Á…É”¡…¹‘±•ÈÍÑ…ÉÑ•œ°ìÍÑ…ÉÑ•‘Ğè¹•Ü…Ñ”¡ÍÑ…ÉÑ•‘Ğ¤¹Ñ½%M=MÑÉ¥¹œ ¤ô¤ì(€€€½¹ÍĞìÕÍ•É%è¥°ÕÍ•Èô€ô…İ…¥Ğ…ÕÑ¡•¹Ñ¥…Ñ•¡ ¤ì¥˜€¡ÕÍ•È¹Ñ•±•É…µUÍ•É%€ğô€Á¸¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ É•…°Q•±•É…´…½Õ¹Ğ¥ÌÉ•ÅÕ¥É•™½È¡…¹¹•°Í•±•Ñ¥½¸œ¤ì(€€€½¹ÍĞÁÉ•Á…É•€ô…İ…¥ĞÁÉ•Á…É•9…Ñ¥Ù•¡…¹¹•±M•±•Ñ¥½¸¡¥°ÕÍ•È¹Ñ•±•É…µUÍ•É%°™…±Í”¤ì(€€€½¹Í½±”¹¥¹™¼ mA½¥¹Ñt¡…¹¹•°ÁÉ•Á…É”É•ÍÁ½¹Í”Í•¹Ğœ°ì™¥¹¥Í¡•‘Ğè¹•Ü…Ñ” ¤¹Ñ½%M=MÑÉ¥¹œ ¤°±…Ñ•¹å5Ìè…Ñ”¹¹½Ü ¤€´ÍÑ…ÉÑ•‘Ğ°ÍÑ…ÑÕÌè€ÈÀÄ°ÁÉ•Á…É•‘I•ÅÕ•ÍÑ%‘AÉ•Í•¹ĞèÑÉÕ”ô¤ì(€€€É•ÑÕÉ¸ÁÉ•Á…É•ì(€ô((€A½ÍĞ É•Ù•É¥™äœ¤(€…Íå¹ŒÉ•Ù•É¥™ä¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø°	½‘ä ¤‰½‘äèì¥µÁ½ÉÑ½¹Í•¹ÑY•ÉÍ¥½¸üèÕ¹­¹½İ¸ô€ôíô¤ì(€€€½¹ÍĞìÕÍ•É%è¥°ÕÍ•Èô€ô…İ…¥Ğ…ÕÑ¡•¹Ñ¥…Ñ•¡ ¤ì(€€€¥˜€¡ÕÍ•È¹Ñ•±•É…µUÍ•É%€ğô€Á¸¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ É•…°Q•±•É…´…½Õ¹Ğ¥ÌÉ•ÅÕ¥É•™½È¡…¹¹•°Ù•É¥™¥…Ñ¥½¸œ¤ì(€€€½¹ÍĞ½İ¹•È€ô…İ…¥ĞÁÉ¥Íµ„¹É•…Ñ½É=İ¹•È¹™¥¹‘¥ÉÍĞ¡ìİ¡•É”èìÕÍ•É%è¥ô°Í•±•ĞèìÉ•…Ñ½É%èÑÉÕ”ôô¤ì(€€€½¹ÍĞ¡…¹¹•°€ô½İ¹•È€ü…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ¡…¹¹•°¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èìÉ•…Ñ½É%è½İ¹•È¹É•…Ñ½É%ô°Í•±•Ğèì¥èÑÉÕ”°É•…Ñ½É%èÑÉÕ”°Ñ•±•É…µ¡…Ñ%èÑÉÕ”°ÍÑ…ÑÕÌèÑÉÕ”°½¹¹•Ñ•‘ĞèÑÉÕ”ôô¤€è¹Õ±°ì(€€€¥˜€ …¡…¹¹•°ñğ¡…¹¹•°¹ÍÑ…ÑÕÌ€„ôô€=99Qœ¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ ½¹¹•Ñ•Q•±•É…´¡…¹¹•°É•ÅÕ¥É•œ¤ì(€€€€¼¼I•…Ñ¡”ÍÑ½É•¡…¹¹•°ÕÍ¥¹œÑ¡”½™™¥¥…°	½ĞA$¸I”µÙ•É¥™¥…Ñ¥½¸‘½•Ì(€€€€¼¼¹½ĞÉ•ÅÕ¥É”Í•±•Ñ¥¹œ„¹•Ü¡…Ğ½È¡…¹¥¹œÑ¡”•á¥ÍÑ¥¹œ½¹¹•Ñ¥½¸¸(€€€½¹ÍĞÉ•ÍÕ±Ğ€ô…İ…¥ĞÙ•É¥™åá¥ÍÑ¥¹¡…¹¹•±•ÍÌ¡¡…¹¹•°¹Ñ•±•É…µ¡…Ñ%°ÕÍ•È¹Ñ•±•É…µUÍ•É%¹Ñ½MÑÉ¥¹œ ¤°Ñ•±•É…µÁ¤¤ì(€€€¥˜€¡‰½‘ä¹¥µÁ½ÉÑ½¹Í•¹ÑY•ÉÍ¥½¸€ôôô!991}I%!QM}YIM%=8¤…İ…¥ĞÁÉ¥Íµ„¸‘ÑÉ…¹Í…Ñ¥½¸¡…Íå¹ŒÑà€ôøì(€€€€€…İ…¥ĞÑà¸‘ÅÕ•ÉåI…İM1P€‰¥ˆI=4€‰Q•±•É…µ¡…¹¹•°ˆ]!I€‰¥ˆ€ô€‘í¡…¹¹•°¹¥‘ô=HUAQ€ì(€€€€€½¹ÍĞÕÉÉ•¹Ğ€ô…İ…¥ĞÑà¹Ñ•±•É…µ¡…¹¹•°¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èì¥è¡…¹¹•°¹¥ôô¤ì(€€€€€¥˜€ …ÕÉÉ•¹ĞñğÕÉÉ•¹Ğ¹ÍÑ…ÑÕÌ€„ôô€=99QœñğÕÉÉ•¹Ğ¹½¹¹•Ñ•‘Ğü¹•ÑQ¥µ” ¤€„ôô¡…¹¹•°¹½¹¹•Ñ•‘Ğü¹•ÑQ¥µ” ¤ñğÕÉÉ•¹Ğ¹Ñ•±•É…µ¡…Ñ%€„ôô¡…¹¹•°¹Ñ•±•É…µ¡…Ñ%¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ ¡…¹¹•°¡…¹•œ¤ì(€€€€€…İ…¥ĞİÉ¥Ñ•¡…¹¹•±I¥¡ÑÌ¡Ñà°¥°ÕÉÉ•¹Ğ°¹•Ü…Ñ” ¤¤ì(€€€ô¤ì(€€€É•ÑÕÉ¸É•ÍÕ±Ğì(€ô((€•Ğ Í•±•Ñ¥½¸¼é¡…±±•¹•%œ¤(€…Íå¹ŒÍ•±•Ñ¥½¹MÑ…ÑÕÌ¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø°A…É…´ ¡…±±•¹•%œ¤¡…±±•¹•%èÍÑÉ¥¹œ¤ì(€€€½¹ÍĞìÕÍ•É%è¥ô€ô…İ…¥Ğ…ÕÑ¡•¹Ñ¥…Ñ•¡ ¤ì½¹ÍĞ¡…±±•¹”€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ½¹¹•Ñ¥½¹¡…±±•¹”¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èì¥è¡…±±•¹•%ôô¤ì(€€€¥˜€ …¡…±±•¹”ñğ¡…±±•¹”¹ÕÍ•É%€„ôô¥¤Ñ¡É½Ü¹•ÜU¹…ÕÑ¡½É¥é•‘á•ÁÑ¥½¸ ¤ì(€€€¥˜€¡¡…±±•¹”¹•áÁ¥É•ÍĞ¹•ÑQ¥µ” ¤€ğô…Ñ”¹¹½Ü ¤€˜˜€…¡…±±•¹”¹ÕÍ•‘Ğ¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€%1œ°µ•ÍÍ…”è€¡…¹¹•°Í•±•Ñ¥½¸•áÁ¥É•¸Q…À	•½µ”„É•…Ñ½ÈÑ¼ÑÉä……¥¸¸œôì(€€€¥˜€¡¡…±±•¹”¹ÕÍ•‘Ğ¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€=99Qœôì(€€€¥˜€ …¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€Idœôì(€€€½¹ÍĞ¡…¹¹•°€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ¡…¹¹•°¹™¥¹‘¥ÉÍĞ¡ìİ¡•É”èìÑ•±•É…µ¡…Ñ%è¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%°É•…Ñ½Èèì½İ¹•ÉÌèìÍ½µ”èìÕÍ•É%è¥ôôôôô¤ì(€€€½¹ÍĞÍÑ…ÑÕÌ€ô¡…¹¹•°ü¹±…ÍÑÉÉ½Èü¹¥¹±Õ‘•Ì Á•Éµ¥ÍÍ¥½¸œ¤€ü€]%Q%9}=I}	=Q}I%!QLœ€è€]%Q%9}=I}	=Pœì(€€€É•ÑÕÉ¸ìÍÑ…ÑÕÌ°¡…¹¹•°èÁÕ‰±¥¡…¹¹•°¡¡…¹¹•°¤°µ•ÍÍ…”è¡…¹¹•°ü¹±…ÍÑÉÉ½È€üü€‘A½¥¹Ğ‰½ĞÑ¼½¹Ñ¥¹Õ”¸œôì(€ô((€A½ÍĞ Í•±•Ñ¥½¸½½µÁ±•Ñ”œ¤(€…Íå¹Œ½µÁ±•Ñ”¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø°	½‘ä ¤‰½‘äèì¡…±±•¹•%üèÍÑÉ¥¹œô¤ì(€€€½¹ÍĞìÕÍ•É%è¥°ÕÍ•Èô€ô…İ…¥Ğ…ÕÑ¡•¹Ñ¥…Ñ•¡ ¤ì¥˜€ …‰½‘ä¹¡…±±•¹•%¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ ¡…±±•¹•%É•ÅÕ¥É•œ¤ì(€€€½¹ÍĞ¡…±±•¹”€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ½¹¹•Ñ¥½¹¡…±±•¹”¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èì¥è‰½‘ä¹¡…±±•¹•%ôô¤ì(€€€¥˜€ …¡…±±•¹”ñğ¡…±±•¹”¹ÕÍ•É%€„ôô¥ñğ¡…±±•¹”¹ÕÍ•‘Ğñğ¡…±±•¹”¹•áÁ¥É•ÍĞ¹•ÑQ¥µ” ¤€ğô…Ñ”¹¹½Ü ¤¤Ñ¡É½Ü¹•ÜU¹…ÕÑ¡½É¥é•‘á•ÁÑ¥½¸ ¡…±±•¹”•áÁ¥É•°ÕÍ•½ÈÕ¹­¹½İ¸œ¤ì(€€€¥˜€ …¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ Í•±•Ğ„¡…¹¹•°™¥ÉÍĞœ¤ì(€€€É•ÑÕÉ¸½µÁ±•Ñ•¡…¹¹•±M•±•Ñ¥½¸¡¡…±±•¹”°ÕÍ•È¹Ñ•±•É…µUÍ•É%¹Ñ½MÑÉ¥¹œ ¤°¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%°íô¤ì(€ô((€A½ÍĞ ½¹¹•Ğ½ÍÑ…ÉĞœ¤(€…Íå¹ŒÍÑ…ÉĞ¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø¤ì(€€€½¹ÍĞìÕÍ•É%è¥ô€ô…İ…¥Ğ½İ¹•¡ ¤ì½¹ÍĞÕÍ•È€ô…İ…¥ĞÁÉ¥Íµ„¹ÕÍ•È¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èì¥ô°Í•±•ĞèìÑ•±•É…µUÍ•É%èÑÉÕ”ôô¤ì(€€€¥˜€ …ÕÍ•ÈñğÕÍ•È¹Ñ•±•É…µUÍ•É%€ğô€Á¸¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ É•…°Q•±•É…´…½Õ¹Ğ¥ÌÉ•ÅÕ¥É•™½È¡…¹¹•°Í•±•Ñ¥½¸œ¤ì(€€€½¹ÍĞÉ•ÅÕ•ÍÑ%€ôÉ…¹‘½µ%¹Ğ Ä°€É|ÄĞİ|ĞàÍ|ØĞÜ¤ì½¹ÍĞ¡…±±•¹”€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ½¹¹•Ñ¥½¹¡…±±•¹”¹É•…Ñ”¡ì‘…Ñ„èìÉ•ÅÕ•ÍÑ%°ÕÍ•É%è¥°•áÁ¥É•ÍĞè¹•Ü…Ñ”¡…Ñ”¹¹½Ü ¤€¬¡…±±•¹•1¥™•Ñ¥µ•5Ì¤ôô¤ì(€€€½¹ÍĞÍ•±•Ñ½È€ôÁÉ•Á…É•‘¡…¹¹•±	ÕÑÑ½¸¡É•ÅÕ•ÍÑ%¤ì(€€€½¹ÍĞ­•å‰½…É€ôì­•å‰½…ÉèmmÍ•±•Ñ½Éut°É•Í¥é•}­•å‰½…ÉèÑÉÕ”°½¹•}Ñ¥µ•}­•å‰½…ÉèÑÉÕ”ôì(€€€…İ…¥ĞÑ•±•É…µÁ¤ Í•¹‘5•ÍÍ…”œ°ì¡…Ñ}¥èÕÍ•È¹Ñ•±•É…µUÍ•É%¹Ñ½MÑÉ¥¹œ ¤°Ñ•áĞè€M•±•ĞÑ¡”¡…¹¹•°å½Ô…‘µ¥¹¥ÍÑ•È…¹İ¡•É”A½¥¹Ğ¥Ì…±É•…‘ä…¸…‘µ¥¹¥ÍÑÉ…Ñ½È¸Q¡”É•ÅÕ•ÍĞ•áÁ¥É•Ì¥¸€ÄÀµ¥¹ÕÑ•Ì¸œ°É•Á±å}µ…É­ÕÀè­•å‰½…Éô¤ì(€€€É•ÑÕÉ¸ì¡…±±•¹•%è¡…±±•¹”¹¥°É•ÅÕ•ÍÑ%°•áÁ¥É•ÍĞè¡…±±•¹”¹•áÁ¥É•ÍĞ°‰½ÑUÍ•É¹…µ”èÁÉ½•ÍÌ¹•¹Ø¹Q1I5}	=Q}UMI95€üü¹Õ±°°¥¹ÍÑÉÕÑ¥½¹Ìè€=Á•¸Ñ¡”A½¥¹Ğ‰½Ğ¡…Ğ…¹Ñ…ÀM•±•ĞQ•±•É…´¡…¹¹•°¸œôì(€ô)ô()½¹ÑÉ½±±•È É•…Ñ½È½µ”½Ñ•±•É…´µ¡…¹¹•°œ¤)•áÁ½ÉĞ±…ÍÌQ•±•É…µ¡…¹¹•±½¹ÑÉ½±±•Èì(€•Ğ ¤…Íå¹Œ•Ğ¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø¤ì½¹ÍĞìÉ•…Ñ½É%ô€ô…İ…¥Ğ½İ¹•¡ ¤ì½¹ÍĞ¡…¹¹•°€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ¡…¹¹•°¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èìÉ•…Ñ½É%ôô¤ìÉ•ÑÕÉ¸ÁÕ‰±¥¡…¹¹•°¡…İ…¥Ğ¡å‘É…Ñ•½¹¹•Ñ•‘¡…¹¹•±Ù…Ñ…È¡¡…¹¹•°¤¤ìô(€A…Ñ  ¤…Íå¹ŒÕÁ‘…Ñ”¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø°	½‘ä ¤‰½‘äèì¥µÁ½ÉÑ5½‘”üèÍÑÉ¥¹œì¥µÁ½ÉÑ!…Í¡Ñ…œüèÍÑÉ¥¹œğ¹Õ±°ì¥µÁ½ÉÑA…ÕÍ•üè‰½½±•…¸ô¤ì½¹ÍĞìÉ•…Ñ½É%ô€ô…İ…¥Ğ½İ¹•¡ ¤ì½¹ÍĞ‘…Ñ„èì¥µÁ½ÉÑ5½‘”üèÍÑÉ¥¹œì¥µÁ½ÉÑ!…Í¡Ñ…œüèÍÑÉ¥¹œğ¹Õ±°ì¥µÁ½ÉÑA…ÕÍ•üè‰½½±•…¸ô€ôíôì¥˜€¡‰½‘ä¹¥µÁ½ÉÑ5½‘”€„ôôÕ¹‘•™¥¹•¤ì¥˜€ …µ½‘•Ì¹¡…Ì¡‰½‘ä¹¥µÁ½ÉÑ5½‘”¤¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ ¥¹Ù…±¥¥µÁ½ÉĞµ½‘”œ¤ì‘…Ñ„¹¥µÁ½ÉÑ5½‘”€ô‰½‘ä¹¥µÁ½ÉÑ5½‘”ìô¥˜€¡‰½‘ä¹¥µÁ½ÉÑ!…Í¡Ñ…œ€„ôôÕ¹‘•™¥¹•¤‘…Ñ„¹¥µÁ½ÉÑ!…Í¡Ñ…œ€ô‰½‘ä¹¥µÁ½ÉÑ!…Í¡Ñ…œü¹ÑÉ¥´ ¤¹É•Á±…” ½xŒ¼°€œœ¤ñğ¹Õ±°ì¥˜€¡‰½‘ä¹¥µÁ½ÉÑA…ÕÍ•€„ôôÕ¹‘•™¥¹•¤ì¥˜€¡ÑåÁ•½˜‰½‘ä¹¥µÁ½ÉÑA…ÕÍ•€„ôô€‰½½±•…¸œ¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ ¥¹Ù…±¥¥µÁ½ÉĞÁ…ÕÍ”ÍÑ…Ñ”œ¤ì‘…Ñ„¹¥µÁ½ÉÑA…ÕÍ•€ô‰½‘ä¹¥µÁ½ÉÑA…ÕÍ•ìô¥˜€ …=‰©•Ğ¹­•åÌ¡‘…Ñ„¤¹±•¹Ñ ¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ …Ğ±•…ÍĞ½¹”¡…¹¹•°Í•ÑÑ¥¹œ¥ÌÉ•ÅÕ¥É•œ¤ìÉ•ÑÕÉ¸ÁÕ‰±¥¡…¹¹•°¡…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ¡…¹¹•°¹ÕÁ‘…Ñ”¡ìİ¡•É”èìÉ•…Ñ½É%ô°‘…Ñ„ô¤¤ìô(€•±•Ñ” ¤…Íå¹Œ‘¥Í½¹¹•Ğ¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø¤ì½¹ÍĞìÉ•…Ñ½É%ô€ô…İ…¥Ğ½İ¹•¡ ¤ìÉ•ÑÕÉ¸ÁÕ‰±¥¡…¹¹•°¡…İ…¥ĞÉ•ÅÕ•ÍÑ¡…¹¹•±¥Í½¹¹•Ğ¡É•…Ñ½É%°Ñ•±•É…µÁ¤°ÁÉ¥Íµ„¤¤ìô(€A½ÍĞ Á½ÍÑÌ¼é¥½…É¡¥Ù”œ¤…Íå¹Œ…É¡¥Ù”¡!•…‘•ÉÌ ¤ èI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø°A…É…´ ¥œ¤¥èÍÑÉ¥¹œ¤ì½¹ÍĞìÉ•…Ñ½É%ô€ô…İ…¥Ğ½İ¹•¡ ¤ì½¹ÍĞÁ½ÍĞ€ô…İ…¥ĞÁÉ¥Íµ„¹Á½ÍĞ¹™¥¹‘¥ÉÍĞ¡ìİ¡•É”èì¥°É•…Ñ½É%°Í½ÕÉ”è€Q1I5}!990œôô¤ì¥˜€ …Á½ÍĞ¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ ¥µÁ½ÉÑ•Á½ÍĞ¹½Ğ™½Õ¹œ¤ìÉ•ÑÕÉ¸ÁÉ¥Íµ„¹Á½ÍĞ¹ÕÁ‘…Ñ”¡ìİ¡•É”èì¥ô°‘…Ñ„èìÍÑ…ÑÕÌè€!%8œ°¥¹•ÍÑMÑ…ÑÕÌè€I!%Yœôô¤ìô)ô()½¹ÑÉ½±±•È ¥¹Ñ•É¹…°½Ñ•±•É…´œ¤)•áÁ½ÉĞ±…ÍÌQ•±•É…µ¡…¹¹•±Y•É¥™¥…Ñ¥½¹½¹ÑÉ½±±•Èì(€A½ÍĞ µäµ¡…Ğµµ•µ‰•Èœ¤(€…Íå¹Œµå¡…Ñ5•µ‰•È¡!•…‘•ÉÌ ¤¡•…‘•ÉÌèI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø°	½‘ä ¤‰½‘äèìÕÁ‘…Ñ•%üè¹Õµ‰•Èì™É½´üèì¥üè¹Õµ‰•ÈğÍÑÉ¥¹œôì¡…Ğüèì¥üè¹Õµ‰•ÈğÍÑÉ¥¹œìÑåÁ”üèÍÑÉ¥¹œìÑ¥Ñ±”üèÍÑÉ¥¹œìÕÍ•É¹…µ”üèÍÑÉ¥¹œôì½±‘}¡…Ñ}µ•µ‰•ÈüèìÍÑ…ÑÕÌüèÍÑÉ¥¹œôì¹•İ}¡…Ñ}µ•µ‰•ÈüèìÍÑ…ÑÕÌüèÍÑÉ¥¹œì…¹}Á½ÍÑ}µ•ÍÍ…•Ìüè‰½½±•…¸ìm­•äèÍÑÉ¥¹tèÕ¹­¹½İ¸ôô¤ì(€€€½¹ÍĞ•áÁ•Ñ•€ôÁÉ½•ÍÌ¹•¹Ø¹Q1I5}]	!==-}MIPì¥˜€ …•áÁ•Ñ•ñğ¡•…‘•ÉÍlàµÑ•±•É…´µİ•‰¡½½¬µÍ•É•Ğt€„ôô•áÁ•Ñ•¤Ñ¡É½Ü¹•ÜU¹…ÕÑ¡½É¥é•‘á•ÁÑ¥½¸ ¤ì(€€€½¹ÍĞÍ•¹‘•É%€ô‰½‘ä¹™É½´ü¹¥ü¹Ñ½MÑÉ¥¹œ ¤ì½¹ÍĞ¡…Ğ€ô‰½‘ä¹¡…Ğì½¹ÍĞ¹•áĞ€ô‰½‘ä¹¹•İ}¡…Ñ}µ•µ‰•Èì(€€€½¹Í½±”¹¥¹™¼ mA½¥¹Ñtµå}¡…Ñ}µ•µ‰•È¡…¹‘±•ÈÍÑ…ÉÑ•œ°ì¡…ÑQåÁ”è¡…Ğü¹ÑåÁ”€üü¹Õ±°°¹•İMÑ…ÑÕÌè¹•áĞü¹ÍÑ…ÑÕÌ€üü¹Õ±°°…Ñ½ÉAÉ•Í•¹Ğè	½½±•…¸¡Í•¹‘•É%¤°¡…ÑAÉ•Í•¹Ğè	½½±•…¸¡¡…Ğü¹¥¤ô¤ì(€€€¥˜€ …Í•¹‘•É%ñğ€…¡…Ğü¹¥ñğ¡…Ğ¹ÑåÁ”€„ôô€¡…¹¹•°œñğ€…¹•áĞü¹ÍÑ…ÑÕÌñğ‰½‘ä¹ÕÁ‘…Ñ•%€ôôôÕ¹‘•™¥¹•¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ ¡…¹¹•°µ•µ‰•ÉÍ¡¥À•Ù¥‘•¹”É•ÅÕ¥É•œ¤ì(€€€¥˜€ „½yq¬¼¹Ñ•ÍĞ¡Í•¹‘•É%¤¤Ñ¡É½Ü¹•ÜU¹…ÕÑ¡½É¥é•‘á•ÁÑ¥½¸ ¥¹Ù…±¥Q•±•É…´…Ñ½Èœ¤ì(€€€½¹ÍĞ¡…Ñ%€ô¡…Ğ¹¥¹Ñ½MÑÉ¥¹œ ¤ì(€€€½¹ÍĞ…ÑÑ•µÁĞ€ô…İ…¥ĞÁÉ¥Íµ„¹É•…Ñ½É¡…¹¹•±%¹ÍÑ…±±ÑÑ•µÁĞ¹™¥¹‘¥ÉÍĞ¡ìİ¡•É”èìÑ•±•É…µUÍ•É%è	¥%¹Ğ¡Í•¹‘•É%¤°ÍÑ…Ñ”è€]%Q%9}=I}Q1I4œ°•áÁ¥É•ÍĞèìĞè¹•Ü…Ñ” ¤ôô°½É‘•É	äèìÉ•…Ñ•‘Ğè€‘•ÍŒœôô¤ì(€€€½¹ÍĞ•Ù¥‘•¹”€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ¡…¹¹•±%¹ÍÑ…±±Ù¥‘•¹”¹ÕÁÍ•ÉĞ¡ìİ¡•É”èìÑ•±•É…µUÁ‘…Ñ•%è‰½‘ä¹ÕÁ‘…Ñ•%ô°É•…Ñ”èìÑ•±•É…µUÁ‘…Ñ•%è‰½‘ä¹ÕÁ‘…Ñ•%°…ÑÑ•µÁÑ%è…ÑÑ•µÁĞü¹¥°Ñ•±•É…µ¡…Ñ%è¡…Ñ%°¡…ÑQåÁ”è¡…Ğ¹ÑåÁ”°¡…ÑQ¥Ñ±”è¡…Ğ¹Ñ¥Ñ±”°…Ñ½ÉQ•±•É…µUÍ•É%è	¥%¹Ğ¡Í•¹‘•É%¤°½±‘	½ÑMÑ…ÑÕÌè‰½‘ä¹½±‘}¡…Ñ}µ•µ‰•Èü¹ÍÑ…ÑÕÌ°¹•İ	½ÑMÑ…ÑÕÌè¹•áĞ¹ÍÑ…ÑÕÌ°‰½ÑI¥¡ÑÍM¹…ÁÍ¡½Ğè¹•áĞ…Ì…¹ä°•Ù•¹Ñ…Ñ”è¹Õ±°ô°ÕÁ‘…Ñ”èíôô¤ì(€€€½¹Í½±”¹¥¹™¼ mA½¥¹Ñtµå}¡…Ñ}µ•µ‰•È•Ù¥‘•¹”Á•ÉÍ¥ÍÑ•œ°ì‘ÕÁ±¥…Ñ”è•Ù¥‘•¹”¹…ÑÑ•µÁÑ%€„ôô…ÑÑ•µÁĞü¹¥°ÍÑ…Ñ”è…ÑÑ•µÁĞ€ü€5Q!œ€è€U91%5œô¤ì(€€€€¼¼É•‘•±¥Ù•É•ÕÁ‘…Ñ”‰•±½¹ÌÑ¼¥ÑÌ½É¥¥¹…°…ÑÑ•µÁĞ°¹½Ğ„±…Ñ•ÈÉ•½¹¹•Ğ¸(€€€¥˜€ ……ÑÑ•µÁĞñğ•Ù¥‘•¹”¹…ÑÑ•µÁÑ%€„ôô…ÑÑ•µÁĞ¹¥ñğ¹•áĞ¹ÍÑ…ÑÕÌ€„ôô€…‘µ¥¹¥ÍÑÉ…Ñ½Èœñğ¹•áĞ¹…¹}Á½ÍÑ}µ•ÍÍ…•Ì€„ôôÑÉÕ”¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€U91%5œ°•Ù¥‘•¹•%è•Ù¥‘•¹”¹¥ôì(€€€½¹ÍĞ¡…±±•¹”€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ½¹¹•Ñ¥½¹¡…±±•¹”¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èì¥è…ÑÑ•µÁĞ¹¥ôô¤ì(€€€¥˜€ …¡…±±•¹”ñğ¡…±±•¹”¹ÁÉ•Á…É•‘	ÕÑÑ½¹%ñğ¡…±±•¹”¹ÕÍ•‘Ğñğ¡…±±•¹”¹•áÁ¥É•ÍĞ¹•ÑQ¥µ” ¤€ğô…Ñ”¹¹½Ü ¤ñğ€¡¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%€˜˜¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%€„ôô¡…Ñ%¤¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€U91%5œ°•Ù¥‘•¹•%è•Ù¥‘•¹”¹¥ôì(€€€€¼¼A•ÉÍ¥ÍĞÑ¡”ÑÉÕÍÑ•¡…¹¹•°¥‘•¹Ñ¥Ñä‰•™½É”…¹ä™…±±¥‰±”	½ĞA$…±±Ì¸(€€€€¼¼MÕ‰Í•ÅÕ•¹ĞÍÑ…ÑÕÌÁ½±±¥¹œ…¸½µÁ±•Ñ”Ñ¡”…ÑÑ•µÁĞ•Ù•¸¥˜„Q•±•É…´…±°™…¥±Ì¸(€€€½¹ÍĞ‰½Õ¹€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ½¹¹•Ñ¥½¹¡…±±•¹”¹ÕÁ‘…Ñ•5…¹ä¡ìİ¡•É”èì¥è¡…±±•¹”¹¥°ÕÍ•É%è…ÑÑ•µÁĞ¹Á½¥¹ÑUÍ•É%°ÕÍ•‘Ğè¹Õ±°°•áÁ¥É•ÍĞèìĞè¹•Ü…Ñ” ¤ô°=HèmìÑ•±•É…µ¡…Ñ%è¹Õ±°ô°ìÑ•±•É…µ¡…Ñ%è¡…Ñ%õtô°‘…Ñ„èìÑ•±•É…µ¡…Ñ%è¡…Ñ%ôô¤ì(€€€¥˜€¡‰½Õ¹¹½Õ¹Ğ€„ôô€Ä¤É•ÑÕÉ¸ìÍÑ…ÑÕÌè€U91%5œ°•Ù¥‘•¹•%è•Ù¥‘•¹”¹¥ôì(€€€½¹Í½±”¹¥¹™¼ mA½¥¹Ñtµå}¡…Ñ}µ•µ‰•ÈÁ•¹‘¥¹œ½¹¹•Ñ¥½¸™½Õ¹œ°ìÍÑ…Ñ”è¡…±±•¹”¹Ñ•±•É…µ¡…Ñ%€ü€	=U9œ€è€]%Q%9}=I}!990œô¤ì(€€€ÑÉäì(€€€€€½¹ÍĞÉ•ÍÕ±Ğ€ô…İ…¥ĞÉ•½¹¥±•É•…Ñ½É¡…¹¹•±½¹¹•Ñ¥½¸¡¡…±±•¹”°Í•¹‘•É%°¡…Ñ%°¡…Ğ¤ì(€€€€€½¹Í½±”¹¥¹™¼ mA½¥¹Ñtµå}¡…Ñ}µ•µ‰•È™¥¹…±¥é…Ñ¥½¸½µÁ±•Ñ”œ°ìÍÑ…ÑÕÌèÉ•ÍÕ±Ğ¹ÍÑ…ÑÕÌô¤ì(€€€€€É•ÑÕÉ¸É•ÍÕ±Ğì(€€€ô…Ñ €¡•ÉÉ½È¤ì(€€€€€½¹Í½±”¹•ÉÉ½È mA½¥¹Ñtµå}¡…Ñ}µ•µ‰•È™¥¹…±¥é…Ñ¥½¸™…¥±•œ°ìÉ•…Í½¸è•ÉÉ½È¥¹ÍÑ…¹•½˜ÉÉ½È€ü•ÉÉ½È¹µ•ÍÍ…”€è€U9-9=]8œô¤ì(€€€€€€¼¼%‘•¹Ñ¥Ñä¥Ì‘ÕÉ…‰±”ìÑ¡”…ÕÑ¡•¹Ñ¥…Ñ•ÍÑ…ÑÕÌÉ•ÅÕ•ÍĞ…¸É•ÑÉä¸(€€€€€É•ÑÕÉ¸ìÍÑ…ÑÕÌè€YI%e%9œôì(€€€ô(€ô((€A½ÍĞ ¡…ĞµÍ¡…É•œ¤(€…Íå¹Œ¡…ÑM¡…É•¡!•…‘•ÉÌ ¤¡•…‘•ÉÌèI•½ÉñÍÑÉ¥¹œ°ÍÑÉ¥¹œğÕ¹‘•™¥¹•ø°	½‘ä ¤‰½‘äèì™É½´üèì¥üè¹Õµ‰•ÈğÍÑÉ¥¹œôì¡…Ñ}Í¡…É•üèìÉ•ÅÕ•ÍÑ}¥üè¹Õµ‰•Èì¡…Ñ}¥üè¹Õµ‰•ÈğÍÑÉ¥¹œìÑ¥Ñ±”üèÍÑÉ¥¹œìÕÍ•É¹…µ”üèÍÑÉ¥¹œôô¤ì(€€€½¹ÍĞ•áÁ•Ñ•€ôÁÉ½•ÍÌ¹•¹Ø¹Q1I5}]	!==-}MIPì¥˜€ …•áÁ•Ñ•ñğ¡•…‘•ÉÍlàµÑ•±•É…´µİ•‰¡½½¬µÍ•É•Ğt€„ôô•áÁ•Ñ•¤Ñ¡É½Ü¹•ÜU¹…ÕÑ¡½É¥é•‘á•ÁÑ¥½¸ ¤ì(€€€½¹ÍĞÍ•¹‘•É%€ô‰½‘ä¹™É½´ü¹¥ü¹Ñ½MÑÉ¥¹œ ¤ì½¹ÍĞÍ¡…É•€ô‰½‘ä¹¡…Ñ}Í¡…É•ì¥˜€ …Í•¹‘•É%ñğ€…Í¡…É•ü¹É•ÅÕ•ÍÑ}¥ñğÍ¡…É•¹¡…Ñ}¥€ôôôÕ¹‘•™¥¹•¤Ñ¡É½Ü¹•Ü	…‘I•ÅÕ•ÍÑá•ÁÑ¥½¸ ¡…Ñ}Í¡…É•‘…Ñ„É•ÅÕ¥É•œ¤ì(€€€½¹ÍĞ¡…±±•¹”€ô…İ…¥ĞÁÉ¥Íµ„¹Ñ•±•É…µ½¹¹•Ñ¥½¹¡…±±•¹”¹™¥¹‘U¹¥ÅÕ”¡ìİ¡•É”èìÉ•ÅÕ•ÍÑ%èÍ¡…É•¹É•ÅÕ•ÍÑ}¥ô°¥¹±Õ‘”èìÕÍ•ÈèÑÉÕ”ôô¤ì(€€€¥˜€ …¡…±±•¹”ñğ¡…±±•¹”¹ÕÍ•‘Ğñğ¡…±±•¹”¹•áÁ¥É•ÍĞ¹•ÑQ¥µ” ¤€ğô…Ñ”¹¹½Ü ¤¤Ñ¡É½Ü¹•ÜU¹…ÕÑ¡½É¥é•‘á•ÁÑ¥½¸ ¡…±±•¹”•áÁ¥É•°ÕÍ•½ÈÕ¹­¹½İ¸œ¤ì(€€€¥˜€¡¡…±±•¹”¹ÕÍ•È¹Ñ•±•É…µUÍ•É%¹Ñ½MÑÉ¥¹œ ¤€„ôôÍ•¹‘•É%¤Ñ¡É½Ü¹•ÜU¹…ÕÑ¡½É¥é•‘á•ÁÑ¥½¸ ¡…±±•¹”‰•±½¹ÌÑ¼…¹½Ñ¡•ÈQ•±•É…´ÕÍ•Èœ¤ì(€€€½¹ÍĞ¡…Ñ%€ôÍ¡…É•¹¡…Ñ}¥¹Ñ½MÑÉ¥¹œ ¤ìÉ•ÑÕÉ¸½µÁ±•Ñ•¡…¹¹•±M•±•Ñ¥½¸¡¡…±±•¹”°Í•¹‘•É%°¡…Ñ%°Í¡…É•¤ì(€ô)ô
+import { CHANNEL_RIGHTS_VERSION, CONSENT_REQUEST, recordConnectionConsent, writeChannelRights } from './smart-import-consent.js';
+import { createHash, randomInt } from 'node:crypto';
+import { BadRequestException, Body, Controller, Delete, Get, Headers, Param, Patch, Post, UnauthorizedException } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { resolveSession } from './session.js';
+import { autoPublishVerifiedCreatorProfile } from './creator-publication-policy.js';
+import { mediaStorageFromEnv } from './media-storage.js';
+import { enqueueErosGenomeProvisioning, erosGenomeNameNeedsSync, erosGenomeProvisioningState, } from './eros-genome-provisioning.js';
+import { reconcileTelegramChannelMetadata, type TelegramChannelMetadataSource } from './telegram-channel-metadata.js';
+import { connectedChannelUpsertData } from './telegram-channel-write.js';
+import { requestChannelDisconnect, retryPendingChannelLeaves } from './telegram-channel-disconnect.js';
+import { channelSlug, shouldAssignFirstChannelSlug, uniqueChannelSlug } from './telegram-channel-slug.js';
+export { reconcileTelegramChannelMetadata } from './telegram-channel-metadata.js';
+
+const prisma = new PrismaClient();
+const storage = mediaStorageFromEnv();
+const modes = new Set(['AUTO', 'HASHTAG', 'MANUAL']);
+const challengeLifetimeMs = 10 * 60_000;
+export const telegramApiTimeoutMs = 8_000;
+export const telegramPhotoDownloadTimeoutMs = 8_000;
+export const telegramPhotoDownloadAttempts = 4;
+const telegramPhotoMaxBytes = 10 * 1024 * 1024;
+export const telegramChannelMetadataSyncIntervalMs = 15 * 60_000;
+export const telegramChannelMetadataSyncTickMs = 60_000;
+export const telegramChannelMetadataSyncBatchSize = 10;
+export const telegramChannelMetadataSyncDelayMs = 250;
+const userChannelAdministratorRights = { is_anonymous: false, can_manage_chat: true, can_delete_messages: false, can_manage_video_chats: false, can_restrict_members: false, can_promote_members: false, can_change_info: false, can_invite_users: false, can_post_stories: false, can_edit_stories: false, can_delete_stories: false, can_send_welcome_messages: false, can_post_messages: false } as const;
+export function preparedChannelButton(requestId: number) { if (!Number.isInteger(requestId) || requestId < -2_147_483_648 || requestId > 2_147_483_647) throw new Error('request_id must be a signed 32-bit integer'); return { text: 'Select Telegram channel', request_chat: { request_id: requestId, chat_is_channel: true, request_title: true, request_username: true, request_photo: true, user_administrator_rights: userChannelAdministratorRights } }; }
+export function preparedButtonId(result: { id?: unknown }) { if (typeof result.id !== 'string' || result.id.length === 0) throw new Error('Telegram returned an invalid PreparedKeyboardButton'); return result.id; }
+function userId(h: Record<string, string | undefined>) { const id = resolveSession(h.authorization?.replace(/^Bearer\s+/i, '')); if (!id) throw new UnauthorizedException(); return id; }
+async function authenticated(h: Record<string, string | undefined>) { const id = userId(h); const user = await prisma.user.findUnique({ where: { id }, select: { id: true, telegramUserId: true } }); if (!user) throw new UnauthorizedException(); return { userId: id, user }; }
+async function owned(h: Record<string, string | undefined>) { const { userId: id } = await authenticated(h); const owner = await prisma.creatorOwner.findFirst({ where: { userId: id }, select: { creatorId: true } }); if (!owner) throw new UnauthorizedException(); return { creatorId: owner.creatorId, userId: id }; }
+function botToken() { const value = process.env.TELEGRAM_BOT_TOKEN; if (!value) throw new BadRequestException('Telegram bot is not configured'); return value; }
+async function telegramApi<T>(method: string, body: Record<string, unknown>): Promise<T> { const startedAt = Date.now(); const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), telegramApiTimeoutMs); console.info('[Telegram] Bot API started', { method, startedAt: new Date(startedAt).toISOString() }); try { const response = await fetch(`https://api.telegram.org/bot${botToken()}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal }); const data = await response.json() as { ok?: boolean; result?: T; error_code?: number; description?: string }; console.info('[Telegram] Bot API finished', { method, finishedAt: new Date().toISOString(), latencyMs: Date.now() - startedAt, httpStatus: response.status, ok: data.ok === true }); if (!response.ok || !data.ok || data.result === undefined) { console.error('[Telegram] Bot API failure', { method, httpStatus: response.status, errorCode: data.error_code ?? null, description: data.description ?? null }); throw new BadRequestException(data.description ?? `Telegram ${method} failed`); } return data.result; } catch (error) { const timedOut = error instanceof DOMException && error.name === 'AbortError'; console.error('[Telegram] Bot API request failed', { method, finishedAt: new Date().toISOString(), latencyMs: Date.now() - startedAt, reason: timedOut ? 'TIMEOUT' : 'ERROR' }); if (timedOut) throw new BadRequestException(`Telegram ${method} timed out`); throw error; } finally { clearTimeout(timer); } }
+type TelegramFileFetch = typeof fetch;
+type TelegramSleep = (ms: number) => Promise<void>;
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+function downloadErrorCode(error: unknown) {
+  const code = error && typeof error === 'object' && 'cause' in error && (error as { cause?: { code?: unknown } }).cause?.code;
+  return typeof code === 'string' ? code : error instanceof Error ? error.name : 'UNKNOWN';
+}
+function isTransientDownloadError(error: unknown) {
+  const code = downloadErrorCode(error);
+  return code === 'AbortError' || /^(ECONNRESET|ETIMEDOUT|EAI_AGAIN|ECONNREFUSED|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET)$/.test(code);
+}
+function isAllowedTelegramImageContentType(value: string | null) {
+  return !value || value === 'application/octet-stream' || value.startsWith('image/');
+}
+export async function downloadTelegramFile(filePath: string, token: string, fetchImpl: TelegramFileFetch = fetch, sleepImpl: TelegramSleep = sleep) {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= telegramPhotoDownloadAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), telegramPhotoDownloadTimeoutMs);
+    let responseStatus: number | null = null;
+    let responseContentType: string | null = null;
+    let responseContentLength: number | null = null;
+    try {
+      const response = await fetchImpl(`https://api.telegram.org/file/bot${token}/${filePath}`, { signal: controller.signal });
+      responseStatus = response.status;
+      responseContentType = response.headers.get('content-type');
+      const rawLength = response.headers.get('content-length');
+      responseContentLength = rawLength ? Number(rawLength) : null;
+      const retryableStatus = response.status === 429 || response.status >= 500;
+      if (!response.ok) {
+        lastError = new Error(`Telegram file HTTP ${response.status}`);
+        if (!retryableStatus) throw new BadRequestException('Telegram channel photo download failed');
+        throw lastError;
+      }
+      if (responseContentLength !== null && (!Number.isFinite(responseContentLength) || responseContentLength <= 0 || responseContentLength > telegramPhotoMaxBytes)) {
+        throw new BadRequestException('Telegram channel photo is invalid');
+      }
+      if (!isAllowedTelegramImageContentType(responseContentType)) throw new BadRequestException('Telegram channel photo is invalid');
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > telegramPhotoMaxBytes) throw new BadRequestException('Telegram channel photo is invalid');
+      console.info('[Telegram] channel photo download succeeded', { attempt, httpStatus: responseStatus, contentType: responseContentType ?? 'UNKNOWN', contentLength: responseContentLength, bodyBytes: bytes.length });
+      return bytes;
+    } catch (error) {
+      lastError = error;
+      const retryable = (responseStatus === 429 || (responseStatus !== null && responseStatus >= 500)) || isTransientDownloadError(error);
+      console.warn('[Telegram] channel photo download attempt failed', { attempt, httpStatus: responseStatus, errorClass: error instanceof BadRequestException ? 'HTTP_OR_VALIDATION' : downloadErrorCode(error), timeout: downloadErrorCode(error) === 'AbortError', contentType: responseContentType ?? 'UNKNOWN', contentLength: responseContentLength, retryable });
+      if (!retryable || attempt === telegramPhotoDownloadAttempts) break;
+      await sleepImpl(100 * 2 ** (attempt - 1));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new BadRequestException('Telegram channel photo download failed');
+}
+async function telegramPhotoBytes(fileId: string) {
+  const file = await telegramApi<{ file_path?: string }>('getFile', { file_id: fileId });
+  if (!file.file_path) throw new BadRequestException('Telegram channel photo path unavailable');
+  try {
+    return await downloadTelegramFile(file.file_path, botToken());
+  } catch (error) {
+    if (!(error instanceof BadRequestException)) throw error;
+    // Telegram file paths can expire. One bounded fresh getFile cycle is safe and
+    // keeps a transient file-endpoint failure from breaking channel hydration.
+    const refreshed = await telegramApi<{ file_path?: string }>('getFile', { file_id: fileId });
+    if (!refreshed.file_path || refreshed.file_path === file.file_path) throw error;
+    return downloadTelegramFile(refreshed.file_path, botToken(), fetch, sleep);
+  }
+}
+async function uniqueSlug(tx: any, value: string, exceptCreatorId?: string) {
+  const base = channelSlug(value);
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`creator-slug:${base}`}))`;
+  return uniqueChannelSlug(value, async slug => {
+    const existing = await tx.creator.findUnique({ where: { slug }, select: { id: true } });
+    return Boolean(existing && existing.id !== exceptCreatorId);
+  });
+}
+async function assignFirstChannelSlug(tx: any, creatorId: string, title: string, existingChannel?: { status?: string; connectedAt?: Date | null; disconnectedAt?: Date | null } | null) {
+  const profile = await tx.creatorProfile.findUnique({ where: { creatorId }, select: { status: true, channelRegisteredAt: true } });
+  if (!shouldAssignFirstChannelSlug(profile, existingChannel)) return;
+  const slug = await uniqueSlug(tx, title, creatorId);
+  await tx.creator.update({ where: { id: creatorId }, data: { slug } });
+}
+export function publicChannel(c: any) { if (!c) return null; return { id: c.id, title: c.title, username: c.username, description: c.description ?? null, status: c.status, disconnectPending: Boolean(c.leaveChatRequestedAt && !c.leaveChatConfirmedAt && c.status === 'DISCONNECTED'), avatarUrl: c.avatarMediaId ? `/media/assets/${encodeURIComponent(c.avatarMediaId)}` : null, importMode: c.importMode, importPaused: c.importPaused ?? false, importHashtag: c.importHashtag, connectedAt: c.connectedAt, disconnectedAt: c.disconnectedAt, lastPostReceivedAt: c.lastPostReceivedAt, lastSuccessfulIngestAt: c.lastSuccessfulIngestAt, lastError: c.lastError }; }
+async function prepareChannelAvatar(creatorId: string, chatId: string, photo?: { big_file_id?: string; small_file_id?: string }) {
+  const fileId = photo?.big_file_id ?? photo?.small_file_id;
+  if (!fileId) return null;
+  const bytes = await telegramPhotoBytes(fileId);
+  const version = process.env.MEDIA_STORAGE_PROVIDER === 's3' ? createHash('sha256').update(bytes).digest('hex') + '.jpg' : 'avatar.jpg';
+  const storageKey = `telegram/channels/${chatId}/${version}`;
+  if (process.env.MEDIA_STORAGE_PROVIDER === 's3') await storage.putBytes(storageKey, 'image/jpeg', bytes);
+  else { try { await storage.putBytes(storageKey, 'image/jpeg', bytes); } catch { await storage.delete(storageKey).catch(() => undefined); await storage.putBytes(storageKey, 'image/jpeg', bytes); } }
+  return { storageKey, fileSize: bytes.length };
+}
+async function attachChannelAvatar(tx: any, creatorId: string, avatar: { storageKey: string; fileSize: number } | null, existingAvatarMediaId?: string | null) {
+  if (!avatar) return existingAvatarMediaId ?? null;
+  const existing = await tx.mediaAsset.findFirst({ where: { creatorId, storageKey: avatar.storageKey, storageProvider: process.env.MEDIA_STORAGE_PROVIDER ?? 'local' } });
+  if (existing) {
+    await tx.mediaAsset.update({ where: { id: existing.id }, data: { fileSize: avatar.fileSize, mimeType: 'image/jpeg', status: 'READY' } });
+    return existing.id;
+  }
+  const created = await tx.mediaAsset.create({ data: { creatorId, kind: 'IMAGE', storageProvider: process.env.MEDIA_STORAGE_PROVIDER ?? 'local', storageKey: avatar.storageKey, mimeType: 'image/jpeg', fileSize: avatar.fileSize, status: 'READY' } });
+  return created.id;
+}
+async function hydrateConnectedChannelAvatar(channel: any) {
+  if (!channel || channel.status !== 'CONNECTED') return channel;
+  if (channel.avatarMediaId) {
+    if (process.env.MEDIA_STORAGE_PROVIDER !== 's3') return channel;
+    const previous = await prisma.mediaAsset.findFirst({ where: { id: channel.avatarMediaId, creatorId: channel.creatorId }, select: { storageProvider: true, status: true } });
+    if (previous?.storageProvider === 's3' && previous.status === 'READY') return channel;
+  }
+  try {
+    const chat = await telegramApi<{ photo?: { big_file_id?: string; small_file_id?: string } }>('getChat', { chat_id: channel.telegramChatId });
+    const avatar = await prepareChannelAvatar(channel.creatorId, channel.telegramChatId, chat.photo);
+    if (!avatar) return channel;
+    const avatarMediaId = await prisma.$transaction(async tx => {
+      const mediaId = await attachChannelAvatar(tx, channel.creatorId, avatar, null);
+      await tx.telegramChannel.update({ where: { id: channel.id }, data: { avatarMediaId: mediaId } });
+      return mediaId;
+    });
+    return { ...channel, avatarMediaId };
+  } catch (error) {
+    console.warn('[GPoint] connected channel avatar hydration failed', { reason: error instanceof Error ? error.message : 'UNKNOWN' });
+    return channel;
+  }
+}
+type TelegramFullChat = TelegramChannelMetadataSource & { photo?: TelegramChannelMetadataSource['photo'] & { big_file_id?: string; small_file_id?: string } };
+let metadataSyncTimer: ReturnType<typeof setInterval> | null = null;
+let metadataSyncTickRunning = false;
+
+/** Refresh one stable chat identity from Telegram. Called by the bounded API-process reconciliation tick. */
+export async function refreshConnectedTelegramChannelMetadata(channelId: string) {
+  const channelDelegate = prisma.telegramChannel as any;
+  const channel = await channelDelegate.findUnique({
+    where: { id: channelId },
+    include: { creator: { include: { profile: true } } },
+  });
+  if (!channel || channel.status !== 'CONNECTED') return false;
+
+  const claimedAt = new Date();
+  const claim = await channelDelegate.updateMany({
+    where: { id: channel.id, status: 'CONNECTED', lastTelegramMetadataSyncAttemptAt: channel.lastTelegramMetadataSyncAttemptAt ?? null },
+    data: { lastTelegramMetadataSyncAttemptAt: claimedAt },
+  });
+  if (claim.count !== 1) return false;
+
+  try {
+    const chat = await telegramApi<TelegramFullChat>('getChat', { chat_id: channel.telegramChatId });
+    const metadata = reconcileTelegramChannelMetadata(channel, chat, channel.creator);
+    const nextPhotoId = metadata.channel.photoFileUniqueId;
+    const currentAvatarAsset = channel.avatarMediaId
+      ? await prisma.mediaAsset.findFirst({ where: { id: channel.avatarMediaId, creatorId: channel.creatorId }, select: { status: true } })
+      : null;
+    let avatar = null;
+    if (!chat.photo) {
+      // The channel removed its Telegram photo. Keep the old asset for history, but stop serving it as current metadata.
+      avatar = null;
+    } else if (nextPhotoId !== (channel.photoFileUniqueId ?? null) || currentAvatarAsset?.status !== 'READY') {
+      avatar = await prepareChannelAvatar(channel.creatorId, channel.telegramChatId, chat.photo);
+    }
+
+    const updated = await prisma.$transaction(async tx => {
+      const txChannels = tx.telegramChannel as any;
+      await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
+      const current = await txChannels.findFirst({
+        where: { id: channel.id, status: 'CONNECTED', lastTelegramMetadataSyncAttemptAt: claimedAt },
+        include: { creator: { include: { profile: true } } },
+      });
+      if (!current) return false;
+
+      let avatarMediaId = current.avatarMediaId ?? null;
+      if (!chat.photo) avatarMediaId = null;
+      else if (avatar) avatarMediaId = await attachChannelAvatar(tx, current.creatorId, avatar, current.avatarMediaId);
+
+      const appliedAt = new Date();
+      await txChannels.update({
+        where: { id: current.id },
+        data: { ...metadata.channel, avatarMediaId, lastTelegramMetadataSyncAt: appliedAt },
+      });
+      if (metadata.channel.title && current.creator.displayName !== metadata.channel.title) {
+        await tx.creator.update({ where: { id: current.creatorId }, data: { displayName: metadata.channel.title } });
+        await enqueueErosGenomeProvisioning(tx, current.creatorId, true);
+      } else if (current.creator.profile?.erosGenomeId && erosGenomeNameNeedsSync(current.creator.profile.personaGenomeJson, current.creator.displayName)) {
+        const pending = await tx.erosGenomeProvisioningJob.findUnique({ where: { creatorId: current.creatorId }, select: { creatorId: true } });
+        if (!pending) await enqueueErosGenomeProvisioning(tx, current.creatorId, true);
+      }
+      if (current.description !== null && current.description !== undefined && current.creator.profile?.bio === current.description) {
+        await tx.creatorProfile.update({ where: { creatorId: current.creatorId }, data: { bio: metadata.channel.description ?? '' } });
+      }
+      return true;
+    });
+    return updated;
+  } catch (error) {
+    console.warn('[GPoint] Telegram channel metadata refresh failed', { reason: error instanceof Error ? error.name : 'UNKNOWN' });
+    return false;
+  }
+}
+
+export async function runTelegramChannelMetadataSyncTick() {
+  if (metadataSyncTickRunning) return { status: 'ALREADY_RUNNING', attempted: 0 };
+  metadataSyncTickRunning = true;
+  let attempted = 0;
+  try {
+    const cutoff = new Date(Date.now() - telegramChannelMetadataSyncIntervalMs);
+    const channels = await (prisma.telegramChannel as any).findMany({
+      where: { status: 'CONNECTED', OR: [{ lastTelegramMetadataSyncAttemptAt: null }, { lastTelegramMetadataSyncAttemptAt: { lte: cutoff } }] },
+      orderBy: [{ lastTelegramMetadataSyncAttemptAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
+      take: telegramChannelMetadataSyncBatchSize,
+      select: { id: true },
+    });
+    for (const channel of channels) {
+      attempted += 1;
+      await refreshConnectedTelegramChannelMetadata(channel.id);
+      await sleep(telegramChannelMetadataSyncDelayMs);
+    }
+    return { status: 'COMPLETE', attempted };
+  } finally {
+    metadataSyncTickRunning = false;
+  }
+}
+
+export function startTelegramChannelMetadataSync() {
+  if (metadataSyncTimer) return;
+  const retryLeaves = () => { void retryPendingChannelLeaves(telegramApi, prisma).catch(() => console.warn('[GPoint] channel leave retry failed')); };
+  retryLeaves();
+  setInterval(retryLeaves, 30_000).unref?.();
+  metadataSyncTimer = setInterval(() => { void runTelegramChannelMetadataSyncTick().catch(error => console.warn('[GPoint] Telegram channel metadata tick failed', { reason: error instanceof Error ? error.name : 'UNKNOWN' })); }, telegramChannelMetadataSyncTickMs);
+  metadataSyncTimer.unref?.();
+}
+export function userIsChannelAdmin(member: { status: string; can_manage_chat?: boolean; can_post_messages?: boolean; can_promote_members?: boolean }) { return member.status === 'creator' || (member.status === 'administrator' && (member.can_manage_chat === true || member.can_post_messages === true)); }
+export function botCanPost(member: { status: string; can_post_messages?: boolean } | null) { return !!member && (member.status === 'administrator' || member.status === 'creator') && member.can_post_messages === true; }
+type ChannelVerificationApi = <T>(method: string, body: Record<string, unknown>) => Promise<T>;
+export async function verifyExistingChannelAccess(chatId: string, userId: string, api: ChannelVerificationApi) {
+  const chat = await api<{ id: number | string; type: string }>('getChat', { chat_id: chatId });
+  if (chat.type !== 'channel' || chat.id.toString() !== chatId) throw new BadRequestException('Channel could not be verified');
+  const user = await api<{ status: string }>('getChatMember', { chat_id: chatId, user_id: userId });
+  if (user.status !== 'creator' && user.status !== 'administrator') throw new UnauthorizedException('Channel access could not be verified');
+  const bot = await api<{ id: number }>('getMe', {});
+  const member = await api<{ status: string; can_post_messages?: boolean }>('getChatMember', { chat_id: chatId, user_id: bot.id });
+  if (!botCanPost(member)) throw new BadRequestException('Channel bot access could not be verified');
+  return { status: 'CONNECTED' as const };
+}
+async function optionalBotMember(chatId: string, botId: number) { try { return await telegramApi<{ status: string; can_post_messages?: boolean }>('getChatMember', { chat_id: chatId, user_id: botId }); } catch (error) { const message = error instanceof Error ? error.message : String(error); if (/not found|not a member|chat member|USER_NOT_PARTICIPANT|user not found|member not found/i.test(message)) return null; throw error; } }
+async function ensurePendingChannel(_challenge: any, _chat: { title?: string }, _shared: { title?: string }, _state: 'WAITING_FOR_BOT' | 'WAITING_FOR_BOT_RIGHTS') {
+  // Selection may arrive before Telegram finishes applying administrator rights.
+  // Keep the existing connection untouched and let the existing challenge retry.
+  return { status: 'VERIFYING' as const, channel: null };
+}
+
+async function completeChannelSelection(challenge: any, senderId: string, chatId: string, shared: { title?: string; username?: string }) {
+  const chat = await telegramApi<TelegramFullChat>('getChat', { chat_id: chatId });
+  if (chat.type !== 'channel' || chat.id.toString() !== chatId) throw new BadRequestException('selected chat is not a channel');
+  const member = await telegramApi<{ status: string; can_manage_chat?: boolean; can_post_messages?: boolean }>('getChatMember', { chat_id: chatId, user_id: senderId });
+  if (!userIsChannelAdmin(member)) throw new UnauthorizedException('selected Telegram user is not a channel administrator');
+  const currentOwner = await prisma.creatorOwner.findFirst({ where: { userId: challenge.userId }, select: { creatorId: true } });
+  const existing = await prisma.telegramChannel.findUnique({ where: { telegramChatId: chatId } });
+  if (existing && (!currentOwner || existing.creatorId !== currentOwner.creatorId)) throw new BadRequestException('channel is already connected to another creator');
+  const bot = await telegramApi<{ id: number }>('getMe', {});
+  const botMember = await optionalBotMember(chatId, bot.id);
+  challenge.telegramChatId = chatId;
+  if (!botMember) { await prisma.telegramConnectionChallenge.update({ where: { id: challenge.id }, data: { telegramChatId: chatId } }); return ensurePendingChannel(challenge, chat, shared, 'WAITING_FOR_BOT'); }
+  if (!botCanPost(botMember)) { await prisma.telegramConnectionChallenge.update({ where: { id: challenge.id }, data: { telegramChatId: chatId } }); return ensurePendingChannel(challenge, chat, shared, 'WAITING_FOR_BOT_RIGHTS'); }
+  const channelTitle = chat.title ?? shared.title ?? 'Telegram Creator';
+  const creatorId = currentOwner?.creatorId ?? await prisma.$transaction(async tx => {
+    const slug = await uniqueSlug(tx, channelTitle);
+    return (await tx.creator.create({ data: { displayName: channelTitle, slug, profile: { create: { bio: chat.description ?? '', tagsJson: '[]', status: 'DRAFT' } }, owners: { create: { userId: challenge.userId } } } })).id;
+  });
+  const avatar = await prepareChannelAvatar(creatorId, chatId, chat.photo);
+  const connected = await prisma.$transaction(async tx => {
+    const completedAt = new Date();
+    await tx.telegramConnectionChallenge.update({ where: { id: challenge.id }, data: { usedAt: completedAt, telegramChatId: chatId } });
+    await tx.creatorChannelInstallAttempt.upsert({ where: { id: challenge.id }, create: { id: challenge.id, gpointUserId: challenge.userId, telegramUserId: BigInt(senderId), state: 'CONNECTED', expiresAt: challenge.expiresAt, completedAt }, update: { state: 'CONNECTED', completedAt } });
+    await tx.$queryRaw`SELECT "id" FROM "Creator" WHERE "id" = ${creatorId} FOR UPDATE`;
+    const currentChannel = await tx.telegramChannel.findUnique({ where: { creatorId } });
+    if (currentChannel?.leaveChatRequestedAt && !currentChannel.leaveChatConfirmedAt) throw new BadRequestException('Channel disconnect is still pending');
+    if (currentChannel?.status === 'CONNECTED' && currentChannel.telegramChatId !== chatId) throw new BadRequestException('Disconnect the current channel first');
+    await assignFirstChannelSlug(tx, creatorId, channelTitle, currentChannel);
+    const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.telegramChatId === chatId ? currentChannel.avatarMediaId : null);
+    const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, leaveChatRequestedAt: null, leaveChatConfirmedAt: null, leaveChatLeaseUntil: null, lastError: null };
+    const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, ...connectedChannelUpsertData(creatorId, channelData) });
+    await recordConnectionConsent(tx, challenge.userId, challenge.id, channel);
+    await tx.creatorProfile.updateMany({ where: { creatorId, channelRegisteredAt: null }, data: { channelRegisteredAt: completedAt } });
+    await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt });
+    if (!currentChannel || !currentChannel.connectedAt && !currentChannel.leaveChatRequestedAt) await enqueueErosGenomeProvisioning(tx, creatorId);
+    return channel;
+  });
+  const erosProvisioning = await erosGenomeProvisioningState(prisma as any, creatorId);
+  try { await telegramApi('sendMessage', { chat_id: senderId, text: `âœ… ${chat.title ?? shared.title ?? 'Telegram channel'} connected to GPoint.`, ...(process.env.PUBLIC_APP_URL ? { reply_markup: { inline_keyboard: [[{ text: 'Open GPoint', web_app: { url: process.env.PUBLIC_APP_URL } }]] } } : {}) }); } catch (error) { console.warn('[GPoint] creator connection confirmation message unavailable', { reason: error instanceof Error ? error.message : 'UNKNOWN' }); }
+  return { status: 'CONNECTED', erosProvisioning, channel: publicChannel(connected) };
+}
+
+async function reconcileCreatorChannelConnection(challenge: any, senderId: string, chatId: string, shared: { title?: string; username?: string; description?: string }) {
+  const chat = await telegramApi<TelegramFullChat>('getChat', { chat_id: chatId });
+  if (chat.type !== 'channel' || chat.id.toString() !== chatId) throw new BadRequestException('selected chat is not a channel');
+  const userMember = await telegramApi<{ status: string; can_manage_chat?: boolean; can_post_messages?: boolean }>('getChatMember', { chat_id: chatId, user_id: senderId });
+  if (userMember.status !== 'creator' && userMember.status !== 'administrator') throw new UnauthorizedException('selected Telegram user is not a channel administrator');
+  const currentOwner = await prisma.creatorOwner.findFirst({ where: { userId: challenge.userId }, select: { creatorId: true } });
+  const existing = await prisma.telegramChannel.findUnique({ where: { telegramChatId: chatId } });
+  if (existing && (!currentOwner || existing.creatorId !== currentOwner.creatorId)) throw new BadRequestException('channel is already connected to another creator');
+  const bot = await telegramApi<{ id: number }>('getMe', {});
+  const botMember = await optionalBotMember(chatId, bot.id);
+  // The trusted event or explicit recovery request already binds the challenge.
+  // Reconciliation cannot change that channel identity.
+  if (!botMember) return ensurePendingChannel(challenge, chat, shared, 'WAITING_FOR_BOT');
+  if (!botCanPost(botMember)) return ensurePendingChannel(challenge, chat, shared, 'WAITING_FOR_BOT_RIGHTS');
+  // Polling and the membership handler can verify the same first connection concurrently.
+  // Reserve the existing/new owner under the same per-user lock, before fetching media.
+  const creatorId = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${challenge.userId} FOR UPDATE`;
+    const fresh = await tx.telegramConnectionChallenge.findUnique({ where: { id: challenge.id } });
+    if (!fresh || fresh.telegramChatId !== chatId || fresh.expiresAt <= new Date()) throw new BadRequestException('Channel connection expired or changed');
+    const owner = await tx.creatorOwner.findFirst({ where: { userId: challenge.userId }, select: { creatorId: true } });
+    if (owner) return owner.creatorId;
+    if (fresh.usedAt) throw new BadRequestException('Channel connection already completed');
+    const channelTitle = chat.title ?? shared.title ?? 'Telegram Creator';
+    const slug = await uniqueSlug(tx, channelTitle);
+    return (await tx.creator.create({ data: { displayName: channelTitle, slug, profile: { create: { bio: chat.description ?? shared.description ?? '', tagsJson: '[]', status: 'DRAFT' } }, owners: { create: { userId: challenge.userId } } } })).id;
+  });
+  const avatar = await prepareChannelAvatar(creatorId, chatId, chat.photo);
+  const connected = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${challenge.userId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "Creator" WHERE "id" = ${creatorId} FOR UPDATE`;
+    const completedAt = new Date();
+    const currentChannel = await tx.telegramChannel.findUnique({ where: { creatorId } });
+    const fresh = await tx.telegramConnectionChallenge.findUnique({ where: { id: challenge.id } });
+    if (!fresh || fresh.telegramChatId !== chatId || fresh.expiresAt <= completedAt) throw new BadRequestException('Channel connection expired or changed');
+    if (fresh.usedAt) {
+      if (currentChannel?.status === 'CONNECTED' && currentChannel.telegramChatId === chatId) return currentChannel;
+      throw new BadRequestException('Channel connection already completed');
+    }
+    // Do not allow a delayed verification to undo a later disconnect.
+    if (currentChannel?.disconnectedAt && currentChannel.disconnectedAt > fresh.createdAt) throw new BadRequestException('Channel was disconnected after this connection attempt');
+    await tx.telegramConnectionChallenge.update({ where: { id: challenge.id }, data: { usedAt: completedAt } });
+    await tx.creatorChannelInstallAttempt.updateMany({ where: { id: challenge.id, gpointUserId: challenge.userId }, data: { state: 'CONNECTED', completedAt } });
+    if (currentChannel?.leaveChatRequestedAt && !currentChannel.leaveChatConfirmedAt) throw new BadRequestException('Channel disconnect is still pending');
+    if (currentChannel?.status === 'CONNECTED' && currentChannel.telegramChatId !== chatId) throw new BadRequestException('Disconnect the current channel first');
+    await assignFirstChannelSlug(tx, creatorId, chat.title ?? shared.title ?? 'Telegram Creator', currentChannel);
+    const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.telegramChatId === chatId ? currentChannel.avatarMediaId : null);
+    const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, leaveChatRequestedAt: null, leaveChatConfirmedAt: null, leaveChatLeaseUntil: null, lastError: null };
+    const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, ...connectedChannelUpsertData(creatorId, channelData) });
+    await recordConnectionConsent(tx, challenge.userId, challenge.id, channel);
+    await tx.creatorProfile.updateMany({ where: { creatorId, channelRegisteredAt: null }, data: { channelRegisteredAt: completedAt } });
+    await autoPublishVerifiedCreatorProfile(tx, { creatorId, userId: challenge.userId, telegramChannelId: channel.id, telegramChatId: chatId, verifiedAt: completedAt });
+    if (!currentChannel || !currentChannel.connectedAt && !currentChannel.leaveChatRequestedAt) await enqueueErosGenomeProvisioning(tx, creatorId);
+    return channel;
+  });
+  const erosProvisioning = await erosGenomeProvisioningState(prisma as any, creatorId);
+  return { status: 'CONNECTED', erosProvisioning, channel: publicChannel(connected) };
+}
+
+async function prepareNativeChannelSelection(userId: string, telegramUserId: bigint, resumeWaitingAttempt: boolean) {
+  const now = new Date();
+  let challenge: any = null;
+  if (resumeWaitingAttempt) {
+    const attempt = await prisma.creatorChannelInstallAttempt.findFirst({
+      where: { gpointUserId: userId, state: 'WAITING_FOR_TELEGRAM', expiresAt: { gt: now } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (attempt) challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: attempt.id } });
+  }
+  if (!challenge || challenge.usedAt || challenge.expiresAt.getTime() <= Date.now()) {
+    challenge = await prisma.telegramConnectionChallenge.create({
+      data: { requestId: randomInt(1, 2_147_483_647), userId, expiresAt: new Date(Date.now() + challengeLifetimeMs) },
+    });
+  }
+  if (!challenge.preparedButtonId) {
+    const requestId = randomInt(1, 2_147_483_647);
+    const prepared = preparedButtonId(await telegramApi<{ id?: unknown }>('savePreparedKeyboardButton', {
+      user_id: telegramUserId.toString(),
+      button: preparedChannelButton(requestId),
+    }));
+    challenge = await prisma.telegramConnectionChallenge.update({
+      where: { id: challenge.id },
+      data: { requestId, preparedButtonId: prepared, expiresAt: new Date(Date.now() + challengeLifetimeMs) },
+    });
+  }
+  if (resumeWaitingAttempt) {
+    await prisma.creatorChannelInstallAttempt.upsert({
+      where: { id: challenge.id },
+      create: { id: challenge.id, gpointUserId: userId, telegramUserId, state: 'WAITING_FOR_TELEGRAM', expiresAt: challenge.expiresAt },
+      update: { telegramUserId, state: 'WAITING_FOR_TELEGRAM', expiresAt: challenge.expiresAt, completedAt: null },
+    });
+  }
+  return { challengeId: challenge.id, requestId: challenge.preparedButtonId, expiresAt: challenge.expiresAt, supported: true };
+}
+
+export function creatorAgreementConfig(env: NodeJS.ProcessEnv = process.env) {
+  const version = env.GPOINT_CREATOR_AGREEMENT_VERSION?.trim();
+  try {
+    const url = new URL(env.GPOINT_CREATOR_AGREEMENT_URL ?? '');
+    if (!version || version.length > 100 || url.protocol !== 'https:' || url.username || url.password) return null;
+    return { version, url: url.href };
+  } catch { return null; }
+}
+
+@Controller('creator/channel')
+export class TelegramConnectionController {
+  @Get('agreement')
+  async agreement(@Headers() h: Record<string, string | undefined>) {
+    await authenticated(h);
+    return { agreement: creatorAgreementConfig() };
+  }
+
+  @Post('start')
+  async startChannel(@Headers() h: Record<string, string | undefined>, @Body() body: { agreementVersion?: unknown; accepted?: unknown; importConsentVersion?: unknown; recoverPrevious?: unknown } = {}) {
+    const { userId: id, user } = await authenticated(h); if (user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel selection');
+    const agreement = creatorAgreementConfig();
+    if (agreement && body.accepted === true && body.agreementVersion === agreement.version) {
+      const acceptance = await prisma.creatorAgreementAcceptance.upsert({ where: { userId_version: { userId: id, version: agreement.version } },
+        create: { userId: id, version: agreement.version, documentUrl: agreement.url }, update: {} });
+      if (acceptance.documentUrl !== agreement.url) throw new BadRequestException('Creator agreement version must change when its URL changes');
+    }
+    // Serialize competing starts for the same account. Explicit recovery
+    // binds only its own previously connected channel; regular selection stays unbound.
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id} FOR UPDATE`;
+      const owner = await tx.creatorOwner.findFirst({ where: { userId: id }, select: { creatorId: true } });
+      const previous = owner ? await tx.telegramChannel.findUnique({ where: { creatorId: owner.creatorId } }) : null;
+      if (previous?.status === 'CONNECTED') return { status: 'CONNECTED' };
+      if (previous?.leaveChatRequestedAt && !previous.leaveChatConfirmedAt) throw new BadRequestException('Channel disconnect is still pending');
+      const recover = body.recoverPrevious === true;
+      if (recover && (!previous || previous.status !== 'DISCONNECTED' || !previous.telegramChatId)) throw new BadRequestException('Previous channel recovery unavailable');
+      const now = new Date();
+      const chatId = recover ? previous!.telegramChatId : null;
+      const active = await tx.telegramConnectionChallenge.findFirst({
+        where: { userId: id, preparedButtonId: null, usedAt: null, telegramChatId: chatId, expiresAt: { gt: now },
+          ...(previous?.disconnectedAt ? { createdAt: { gte: previous.disconnectedAt } } : {}) },
+        orderBy: { createdAt: 'desc' },
+      });
+      const challenge = active ?? await tx.telegramConnectionChallenge.create({ data: { requestId: randomInt(1, 2_147_483_647), userId: id, telegramChatId: chatId, expiresAt: new Date(now.getTime() + challengeLifetimeMs) } });
+      if (body.importConsentVersion === CHANNEL_RIGHTS_VERSION) {
+        const existing = await tx.productEvent.findFirst({ where: { userId: id, eventType: CONSENT_REQUEST, entityType: 'TELEGRAM_CHALLENGE', entityId: challenge.id } });
+        if (!existing) await tx.productEvent.create({ data: { userId: id, eventType: CONSENT_REQUEST, entityType: 'TELEGRAM_CHALLENGE', entityId: challenge.id, metadataJson: { version: CHANNEL_RIGHTS_VERSION } } });
+      }
+      // A newer explicit selection supersedes all other unused startchannel attempts.
+      const superseded = await tx.telegramConnectionChallenge.findMany({ where: { userId: id, id: { not: challenge.id }, preparedButtonId: null, usedAt: null, expiresAt: { gt: now } }, select: { id: true } });
+      if (superseded.length) {
+        const ids = superseded.map(row => row.id);
+        await tx.telegramConnectionChallenge.updateMany({ where: { id: { in: ids }, usedAt: null }, data: { expiresAt: now } });
+        await tx.creatorChannelInstallAttempt.updateMany({ where: { id: { in: ids }, state: 'WAITING_FOR_TELEGRAM' }, data: { expiresAt: now } });
+      }
+      await tx.creatorChannelInstallAttempt.upsert({ where: { id: challenge.id }, create: { id: challenge.id, gpointUserId: id, telegramUserId: user.telegramUserId, expiresAt: challenge.expiresAt }, update: { telegramUserId: user.telegramUserId, state: 'WAITING_FOR_TELEGRAM', expiresAt: challenge.expiresAt, completedAt: null } });
+      return { challengeId: challenge.id, expiresAt: challenge.expiresAt, status: recover ? 'VERIFYING' : 'WAITING_FOR_CHANNEL' };
+    });
+  }
+
+  @Get('start/:challengeId')
+  async startChannelStatus(@Headers() h: Record<string, string | undefined>, @Param('challengeId') challengeId: string) {
+    const { userId: id, user } = await authenticated(h); const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: challengeId } });
+    if (!challenge || challenge.userId !== id || challenge.preparedButtonId) throw new UnauthorizedException();
+    if (challenge.usedAt) return { status: 'CONNECTED' }; if (challenge.expiresAt.getTime() <= Date.now()) return { status: 'FAILED', message: 'Telegram channel connection expired.' }; if (!challenge.telegramChatId) return { status: 'WAITING_FOR_CHANNEL' };
+    try {
+      const result = await reconcileCreatorChannelConnection(challenge, user.telegramUserId.toString(), challenge.telegramChatId, {});
+      return result.status === 'CONNECTED' ? result : { status: 'VERIFYING', channel: result.channel ?? null, message: 'Verifying Telegram channel access.' };
+    } catch (error) {
+      console.error('[GPoint] creator channel reconciliation failed', { reason: error instanceof Error ? error.message : 'UNKNOWN' });
+      return { status: 'VERIFYING', message: 'Could not verify the connection yet.' };
+    }
+  }
+
+  @Post('reconcile')
+  async reconcile(@Headers() h: Record<string, string | undefined>, @Body() body: { challengeId?: string }) {
+    const { userId: id, user } = await authenticated(h); if (!body.challengeId) throw new BadRequestException('challengeId required');
+    const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: body.challengeId } });
+    if (!challenge || challenge.userId !== id || challenge.preparedButtonId || !challenge.telegramChatId) return { status: 'WAITING_FOR_CHANNEL' };
+    if (challenge.usedAt) return { status: 'CONNECTED' };
+    try { return await reconcileCreatorChannelConnection(challenge, user.telegramUserId.toString(), challenge.telegramChatId, {}); }
+    catch (error) { console.error('[GPoint] creator channel reconciliation failed', { reason: error instanceof Error ? error.message : 'UNKNOWN' }); return { status: 'FAILED', message: 'Could not verify the connection yet.' }; }
+  }
+
+  @Post('selection/prepare')
+  async prepare(@Headers() h: Record<string, string | undefined>) {
+    const startedAt = Date.now(); console.info('[GPoint] channel prepare handler started', { startedAt: new Date(startedAt).toISOString() });
+    const { userId: id, user } = await authenticated(h); if (user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel selection');
+    const prepared = await prepareNativeChannelSelection(id, user.telegramUserId, false);
+    console.info('[GPoint] channel prepare response sent', { finishedAt: new Date().toISOString(), latencyMs: Date.now() - startedAt, status: 201, preparedRequestIdPresent: true });
+    return prepared;
+  }
+
+  @Post('reverify')
+  async reverify(@Headers() h: Record<string, string | undefined>, @Body() body: { importConsentVersion?: unknown } = {}) {
+    const { userId: id, user } = await authenticated(h);
+    if (user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel verification');
+    const owner = await prisma.creatorOwner.findFirst({ where: { userId: id }, select: { creatorId: true } });
+    const channel = owner ? await prisma.telegramChannel.findUnique({ where: { creatorId: owner.creatorId }, select: { id: true, creatorId: true, telegramChatId: true, status: true, connectedAt: true } }) : null;
+    if (!channel || channel.status !== 'CONNECTED') throw new BadRequestException('connected Telegram channel required');
+    // Read the stored channel using the official Bot API. Re-verification does
+    // not require selecting a new chat or changing the existing connection.
+    const result = await verifyExistingChannelAccess(channel.telegramChatId, user.telegramUserId.toString(), telegramApi);
+    if (body.importConsentVersion === CHANNEL_RIGHTS_VERSION) await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
+      const current = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
+      if (!current || current.status !== 'CONNECTED' || current.connectedAt?.getTime() !== channel.connectedAt?.getTime() || current.telegramChatId !== channel.telegramChatId) throw new BadRequestException('Channel changed');
+      await writeChannelRights(tx, id, current, new Date());
+    });
+    return result;
+  }
+
+  @Get('selection/:challengeId')
+  async selectionStatus(@Headers() h: Record<string, string | undefined>, @Param('challengeId') challengeId: string) {
+    const { userId: id } = await authenticated(h); const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: challengeId } });
+    if (!challenge || challenge.userId !== id) throw new UnauthorizedException();
+    if (challenge.expiresAt.getTime() <= Date.now() && !challenge.usedAt) return { status: 'FAILED', message: 'Channel selection expired. Tap Become a Creator to try again.' };
+    if (challenge.usedAt) return { status: 'CONNECTED' };
+    if (!challenge.telegramChatId) return { status: 'READY' };
+    const channel = await prisma.telegramChannel.findFirst({ where: { telegramChatId: challenge.telegramChatId, creator: { owners: { some: { userId: id } } } } });
+    const status = channel?.lastError?.includes('permission') ? 'WAITING_FOR_BOT_RIGHTS' : 'WAITING_FOR_BOT';
+    return { status, channel: publicChannel(channel), message: channel?.lastError ?? 'Add GPoint bot to continue.' };
+  }
+
+  @Post('selection/complete')
+  async complete(@Headers() h: Record<string, string | undefined>, @Body() body: { challengeId?: string }) {
+    const { userId: id, user } = await authenticated(h); if (!body.challengeId) throw new BadRequestException('challengeId required');
+    const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: body.challengeId } });
+    if (!challenge || challenge.userId !== id || challenge.usedAt || challenge.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException('challenge expired, used or unknown');
+    if (!challenge.telegramChatId) throw new BadRequestException('select a channel first');
+    return completeChannelSelection(challenge, user.telegramUserId.toString(), challenge.telegramChatId, {});
+  }
+
+  @Post('connect/start')
+  async start(@Headers() h: Record<string, string | undefined>) {
+    const { userId: id } = await owned(h); const user = await prisma.user.findUnique({ where: { id }, select: { telegramUserId: true } });
+    if (!user || user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel selection');
+    const requestId = randomInt(1, 2_147_483_647); const challenge = await prisma.telegramConnectionChallenge.create({ data: { requestId, userId: id, expiresAt: new Date(Date.now() + challengeLifetimeMs) } });
+    const selector = preparedChannelButton(requestId);
+    const keyboard = { keyboard: [[selector]], resize_keyboard: true, one_time_keyboard: true };
+    await telegramApi('sendMessage', { chat_id: user.telegramUserId.toString(), text: 'Select the channel you administer and where GPoint is already an administrator. The request expires in 10 minutes.', reply_markup: keyboard });
+    return { challengeId: challenge.id, requestId, expiresAt: challenge.expiresAt, botUsername: process.env.TELEGRAM_BOT_USERNAME ?? null, instructions: 'Open the GPoint bot chat and tap Select Telegram channel.' };
+  }
+}
+
+@Controller('creator/me/telegram-channel')
+export class TelegramChannelController {
+  @Get() async get(@Headers() h: Record<string, string | undefined>) { const { creatorId } = await owned(h); const channel = await prisma.telegramChannel.findUnique({ where: { creatorId } }); return publicChannel(await hydrateConnectedChannelAvatar(channel)); }
+  @Patch() async update(@Headers() h: Record<string, string | undefined>, @Body() body: { importMode?: string; importHashtag?: string | null; importPaused?: boolean }) { const { creatorId } = await owned(h); const data: { importMode?: string; importHashtag?: string | null; importPaused?: boolean } = {}; if (body.importMode !== undefined) { if (!modes.has(body.importMode)) throw new BadRequestException('invalid import mode'); data.importMode = body.importMode; } if (body.importHashtag !== undefined) data.importHashtag = body.importHashtag?.trim().replace(/^#/, '') || null; if (body.importPaused !== undefined) { if (typeof body.importPaused !== 'boolean') throw new BadRequestException('invalid import pause state'); data.importPaused = body.importPaused; } if (!Object.keys(data).length) throw new BadRequestException('at least one channel setting is required'); return publicChannel(await prisma.telegramChannel.update({ where: { creatorId }, data })); }
+  @Delete() async disconnect(@Headers() h: Record<string, string | undefined>) { const { creatorId } = await owned(h); return publicChannel(await requestChannelDisconnect(creatorId, telegramApi, prisma)); }
+  @Post('posts/:id/archive') async archive(@Headers() h: Record<string, string | undefined>, @Param('id') id: string) { const { creatorId } = await owned(h); const post = await prisma.post.findFirst({ where: { id, creatorId, source: 'TELEGRAM_CHANNEL' } }); if (!post) throw new BadRequestException('imported post not found'); return prisma.post.update({ where: { id }, data: { status: 'HIDDEN', ingestStatus: 'ARCHIVED' } }); }
+}
+
+@Controller('internal/telegram')
+export class TelegramChannelVerificationController {
+  @Post('my-chat-member')
+  async myChatMember(@Headers() headers: Record<string, string | undefined>, @Body() body: { updateId?: number; from?: { id?: number | string }; chat?: { id?: number | string; type?: string; title?: string; username?: string }; old_chat_member?: { status?: string }; new_chat_member?: { status?: string; can_post_messages?: boolean; [key: string]: unknown } }) {
+    const expected = process.env.TELEGRAM_WEBHOOK_SECRET; if (!expected || headers['x-telegram-webhook-secret'] !== expected) throw new UnauthorizedException();
+    const senderId = body.from?.id?.toString(); const chat = body.chat; const next = body.new_chat_member;
+    console.info('[GPoint] my_chat_member handler started', { chatType: chat?.type ?? null, newStatus: next?.status ?? null, actorPresent: Boolean(senderId), chatPresent: Boolean(chat?.id) });
+    if (!senderId || !chat?.id || chat.type !== 'channel' || !next?.status || body.updateId === undefined) throw new BadRequestException('channel membership evidence required');
+    if (!/^\d+$/.test(senderId)) throw new UnauthorizedException('invalid Telegram actor');
+    const chatId = chat.id.toString();
+    const attempt = await prisma.creatorChannelInstallAttempt.findFirst({ where: { telegramUserId: BigInt(senderId), state: 'WAITING_FOR_TELEGRAM', expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } });
+    const evidence = await prisma.telegramChannelInstallEvidence.upsert({ where: { telegramUpdateId: body.updateId }, create: { telegramUpdateId: body.updateId, attemptId: attempt?.id, telegramChatId: chatId, chatType: chat.type, chatTitle: chat.title, actorTelegramUserId: BigInt(senderId), oldBotStatus: body.old_chat_member?.status, newBotStatus: next.status, botRightsSnapshot: next as any, eventDate: null }, update: {} });
+    console.info('[GPoint] my_chat_member evidence persisted', { duplicate: evidence.attemptId !== attempt?.id, state: attempt ? 'MATCHED' : 'UNCLAIMED' });
+    // A redelivered update belongs to its original attempt, not a later reconnect.
+    if (!attempt || evidence.attemptId !== attempt.id || next.status !== 'administrator' || next.can_post_messages !== true) return { status: 'UNCLAIMED', evidenceId: evidence.id };
+    const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: attempt.id } });
+    if (!challenge || challenge.preparedButtonId || challenge.usedAt || challenge.expiresAt.getTime() <= Date.now() || (challenge.telegramChatId && challenge.telegramChatId !== chatId)) return { status: 'UNCLAIMED', evidenceId: evidence.id };
+    // Persist the trusted channel identity before any fallible Bot API calls.
+    // Subsequent status polling can complete the attempt even if a Telegram call fails.
+    const bound = await prisma.telegramConnectionChallenge.updateMany({ where: { id: challenge.id, userId: attempt.gpointUserId, usedAt: null, expiresAt: { gt: new Date() }, OR: [{ telegramChatId: null }, { telegramChatId: chatId }] }, data: { telegramChatId: chatId } });
+    if (bound.count !== 1) return { status: 'UNCLAIMED', evidenceId: evidence.id };
+    console.info('[GPoint] my_chat_member pending connection found', { state: challenge.telegramChatId ? 'BOUND' : 'WAITING_FOR_CHANNEL' });
+    try {
+      const result = await reconcileCreatorChannelConnection(challenge, senderId, chatId, chat);
+      console.info('[GPoint] my_chat_member finalization complete', { status: result.status });
+      return result;
+    } catch (error) {
+      console.error('[GPoint] my_chat_member finalization failed', { reason: error instanceof Error ? error.message : 'UNKNOWN' });
+      // Identity is durable; the authenticated status request can retry.
+      return { status: 'VERIFYING' };
+    }
+  }
+
+  @Post('chat-shared')
+  async chatShared(@Headers() headers: Record<string, string | undefined>, @Body() body: { from?: { id?: number | string }; chat_shared?: { request_id?: number; chat_id?: number | string; title?: string; username?: string } }) {
+    const expected = process.env.TELEGRAM_WEBHOOK_SECRET; if (!expected || headers['x-telegram-webhook-secret'] !== expected) throw new UnauthorizedException();
+    const senderId = body.from?.id?.toString(); const shared = body.chat_shared; if (!senderId || !shared?.request_id || shared.chat_id === undefined) throw new BadRequestException('chat_shared data required');
+    const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { requestId: shared.request_id }, include: { user: true } });
+    if (!challenge || challenge.usedAt || challenge.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException('challenge expired, used or unknown');
+    if (challenge.user.telegramUserId.toString() !== senderId) throw new UnauthorizedException('challenge belongs to another Telegram user');
+    const chatId = shared.chat_id.toString(); return completeChannelSelection(challenge, senderId, chatId, shared);
+  }
+}
