@@ -37,3 +37,22 @@ test('historical explicit participant grants retain their actual scope', async (
   assert.equal(await recordConnectionConsent(missing.tx, 'owner', 'challenge', channel), false);
   assert.equal(await channelHasImportConsent(missing.tx, channel), false);
 });
+test('recovery requires a rights request bound to the exact successful connection', async () => {
+  const { recoverConnectionConsent } = await import('../src/smart-import-consent.js');
+  const { tx, grants } = store();
+  const extended: any = tx;
+  let filter: any;
+  extended.telegramConnectionChallenge = { findMany: async ({ where }: any) => { filter = where; return [{ id: 'challenge', userId: 'owner' }]; } };
+  assert.equal(await recoverConnectionConsent(extended, channel), true);
+  assert.equal(filter.telegramChatId, channel.telegramChatId);
+  assert.equal(filter.usedAt, channel.connectedAt);
+  assert.equal(grants[0].metadataJson.rightsConfirmed, true);
+  assert.equal(grants[0].metadataJson.aiProcessing, true);
+  assert.equal(await channelHasImportConsent(extended, channel), true);
+  extended.productEvent.findFirst = async () => null;
+  assert.equal(await recoverConnectionConsent(extended, channel), false);
+  assert.equal(grants.length, 1);
+  extended.productEvent.findFirst = async () => ({ metadataJson: { version: CHANNEL_RIGHTS_VERSION }, createdAt: new Date(channel.connectedAt.getTime()+1) });
+  assert.equal(await recoverConnectionConsent(extended, channel), false);
+  assert.equal(grants.length, 1);
+});

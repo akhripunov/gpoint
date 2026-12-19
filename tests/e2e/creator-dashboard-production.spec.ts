@@ -162,7 +162,7 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByRole('button', { name: 'Save profile' })).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'Import mode' })).toHaveCount(0);
   await expect(page.locator('.creator-dashboard-import-card')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Re-verify' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Re-verify' })).toHaveCount(0);
   const disconnectTrigger = page.getByRole('button', { name: 'Disconnect channel' });
   await disconnectTrigger.click();
   const disconnectDialog = page.getByRole('alertdialog', { name: 'Disconnect this channel?' });

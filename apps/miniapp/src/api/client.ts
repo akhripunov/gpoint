@@ -53,7 +53,6 @@ export const creatorChannelSelectionStatus=(challengeId:string)=>request<any>(`/
 export const completeCreatorChannelSelection=(challengeId:string)=>request<any>('/creator/channel/selection/complete',{method:'POST',body:JSON.stringify({challengeId})});
 export const creatorAgreement=()=>request<{agreement:{version:string;url:string}|null}>('/creator/channel/agreement');
 export const startTelegramChannelConnection=(agreementVersion?:string,recoverPrevious=false)=>request<any>('/creator/channel/start',{method:'POST',body:JSON.stringify({importConsentVersion:'channel-rights-v4',...(agreementVersion ? {agreementVersion,accepted:true} : {}),...(recoverPrevious ? {recoverPrevious:true} : {})})});
-export const prepareCreatorChannelReverification=()=>request<{status:'CONNECTED'}>('/creator/channel/reverify',{method:'POST',body:JSON.stringify({importConsentVersion:'channel-rights-v4'})});
 export const telegramChannelConnectionStatus=(challengeId:string)=>request<any>(`/creator/channel/start/${encodeURIComponent(challengeId)}`);
 export const openTelegramStartChannel=()=>{const url='https://t.me/gpointappbot?startchannel&admin=post_messages';const webApp=telegramWebApp();if(typeof webApp?.openTelegramLink!=='function')throw new ApiError(426,'Update Telegram to connect a channel.');webApp.openTelegramLink(url);};
 export function requestCreatorTelegramChannel(requestId: string) {

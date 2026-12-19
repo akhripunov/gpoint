@@ -6,17 +6,17 @@ and chat self-attestations permitted by the active policy are reused.
 A recorded rejection, minor or expired status prevents access.
 
 Connecting a channel through the existing Telegram flow confirms the
-owner's rights to channel content and authorizes import and AI processing.
+owner's rights to channel content for import and the disclosed AI processing.
 The server verifies the Telegram administrator and bot permissions before
 marking the channel connected. The connection flow records the rights declaration for that channel and
 connection generation, including the disclosed AI processing. No separate AI confirmation is requested. The import
 worker still sends eligible content to the configured DeepSeek provider for
 analysis and translation under the existing ZDR configuration. Existing
-channels use their actual recorded grants; channels without a matching grant
-remain unpublished until the existing Re-verify action records authorization.
+connected channels use recorded grants only. A connection alone cannot prove
+a historical rights declaration.
 No historical consent event is fabricated. A connection does not establish
 the age, rights or consent of other participants. Ordinary content can proceed
-with a rights/AI grant and an affirmative ordinary-content assessment. Intimate
+with a recorded rights and AI-processing grant and an affirmative ordinary-content assessment. Intimate
 or uncertain material requires applicable participant evidence or stays in REVIEW.
 Uncertain privacy, rights or safety results remain unpublished.
 

@@ -686,5 +686,6 @@
   "By verifying this channel again, you confirm rights, adult age and consent for depicted people, and that eligible text, photos and videos are public and non-confidential. You authorize GPoint to process them with AI for import.": "При повторной проверке канала вы подтверждаете права, совершеннолетие и согласие изображённых лиц, а также что подходящие тексты, фотографии и видео публичны и не содержат конфиденциальных данных. Вы разрешаете GPoint обрабатывать их с помощью ИИ для импорта.",
   "By connecting a channel, you confirm you have rights to its content.": "Подключая канал, вы подтверждаете права на публикуемый контент.",
   "By verifying this channel again, you confirm rights to its content.": "При повторной проверке канала вы подтверждаете права на его контент.",
-  "GPoint automatically imports and analyzes eligible posts with AI (DeepSeek).": "GPoint автоматически импортирует и анализирует подходящие публикации с помощью ИИ (DeepSeek)."
+  "GPoint automatically imports and analyzes eligible posts with AI (DeepSeek).": "GPoint автоматически импортирует и анализирует подходящие публикации с помощью ИИ (DeepSeek).",
+  "Channel connection needs attention. Check the bot permissions in Telegram.": "Проверьте права бота в Telegram."
 }

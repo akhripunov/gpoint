@@ -43,7 +43,6 @@ import {
   disconnectTelegramChannel,
   getToken,
   mediaUrl,
-  prepareCreatorChannelReverification,
   telegramChannel,
   updateTelegramChannel,
 } from "./api/client";
@@ -821,11 +820,9 @@ export function TelegramChannelControls() {
         <DesignStatusBadge status="Connected" tone="success" />
       </div>
     </div>
-    {c.lastError && <p className="dashboard-error" role="alert">{tr("Channel connection needs attention. Try verifying again.")}</p>}
+    {c.lastError && <p className="dashboard-error" role="alert">{tr("Channel connection needs attention. Check the bot permissions in Telegram.")}</p>}
     {disconnect.isError && <p className="dashboard-error" role="alert">{tr("Couldn't disconnect the channel. Try again.")}</p>}
-    <p className="profile-bio">{tr("By verifying this channel again, you confirm rights to its content.")} {tr("GPoint automatically imports and analyzes eligible posts with AI (DeepSeek).")}</p>
     <div className="creator-settings-channel-actions">
-      <CreatorReverifyAction onSuccess={() => q.refetch()} />
       <AlertConfirmation
         trigger={tr("Disconnect channel")}
         title={tr("Disconnect this channel?")}
@@ -836,30 +833,6 @@ export function TelegramChannelControls() {
       />
     </div>
   </section>;
-}
-
-function CreatorReverifyAction({ onSuccess }: { onSuccess: () => void }) {
-  const [state, setState] = useState<"READY" | "VERIFYING" | "DONE">("READY");
-  const [error, setError] = useState(false);
-  const running = useRef(false);
-  const mounted = useRef(false);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const verify = async () => {
-    if (running.current) return;
-    running.current = true; setError(false); setState("VERIFYING");
-    try {
-      await prepareCreatorChannelReverification();
-      if (mounted.current) { setState("DONE"); onSuccess(); }
-    } catch { if (mounted.current) { setError(true); setState("READY"); } }
-    finally { running.current = false; }
-  };
-  return <div className="reverify-control">
-    <button className="dashboard-secondary" disabled={state === "VERIFYING"} onClick={verify}>
-      {tr(state === "VERIFYING" ? "Verifying connection…" : "Re-verify")}
-    </button>
-    {state === "DONE" && <p className="save-confirm" role="status">{tr("Connection verified.")}</p>}
-    {error && <p className="dashboard-error" role="alert">{tr("Could not verify the connection. Try again.")}</p>}
-  </div>;
 }
 
 type CreatorImportMode = "AUTO" | "HASHTAG" | "MANUAL";

@@ -1,7 +1,7 @@
 import { test, expect } from './test';
 import { creatorPage } from './helpers';
 
-test('reverification of an existing channel never opens the native selector', async ({ page }) => {
+test('connected channel settings do not request manual reverification or reopen the native selector', async ({ page }) => {
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
     contentType: 'application/javascript',
     body: `window.Telegram = { WebApp: { version: '9.6', initData: '', initDataUnsafe: {}, ready() {},
@@ -21,17 +21,13 @@ test('reverification of an existing channel never opens the native selector', as
   await creatorPage(page, 'channel-reverify-v2');
   const dashboard = page.getByRole('region', { name: 'Creator Dashboard' });
   await dashboard.getByRole('tab', { name: 'Settings' }).click();
-  for (let i = 0; i < 3; i++) {
-    await page.getByRole('button', { name: 'Re-verify' }).click();
-    await expect(page.getByText('Connection verified.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Re-verify' })).toBeEnabled();
-  }
+  await expect(page.getByRole('button', { name: 'Re-verify' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Disconnect channel' })).toBeVisible();
   await dashboard.getByRole('tab', { name: 'Overview' }).click();
   await dashboard.getByRole('tab', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Re-verify' }).click();
-  await expect(page.getByText('Connection verified.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Re-verify' })).toHaveCount(0);
   await expect(page.getByText('Connected', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as any).nativeSelectorCalled)).toBeUndefined();
-  expect(attempts).toBe(4);
+  expect(attempts).toBe(0);
   expect(disconnected).toBe(false);
 });

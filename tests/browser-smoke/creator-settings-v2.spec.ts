@@ -80,7 +80,7 @@ test("Creator Settings manages only its Telegram channel and overview import set
   await expect(page.getByLabel("Creator handle")).toHaveCount(0);
   await expect(page.getByLabel("Creator bio")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save profile" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Re-verify" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Re-verify" })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Import mode" })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("creator-settings-v2-connected-390.png") });
   for (const [width, height] of [[320, 800], [360, 800], [390, 844], [430, 932], [1280, 900]]) {

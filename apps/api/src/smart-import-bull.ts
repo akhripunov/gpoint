@@ -2,7 +2,7 @@ import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { preflightApproved } from './smart-import-queue.js';
 import { smartImportAuthorEvidence } from './smart-import-evidence.js';
-import { channelHasImportConsent } from './smart-import-consent.js';
+import { channelHasImportConsent, recoverConnectionConsent } from './smart-import-consent.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 let queue: Queue | undefined;
 export function smartImportQueue() {
@@ -70,7 +70,17 @@ export async function scheduleSmartImport(db: any) {
   const waiting = await db.smartImportJob.findMany({ where: { state: 'REVIEW', reason: { in: ['channel-consent-required', 'author-age-required'] } }, take: 100 });
   for (const job of waiting) {
     const channel = await db.telegramChannel.findUnique({ where: { id: job.channelId } });
-    if (channel && channel.connectedAt?.toISOString() === job.result?.connectedAt && await channelHasImportConsent(db, channel) && (await smartImportAuthorEvidence(db, channel.creatorId)).adult)
+    if (!channel || channel.connectedAt?.toISOString() !== job.result?.connectedAt) continue;
+    if (job.reason === 'channel-consent-required' && !await channelHasImportConsent(db, channel)) {
+      await db.$transaction(async (tx: any) => {
+        await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
+        const current = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
+        if (current && current.creatorId === channel.creatorId && current.telegramChatId === channel.telegramChatId
+          && current.connectedAt?.getTime() === channel.connectedAt?.getTime() && !await channelHasImportConsent(tx, current))
+          await recoverConnectionConsent(tx, current);
+      });
+    }
+    if (await channelHasImportConsent(db, channel) && (await smartImportAuthorEvidence(db, channel.creatorId)).adult)
       await db.smartImportJob.updateMany({ where: { id: job.id, state: 'REVIEW', reason: job.reason },
         data: { state: 'QUEUED', nextAttemptAt: new Date(), reason: null } });
   }
