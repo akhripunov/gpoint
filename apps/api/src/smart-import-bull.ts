@@ -64,13 +64,44 @@ export async function reconcileStagedMedia(db: any) {
     }
   }
 }
+/** Resume a pre-analysis consent hold after the same channel reconnects.
+ * A fresh, explicit grant is required. Never replay a paid or superseded job. */
+export async function resumeReconnectedImport(db: any, job: any) {
+  return db.$transaction(async (tx: any) => {
+    await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${job.channelId} FOR UPDATE`;
+    const channel = await tx.telegramChannel.findUnique({ where: { id: job.channelId } });
+    if (!channel || channel.status !== 'CONNECTED' || !channel.connectedAt
+      || channel.telegramChatId !== job.chatId || !await channelHasImportConsent(tx, channel)) return false;
+    await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${job.id} FOR UPDATE`;
+    const current = await tx.smartImportJob.findUnique({ where: { id: job.id } });
+    if (!current || current.state !== 'REVIEW' || current.reason !== 'channel-consent-required') return false;
+    const result = current.result ?? {};
+    if (!result.connectedAt || result.connectedAt === channel.connectedAt.toISOString()
+      || new Date(result.connectedAt) >= channel.connectedAt || result.analysisCheckpoint
+      || (current.usage as any)?.attempted || (current.usage as any)?.eventId) return false;
+    const message = current.payload as any;
+    if (!message?.message_id || message.message_id !== current.messageId || String(message.chat?.id) !== current.chatId) return false;
+    const newer = await tx.smartImportJob.findFirst({ where: { channelId: current.channelId, chatId: current.chatId,
+      messageId: current.messageId, createdAt: { gt: current.createdAt } } });
+    if (newer) return false;
+    if (!(await smartImportAuthorEvidence(tx, channel.creatorId)).adult) return false;
+    const updated = await tx.smartImportJob.updateMany({ where: { id: current.id, state: 'REVIEW', reason: 'channel-consent-required' },
+      data: { state: 'QUEUED', reason: null, nextAttemptAt: new Date(), leaseUntil: null,
+        result: { ...result, previousConnectedAt: result.connectedAt, connectedAt: channel.connectedAt.toISOString() } } });
+    return updated.count === 1;
+  });
+}
 export async function scheduleSmartImport(db: any) {
   await db.smartImportJob.updateMany({ where: { state: 'PROCESSING', leaseUntil: { lte: new Date() } }, data: { state: 'RETRY', leaseUntil: null, nextAttemptAt: new Date(), reason: 'lease-expired' } });
   // Resume waiting jobs once the connected owner has completed entry age confirmation.
   const waiting = await db.smartImportJob.findMany({ where: { state: 'REVIEW', reason: { in: ['channel-consent-required', 'author-age-required'] } }, take: 100 });
   for (const job of waiting) {
     const channel = await db.telegramChannel.findUnique({ where: { id: job.channelId } });
-    if (!channel || channel.connectedAt?.toISOString() !== job.result?.connectedAt) continue;
+    if (!channel) continue;
+    if (channel.connectedAt?.toISOString() !== job.result?.connectedAt) {
+      if (job.reason === 'channel-consent-required') await resumeReconnectedImport(db, job);
+      continue;
+    }
     if (job.reason === 'channel-consent-required' && !await channelHasImportConsent(db, channel)) {
       await db.$transaction(async (tx: any) => {
         await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import './smart-import-consent.test.js';
+import './smart-import-reconnect.test.js';
 import './app-age.test.js';
 import assert from 'node:assert/strict';
 import { SmartImportAnalyzer, smartImportScope } from '../src/smart-import-ai.js';
