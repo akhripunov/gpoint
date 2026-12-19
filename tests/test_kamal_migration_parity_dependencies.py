@@ -39,7 +39,7 @@ def git(repo, *args):
         cwd=repo, text=True).strip()
 
 
-def build_repo(tmp_path, candidate_source, *, allowlist=None):
+def build_repo(tmp_path, candidate_source, *, allowlist=None, migration_sql=NEW_SQL):
     repo = tmp_path / "repo"
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
@@ -68,7 +68,7 @@ def build_repo(tmp_path, candidate_source, *, allowlist=None):
 
     new = prisma / "migrations" / NEW_MIGRATION
     new.mkdir(parents=True)
-    (new / "migration.sql").write_text(NEW_SQL + "\n", encoding="utf-8")
+    (new / "migration.sql").write_text(migration_sql + "\n", encoding="utf-8")
     digest = hashlib.sha256((new / "migration.sql").read_bytes()).hexdigest()
     if allowlist is not None:
         (prisma / "production-approved-migrations.json").write_text(json.dumps({
@@ -142,6 +142,18 @@ def test_approved_migration_admits_the_real_dependency(tmp_path):
     repo, baseline, candidate = build_repo(
         tmp_path, REAL_DEPENDENCY, allowlist=lambda digest: digest)
     both(repo, baseline, candidate)
+
+
+def test_sql_data_migration_detects_update_table_inside_do_block(tmp_path):
+    migration_sql = '''
+DO $$
+BEGIN
+  UPDATE "Creator" SET slug = 'kristina' WHERE slug = 'models-hub';
+END $$;
+'''.strip()
+    repo, baseline, candidate = build_repo(
+        tmp_path, "export const base = 1;\n", migration_sql=migration_sql)
+    run_static(repo, baseline, candidate)
 
 
 def test_unapproved_migration_keeps_the_dependency_blocked(tmp_path):

@@ -267,6 +267,14 @@ def migration_identifiers(path, *, prisma_directory, repo_root):
     for match in re.finditer(r"\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\w\".]+)", source, re.IGNORECASE):
         table = match.group(1).split(".")[-1].strip('"')
         identifiers.add(table)
+    # Prisma SQL data migrations can touch existing tables without defining or
+    # altering schema. Track those references too, including statements inside
+    # PostgreSQL DO blocks, so a pending migration has a known dependency set.
+    for match in re.finditer(r"\b(?:FROM|UPDATE|INTO)\s+([\w\".]+)", source, re.IGNORECASE):
+        table = match.group(1).split(".")[-1].strip('"')
+        if table not in {"SET", "ONLY"}:
+            tables.add(table)
+            identifiers.add(table)
     # Data migrations can change semantics without adding a column, as AGATA 0012 does.
     for match in re.finditer(r"->>\s*[\"']([a-z][a-z0-9_]+)[\"']", source):
         identifiers.add(match.group(1))
