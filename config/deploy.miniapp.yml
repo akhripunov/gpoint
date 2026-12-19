@@ -17,7 +17,7 @@ servers:
     proxy:
       app_port: 80
       healthcheck:
-        path: /
+        path: /release-smoke.json
 
 registry:
   server: ghcr.io
