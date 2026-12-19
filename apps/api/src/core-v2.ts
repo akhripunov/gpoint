@@ -1,3 +1,5 @@
+import { createWebSession } from './session.js';
+import { verifyTelegramWebLogin } from './telegram-web-login.js';
 import { localizedPostCaption, contentLanguage } from './post-localization.js';
 import { SUPPORTED_APP_LANGUAGES, type AppLanguage } from '../../../packages/contracts/src/index.js';
 import { productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
@@ -38,6 +40,23 @@ export class AuthController {
     await prisma.userRole.upsert({ where: { userId_role: { userId: user.id, role: 'ADMIN' } }, update: {}, create: { userId: user.id, role: 'ADMIN' } }).catch(() => undefined);
     await ensurePublicIdentity(prisma, user.id);
     return { accessToken: createSession(user.id) };
+  }
+
+  @Post('telegram-web')
+  async web(@Body() body: unknown) {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    // Test-bot identities must never authorize the public website.
+    if (!token || telegramStarsTestMode() || process.env.GPOINT_WEB_TELEGRAM_LOGIN_ENABLED !== 'true') throw new UnauthorizedException('Web login unavailable');
+    let raw: Record<string,string>;
+    try { raw = verifyTelegramWebLogin(body, token); } catch { throw new UnauthorizedException('Invalid Telegram login'); }
+    const flags = referralFlags();
+    const user = !flags.trial && !flags.attribution ? await prisma.user.upsert({
+      where: { telegramUserId: BigInt(raw.id) },
+      update: { telegramUsername: raw.username, lastSeenAt: new Date() },
+      create: { telegramUserId: BigInt(raw.id), telegramUsername: raw.username, firstName: raw.first_name, lastName: raw.last_name, lastSeenAt: new Date() }
+    }) : await registerVerifiedTelegram(prisma, { id: Number(raw.id), username: raw.username, first_name: raw.first_name, last_name: raw.last_name });
+    await ensurePublicIdentity(prisma, user.id);
+    return { accessToken: createWebSession(user.id) };
   }
 
   @Post('telegram')

@@ -17,3 +17,6 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 services/agata/build/
+
+# Separate web asset build output
+apps/miniapp/dist-web/

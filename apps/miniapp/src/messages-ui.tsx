@@ -98,7 +98,7 @@ export function ModelChat({ slug, back, onInviteFriends = () => undefined, showT
   const creatorId = model.data?.id;
   const viewerCreatorStatus = (viewerCreator.error as { status?: number } | null)?.status;
   const canSendGift = viewerCreator.data
-    ? viewerCreator.data.creator.id !== creatorId
+    ? viewerCreator.data.creator?.id !== creatorId
     : viewerCreator.isError && viewerCreatorStatus === 404;
   const gifts = useInfiniteQuery({
     queryKey: ["gift-events", creatorId], queryFn: ({ pageParam }) => giftEvents(creatorId!, pageParam),

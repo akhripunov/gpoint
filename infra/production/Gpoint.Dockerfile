@@ -22,6 +22,7 @@ COPY tsconfig.base.json ./tsconfig.base.json
 COPY packages ./packages
 RUN pnpm --filter @gpoint/db exec prisma generate
 RUN pnpm --filter @gpoint/db build
+RUN pnpm --filter @gpoint/contracts build
 COPY apps/api ./apps/api
 RUN pnpm --filter @gpoint/api build
 COPY apps/worker ./apps/worker

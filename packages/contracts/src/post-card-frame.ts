@@ -1,0 +1,10 @@
+import { createElement as h, type ReactNode } from 'react';
+
+/** Shared visual structure for Mini App and public web posts. */
+export function PostCardFrame({ label, header, media, actions, caption, footer }: {
+  label: string; header: ReactNode; media: ReactNode; actions: ReactNode; caption: ReactNode; footer?: ReactNode;
+}) {
+  return h('article', { className: 'post-card post-card-v2', 'aria-label': label },
+    h('header', { className: 'post-header' }, header), media,
+    h('div', { className: 'post-actions' }, actions), caption, footer);
+}

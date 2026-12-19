@@ -1225,12 +1225,15 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const qc = useQueryClient();
   const [linkedPostId, setLinkedPostId] = useState(() => {
     const path = window.location.pathname.match(/^\/post\/([a-zA-Z0-9_-]{1,128})\/?$/)?.[1];
-    const start = telegramModelStartParam()?.match(/^post_([a-zA-Z0-9_-]{1,128})$/)?.[1];
+    const start = (new URLSearchParams(location.search).get("gpointLaunch") || telegramModelStartParam())?.match(/^post_([a-zA-Z0-9_-]{1,128})$/)?.[1];
     return path ?? start ?? null;
   });
-  const [launchStartParam] = useState(() => telegramModelStartParam());
+  const [launchStartParam] = useState(() => new URLSearchParams(location.search).get("gpointLaunch") || telegramModelStartParam());
   const [premiumPreview] = useState(() => readPremiumReferralPreview(window.location.search, import.meta.env.DEV));
-  const [initialMessagesRoute] = useState(() => messagesRouteFromLocation(window.location.pathname));
+  const [initialMessagesRoute] = useState(() => {
+    const message = (new URLSearchParams(location.search).get("gpointLaunch") || telegramModelStartParam())?.match(/^message_([a-z0-9][a-z0-9_-]{1,48}[a-z0-9])$/)?.[1];
+    return message ? { screen: "chat" as const, slug: message } : messagesRouteFromLocation(window.location.pathname);
+  });
   const [initialRoute] = useState(() =>
     modelRouteFromLocation(window.location.pathname, launchStartParam),
   );

@@ -1,3 +1,4 @@
+import { getWebConsent, setWebConsent } from './api/client';
 import { ChannelConnection } from "./channel-connection";
 import { getLanguage } from "./i18n";
 import { tr } from "./i18n";
@@ -1513,6 +1514,14 @@ export function CreatorWorkspaceDashboard() {
   return <GPointToastProvider><CreatorWorkspaceDashboardContent /></GPointToastProvider>;
 }
 
+function PublicWebConsent() {
+  const toast=useGPointToast();
+  const q=useQuery({queryKey:["public-web-consent"],queryFn: getWebConsent});
+  const update=useMutation({mutationFn:setWebConsent,onSuccess:()=>q.refetch(),onError:()=>toast.error(tr("Something went wrong"))});
+  if(q.isLoading || q.isError || !q.data) return null;
+  return <label className="gpoint-switch-field"><input type="checkbox" checked={q.data.enabled} disabled={update.isPending}
+    onChange={e=>update.mutate(e.target.checked)}/> {tr("Show approved content on public website")}</label>;
+}
 function CreatorWorkspaceDashboardContent() {
   const toast = useGPointToast();
   const [tab, setTab] = useState("Overview");
@@ -1544,7 +1553,7 @@ function CreatorWorkspaceDashboardContent() {
       </>}
       {tab === 'Messages' && <Suspense fallback={<div className="creator-messages-state" role="status">{tr("Loading messages…")}</div>}><CreatorMessagesPanel /></Suspense>}
       {tab === 'Earnings' && <CreatorEarningsPanel />}
-      {tab === 'Settings' && <TelegramChannelControls />}
+      {tab === 'Settings' && <><PublicWebConsent/><TelegramChannelControls /></>}
       {tab === 'My AI' && <CreatorMyAiPanel creatorId={creator.id} creatorName={creator.displayName} avatarUrl={creator.avatarUrl ?? creator.photoUrl ?? creator.avatarReadUrl ?? null} onDirtyChange={setMyAiDirty} onChatActiveChange={setMyAiChatActive} />}
       {tab === 'Content' && <CreatorContentManager onSettings={() => changeDashboardTab("Settings")} />}
       </Tabs>

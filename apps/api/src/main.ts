@@ -1,3 +1,6 @@
+import { isWebSession, resolveSession } from './session.js';
+import { appAgeState } from './app-age-store.js';
+import { ShowcaseController } from './web-showcase.js';
 import { AppAgeController, TelegramAppAgeController } from './app-age.js';
 import { recoverRevenueIntents, revenueEnabled, closeRevenuePeriod } from './creator-revenue.js';
 import { MonetizationMonitorController } from './monetization-monitor.js';
@@ -36,7 +39,7 @@ import { startErosGenomeProvisioning } from './eros-genome-provisioning.js';
 import { TelegramStarsController } from './telegram-stars.js';
 import { GiftsController } from './gifts.js';
 import { MyAiTestChatController } from './my-ai-test-chat.js';
-@Module({ controllers: [MonetizationMonitorController, PremiumController, UserReferralController, HealthController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, SmartImportController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, PostCommentsController, MessagesController, AgeAssuranceController, AppAgeController, TelegramAppAgeController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
+@Module({ controllers: [ShowcaseController, MonetizationMonitorController, PremiumController, UserReferralController, HealthController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, SmartImportController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, PostCommentsController, MessagesController, AgeAssuranceController, AppAgeController, TelegramAppAgeController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
 export async function bootstrap() {
   // Log only rollout switches. Never emit credentials, account IDs or prices.
   const switches = ['GPOINT_MONETIZATION_SHADOW', 'GPOINT_PREMIUM_PURCHASE', 'GPOINT_PREMIUM_ENTITLEMENT',
@@ -44,6 +47,28 @@ export async function bootstrap() {
     'GPOINT_REFERRAL_REWARDS', 'GPOINT_AI_ACCESS_ENFORCEMENT', 'GPOINT_AI_COST_CONTROL'];
   console.info(JSON.stringify({ event: 'MONETIZATION_CONFIGURATION', flags: Object.fromEntries(switches.map(key => [key, process.env[key] === 'true'])) }));
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter()); app.enableCors({ origin: process.env.MINIAPP_ORIGIN?.split(',') ?? true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] });
+  const webDb = new PrismaClient();
+  app.getHttpAdapter().getInstance().addHook('onRequest', async (req: any, reply: any) => {
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+    if (!isWebSession(token)) return;
+    const path = (req.url as string).split('?')[0];
+    const method = req.method;
+    const allowed = (method === 'GET' && (/^\/showcase\/(data|comments\/[a-zA-Z0-9_-]+)$/.test(path) || path === '/app-age/state'))
+      || (method === 'POST' && path === '/app-age/self-attest')
+      || (['POST','DELETE'].includes(method) && /^\/feed\/[a-zA-Z0-9_-]+\/like$/.test(path))
+      || (method === 'POST' && /^\/feed\/[a-zA-Z0-9_-]+\/comments$/.test(path))
+      || (method === 'DELETE' && /^\/feed\/[a-zA-Z0-9_-]+\/comments\/[a-zA-Z0-9_-]+$/.test(path))
+      || (method === 'POST' && /^\/feed\/[a-zA-Z0-9_-]+\/(?:report|comments\/[a-zA-Z0-9_-]+\/report)$/.test(path));
+    if (!allowed) return reply.code(403).send({message:'Web session scope denied'});
+    if (path.startsWith('/feed/')) {
+      const age = await appAgeState(webDb, resolveSession(token)!);
+      if (age.required) return reply.code(403).send({code:'AGE_ASSURANCE_REQUIRED'});
+      const id = path.split('/')[2];
+      if (!await webDb.post.findFirst({where:{id,status:'PUBLISHED',safetyClassification:'SAFE',creator:{profile:{status:'APPROVED',isTestPersona:false,publicWebEnabled:true}}},select:{id:true}}))
+        return reply.code(404).send({message:'Post unavailable'});
+    }
+  });
+  app.getHttpAdapter().getInstance().addHook('onClose', async () => { await webDb.$disconnect(); });
   if (referralFlags().rewards) {
     const db = new PrismaClient();
     const recover = () => void recoverReferralRewards(db).catch(() => console.warn(JSON.stringify({ event: 'REFERRAL_RECOVERY_FAILED' })));
