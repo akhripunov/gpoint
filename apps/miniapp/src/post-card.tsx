@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { BlurHashImage } from "./blurhash-image";
 import { Heart, MessageCircle, Send, MoreHorizontal } from "lucide-react";
 import { AvatarImage, GPointDrawer, GPointMenu, useGPointToast } from "./ui";
 import { tr, getLanguage } from "./i18n";
-import { addPostComment, deletePostComment, postComments, reportContent, likePost, unlikePost, follow, setPreference, mediaUrl } from "./api/client";
+import { addPostComment, deletePostComment, postComments, reportContent, likePost, unlikePost, follow, setPreference, mediaUrl, engagement } from "./api/client";
 
 export function postLink(id: string) { return `https://t.me/gpointappbot?startapp=post_${encodeURIComponent(id)}`; }
 async function copyLink(id: string) {
@@ -38,14 +39,14 @@ function Comments({ id, onCount }: { id: string; onCount: (delta: number) => voi
   </div>;
 }
 
-export function PostCard({ post, open, prioritizeMedia = false }: {post:any;open?:(creator:any)=>void;prioritizeMedia?:boolean}) {
+export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:any;open?:(creator:any)=>void;prioritizeMedia?:boolean;mode?:"for-you"|"following"}) {
   const qc = useQueryClient();
   const toast = useGPointToast();
   const [liked,setLiked] = useState(!!post.likedByMe);
   const [likes,setLikes] = useState(post.likesCount ?? 0);
   const [count,setCount] = useState(post.commentsCount ?? 0);
   const [following,setFollowing] = useState(!!post.following);
-  const [shareOpen,setShareOpen] = useState(false);
+  useEffect(() => { if (mode) void engagement("POST_IMPRESSION","POST",post.id, mode === "for-you" ? "FOR_YOU" : "FOLLOWING").catch(() => undefined); }, [post.id, mode]);
   const like = useMutation({mutationFn:(next:boolean) => next ? likePost(post.id) : unlikePost(post.id),
     onMutate:async next => { const previous={liked,likes}; setLiked(next); setLikes(Math.max(0,likes+(next?1:-1))); return previous; },
     onError:(_e,_v,previous) => {if(previous){setLiked(previous.liked);setLikes(previous.likes);} toast.error(tr("Something went wrong"));},
@@ -55,7 +56,7 @@ export function PostCard({ post, open, prioritizeMedia = false }: {post:any;open
     onSuccess:() => {toast.success(tr("Preferences saved")); void qc.invalidateQueries({queryKey:["feed"]});},onError:() => toast.error(tr("Something went wrong"))});
   const report = useMutation({mutationFn:(reason:string) => reportContent(post.id,reason),onSuccess:() => toast.success(tr("Report submitted")),onError:() => toast.error(tr("Something went wrong"))});
   const copy = () => { void copyLink(post.id).then(() => toast.success(tr("Link copied"))).catch(() => toast.error(tr("Could not copy link"))); };
-  return <article className="post-card post-card-v2">
+  return <article className="post-card post-card-v2" aria-label={`Post by ${post.creator?.displayName ?? "Creator"}`}>
     <header className="post-header">
       <button type="button" className="post-creator" onClick={() => open?.(post.creator)} disabled={!open}>
         <AvatarImage src={post.creator?.avatarUrl} name={post.creator?.displayName ?? "Creator"} imageClassName="avatar tiny" fallbackClassName="avatar tiny" fallbackLength={2}/>
@@ -67,7 +68,7 @@ export function PostCard({ post, open, prioritizeMedia = false }: {post:any;open
     </header>
     {post.media?.map((m:any) => <div className="post-media" key={m.id}>{m.kind === "VIDEO"
       ? <video controls playsInline preload="metadata" src={mediaUrl(m.readUrl)}/>
-      : <img alt={`${post.creator?.displayName ?? "Creator"} post`} loading={prioritizeMedia ? "eager" : "lazy"} src={mediaUrl(m.readUrl)}/>}</div>)}
+      : <BlurHashImage hash={m.blurHash} alt={`${post.creator?.displayName ?? "Creator"} post`} width={m.width} height={m.height} prioritize={prioritizeMedia} src={mediaUrl(m.readUrl)}/>}</div>)}
     <div className="post-actions">
       <button type="button" className={liked ? "is-liked" : ""} aria-label={tr(liked ? "Unlike" : "Like")} aria-pressed={liked} disabled={like.isPending} onClick={() => like.mutate(!liked)}><Heart size={24} fill={liked ? "currentColor" : "none"}/><span>{likes}</span></button>
       <GPointDrawer title="Comments" trigger={<button type="button" aria-label={tr("Comments")}><MessageCircle size={24}/><span>{count}</span></button>}>
@@ -77,7 +78,7 @@ export function PostCard({ post, open, prioritizeMedia = false }: {post:any;open
         items={[{label:"Share via Telegram",onSelect:() => {const url=`https://t.me/share/url?url=${encodeURIComponent(postLink(post.id))}`; const tg=(window as any).Telegram?.WebApp; if(tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url,"_blank","noopener,noreferrer");}},
           {label:"System share",disabled:!navigator.share,onSelect:() => {void navigator.share({url:postLink(post.id)}).catch(() => undefined);}},{label:"Copy link",onSelect:copy}]}/>
     </div>
-    <p className="post-caption"><strong>{post.creator?.displayName}</strong> {post.caption}</p>
+    <p className="post-caption" onClick={() => open?.(post.creator)}><strong>{post.creator?.displayName}</strong> {post.caption}</p>
     <GPointDrawer title="Comments" trigger={<button type="button" className="post-add-comment">{tr("Add a comment")}</button>}>
       <Comments id={post.id} onCount={delta => setCount((n: number) => Math.max(0,n+delta))}/>
     </GPointDrawer>

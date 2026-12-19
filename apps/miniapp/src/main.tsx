@@ -1211,7 +1211,7 @@ function Feed({
     <section className="feed">
       <FeedTabs mode={mode} go={go} />
       {items.map((p: any, index: number) => (
-        <PostCard key={p.id} post={p} open={open} prioritizeMedia={index < 2} />
+        <PostCard key={p.id} post={p} open={open} prioritizeMedia={index < 2} mode={mode} />
       ))}
       {mode === "for-you" && (
         <div className="feed-discovery">
@@ -1260,9 +1260,9 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     const resolved = resolveLanguage(lang, telegramLanguage);
     setLanguagePreference(lang);
     setLanguage(resolved); setUiLanguage(resolved);
-    void qc.invalidateQueries({ predicate: q => ["feed", "posts", "creator", "reels", "creator-imported-content"].includes(String(q.queryKey[0])) });
+    void qc.invalidateQueries({ predicate: q => ["feed", "posts", "creator", "reels", "creator-imported-content", "linked-post"].includes(String(q.queryKey[0])) });
     try { const result = await updateAppLanguage(lang); onUserUpdate({ ...user, ...result }); }
-    catch (error) { setLanguagePreference(previousPreference); setLanguage(previous); setUiLanguage(previous); void qc.invalidateQueries({ predicate: q => ["feed", "posts", "creator", "reels", "creator-imported-content"].includes(String(q.queryKey[0])) }); throw error; }
+    catch (error) { setLanguagePreference(previousPreference); setLanguage(previous); setUiLanguage(previous); void qc.invalidateQueries({ predicate: q => ["feed", "posts", "creator", "reels", "creator-imported-content", "linked-post"].includes(String(q.queryKey[0])) }); throw error; }
   };
   const unread = useMessagesUnread();
   const creatorAccessQuery = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe, enabled: screen === "account", retry: false });
@@ -1630,58 +1630,3 @@ const root = createRoot(document.getElementById("root")!);
 markBootStage("REACT_ROOT_CREATED");
 root.render(<BootErrorBoundary><QueryClientProvider client={new QueryClient()}><GPointToastProvider><AuthenticatedApp /></GPointToastProvider></QueryClientProvider></BootErrorBoundary>);
 markBootStage("REACT_RENDER_CALLED");
-import { decode } from "blurhash";
-function BlurHashImage({
-  hash,
-  src,
-  alt,
-  width,
-  height,
-  prioritize,
-}: {
-  hash?: string;
-  src: string;
-  alt: string;
-  width?: number | null;
-  height?: number | null;
-  prioritize: boolean;
-}) {
-  const [placeholder, setPlaceholder] = useState<string>();
-  useEffect(() => {
-    if (!hash) return;
-    try {
-      const pixels = decode(hash, 32, 32);
-      const canvas = document.createElement("canvas");
-      canvas.width = 32;
-      canvas.height = 32;
-      canvas
-        .getContext("2d")!
-        .putImageData(
-          new ImageData(new Uint8ClampedArray(pixels).slice(), 32, 32),
-          0,
-          0,
-        );
-      setPlaceholder(canvas.toDataURL());
-    } catch {
-      setPlaceholder(undefined);
-    }
-  }, [hash]);
-  return (
-    <img
-      loading={prioritize ? "eager" : "lazy"}
-      decoding="async"
-      ref={(image) => {
-        if (image) image.setAttribute("fetchpriority", prioritize ? "high" : "auto");
-      }}
-      width={width ?? undefined}
-      height={height ?? undefined}
-      alt={alt}
-      src={src}
-      style={
-        placeholder
-          ? { backgroundImage: `url(${placeholder})`, backgroundSize: "cover" }
-          : undefined
-      }
-    />
-  );
-}
