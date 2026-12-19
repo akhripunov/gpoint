@@ -27,7 +27,6 @@ function WebApp() {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [cursor,setCursor]=useState<string|null>(null);
-  const ru=data.lang==='ru';
   useEffect(()=>{
     const videos=Array.from(document.querySelectorAll<HTMLVideoElement>('.showcase-reels video'));
     if(!('IntersectionObserver' in window))return;
@@ -56,7 +55,7 @@ function WebApp() {
       if(age.required){setPending({p,action});setDialog('age');return;}
       if(action==='report') {
         await api('/feed/'+p.id+'/report',{method:'POST',body:JSON.stringify({reason:'OTHER'})});
-        setDialog(null);setError(ru?'Жалоба отправлена':'Report submitted');
+        setDialog(null);setError('Report submitted');
       } else if(action==='like') {
         const r=await api<{likedByMe:boolean;likesCount:number}>('/feed/'+p.id+'/like',{method:p.likedByMe?'DELETE':'POST'});
         setData(d=>({...d,items:d.items.map(x=>x.id===p.id?{...x,...r}:x)}));setDialog(null);
@@ -64,7 +63,7 @@ function WebApp() {
         const r=await api<{items:typeof comments;nextCursor:string|null}>('/showcase/comments/'+p.id);
         setComments(r.items);setCursor(r.nextCursor);setPending({p,action});setDialog('comments');
       }
-    } catch {setError(ru?'Что-то пошло не так':'Something went wrong');}
+    } catch {setError('Something went wrong');}
   }
   useEffect(()=>{
     if(dialog!=='login'||!data.loginEnabled)return;
@@ -79,7 +78,7 @@ function WebApp() {
           const fresh=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:pending.p.isReel?'reel':'post',id:pending.p.id,lang:data.lang,...(data.profileTab?{tab:data.profileTab}:{})}));
           await perform(fresh.items[0],pending.action);
         }
-      } catch {setError(ru?'Ошибка входа':'Login failed');}
+      } catch {setError('Login failed');}
     };
     const script=document.createElement('script');script.src='https://telegram.org/js/telegram-widget.js?22';
     script.async=true;script.setAttribute('data-telegram-login',bot);script.setAttribute('data-onauth','onGPointTelegramAuth(user)');script.setAttribute('data-size','large');host.replaceChildren(script);
@@ -95,7 +94,7 @@ function WebApp() {
     try {
       await api('/feed/'+pending.p.id+'/comments',{method:'POST',body:JSON.stringify({text})});
       setText('');await perform(pending.p,'comment');await refresh();
-    } catch {setError(ru?'Ошибка отправки':'Could not send');} finally {setBusy(false);}
+    } catch {setError('Could not send');} finally {setBusy(false);}
   }
   async function more() {
     if(!data.nextCursor||busy)return;
@@ -109,21 +108,21 @@ function WebApp() {
       share:p=>{const url=location.origin+'/'+(p.isReel?'reel':'post')+'/'+encodeURIComponent(p.id);void (navigator.share?navigator.share({url}):navigator.clipboard.writeText(url)).catch(()=>setError('Could not share'));},
       message:()=>analytics?.emit('telegram_message_click'),
       report:p=>void perform(p,'report')}}/>
-    {data.analyticsContainerId&&<details className="showcase-privacy"><summary>{ru?'Настройки аналитики':'Analytics preferences'}</summary><button onClick={()=>analytics?.consent(true)}>{ru?'Разрешить аналитику':'Allow analytics'}</button> <button onClick={()=>analytics?.consent(false)}>{ru?'Отклонить аналитику':'Decline analytics'}</button></details>}
+    {data.analyticsContainerId&&<details className="showcase-privacy"><summary>{'Analytics preferences'}</summary><button onClick={()=>analytics?.consent(true)}>{'Allow analytics'}</button> <button onClick={()=>analytics?.consent(false)}>{'Decline analytics'}</button></details>}
     <BaseDialog.Root open={!!dialog} onOpenChange={open=>{if(!open){setDialog(null);setError('');}}}>
       <BaseDialog.Portal><BaseDialog.Backdrop className="gpoint-dialog-backdrop"/><BaseDialog.Popup className="gpoint-dialog-popup showcase-dialog">
-        <BaseDialog.Title className="gpoint-dialog-title">{dialog==='login'?'Telegram':dialog==='age'?(ru?'Подтвердите возраст':'Confirm your age'):(ru?'Комментарии':'Comments')}</BaseDialog.Title>
-        {dialog==='login'&&(data.loginEnabled ? <div id="telegram-login"/> : <p role="status">{ru?'Вход через Telegram временно недоступен.':'Telegram sign-in is currently unavailable.'}</p>)}
-        {dialog==='age'&&<button onClick={async()=>{try {const state=await api<{required:boolean}>('/app-age/self-attest',{method:'POST',body:JSON.stringify({confirmed18Plus:true})});if(state.required){setError('Access unavailable');return;}setDialog(null);if(pending)await perform(pending.p,pending.action);}catch{setError('Access unavailable');}}}>{ru?'Мне 18 лет или больше':'I am 18 or older'}</button>}
-        {dialog==='comments'&&<><div className="post-comments">{comments.map(c=><CommentRow key={c.id} name={c.name} text={c.text} createdAt={c.createdAt} lang={data.lang}
+        <BaseDialog.Title className="gpoint-dialog-title">{dialog==='login'?'Telegram':dialog==='age'?('Confirm your age'):('Comments')}</BaseDialog.Title>
+        {dialog==='login'&&(data.loginEnabled ? <div id="telegram-login"/> : <p role="status">{'Telegram sign-in is currently unavailable.'}</p>)}
+        {dialog==='age'&&<button onClick={async()=>{try {const state=await api<{required:boolean}>('/app-age/self-attest',{method:'POST',body:JSON.stringify({confirmed18Plus:true})});if(state.required){setError('Access unavailable');return;}setDialog(null);if(pending)await perform(pending.p,pending.action);}catch{setError('Access unavailable');}}}>{'I am 18 or older'}</button>}
+        {dialog==='comments'&&<><div className="post-comments">{comments.map(c=><CommentRow key={c.id} name={c.name} text={c.text} createdAt={c.createdAt} lang="en"
             avatar={c.avatarUrl?<img className="avatar tiny" src={c.avatarUrl} alt=""/>:<span className="avatar tiny">{c.name.slice(0,2)}</span>}
-            actions={<>{c.canDelete&&<button onClick={async()=>{try{await api('/feed/'+pending!.p.id+'/comments/'+c.id,{method:'DELETE'});await perform(pending!.p,'comment');await refresh();}catch{setError('Could not delete comment');}}}>{ru?'Удалить':'Delete'}</button>}
-            <button onClick={async()=>{try{await api('/feed/'+pending!.p.id+'/comments/'+c.id+'/report',{method:'POST',body:JSON.stringify({reason:'OTHER'})});setError(ru?'Жалоба отправлена':'Report submitted');}catch{setError('Could not report');}}}>{ru?'Пожаловаться':'Report'}</button></>}/>)}</div>
-          {cursor&&<button onClick={async()=>{try {const r=await api<{items:typeof comments;nextCursor:string|null}>('/showcase/comments/'+pending!.p.id+'?cursor='+cursor);setComments(c=>[...c,...r.items]);setCursor(r.nextCursor);}catch{setError('Could not load comments');}}}>{ru?'Ещё':'Load more'}</button>}
-          {<form onSubmit={e=>{e.preventDefault();void send();}}><input value={text} maxLength={1000} onChange={e=>setText(e.target.value)} placeholder={ru?'Комментарий':'Add a comment'} required/><button disabled={busy||!text.trim()}>{ru?'Отправить':'Send'}</button></form>}
-          <small>{ru?'Комментарий будет виден на сайте и в Mini App.':'Your comment will appear on the website and in the Mini App.'}</small></>}
+            actions={<>{c.canDelete&&<button onClick={async()=>{try{await api('/feed/'+pending!.p.id+'/comments/'+c.id,{method:'DELETE'});await perform(pending!.p,'comment');await refresh();}catch{setError('Could not delete comment');}}}>{'Delete'}</button>}
+            <button onClick={async()=>{try{await api('/feed/'+pending!.p.id+'/comments/'+c.id+'/report',{method:'POST',body:JSON.stringify({reason:'OTHER'})});setError('Report submitted');}catch{setError('Could not report');}}}>{'Report'}</button></>}/>)}</div>
+          {cursor&&<button onClick={async()=>{try {const r=await api<{items:typeof comments;nextCursor:string|null}>('/showcase/comments/'+pending!.p.id+'?cursor='+cursor);setComments(c=>[...c,...r.items]);setCursor(r.nextCursor);}catch{setError('Could not load comments');}}}>{'Load more'}</button>}
+          {<form onSubmit={e=>{e.preventDefault();void send();}}><input value={text} maxLength={1000} onChange={e=>setText(e.target.value)} placeholder={'Add a comment'} required/><button disabled={busy||!text.trim()}>{'Send'}</button></form>}
+          <small>{'Your comment will appear on the website and in the Mini App.'}</small></>}
         {error&&<p role="alert">{error}</p>}
-        <BaseDialog.Close>{ru?'Закрыть':'Close'}</BaseDialog.Close>
+        <BaseDialog.Close>{'Close'}</BaseDialog.Close>
       </BaseDialog.Popup></BaseDialog.Portal>
     </BaseDialog.Root>{error&&!dialog&&<p role="alert">{error}</p>}</>;
 }

@@ -54,3 +54,11 @@ navigation and responsive page sizing remain web-specific.
 
 With a configured GTM container and consent, Message emits
 `telegram_message_click` without model identifiers or message contents.
+
+## Web language and branding
+
+The public website currently serves English UI for all browser languages and
+query parameters. Captions use a current saved English translation when
+available and otherwise retain the original text. No translation job is started.
+Public canonical URLs and sitemap entries omit language parameters. The Mini App
+keeps its existing localization. Both surfaces use the approved GPoint monogram.

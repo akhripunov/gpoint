@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { telegramStarsTestMode } from './telegram-stars.js';
 import { resolveSession } from './session.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
-import { localizedPostCaption, contentLanguage } from './post-localization.js';
+import { localizedPostCaption } from './post-localization.js';
 import { imageUrl } from './media-delivery.js';
 import { ShowcasePage, type ShowcaseData } from '@gpoint/contracts/showcase';
 
@@ -27,7 +27,6 @@ async function dto(p: any, lang: string, uid?: string) {
       id:m.media.id, kind:m.media.kind, width:m.media.width, height:m.media.height, blurHash:m.media.blurHash, readUrl:imageUrl(m.media.id,'FEED')
     })) };
 }
-function language(q?: string, header?: string) { return q === 'ru' || q === 'en' ? q : contentLanguage(header); }
 function pathFor(kind:string, id:string) { return '/' + kind + '/' + encodeURIComponent(id); }
 
 @Controller('showcase')
@@ -35,7 +34,7 @@ export class ShowcaseController {
   @Get('data') async data(@Query('kind') kind = 'feed', @Query('id') id?: string, @Query('cursor') cursor?: string,
     @Query('lang') lang?: string, @Headers() headers?: Record<string,string|undefined>, @Query('tab') tab?:string): Promise<ShowcaseData> {
     if (!['feed','reels','model','post','reel'].includes(kind)) throw new NotFoundException();
-    const l=language(lang,headers?.['accept-language']);
+    const l='en';
     const uid=resolveSession(headers?.authorization?.replace(/^Bearer\s+/i,'')) ?? undefined;
     let model: ShowcaseData['model'];
     if (kind === 'model') {
@@ -85,7 +84,7 @@ export class ShowcaseController {
     ]);
     const paths=['/','/reels',...models.map(c=>pathFor('model',c.slug)),...posts.map(p=>pathFor(p.isReel?'reel':'post',p.id))];
     return res.type('application/xml').header('Cache-Control','no-store').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
-      paths.flatMap(p=>['en','ru'].map(l=>'<url><loc>'+escapeHtml(origin+p+'?lang='+l)+'</loc></url>')).join('')+'</urlset>');
+      paths.map(p=>'<url><loc>'+escapeHtml(origin+p)+'</loc></url>').join('')+'</urlset>');
   }
   @Get('page') async page(@Query('path') path:string,@Query('lang') lang:string,@Res() res:any,@Query('tab') tab?:string) {
     const match=/^\/(?:((?:model|post|reel))\/([a-zA-Z0-9_-]{1,128})|(reels))?\/?$/.exec(path ?? '/');
@@ -102,6 +101,6 @@ export class ShowcaseController {
       data.kind==='post' || data.kind==='reel' ? {'@context':'https://schema.org','@type':'SocialMediaPosting',headline:title,description,url,datePublished:data.items[0].publishedAt,author:{'@type':'Person',name:data.items[0].creator.displayName}} : {'@context':'https://schema.org','@type':'WebSite',name:'GPoint',url:origin};
     const e=escapeHtml;
     const html=renderToString(h(ShowcasePage,{data}));
-    return res.type('text/html').header('Cache-Control','no-store').send('<!doctype html><html lang="'+data.lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(title)+'</title><meta name="description" content="'+e(description)+'"><link rel="canonical" href="'+e(url+'?lang='+data.lang)+'"><link rel="alternate" hreflang="en" href="'+e(url+'?lang=en')+'"><link rel="alternate" hreflang="ru" href="'+e(url+'?lang=ru')+'"><meta property="og:title" content="'+e(title)+'"><meta property="og:description" content="'+e(description)+'"><meta property="og:url" content="'+e(url)+'"><meta property="og:type" content="website">'+ogImage+'<link rel="stylesheet" href="/assets/web.css"><script type="application/ld+json">'+safeJson(schema)+'</script></head><body><div id="showcase">'+html+'</div><script id="showcase-data" type="application/json">'+safeJson(data)+'</script><script type="module" src="/assets/web.js"></script></body></html>');
+    return res.type('text/html').header('Cache-Control','no-store').send('<!doctype html><html lang="'+data.lang+'"><head><meta charset="utf-8"><link rel="icon" type="image/png" href="/brand/gpoint-logo-approved.png"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>'+e(title)+'</title><meta name="description" content="'+e(description)+'"><link rel="canonical" href="'+e(url)+'"><meta property="og:title" content="'+e(title)+'"><meta property="og:description" content="'+e(description)+'"><meta property="og:url" content="'+e(url)+'"><meta property="og:type" content="website">'+ogImage+'<link rel="stylesheet" href="/assets/web.css"><script type="application/ld+json">'+safeJson(schema)+'</script></head><body><div id="showcase">'+html+'</div><script id="showcase-data" type="application/json">'+safeJson(data)+'</script><script type="module" src="/assets/web.js"></script></body></html>');
   }
 }

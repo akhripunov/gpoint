@@ -1,3 +1,4 @@
+import { GPointMonogram } from './brand-monogram.js';
 import { createElement as h, type ReactNode } from 'react';
 import { ModelProfileContentHeading, ModelProfileGrid, ModelProfileTile, ModelProfileSwitcher, ModelProfileAbout } from './model-profile-content.js';
 import { ModelProfileHeader } from './model-profile-header.js';
@@ -10,60 +11,54 @@ export type ShowcasePost = { id:string; isReel:boolean; caption:string|null; pub
 export type ShowcaseData = { kind:'feed'|'reels'|'model'|'post'|'reel'; id:string|null; lang:string; profileTab?:'posts'|'media'|'reels'; loginEnabled:boolean; analyticsContainerId:string|null; model?:ShowcaseModel; items:ShowcasePost[]; nextCursor:string|null };
 const el = h;
 const path = (kind:string,id:string) => '/' + kind + '/' + encodeURIComponent(id);
-const words = {
-  en:{feed:'Feed',reels:'Reels',message:'Message',discover:'Discover creators',more:'Load more',comments:'Comments',login:'Continue with Telegram',add:'Add a comment',send:'Send',empty:'Nothing published yet',like:'Like',close:'Close',share:'Share',error:'Something went wrong'},
-  ru:{feed:'Лента',reels:'Reels',message:'Написать',discover:'Открывайте авторов',more:'Загрузить ещё',comments:'Комментарии',login:'Продолжить через Telegram',add:'Добавить комментарий',send:'Отправить',empty:'Публикаций пока нет',like:'Нравится',close:'Закрыть',share:'Поделиться',error:'Что-то пошло не так'}
-};
+const w={feed:'Feed',reels:'Reels',message:'Message',more:'Load more',comments:'Comments',login:'Continue with Telegram',add:'Add a comment',send:'Send',empty:'Nothing published yet',like:'Like',close:'Close',share:'Share',error:'Something went wrong'};
 export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
   like:(p:ShowcasePost)=>void; comment:(p:ShowcasePost)=>void; more:()=>void; share?:(p:ShowcasePost)=>void; report?:(p:ShowcasePost)=>void; message?:()=>void;
 }}) {
-  const w=words[data.lang==='ru'?'ru':'en'];
-  const nav=(href:string,label:string,icon:ReactNode,active:boolean)=>el('a',{href:href+'?lang='+data.lang,'aria-current':active?'page':undefined},icon,label);
+  const nav=(href:string,label:string,icon:ReactNode,active:boolean)=>el('a',{href,'aria-current':active?'page':undefined},icon,label);
   const avatar=(c:ShowcaseModel)=>c.avatarUrl?el('img',{className:'avatar tiny',src:c.avatarUrl,alt:''}):el('span',{className:'avatar tiny'},c.displayName.slice(0,2).toUpperCase());
   const reel=(p:ShowcasePost)=>el(ReelFrame,{key:p.id,
     media:p.media.filter(m=>m.kind==='VIDEO').map(m=>el('video',{key:m.id,'data-src':m.readUrl,muted:true,playsInline:true,controls:true,preload:'none'})),
-    overlay:el(ReactFragment,null,el('a',{href:path('model',p.creator.slug)+'?lang='+data.lang},avatar(p.creator),el('strong',null,p.creator.displayName)),el('p',null,p.caption)),
+    overlay:el(ReactFragment,null,el('a',{href:path('model',p.creator.slug)},avatar(p.creator),el('strong',null,p.creator.displayName)),el('p',null,p.caption)),
     actions:el('div',{className:'showcase-reel-actions'},
       el('button',{'aria-label':w.like,'aria-pressed':p.likedByMe,onClick:()=>actions?.like(p)},el(Heart,{size:22}),p.likesCount),
       el('button',{'aria-label':w.comments,onClick:()=>actions?.comment(p)},el(MessageCircle,{size:22}),p.commentsCount),
       el('button',{'aria-label':w.share,onClick:()=>actions?.share?.(p)},el(Send,{size:22}))) });
   const card=(p:ShowcasePost)=>el(PostCardFrame,{key:p.id,label:p.creator.displayName,
-    header:el('a',{className:'post-creator',href:path('model',p.creator.slug)+'?lang='+data.lang},avatar(p.creator),el('strong',null,p.creator.displayName)),
+    header:el('a',{className:'post-creator',href:path('model',p.creator.slug)},avatar(p.creator),el('strong',null,p.creator.displayName)),
     media:el('div',{className:'post-media'},...p.media.map(m=>m.kind==='VIDEO'
       ?el('video',{key:m.id,...(p.isReel?{'data-src':m.readUrl,muted:true}:{src:m.readUrl}),controls:true,playsInline:true,preload:'none'})
       :el('img',{key:m.id,src:m.readUrl,alt:p.creator.displayName,loading:'lazy',width:m.width??undefined,height:m.height??undefined}))),
     actions:el(ReactFragment,null,
       el('button',{type:'button','aria-label':w.like,'aria-pressed':p.likedByMe,onClick:()=>actions?.like(p)},el(Heart,{size:22,fill:p.likedByMe?'currentColor':'none'}),p.likesCount),
       el('button',{type:'button','aria-label':w.comments,onClick:()=>actions?.comment(p)},el(MessageCircle,{size:22}),p.commentsCount),
-      el('details',{className:'showcase-post-menu'},el('summary',{'aria-label':data.lang==='ru'?'Действия':'Post actions'},el(MoreHorizontal,{size:22})),
+      el('details',{className:'showcase-post-menu'},el('summary',{'aria-label':'Post actions'},el(MoreHorizontal,{size:22})),
         el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.share?.(p);}},el(Share2,{size:16}),w.share),
-        el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.report?.(p);}},data.lang==='ru'?'Пожаловаться':'Report')),
+        el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.report?.(p);}},'Report')),
       el('button',{type:'button','aria-label':w.share,onClick:()=>actions?.share?.(p)},el(Send,{size:22}))),
     caption:el('p',{className:'post-caption'},el('strong',null,p.creator.displayName),' ',p.caption)
   });
   const model=data.model;
-  const tabs = ['posts','media','reels'] as const;
-  const tabNames = data.lang==='ru' ? {posts:'Публикации',media:'Медиа',reels:'Reels'} : {posts:'Posts',media:'Media',reels:'Reels'};
-  const selector = el(ModelProfileSwitcher,{active:data.profileTab??'posts',labels:tabNames,chooseLabel:data.lang==='ru'?'Выбрать тип контента':'Choose content type, current',
-    hrefFor:tab=>'?lang='+data.lang+'&tab='+tab});
+  const tabNames = {posts:'Posts',media:'Media',reels:'Reels'};
+  const selector = el(ModelProfileSwitcher,{active:data.profileTab??'posts',labels:tabNames,chooseLabel:'Choose content type, current',
+    hrefFor:tab=>'?tab='+tab});
   return el('div',{className:'showcase-shell'},
-    el('aside',{className:'showcase-nav'},el('a',{className:'showcase-brand',href:'/?lang='+data.lang},'GPoint'),
-      el('nav',null,nav('/',w.feed,el(House,{size:21}),data.kind==='feed'),nav('/reels',w.reels,el(SquarePlay,{size:21}),data.kind==='reels')),
-      el('div',{className:'showcase-languages','aria-label':'Language'},...['en','ru'].map(lang=>el('a',{key:lang,href:'?lang='+lang,hrefLang:lang,'aria-current':data.lang===lang?'true':undefined},lang.toUpperCase())))),
+    el('aside',{className:'showcase-nav'},el('a',{className:'showcase-brand',href:'/', 'aria-label':'GPoint home'},el(GPointMonogram)),
+      el('nav',null,nav('/',w.feed,el(House,{size:21}),data.kind==='feed'),nav('/reels',w.reels,el(SquarePlay,{size:21}),data.kind==='reels'))),
     el('main',{className:'showcase-main'},
       model ? el('section',{className:'model-profile showcase-model','aria-label':model.displayName},
         el(ModelProfileHeader,{avatar:model.avatarUrl?el('img',{src:model.avatarUrl,alt:model.displayName+' avatar'}):model.displayName.slice(0,2).toUpperCase(),name:model.displayName,
           controls:el('a',{className:'model-profile-message',href:'https://t.me/gpointappbot?startapp='+encodeURIComponent('message_'+model.slug),onClick:()=>actions?.message?.()},el(MessageCircle,{size:18}),w.message),
-          stats:el(ReactFragment,null,el('span',null,el('strong',null,model.postsCount??0),el('small',null,data.lang==='ru'?'Публикации':'Posts')),el('span',null,el('strong',null,model.followersCount??0),el('small',null,data.lang==='ru'?'Подписчики':'Followers')))}),
+          stats:el(ReactFragment,null,el('span',null,el('strong',null,model.postsCount??0),el('small',null,'Posts')),el('span',null,el('strong',null,model.followersCount??0),el('small',null,'Followers')))}),
         el('div',{className:'model-profile-main'},
           el(ModelProfileContentHeading,{selector}),
           el(ModelProfileGrid,{children:data.items.flatMap(p=>{
             const media=data.profileTab==='media'?p.media:p.media.slice(0,1);
-            const href=path(p.isReel?'reel':'post',p.id)+'?lang='+data.lang;
+            const href=path(p.isReel?'reel':'post',p.id);
             return media.length?media.map(m=>el(ModelProfileTile,{key:m.id,src:m.readUrl,kind:m.kind,name:model.displayName,caption:p.caption,href})):
               [el(ModelProfileTile,{key:p.id,name:model.displayName,caption:p.caption,href})];
           })}),
-          model.bio&&el(ModelProfileAbout,{label:(data.lang==='ru'?'О модели ':'About ')+model.displayName,bio:model.bio})))
+          model.bio&&el(ModelProfileAbout,{label:'About '+model.displayName,bio:model.bio})))
       : el(ReactFragment,null,
         el('header',{className:'showcase-heading'},el('h1',null,data.kind==='reels'?w.reels:data.kind==='reel'?w.reels:data.kind==='post'?w.feed:w.feed)),
         el('section',{className:data.kind==='reels'||data.kind==='reel'?'showcase-reels':'showcase-feed'},...data.items.map(p=>data.kind==='reels'||data.kind==='reel'?reel(p):card(p)))),

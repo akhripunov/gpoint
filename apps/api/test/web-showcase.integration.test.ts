@@ -39,12 +39,20 @@ test('public browsing, SSR, visibility and sitemap',async()=>{
   assert.equal(feed.status,200);assert.ok(feed.body.items.some((p:any)=>p.id===postId));
   assert.equal((await call('/showcase/data?kind=post&id='+hiddenId)).status,404);
   const page=await fetch(base+'/showcase/page?path=/post/'+postId+'&lang=ru');
-  const html=await page.text();assert.equal(page.status,200);assert.match(html,/application\/ld\+json/);assert.match(html,/post-card-v2/);
-  const xml=await (await fetch(base+'/showcase/sitemap.xml')).text();assert.ok(xml.includes(postId));assert.ok(!xml.includes(hiddenId));
+  const html=await page.text();assert.match(html,/<html lang="en">/);assert.match(html,/rel="canonical" href="https:\/\/gpoint.one\/post\//);assert.doesNotMatch(html,/hreflang|showcase-languages/);assert.match(html,/gpoint-logo-approved.png/);assert.equal(page.status,200);assert.match(html,/application\/ld\+json/);assert.match(html,/post-card-v2/);
+  const xml=await (await fetch(base+'/showcase/sitemap.xml')).text();assert.ok(xml.includes(postId));assert.ok(!xml.includes('lang=ru'));assert.ok(!xml.includes('lang=en'));assert.ok(!xml.includes(hiddenId));
   assert.equal((await call('/showcase/data?kind=reel&id='+reelId)).status,200);
   await db.post.update({where:{id:postId},data:{status:'HIDDEN'}});
   assert.equal((await call('/showcase/data?kind=post&id='+postId)).status,404);
   await db.post.update({where:{id:postId},data:{status:'PUBLISHED'}});
+});
+test('web always uses English and falls back to the original caption without a saved translation',async()=>{
+  const source='Original caption';
+  await db.post.update({where:{id:postId},data:{sourceText:source,sanitizedText:source,sourceLanguage:'ru'}});
+  const read=async()=>{const r=await fetch(base+'/showcase/data?kind=post&id='+postId+'&lang=ru',{headers:{'accept-language':'ru-RU'}});return r.json();};
+  const fallback=await read();assert.equal(fallback.lang,'en');assert.equal(fallback.items[0].caption,source);
+  await db.postTranslation.create({data:{postId,language:'en',text:'English caption',provider:'saved',sourceHash:createHash('sha256').update(source).digest('hex')}});
+  assert.equal((await read()).items[0].caption,'English caption');
 });
 test('shared likes and comments across sessions and reels',async()=>{
   assert.equal((await call('/auth/telegram-web',undefined,'POST',{...signed(Number(stamp)),hash:'0'.repeat(64)})).status,401);
