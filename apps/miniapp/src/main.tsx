@@ -409,7 +409,7 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
   const c = q.data;
   const viewerCreatorStatus = (viewerCreator.error as { status?: number } | null)?.status;
   const canSendGift = viewerCreator.data
-    ? viewerCreator.data.creator.id !== c.id
+    ? viewerCreator.data.creator?.id !== c.id
     : viewerCreator.isError && viewerCreatorStatus === 404;
   const profilePosts = p.data?.items ?? c.posts;
   const fixturePostCount = (c as typeof c & { postsCount?: number }).postsCount;
