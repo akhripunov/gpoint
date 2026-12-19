@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 
 test("shared viewport keeps the subscriber composer and history inside Telegram visible bounds", async ({ page }) => {
-  await installMiniAppBrowserMocks(page);
+  await installMiniAppBrowserMocks(page, { existingHistory: true, chatHistoryAccepted: true });
   await page.route("https://telegram.org/js/telegram-web-app.js", route => route.fulfill({
     contentType: "application/javascript",
     body: `
@@ -66,7 +66,7 @@ test("shared viewport keeps the subscriber composer and history inside Telegram 
     await checkBounds(height, 0, width > height ? 24 : 0);
   }
   await page.getByRole("button", {name:"Back to messages"}).click();
-  await expect(page.getByRole("heading", {name:"Messages", exact:true})).toBeVisible();
+  await expect(page.getByRole("region", {name:"Messages", exact:true})).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.body).overflowY)).not.toBe("hidden");
 });
 

@@ -32,12 +32,12 @@ async function installCreatorGenomeMocks(page: Page, initialPersonas = [{ id: 'f
   let failNextSave = failSave;
   let provisioning = false;
   let provisioningAvailable = true;
-  await page.route('http://127.0.0.1:5199/creator/**', async (route) => {
+  await page.route('http://127.0.0.1:5399/creator/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/creator/channel/selection/prepare') {
       await route.fulfill({ json: { requestId: 'fixture-request', challengeId: 'fixture-challenge' } });
     } else if (url.pathname === '/creator/me') {
-      await route.fulfill({ json: { creator: { id: 'fixture-maya', displayName: 'Maya', slug: 'maya', bio: '', status: 'APPROVED' }, vip: null } });
+      await route.fulfill({ json: { creator: { id: 'fixture-maya', displayName: 'Maya', slug: 'maya', bio: '', status: 'APPROVED' }, creatorRegistered: true, vip: null } });
     } else if (url.pathname === '/creator/me/dashboard') {
       await route.fulfill({ json: { creator: { id: 'fixture-maya', displayName: 'Maya', slug: 'maya', status: 'APPROVED' }, channel: null, stats: null, importedPosts: [] } });
     } else if (url.pathname === '/creator/me/telegram-channel') {
@@ -48,6 +48,8 @@ async function installCreatorGenomeMocks(page: Page, initialPersonas = [{ id: 'f
       await route.fulfill({ json: { profileViews: 0, followers: 0, postViews: 0, reelViews: 0 } });
     } else if (url.pathname === '/creator/me/personas') {
       await route.fulfill({ json: { items: initialPersonas } });
+    } else if (/^\/creator\/me\/personas\/[^/]+\/test-chat$/.test(url.pathname)) {
+      await route.fulfill({ json: { enabled: true, started: false, generation: 1, remaining: 5, resetsAt: null } });
     } else if (url.pathname === '/creator/me/persona-genome' && route.request().method() === 'GET') {
       const creatorId = url.searchParams.get('creatorId');
       await route.fulfill({ json: { creatorId, card: savedCard, provisioned: true, provisioning, provisioningAvailable } });
@@ -128,7 +130,7 @@ test('My AI guided personalization maps and saves all three sections without exp
   await expect(page.getByRole('button', { name: 'Synthetic QA' })).toHaveCount(0);
   await expect(page.getByLabel('AI character')).toHaveCount(0);
   await expect(page.getByText('Persona Genome')).toHaveCount(0);
-  await expect(page.getByText('Test your AI')).toHaveCount(0);
+  await expect(page.getByText('Test your AI')).toBeVisible();
   await captureResponsiveLayout(page, 'about-me');
 
   await page.getByRole('button', { name: 'Travel', exact: true }).click();
@@ -164,7 +166,7 @@ test('My AI guided personalization maps and saves all three sections without exp
   expect(card.data.tip_personality).toBe('A short existing tip close.');
   expect(card.data.system_prompt).toContain('An authored opening that should remain intact.');
   expect(card.data.system_prompt).toContain("I'm shy at first, but I love making people laugh.");
-  await expect(page.getByText('Updating your AI…')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Test your AI' }).getByText('Updating your AI…')).toBeVisible();
   mocks.setProvisioning(false);
   await page.waitForTimeout(3200);
   await expect(page.getByText('Ready', { exact: true })).toBeVisible();

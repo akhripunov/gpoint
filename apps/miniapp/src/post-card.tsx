@@ -14,11 +14,10 @@ function Comments({ id, onCount }: { id: string; onCount: (delta: number) => voi
   const qc = useQueryClient();
   const toast = useGPointToast();
   const [text, setText] = useState("");
-  const [publicWeb, setPublicWeb] = useState(false);
   const comments = useInfiniteQuery({ queryKey:["post-comments",id], initialPageParam:undefined as string|undefined,
     queryFn:({pageParam}) => postComments(id,pageParam), getNextPageParam:page => page.nextCursor ?? undefined });
   const refresh = () => { void qc.invalidateQueries({predicate:q => ["feed","posts","creator","linked-post"].includes(String(q.queryKey[0]))}); return qc.invalidateQueries({queryKey:["post-comments",id]}); };
-  const create = useMutation({mutationFn:() => addPostComment(id,text,publicWeb),onSuccess:() => { setText(""); setPublicWeb(false); onCount(1); void refresh(); },onError:() => toast.error(tr("Something went wrong"))});
+  const create = useMutation({mutationFn:() => addPostComment(id,text),onSuccess:() => { setText(""); onCount(1); void refresh(); },onError:() => toast.error(tr("Something went wrong"))});
   const remove = useMutation({mutationFn:(commentId:string) => deletePostComment(id,commentId),onSuccess:() => {onCount(-1); void refresh();},onError:() => toast.error(tr("Something went wrong"))});
   const report = useMutation({mutationFn:(commentId:string) => reportContent(id,"OTHER",commentId),onSuccess:() => toast.success(tr("Report submitted")),onError:() => toast.error(tr("Something went wrong"))});
   const rows = comments.data?.pages.flatMap(p => p.items);
@@ -38,7 +37,6 @@ function Comments({ id, onCount }: { id: string; onCount: (delta: number) => voi
       </div>)}
       {comments.hasNextPage && <button onClick={() => void comments.fetchNextPage()}>{tr("Load more")}</button>}
     </div>
-    <label className="post-web-consent"><input type="checkbox" checked={publicWeb} onChange={e=>setPublicWeb(e.target.checked)}/> {tr("Show on public website")}</label>
     <form className="post-comments-composer" onSubmit={e => {e.preventDefault(); if(text.trim() && !create.isPending) create.mutate();}}>
       <input aria-label={tr("Add a comment")} placeholder={tr("Add a comment")} maxLength={1000} value={text} onChange={e => setText(e.target.value)}/>
       <button className="post-comment-send" aria-label={tr("Send")} disabled={!text.trim() || create.isPending} type="submit"><Send size={20} aria-hidden="true"/></button>

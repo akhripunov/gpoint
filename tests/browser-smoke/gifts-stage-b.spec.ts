@@ -7,14 +7,14 @@ test("test-only gift flow preserves draft and restores confirmed and refunded ev
   await installMiniAppBrowserMocks(page, { existingHistory: true });
   let status = "PENDING";
   let created = 0;
-  await page.route("http://127.0.0.1:5199/messages/state", async route => {
-    await route.fulfill({ headers: { "access-control-allow-origin": "http://127.0.0.1:5189", "access-control-allow-credentials": "true" },
+  await page.route("http://127.0.0.1:5399/messages/state", async route => {
+    await route.fulfill({ headers: { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true" },
       json: { enabled: true, giftTestEnabled: true, chatHistory: true, onboardingCompleted: true, disclosureRequired: false, ageAssuranceRequired: false } });
   });
   // The API and Telegram bridge here are local browser fixtures.
-  await page.route("http://127.0.0.1:5199/gifts/**", async route => {
+  await page.route("http://127.0.0.1:5399/gifts/**", async route => {
     const path = new URL(route.request().url()).pathname;
-    const headers = { "access-control-allow-origin": "http://127.0.0.1:5189", "access-control-allow-credentials": "true", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,OPTIONS" };
+    const headers = { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,OPTIONS" };
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     let json: unknown;
     if (path === "/gifts/catalog") json = { environment: "TEST", maxStars: 10000, stepStars: 5, items: [
@@ -72,11 +72,11 @@ test("test-only gift flow preserves draft and restores confirmed and refunded ev
 
 test("test-only creator Tips shows ledger totals, received gifts and refunds", async ({ page }) => {
   await installMiniAppBrowserMocks(page);
-  await page.route("http://127.0.0.1:5199/creator/**", async route => {
+  await page.route("http://127.0.0.1:5399/creator/**", async route => {
     const path = new URL(route.request().url()).pathname;
     const creator = { id: "test-owner", displayName: "Maya", slug: "maya", status: "APPROVED" };
     const data: Record<string, unknown> = {
-      "/creator/me": { creator, vip: null },
+      "/creator/me": { creator, creatorRegistered: true, vip: null },
       "/creator/me/dashboard": { creator, channel: null, stats: null, importedPosts: [] },
       "/creator/me/telegram-channel": { id: "test-channel", title: "Maya", status: "CONNECTED", importMode: "AUTO", importPaused: false },
       "/creator/me/analytics": { followers: 0, profileViews: 0, activeChats: 0 },
@@ -84,7 +84,7 @@ test("test-only creator Tips shows ledger totals, received gifts and refunds", a
     };
     return path in data ? route.fulfill({ json: data[path] }) : route.fallback();
   });
-  await page.route("http://127.0.0.1:5199/gifts/creator-tips*", route => route.fulfill({ json: {
+  await page.route("http://127.0.0.1:5399/gifts/creator-tips*", route => route.fulfill({ json: {
     environment: "TEST", thisMonthStars: 80, lifetimeStars: 80, withdrawableStars: null, giftsReceived: 1,
     uniqueSupporters: 1, averageGiftValue: 100, received: [{ id: "test-gift", giftId: "rose", giftName: "Rose", amountStars: 100, creatorStars: 80, occurredAt: "2026-10-02T10:00:30.000Z", status: "DELIVERED" }],
     items: [{ id: "test-credit", operation: "CREDIT", amountStars: 80, occurredAt: "2026-10-02T10:00:30.000Z" }], nextCursor: null,

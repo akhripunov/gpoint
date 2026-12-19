@@ -6,10 +6,10 @@ async function unreadFixture(page:Page, options:{count?:number;other?:number;lon
   const count=options.count??2;
   const rows=Array.from({length:count},(_,i)=>({id:`2396112c-8425-440b-890a-${String(i).padStart(12,'0')}`,role:'assistant',text:`Incoming ${i} ${options.long?'Long visible text. '.repeat(90):''}`,occurredAt:new Date().toISOString(),incomingReadAt:null as string|null}));
   const state={summaryCalls:0,inboxCalls:0,reads:[] as string[][],failReads:options.failReads??0,holdNext:false,held:false,release:()=>{},hidden:false,other:options.other??0};
-  await page.route('http://127.0.0.1:5199/messages**',async route=>{
+  await page.route('http://127.0.0.1:5399/messages**',async route=>{
     if(route.request().method()==='OPTIONS'){await route.fallback();return;}
     const path=new URL(route.request().url()).pathname;
-    const headers={'access-control-allow-origin':'http://127.0.0.1:5189','access-control-allow-credentials':'true'};
+    const headers={'access-control-allow-origin':'http://127.0.0.1:5389','access-control-allow-credentials':'true'};
     const n=rows.filter(r=>r.incomingReadAt===null).length;
     let data:any;let status=200;
     if(path==='/messages/unread'){
@@ -102,13 +102,13 @@ for(const [width,height] of [[390,844],[360,800],[393,852],[430,932]])test(`unre
 
 test('account change cancels pending old-owner summary in a mounted provider',async({page})=>{
   let oldStarted=false;let release=()=>{};let newCalls=0;
-  await page.route('http://127.0.0.1:5199/auth/browser',route=>route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5189','access-control-allow-headers':'authorization,content-type'},contentType:'application/json',body:JSON.stringify({accessToken:route.request().postDataJSON()?.testKey==='2'?'token-b':'token-a'})}));
-  await page.route('http://127.0.0.1:5199/me',route=>route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5189','access-control-allow-headers':'authorization,content-type'},contentType:'application/json',body:JSON.stringify({id:'fixture'})}));
-  await page.route('http://127.0.0.1:5199/messages/unread',async route=>{
-    if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers:{'access-control-allow-origin':'http://127.0.0.1:5189','access-control-allow-headers':'authorization,content-type'}});return;}
+  await page.route('http://127.0.0.1:5399/auth/browser',route=>route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5389','access-control-allow-headers':'authorization,content-type'},contentType:'application/json',body:JSON.stringify({accessToken:route.request().postDataJSON()?.testKey==='2'?'token-b':'token-a'})}));
+  await page.route('http://127.0.0.1:5399/me',route=>route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5389','access-control-allow-headers':'authorization,content-type'},contentType:'application/json',body:JSON.stringify({id:'fixture'})}));
+  await page.route('http://127.0.0.1:5399/messages/unread',async route=>{
+    if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers:{'access-control-allow-origin':'http://127.0.0.1:5389','access-control-allow-headers':'authorization,content-type'}});return;}
     const old=route.request().headers().authorization==='Bearer token-a';
     if(old){oldStarted=true;await new Promise<void>(resolve=>{release=resolve;});}else newCalls++;
-    try{await route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5189'},contentType:'application/json',body:JSON.stringify({totalUnread:old?99:2,items:[{creatorId:old?'old':'new',unreadCount:old?99:2}]})});}catch(error){if(!route.request().failure())throw error;}
+    try{await route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5389'},contentType:'application/json',body:JSON.stringify({totalUnread:old?99:2,items:[{creatorId:old?'old':'new',unreadCount:old?99:2}]})});}catch(error){if(!route.request().failure())throw error;}
   });
   const harness='/@fs'+process.cwd()+'/tests/browser-smoke/unread-harness.tsx';
   await page.route('**/unread-provider-harness',route=>route.fulfill({contentType:'text/html',body:`<div id="root"></div><script type="module">import RefreshRuntime from "/@react-refresh"; RefreshRuntime.injectIntoGlobalHook(window); window.$RefreshReg$=()=>{}; window.$RefreshSig$=()=>type=>type; window.__vite_plugin_react_preamble_installed__=true;</script><script type="module" src="${harness}"></script>`}));
@@ -123,14 +123,14 @@ test('account change cancels pending old-owner summary in a mounted provider',as
 
 test('first summary reconciles an Inbox snapshot taken before a new incoming dialogue',async({page})=>{
   await installMiniAppBrowserMocks(page,{chatHistoryAccepted:true});let calls=0;
-  await page.route('http://127.0.0.1:5199/messages',async route=>{
+  await page.route('http://127.0.0.1:5399/messages',async route=>{
     if(route.request().method()==='OPTIONS'){await route.fallback();return;}
-    calls++;await route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5189'},contentType:'application/json',body:JSON.stringify({items:calls===1?[]:[{creator:{id:'browser-smoke-model-id',slug:'models_hub',displayName:'Models Hub',verified:true},lastMessagePreview:'New arrival',lastMessageRole:'assistant',lastMessageAt:new Date().toISOString(),unreadCount:1}],nextCursor:null})});
+    calls++;await route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5389'},contentType:'application/json',body:JSON.stringify({items:calls===1?[]:[{creator:{id:'browser-smoke-model-id',slug:'models_hub',displayName:'Models Hub',verified:true},lastMessagePreview:'New arrival',lastMessageRole:'assistant',lastMessageAt:new Date().toISOString(),unreadCount:1}],nextCursor:null})});
   });
-  await page.route('http://127.0.0.1:5199/messages/unread',async route=>{
+  await page.route('http://127.0.0.1:5399/messages/unread',async route=>{
     if(route.request().method()==='OPTIONS'){await route.fallback();return;}
     await expect.poll(()=>calls).toBeGreaterThan(0);
-    await route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5189'},contentType:'application/json',body:JSON.stringify({totalUnread:1,items:[{creatorId:'browser-smoke-model-id',unreadCount:1}]})});
+    await route.fulfill({headers:{'access-control-allow-origin':'http://127.0.0.1:5389'},contentType:'application/json',body:JSON.stringify({totalUnread:1,items:[{creatorId:'browser-smoke-model-id',unreadCount:1}]})});
   });
   await page.goto('/messages');await expect(page.locator('.bottom-nav .messages-unread-badge')).toHaveText('1');
   await expect(page.getByRole('button',{name:/Models Hub/})).toBeVisible();

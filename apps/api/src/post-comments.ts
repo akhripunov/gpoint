@@ -35,14 +35,14 @@ export class PostCommentsController {
     const page = rows.slice(0,20);
     return { items:await serialize(page,uid), nextCursor:rows.length > 20 ? page.at(-1)!.id : null };
   }
-  @Post(':id/comments') async create(@Headers() h: Record<string,string|undefined>, @Param('id') id:string, @Body() b:{text?:unknown;publicWebEnabled?:unknown}) {
+  @Post(':id/comments') async create(@Headers() h: Record<string,string|undefined>, @Param('id') id:string, @Body() b:{text?:unknown}) {
     const uid = user(h); const text = commentText(b.text); await requirePost(id);
     // Serialize per-user writes to keep the rate limit effective under concurrent requests.
     const row = await db.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${uid} FOR UPDATE`;
       const count = await tx.postComment.count({ where:{ userId:uid, createdAt:{ gte:new Date(Date.now()-60000) } } });
       if (count >= 10) throw new BadRequestException('comment rate limit');
-      return tx.postComment.create({ data:{ postId:id, userId:uid, text, publicWebEnabled:b.publicWebEnabled === true } });
+      return tx.postComment.create({ data:{ postId:id, userId:uid, text } });
     });
     return (await serialize([row],uid))[0];
   }

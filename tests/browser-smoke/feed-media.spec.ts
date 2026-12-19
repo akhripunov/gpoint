@@ -5,7 +5,7 @@ test("prioritizes the first feed photos and reserves their image space while the
   const { errors } = await installMiniAppBrowserMocks(page);
   let releaseImage!: () => void;
   const imageCanLoad = new Promise<void>((resolve) => { releaseImage = resolve; });
-  await page.route("http://127.0.0.1:5189/media/assets/fixture-post-01", async (route) => {
+  await page.route("http://127.0.0.1:5389/media/assets/fixture-post-01", async (route) => {
     await imageCanLoad;
     await route.fulfill({ status: 200, contentType: "image/jpeg", path: "design/assets/creator-profile/post-01.jpg" });
   });

@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 test.beforeEach(async ({ page }, testInfo) => {
   await installMiniAppBrowserMocks(page, {
+    appLanguage: testInfo.title.includes("age assurance") ? "ru" : "en",
     ageAssuranceRequired: testInfo.title.includes("age assurance blocks") || testInfo.title.includes("age assurance self-attestation"),
     aiAvailable: !testInfo.title.includes("provider-disabled"),
     pendingReply: testInfo.title.includes("pending send"),
@@ -118,7 +119,7 @@ test("age assurance self-attestation persists and returns to the requested Messa
   await page.goto("/messages", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Продолжить в GPoint" })).toBeVisible();
   await page.getByRole("button", { name: "Мне 18+" }).click();
-  await expect(page.locator('.messages-inbox[aria-label="Messages"]')).toBeVisible();
+  await expect(page.locator('.messages-inbox[aria-label="Сообщения"]')).toBeVisible();
   await expect(page).toHaveURL(/\/messages$/);
 });
 
@@ -134,9 +135,9 @@ test("provider-disabled chat remains readable and blocks sending without a fake 
 test('unread badge persists across refresh and reading one dialogue keeps the other count', async ({page})=>{
   let ownUnread=2;let inboxRequests=0;const reads:string[][]=[];
   const ids=['2396112c-8425-440b-890a-14ebc49e94c2','3c3a4a49-4594-4e08-8daa-5bcbd470803d'];
-  await page.route('http://127.0.0.1:5199/messages**',async route=>{
+  await page.route('http://127.0.0.1:5399/messages**',async route=>{
     const path=new URL(route.request().url()).pathname;
-    const headers={'access-control-allow-origin':'http://127.0.0.1:5189','access-control-allow-credentials':'true'};
+    const headers={'access-control-allow-origin':'http://127.0.0.1:5389','access-control-allow-credentials':'true'};
     if(route.request().method()==='OPTIONS'){await route.fallback();return;}
     let data:any;
     if(path==='/messages/unread')data={totalUnread:ownUnread+3,items:[{creatorId:'browser-smoke-model-id',unreadCount:ownUnread},{creatorId:'other-model',unreadCount:3}]};
@@ -167,7 +168,7 @@ test('unread badge persists across refresh and reading one dialogue keeps the ot
 
 test("late native character reaction appears on the same persisted user bubble", async ({ page }) => {
   let historyRequests = 0;
-  await page.route('http://127.0.0.1:5199/messages/creator/browser-smoke-model-id*', async route => {
+  await page.route('http://127.0.0.1:5399/messages/creator/browser-smoke-model-id*', async route => {
     if (route.request().method() !== 'GET' || new URL(route.request().url()).pathname !== '/messages/creator/browser-smoke-model-id') {
       await route.fallback(); return;
     }

@@ -170,7 +170,6 @@ model CreatorProfile {
   // Authored Eros Character v1.1 document; Eros remains the runtime authority.
   personaGenomeJson String?
   isTestPersona Boolean @default(false)
-  publicWebEnabled Boolean @default(false)
   channelRegisteredAt DateTime?
   avatarMediaId String?
   coverMediaId String?
@@ -979,7 +978,6 @@ model SmartImportJob {
 }
 
 model PostComment {
-  publicWebEnabled Boolean @default(false)
   id String @id @default(cuid())
   postId String
   userId String

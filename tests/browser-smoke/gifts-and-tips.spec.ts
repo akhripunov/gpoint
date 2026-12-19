@@ -8,10 +8,10 @@ const creator = { id: "gift-test-creator", displayName: "Models Hub", slug: "mod
 
 async function installCreatorEarningsFixture(page: Parameters<typeof installMiniAppBrowserMocks>[0]) {
   await installMiniAppBrowserMocks(page);
-  await page.route("http://127.0.0.1:5199/creator/**", async (route) => {
+  await page.route("http://127.0.0.1:5399/creator/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const data = path === "/creator/me"
-      ? { creator, vip: null }
+      ? { creator, creatorRegistered: true, vip: null }
       : path === "/creator/me/dashboard"
         ? { creator, channel: null, stats: null, importedPosts: [] }
         : path === "/creator/me/telegram-channel"
@@ -45,7 +45,7 @@ test("Tips details use honest unavailable values and fit the four mobile viewpor
   const requests: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.origin === "http://127.0.0.1:5199") requests.push(`${request.method()} ${url.pathname}`);
+    if (url.origin === "http://127.0.0.1:5399") requests.push(`${request.method()} ${url.pathname}`);
   });
 
   for (const [width, height] of [[360, 800], [390, 844], [393, 852], [430, 932]] as const) {
@@ -73,7 +73,7 @@ test("Gift sheet preserves the message draft and shows a clearly marked confirme
   const requests: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.origin === "http://127.0.0.1:5199") requests.push(`${request.method()} ${url.pathname}`);
+    if (url.origin === "http://127.0.0.1:5399") requests.push(`${request.method()} ${url.pathname}`);
   });
   await page.goto("/messages/models_hub?giftFixture=1&giftEventFixture=1", { waitUntil: "domcontentloaded" });
   const composer = page.getByRole("textbox", { name: "Message" });
@@ -199,7 +199,7 @@ test("public model profile uses the shared gift sheet and hides self-gifting", a
   await page.screenshot({ path: join(screenshotDir, "gift-unavailable-390x844.png"), fullPage: true });
   await unavailableDrawer.getByRole("button", { name: "Close" }).click();
 
-  await page.route("http://127.0.0.1:5199/creator/me", async (route) => route.fulfill({ json: { creator: { ...creator, id: "browser-smoke-model-id" }, vip: null } }));
+  await page.route("http://127.0.0.1:5399/creator/me", async (route) => route.fulfill({ json: { creator: { ...creator, id: "browser-smoke-model-id" }, vip: null } }));
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Models Hub" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send a gift" })).toHaveCount(0);

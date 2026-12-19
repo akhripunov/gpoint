@@ -174,10 +174,7 @@ export const updateAppLanguage = (language: AppLanguage | null) => request<{ app
 
 export type PostCommentDTO = { id: string; name: string; avatarUrl?: string | null; text: string; createdAt: string; canDelete: boolean };
 export const postComments = (id: string, cursor?: string) => request<{items:PostCommentDTO[];nextCursor:string|null}>(`/feed/${encodeURIComponent(id)}/comments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
-export const addPostComment = (id: string, text: string, publicWebEnabled = false) => request<PostCommentDTO>(`/feed/${encodeURIComponent(id)}/comments`, {method:'POST',body:JSON.stringify({text,publicWebEnabled})});
+export const addPostComment = (id: string, text: string) => request<PostCommentDTO>(`/feed/${encodeURIComponent(id)}/comments`, {method:'POST',body:JSON.stringify({text})});
 export const deletePostComment = (id: string, commentId: string) => request(`/feed/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, {method:'DELETE'});
 export const reportContent = (id: string, reason: string, commentId?: string) => request(`/feed/${encodeURIComponent(id)}${commentId ? `/comments/${encodeURIComponent(commentId)}` : ''}/report`, {method:'POST',body:JSON.stringify({reason})});
 export const getFeedPost = (id: string) => request<any>(`/feed/${encodeURIComponent(id)}`);
-
-export const getWebConsent=()=>request<{enabled:boolean}>('/showcase/consent');
-export const setWebConsent=(enabled:boolean)=>request<{enabled:boolean}>('/showcase/consent',{method:'PATCH',body:JSON.stringify({enabled})});

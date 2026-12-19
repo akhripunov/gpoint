@@ -12,10 +12,10 @@ test('My AI preview opens, sends, resets and keeps the mobile viewport clear', a
   let generation = 1;
   let messages: typeof userMessage[] | Array<typeof userMessage | typeof assistantMessage> = [];
   let sentMessageId = 0;
-  await page.route('http://127.0.0.1:5199/creator/**', async (route) => {
+  await page.route('http://127.0.0.1:5399/creator/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/creator/me') {
-      await route.fulfill({ json: { creator: { id: creatorId, displayName: 'Maya', slug: 'maya', bio: '', status: 'APPROVED' }, vip: null } });
+      await route.fulfill({ json: { creator: { id: creatorId, displayName: 'Maya', slug: 'maya', bio: '', status: 'APPROVED' }, creatorRegistered: true, vip: null } });
     } else if (url.pathname === '/creator/me/dashboard') {
       await route.fulfill({ json: { creator: { id: creatorId, displayName: 'Maya', slug: 'maya', status: 'APPROVED' }, channel: { status: 'CONNECTED' }, stats: null, importedPosts: [] } });
     } else if (url.pathname === '/creator/me/telegram-channel') {

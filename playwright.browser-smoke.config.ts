@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const appUrl = "http://127.0.0.1:5189";
+const appUrl = "http://127.0.0.1:5389";
 
 export default defineConfig({
   testDir: "./tests/browser-smoke",
@@ -22,10 +22,10 @@ export default defineConfig({
   },
   webServer: {
     command:
-      "VITE_DEV_BROWSER_AUTH=true VITE_API_URL=http://127.0.0.1:5199 ./node_modules/.bin/vite --host 127.0.0.1 --port 5189 --strictPort",
+      "NODE_ENV=development VITE_DEV_BROWSER_AUTH=true VITE_API_URL=http://127.0.0.1:5399 ./node_modules/.bin/vite --host 127.0.0.1 --port 5389 --strictPort",
     cwd: "apps/miniapp",
     url: appUrl,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 15_000,
   },
 });

@@ -64,7 +64,7 @@ export async function bootstrap() {
       const age = await appAgeState(webDb, resolveSession(token)!);
       if (age.required) return reply.code(403).send({code:'AGE_ASSURANCE_REQUIRED'});
       const id = path.split('/')[2];
-      if (!await webDb.post.findFirst({where:{id,status:'PUBLISHED',safetyClassification:'SAFE',creator:{profile:{status:'APPROVED',isTestPersona:false,publicWebEnabled:true}}},select:{id:true}}))
+      if (!await webDb.post.findFirst({where:{id,status:'PUBLISHED',creator:{profile:{status:'APPROVED',isTestPersona:false}}},select:{id:true}}))
         return reply.code(404).send({message:'Post unavailable'});
     }
   });

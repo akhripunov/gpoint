@@ -8,10 +8,10 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
   const screenshotDir = process.env.CREATOR_EARNINGS_SCREENSHOT_DIR ?? "test-results/browser-smoke";
   await mkdir(screenshotDir, { recursive: true });
   const creator = { id: "synthetic-owner-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" };
-  await page.route("http://127.0.0.1:5199/creator/**", async route => {
+  await page.route("http://127.0.0.1:5399/creator/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let data: unknown;
-    if (path === "/creator/me") data = { creator, vip: null };
+    if (path === "/creator/me") data = { creator, creatorRegistered: true, vip: null };
     else if (path === "/creator/me/dashboard") data = { creator, channel: null, stats: null, importedPosts: [] };
     else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false };
     else if (path === "/creator/me/analytics") data = { followers: 0, profileViews: 0, activeChats: 0 };
@@ -236,11 +236,11 @@ test("Creator Earnings reports API failures and offers a retry without showing a
   await installMiniAppBrowserMocks(page);
   let earningsRequests = 0;
   const creator = { id: "synthetic-owner-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" };
-  await page.route("http://127.0.0.1:5199/creator/**", async route => {
+  await page.route("http://127.0.0.1:5399/creator/**", async route => {
     const path = new URL(route.request().url()).pathname;
     let data: unknown;
     let status = 200;
-    if (path === "/creator/me") data = { creator, vip: null };
+    if (path === "/creator/me") data = { creator, creatorRegistered: true, vip: null };
     else if (path === "/creator/me/dashboard") data = { creator, channel: null, stats: null, importedPosts: [] };
     else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false };
     else if (path === "/creator/me/analytics") data = { followers: 0, profileViews: 0, activeChats: 0 };

@@ -2,6 +2,7 @@ import { CommentRow } from '../../../packages/contracts/src/comment-row.js';
 import React, { useEffect, useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { ShowcasePage, type ShowcaseData, type ShowcasePost } from '../../../packages/contracts/src/showcase.js';
+import { startWebAnalytics } from './web-analytics.js';
 import { BaseDialog } from './ui';
 import './style.css';
 import './ui/tokens.css';
@@ -17,8 +18,10 @@ async function api<T>(url:string, init:RequestInit={}):Promise<T> {
 }
 function WebApp() {
   const [data,setData]=useState(initial);
+  const [analytics,setAnalytics]=useState<ReturnType<typeof startWebAnalytics>|null>(null);
+  useEffect(()=>{setAnalytics(startWebAnalytics(initial.analyticsContainerId,initial.kind,location.search));},[]);
   const [dialog,setDialog]=useState<'login'|'comments'|'age'|null>(null);
-  const [pending,setPending]=useState<{p:ShowcasePost;action:'like'|'comment'}|null>(null);
+  const [pending,setPending]=useState<{p:ShowcasePost;action:'like'|'comment'|'report'}|null>(null);
   const [comments,setComments]=useState<Array<{id:string;name:string;text:string;createdAt:string;avatarUrl?:string|null;canDelete?:boolean}>>([]);
   const [text,setText]=useState('');
   const [error,setError]=useState('');
@@ -46,12 +49,15 @@ function WebApp() {
     setData(fresh);
   };
   useEffect(()=>{ if(token) void refresh().catch(()=>{token=null;sessionStorage.removeItem(key);}); },[]);
-  async function perform(p:ShowcasePost,action:'like'|'comment') {
+  async function perform(p:ShowcasePost,action:'like'|'comment'|'report') {
     if (!token) {setPending({p,action});setDialog('login');return;}
     try {
       const age=await api<{required:boolean}>('/app-age/state');
       if(age.required){setPending({p,action});setDialog('age');return;}
-      if(action==='like') {
+      if(action==='report') {
+        await api('/feed/'+p.id+'/report',{method:'POST',body:JSON.stringify({reason:'OTHER'})});
+        setDialog(null);setError(ru?'Жалоба отправлена':'Report submitted');
+      } else if(action==='like') {
         const r=await api<{likedByMe:boolean;likesCount:number}>('/feed/'+p.id+'/like',{method:p.likedByMe?'DELETE':'POST'});
         setData(d=>({...d,items:d.items.map(x=>x.id===p.id?{...x,...r}:x)}));setDialog(null);
       } else {
@@ -61,7 +67,7 @@ function WebApp() {
     } catch {setError(ru?'Что-то пошло не так':'Something went wrong');}
   }
   useEffect(()=>{
-    if(dialog!=='login')return;
+    if(dialog!=='login'||!data.loginEnabled)return;
     const host=document.getElementById('telegram-login');
     if(!host)return;
     const bot=import.meta.env.VITE_TELEGRAM_BOT_NAME || 'gpointappbot';
@@ -78,12 +84,16 @@ function WebApp() {
     const script=document.createElement('script');script.src='https://telegram.org/js/telegram-widget.js?22';
     script.async=true;script.setAttribute('data-telegram-login',bot);script.setAttribute('data-onauth','onGPointTelegramAuth(user)');script.setAttribute('data-size','large');host.replaceChildren(script);
     return ()=>{host.replaceChildren();delete (window as any).onGPointTelegramAuth;};
-  },[dialog,pending]);
+  },[dialog,pending,data.loginEnabled]);
   async function send() {
     if(!pending||!text.trim()||busy)return;
+    if(!token){setDialog('login');return;}
+    const age=await api<{required:boolean}>('/app-age/state').catch(()=>null);
+    if(!age){setError('Access unavailable');return;}
+    if(age.required){setDialog('age');return;}
     setBusy(true);
     try {
-      await api('/feed/'+pending.p.id+'/comments',{method:'POST',body:JSON.stringify({text,publicWebEnabled:true})});
+      await api('/feed/'+pending.p.id+'/comments',{method:'POST',body:JSON.stringify({text})});
       setText('');await perform(pending.p,'comment');await refresh();
     } catch {setError(ru?'Ошибка отправки':'Could not send');} finally {setBusy(false);}
   }
@@ -97,19 +107,19 @@ function WebApp() {
   }
   return <><ShowcasePage data={data} actions={{like:p=>void perform(p,'like'),comment:p=>void perform(p,'comment'),more:()=>void more(),
       share:p=>{const url=location.origin+'/'+(p.isReel?'reel':'post')+'/'+encodeURIComponent(p.id);void (navigator.share?navigator.share({url}):navigator.clipboard.writeText(url)).catch(()=>setError('Could not share'));},
-      report:p=>{if(!token){setPending({p,action:'comment'});setDialog('login');return;}void api('/feed/'+p.id+'/report',{method:'POST',body:JSON.stringify({reason:'OTHER'})}).then(()=>setError(ru?'Жалоба отправлена':'Report submitted')).catch(()=>setError('Could not report'));}}}/>
+      report:p=>void perform(p,'report')}}/>
+    {data.analyticsContainerId&&<details className="showcase-privacy"><summary>{ru?'Настройки аналитики':'Analytics preferences'}</summary><button onClick={()=>analytics?.consent(true)}>{ru?'Разрешить аналитику':'Allow analytics'}</button> <button onClick={()=>analytics?.consent(false)}>{ru?'Отклонить аналитику':'Decline analytics'}</button></details>}
     <BaseDialog.Root open={!!dialog} onOpenChange={open=>{if(!open){setDialog(null);setError('');}}}>
       <BaseDialog.Portal><BaseDialog.Backdrop className="gpoint-dialog-backdrop"/><BaseDialog.Popup className="gpoint-dialog-popup showcase-dialog">
         <BaseDialog.Title className="gpoint-dialog-title">{dialog==='login'?'Telegram':dialog==='age'?(ru?'Подтвердите возраст':'Confirm your age'):(ru?'Комментарии':'Comments')}</BaseDialog.Title>
-        {dialog==='login'&&<div id="telegram-login"/>}
+        {dialog==='login'&&(data.loginEnabled ? <div id="telegram-login"/> : <p role="status">{ru?'Вход через Telegram временно недоступен.':'Telegram sign-in is currently unavailable.'}</p>)}
         {dialog==='age'&&<button onClick={async()=>{try {const state=await api<{required:boolean}>('/app-age/self-attest',{method:'POST',body:JSON.stringify({confirmed18Plus:true})});if(state.required){setError('Access unavailable');return;}setDialog(null);if(pending)await perform(pending.p,pending.action);}catch{setError('Access unavailable');}}}>{ru?'Мне 18 лет или больше':'I am 18 or older'}</button>}
         {dialog==='comments'&&<><div className="post-comments">{comments.map(c=><CommentRow key={c.id} name={c.name} text={c.text} createdAt={c.createdAt} lang={data.lang}
             avatar={c.avatarUrl?<img className="avatar tiny" src={c.avatarUrl} alt=""/>:<span className="avatar tiny">{c.name.slice(0,2)}</span>}
             actions={<>{c.canDelete&&<button onClick={async()=>{try{await api('/feed/'+pending!.p.id+'/comments/'+c.id,{method:'DELETE'});await perform(pending!.p,'comment');await refresh();}catch{setError('Could not delete comment');}}}>{ru?'Удалить':'Delete'}</button>}
             <button onClick={async()=>{try{await api('/feed/'+pending!.p.id+'/comments/'+c.id+'/report',{method:'POST',body:JSON.stringify({reason:'OTHER'})});setError(ru?'Жалоба отправлена':'Report submitted');}catch{setError('Could not report');}}}>{ru?'Пожаловаться':'Report'}</button></>}/>)}</div>
           {cursor&&<button onClick={async()=>{try {const r=await api<{items:typeof comments;nextCursor:string|null}>('/showcase/comments/'+pending!.p.id+'?cursor='+cursor);setComments(c=>[...c,...r.items]);setCursor(r.nextCursor);}catch{setError('Could not load comments');}}}>{ru?'Ещё':'Load more'}</button>}
-          {!token ? <button onClick={()=>setDialog('login')}>{ru?'Войти через Telegram':'Continue with Telegram'}</button> :
-          <form onSubmit={e=>{e.preventDefault();void send();}}><input value={text} maxLength={1000} onChange={e=>setText(e.target.value)} placeholder={ru?'Комментарий':'Add a comment'} required/><button disabled={busy||!text.trim()}>{ru?'Отправить':'Send'}</button></form>}
+          {<form onSubmit={e=>{e.preventDefault();void send();}}><input value={text} maxLength={1000} onChange={e=>setText(e.target.value)} placeholder={ru?'Комментарий':'Add a comment'} required/><button disabled={busy||!text.trim()}>{ru?'Отправить':'Send'}</button></form>}
           <small>{ru?'Комментарий будет виден на сайте и в Mini App.':'Your comment will appear on the website and in the Mini App.'}</small></>}
         {error&&<p role="alert">{error}</p>}
         <BaseDialog.Close>{ru?'Закрыть':'Close'}</BaseDialog.Close>

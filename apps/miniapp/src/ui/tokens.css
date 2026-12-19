@@ -1125,3 +1125,7 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 
 /* The profile page scrolls independently below the mode switch. */
 .profile-screen .my-profile-editing .profile-edit-form{margin:8px 0 20px;scroll-margin-top:8px;outline:none}
+
+/* The test chat owns the viewport while its lazy panel is mounted. */
+body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
+.creator-dashboard:has(.my-ai-test-chat) .content-tabs{display:none!important}

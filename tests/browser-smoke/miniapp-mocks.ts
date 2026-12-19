@@ -33,7 +33,7 @@ const modelPost = (index: number) => ({
 
 export async function installMiniAppBrowserMocks(
   page: Page,
-  options: { telegramStartParam?: string; ageAssuranceRequired?: boolean; ageAttestationWriteStatus?: number; creatorPolicyNotice?: { accepted: boolean; termsAccepted: boolean; privacyAccepted: boolean; disclosureAccepted: boolean; termsVersion: string; privacyVersion: string; disclosureVersion: number; termsUrl: string; privacyUrl: string }; aiAvailable?: boolean; pendingReply?: boolean; chatHistoryAccepted?: boolean; memoryOptIn?: boolean; existingHistory?: boolean; browserAuthDelayMs?: number; ageAssuranceDelayMs?: number } = {},
+  options: { telegramStartParam?: string; appLanguage?: "en" | "ru"; ageAssuranceRequired?: boolean; ageAttestationWriteStatus?: number; creatorPolicyNotice?: { accepted: boolean; termsAccepted: boolean; privacyAccepted: boolean; disclosureAccepted: boolean; termsVersion: string; privacyVersion: string; disclosureVersion: number; termsUrl: string; privacyUrl: string }; aiAvailable?: boolean; pendingReply?: boolean; chatHistoryAccepted?: boolean; memoryOptIn?: boolean; existingHistory?: boolean; browserAuthDelayMs?: number; ageAssuranceDelayMs?: number } = {},
 ) {
   const errors: string[] = [];
   let chatHistoryAccepted = options.chatHistoryAccepted ?? false;
@@ -49,6 +49,10 @@ export async function installMiniAppBrowserMocks(
     if (message.type() === "error") errors.push(message.text());
   });
 
+  // Keep the synthetic Telegram bridge stable during offline browser tests.
+  // Individual viewport tests can register a more specific SDK fixture afterwards.
+  await page.route("https://telegram.org/js/telegram-web-app.js", route =>
+    route.fulfill({ contentType: "application/javascript", body: "/* synthetic Telegram bridge */" }));
   await page.addInitScript(({ telegramStartParam }) => {
     Object.defineProperty(navigator, "share", {
       configurable: true,
@@ -61,11 +65,11 @@ export async function installMiniAppBrowserMocks(
     };
   }, options);
 
-  await page.route("http://127.0.0.1:5199/**", async (route: Route) => {
+  await page.route("http://127.0.0.1:5399/**", async (route: Route) => {
     const url = new URL(route.request().url());
     const apiPath = url.pathname;
     if (route.request().method() === "OPTIONS") {
-      await route.fulfill({ status: 204, headers: { "access-control-allow-origin": "http://127.0.0.1:5189", "access-control-allow-credentials": "true", "access-control-allow-methods": "GET,POST,DELETE,OPTIONS", "access-control-allow-headers": "authorization,content-type" }, body: "" });
+      await route.fulfill({ status: 204, headers: { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true", "access-control-allow-methods": "GET,POST,DELETE,OPTIONS", "access-control-allow-headers": "authorization,content-type" }, body: "" });
       return;
     }
     const items = Array.from({ length: 12 }, (_, index) => modelPost(index + 1));
@@ -75,7 +79,7 @@ export async function installMiniAppBrowserMocks(
       if (options.browserAuthDelayMs) await new Promise((resolve) => setTimeout(resolve, options.browserAuthDelayMs));
       data = { accessToken: "browser-smoke-token" };
     }
-    else if (apiPath === "/me") data = { id: "browser-smoke-user", telegramUsername: "smoke", firstName: "Smoke", isPremium: false };
+    else if (apiPath === "/me") data = { id: "browser-smoke-user", telegramUsername: "smoke", firstName: "Smoke", appLanguage: options.appLanguage, isPremium: false };
     // Match the disabled Stage B production API; individual tests can override these routes.
     else if (apiPath === "/creator/me") data = { creator: null };
     else if (apiPath === "/me/access") data = { status: "UNAVAILABLE", enforcementEnabled: false, serverNow: new Date().toISOString() };
@@ -130,16 +134,16 @@ export async function installMiniAppBrowserMocks(
       }
     } else { status = 404; data = { message: `No browser smoke fixture for ${apiPath}` }; }
     console.log("API_MOCK", route.request().method(), apiPath, status);
-    await route.fulfill({ status, headers: { "access-control-allow-origin": "http://127.0.0.1:5189", "access-control-allow-credentials": "true" }, contentType: "application/json", body: JSON.stringify(data) });
+    await route.fulfill({ status, headers: { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true" }, contentType: "application/json", body: JSON.stringify(data) });
   });
 
   await page.route("**/*", async (route: Route) => {
     const url = new URL(route.request().url());
-    if (url.origin === "http://127.0.0.1:5199") {
+    if (url.origin === "http://127.0.0.1:5399") {
       await route.fallback();
       return;
     }
-    if (url.origin === "http://127.0.0.1:5189") {
+    if (url.origin === "http://127.0.0.1:5389") {
       const fixture = /^\/media\/assets\/fixture-(avatar|post-(?:0[1-9]|1[0-2]))$/.exec(url.pathname);
       if (fixture) {
         await route.fulfill({
@@ -154,7 +158,7 @@ export async function installMiniAppBrowserMocks(
       }
       return;
     }
-    if (url.origin !== "http://127.0.0.1:5199") {
+    if (url.origin !== "http://127.0.0.1:5399") {
       if (url.hostname === "telegram.org") {
         await route.fulfill({
           status: 200,

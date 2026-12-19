@@ -7,10 +7,10 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
   const { errors } = await installMiniAppBrowserMocks(page);
   const creator = { id: "fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" };
 
-  await page.route("http://127.0.0.1:5199/creator/**", async (route) => {
+  await page.route("http://127.0.0.1:5399/creator/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data: unknown;
-    if (path === "/creator/me") data = { creator, vip: null };
+    if (path === "/creator/me") data = { creator, creatorRegistered: true, vip: null };
     else if (path === "/creator/me/dashboard") data = {
       creator,
       channel: { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false },
@@ -82,10 +82,10 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
 test("Profile remains in My Profile when the creator has no connected Telegram channel", async ({ page }) => {
   await installMiniAppBrowserMocks(page);
   const creator = { id: "disconnected-fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" };
-  await page.route("http://127.0.0.1:5199/creator/**", async (route) => {
+  await page.route("http://127.0.0.1:5399/creator/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/creator/me") {
-      await route.fulfill({ json: { creator, vip: null } });
+      await route.fulfill({ json: { creator, creatorRegistered: false, vip: null } });
     } else if (path === "/creator/me/telegram-channel") {
       await route.fulfill({ json: { id: "disconnected-channel", title: "Maya Channel", status: "DISCONNECTED" } });
     } else {
@@ -118,12 +118,12 @@ test("Creator Messages renders synthetic history, follows shared viewport and hi
   let historyRequests = 0;
   let olderRequests = 0;
   const entry = { id: sessionId, subscriberId, subscriberName: "Synthetic subscriber", lastMessagePreview: "Synthetic response", lastMessageRole: "character", lastMessageAt: "2026-12-06T12:00:00Z", sessionCount: 2 };
-  await page.route("http://127.0.0.1:5199/creator/**", async route => {
+  await page.route("http://127.0.0.1:5399/creator/**", async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
     let data: unknown;
     let status = 200;
-    if (path === "/creator/me") data = { creator, vip: null };
+    if (path === "/creator/me") data = { creator, creatorRegistered: true, vip: null };
     else if (path === "/creator/me/dashboard") data = { creator, channel: null, stats: null, importedPosts: [] };
     else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false };
     else if (path === "/creator/me/analytics") data = { followers: 0, profileViews: 0, activeChats: 0 };
@@ -144,7 +144,7 @@ test("Creator Messages renders synthetic history, follows shared viewport and hi
       } else if (requestedSessionId === olderSessionId) data = {items:[{id:"old-session-m1",role:"user",text:"Older session synthetic question",occurredAt:"2026-12-05T11:59:00Z"},{id:"old-session-m2",role:"assistant",text:"Older session synthetic response",occurredAt:"2026-12-05T12:00:00Z"}],nextCursor:null};
       else data = {items:[{id:"m1",role:"user",text:"Synthetic question",occurredAt:"2026-12-06T11:59:00Z"},{id:"m2",role:"assistant",text:"Synthetic response",occurredAt:"2026-12-06T12:00:00Z"}],nextCursor:"eros-before:m1"};
     } else { await route.fallback(); return; }
-    await route.fulfill({ status, headers:{"access-control-allow-origin":"http://127.0.0.1:5189","access-control-allow-credentials":"true"}, json:data });
+    await route.fulfill({ status, headers:{"access-control-allow-origin":"http://127.0.0.1:5389","access-control-allow-credentials":"true"}, json:data });
   });
   await page.goto("/creator/dashboard");
   const dashboard = page.getByRole("region", {name:"Creator Dashboard"});

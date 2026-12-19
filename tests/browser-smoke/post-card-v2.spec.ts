@@ -5,7 +5,7 @@ test("feed card interactions and responsive layout", async ({ page }, testInfo) 
   await installMiniAppBrowserMocks(page);
   let liked = false;
   let comments: Array<{id:string;name:string;text:string;createdAt:string;canDelete:boolean}> = [];
-  await page.route("http://127.0.0.1:5199/feed/**", async route => {
+  await page.route("http://127.0.0.1:5399/feed/**", async route => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (path === "/feed/for-you") return route.fulfill({json:{items:[{id:"p1",type:"IMAGE",caption:"A caption",likedByMe:liked,likesCount:liked?1:0,commentsCount:comments.length,following:false,creator:{id:"c1",slug:"model",displayName:"Model"},media:[{id:"fixture",kind:"IMAGE",readUrl:"/media/assets/fixture-post-01"}]}],nextCursor:null}});

@@ -6,10 +6,10 @@ import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 test("Paid content shows unavailable statistics and returns to Earnings", async ({ page }) => {
   await installMiniAppBrowserMocks(page);
   const creator = { id: "synthetic-owner-creator", displayName: "Maya", slug: "maya", status: "APPROVED" };
-  await page.route("http://127.0.0.1:5199/creator/**", async route => {
+  await page.route("http://127.0.0.1:5399/creator/**", async route => {
     const path = new URL(route.request().url()).pathname;
     const responses: Record<string, unknown> = {
-      "/creator/me": { creator, vip: null },
+      "/creator/me": { creator, creatorRegistered: true, vip: null },
       "/creator/me/dashboard": { creator, channel: null, stats: null, importedPosts: [] },
       "/creator/me/telegram-channel": { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false },
       "/creator/me/analytics": { followers: 0, profileViews: 0, activeChats: 0 },

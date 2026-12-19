@@ -1,4 +1,3 @@
-import { getWebConsent, setWebConsent } from './api/client';
 import { ChannelConnection } from "./channel-connection";
 import { getLanguage } from "./i18n";
 import { tr } from "./i18n";
@@ -1252,7 +1251,7 @@ function CreatorTipsEarningsDetails({ onBack, testEnabled }: { onBack: () => voi
     </section>
     <section className="creator-conversation-history" aria-label={tr("Received gifts")}>
       <h3>{tr("Received gifts")}</h3>
-      {data?.received.length ? data.received.map(gift => <div className="creator-conversation-history-empty" key={gift.id}><span><GiftGlyph id={gift.giftId} size={16} /> {gift.giftName} · {gift.occurredAt ? new Date(gift.occurredAt).toLocaleDateString(getLanguage()) : ""}{gift.status === "REFUNDED" ? " · Refunded" : ""}</span><strong>{gift.amountStars} ★ · {gift.creatorStars}{tr("earned")}</strong></div>) : <div className="creator-conversation-history-empty"><span>{tr("No gifts received yet")}</span></div>}
+      {data?.received.length ? data.received.map(gift => <div className="creator-conversation-history-empty" key={gift.id}><span><GiftGlyph id={gift.giftId} size={16} /> {gift.giftName} · {gift.occurredAt ? new Date(gift.occurredAt).toLocaleDateString(getLanguage()) : ""}{gift.status === "REFUNDED" ? " · Refunded" : ""}</span><strong>{gift.amountStars} ★ · {gift.creatorStars}{" "}{tr("earned")}</strong></div>) : <div className="creator-conversation-history-empty"><span>{tr("No gifts received yet")}</span></div>}
     </section>
     <section className="creator-conversation-history" aria-label={tr("Earnings history")}>
       <h3>{tr("Earnings history")}</h3>
@@ -1514,14 +1513,6 @@ export function CreatorWorkspaceDashboard() {
   return <GPointToastProvider><CreatorWorkspaceDashboardContent /></GPointToastProvider>;
 }
 
-function PublicWebConsent() {
-  const toast=useGPointToast();
-  const q=useQuery({queryKey:["public-web-consent"],queryFn: getWebConsent});
-  const update=useMutation({mutationFn:setWebConsent,onSuccess:()=>q.refetch(),onError:()=>toast.error(tr("Something went wrong"))});
-  if(q.isLoading || q.isError || !q.data) return null;
-  return <label className="gpoint-switch-field"><input type="checkbox" checked={q.data.enabled} disabled={update.isPending}
-    onChange={e=>update.mutate(e.target.checked)}/> {tr("Show approved content on public website")}</label>;
-}
 function CreatorWorkspaceDashboardContent() {
   const toast = useGPointToast();
   const [tab, setTab] = useState("Overview");
@@ -1553,7 +1544,7 @@ function CreatorWorkspaceDashboardContent() {
       </>}
       {tab === 'Messages' && <Suspense fallback={<div className="creator-messages-state" role="status">{tr("Loading messages…")}</div>}><CreatorMessagesPanel /></Suspense>}
       {tab === 'Earnings' && <CreatorEarningsPanel />}
-      {tab === 'Settings' && <><PublicWebConsent/><TelegramChannelControls /></>}
+      {tab === 'Settings' && <TelegramChannelControls />}
       {tab === 'My AI' && <CreatorMyAiPanel creatorId={creator.id} creatorName={creator.displayName} avatarUrl={creator.avatarUrl ?? creator.photoUrl ?? creator.avatarReadUrl ?? null} onDirtyChange={setMyAiDirty} onChatActiveChange={setMyAiChatActive} />}
       {tab === 'Content' && <CreatorContentManager onSettings={() => changeDashboardTab("Settings")} />}
       </Tabs>

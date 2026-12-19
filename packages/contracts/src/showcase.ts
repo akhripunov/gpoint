@@ -4,7 +4,7 @@ import { PostCardFrame } from './post-card-frame.js';
 
 export type ShowcaseModel = { id:string; slug:string; displayName:string; bio:string|null; avatarUrl:string|null; postsCount?:number; reelsCount?:number };
 export type ShowcasePost = { id:string; isReel:boolean; caption:string|null; publishedAt:string|null; likesCount:number; commentsCount:number; likedByMe:boolean; creator:ShowcaseModel; media:Array<{id:string;kind:string;width:number|null;height:number|null;readUrl:string}> };
-export type ShowcaseData = { kind:'feed'|'reels'|'model'|'post'|'reel'; id:string|null; lang:string; model?:ShowcaseModel; items:ShowcasePost[]; nextCursor:string|null };
+export type ShowcaseData = { kind:'feed'|'reels'|'model'|'post'|'reel'; id:string|null; lang:string; loginEnabled:boolean; analyticsContainerId:string|null; model?:ShowcaseModel; items:ShowcasePost[]; nextCursor:string|null };
 const el = h;
 const path = (kind:string,id:string) => '/' + kind + '/' + encodeURIComponent(id);
 const words = {

@@ -28,7 +28,7 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   let empty = false;
   const hidden = new Set<string>();
   let contentRequests = 0;
-  await page.route("http://127.0.0.1:5199/creator/**", async (route) => {
+  await page.route("http://127.0.0.1:5399/creator/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/creator/me") { await route.fulfill({ json: { creator: { id: "fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" }, creatorRegistered: true, vip: null } }); return; }
     if (url.pathname === "/creator/me/dashboard") { await route.fulfill({ json: { creator: null, channel: null, stats: null, importedPosts: [] } }); return; }
@@ -51,7 +51,7 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
     }
     await route.fallback();
   });
-  await page.route("http://127.0.0.1:5189/media/assets/**", async (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='#49332e'/><circle cx='16' cy='12' r='7' fill='#e8b2a6'/></svg>" }));
+  await page.route("http://127.0.0.1:5389/media/assets/**", async (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='#49332e'/><circle cx='16' cy='12' r='7' fill='#e8b2a6'/></svg>" }));
 
   const dashboard = await openContent(page);
   await expect(page.getByRole("heading", { name: "Imported Content" })).toBeVisible();
@@ -126,7 +126,7 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
 test("Imported Content shows an error with retry when the API fails", async ({ page }) => {
   await installMiniAppBrowserMocks(page);
   let fail = true;
-  await page.route("http://127.0.0.1:5199/creator/**", async (route) => {
+  await page.route("http://127.0.0.1:5399/creator/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/creator/me") { await route.fulfill({ json: { creator: { id: "fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" }, creatorRegistered: true, vip: null } }); return; }
     if (url.pathname === "/creator/me/dashboard") { await route.fulfill({ json: { creator: null, channel: null, stats: null, importedPosts: [] } }); return; }
@@ -144,4 +144,45 @@ test("Imported Content shows an error with retry when the API fails", async ({ p
   fail = false;
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("No imported content yet.")).toBeVisible();
+});
+
+test("Published thumbnails follow CDN redirects without fetch CORS and request localized captions", async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  const languages: string[] = [];
+  await page.route("http://127.0.0.1:5399/me/language", route => route.fulfill({ json: { appLanguage: "ru" } }));
+  await page.route("http://127.0.0.1:5399/creator/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/creator/me") return route.fulfill({ json: { creator: { id: "c", displayName: "Maya", slug: "maya", status: "APPROVED" }, creatorRegistered: true } });
+    if (url.pathname === "/creator/me/imported-content") {
+      const language = route.request().headers()["accept-language"];
+      languages.push(language);
+      return route.fulfill({ json: { stats: { totalImported: 1, posts: 1, reels: 0 }, items: [
+        { ...items[0], caption: language === "ru" ? "Оригинал" : "Original translation" },
+      ], nextCursor: null } });
+    }
+    return route.fallback();
+  });
+  const cdn = createServer((_req, res) => {
+    res.writeHead(200, { "content-type": "image/svg+xml" });
+    res.end("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect width='32' height='32' fill='pink'/></svg>");
+  });
+  cdn.listen(0, "127.0.0.1");
+  await once(cdn, "listening");
+  const address = cdn.address();
+  if (!address || typeof address === "string") throw new Error("Missing CDN fixture address");
+  await page.route("http://127.0.0.1:5389/media/assets/fixture-image", route =>
+    route.fulfill({ status: 302, headers: { location: `http://127.0.0.1:${address.port}/photo.svg` } }));
+  try {
+  await openContent(page);
+  await expect(page.getByText("Original translation")).toBeVisible();
+  await expect.poll(() => page.locator("img.imported-content-thumb").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  expect(languages[0]).toBe("en");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByText("App language", { exact: true }).click();
+  await page.getByRole("button", { name: "Русский", exact: true }).click();
+  await page.getByRole("tab", { name: "Кабинет автора" }).click();
+  await page.getByRole("tab", { name: "Контент", exact: true }).click();
+  await expect(page.getByText("Оригинал", { exact: true })).toBeVisible();
+  expect(languages).toContain("ru");
+  } finally { cdn.close(); }
 });

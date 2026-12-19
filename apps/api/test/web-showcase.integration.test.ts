@@ -25,7 +25,7 @@ before(async()=>{
   app=await bootstrap();
   const user=await db.user.create({data:{telegramUserId:stamp,firstName:'Fixture'}});
   mini=createSession(user.id);
-  const c=await db.creator.create({data:{slug:'showcase-fixture-'+stamp,displayName:'Fixture',profile:{create:{status:'APPROVED',publicWebEnabled:true}}}});
+  const c=await db.creator.create({data:{slug:'showcase-fixture-'+stamp,displayName:'Fixture',profile:{create:{status:'APPROVED'}}}});
   creatorId=c.id;
   const posts=await Promise.all([false,true,false].map((isReel,i)=>db.post.create({data:{creatorId:c.id,type:isReel?'VIDEO':'TEXT',isReel,status:i===2?'HIDDEN':'PUBLISHED',safetyClassification:'SAFE',caption:'Fixture',publishedAt:new Date()}})));
   [postId,reelId,hiddenId]=posts.map(p=>p.id);
@@ -41,9 +41,10 @@ test('public browsing, SSR, visibility and sitemap',async()=>{
   const page=await fetch(base+'/showcase/page?path=/post/'+postId+'&lang=ru');
   const html=await page.text();assert.equal(page.status,200);assert.match(html,/application\/ld\+json/);assert.match(html,/post-card-v2/);
   const xml=await (await fetch(base+'/showcase/sitemap.xml')).text();assert.ok(xml.includes(postId));assert.ok(!xml.includes(hiddenId));
-  await db.creatorProfile.update({where:{creatorId},data:{publicWebEnabled:false}});
+  assert.equal((await call('/showcase/data?kind=reel&id='+reelId)).status,200);
+  await db.post.update({where:{id:postId},data:{status:'HIDDEN'}});
   assert.equal((await call('/showcase/data?kind=post&id='+postId)).status,404);
-  await db.creatorProfile.update({where:{creatorId},data:{publicWebEnabled:true}});
+  await db.post.update({where:{id:postId},data:{status:'PUBLISHED'}});
 });
 test('shared likes and comments across sessions and reels',async()=>{
   assert.equal((await call('/auth/telegram-web',undefined,'POST',{...signed(Number(stamp)),hash:'0'.repeat(64)})).status,401);
@@ -56,17 +57,23 @@ test('shared likes and comments across sessions and reels',async()=>{
     const fresh=await call('/showcase/data?kind='+(id===reelId?'reel':'post')+'&id='+id,web);
     assert.equal(fresh.body.items[0].likedByMe,false);
   }
-  const wc=await call('/feed/'+postId+'/comments',web,'POST',{text:'Public web',publicWebEnabled:true});
+  const old=await db.postComment.create({data:{postId,userId:(await db.user.findUniqueOrThrow({where:{telegramUserId:stamp}})).id,text:'Legacy visible'}});
+  const wc=await call('/feed/'+postId+'/comments',web,'POST',{text:'Public web'});
   assert.equal(wc.status,201);
   const mc=await call('/feed/'+postId+'/comments',mini);
   assert.ok(mc.body.items.some((c:any)=>c.id===wc.body.id));
-  const publicMiniComment=await call('/feed/'+postId+'/comments',mini,'POST',{text:'Public Mini App',publicWebEnabled:true});
+  const publicMiniComment=await call('/feed/'+postId+'/comments',mini,'POST',{text:'Public Mini App'});
   assert.equal(publicMiniComment.status,201);
-  const privateComment=await call('/feed/'+postId+'/comments',mini,'POST',{text:'App only'});
+  const privateComment=await call('/feed/'+postId+'/comments',mini,'POST',{text:'Older visible comment'});
   const publicComments=await call('/showcase/comments/'+postId);
   assert.ok(publicComments.body.items.some((c:any)=>c.id===wc.body.id));
-  assert.ok(!publicComments.body.items.some((c:any)=>c.id===privateComment.body.id));
+  assert.ok(publicComments.body.items.some((c:any)=>c.id===privateComment.body.id));
   assert.ok(publicComments.body.items.some((c:any)=>c.id===publicMiniComment.body.id));
+  assert.ok(publicComments.body.items.some((c:any)=>c.id===old.id));
+  assert.equal((await call('/showcase/data?kind=post&id='+postId)).body.items[0].commentsCount,publicComments.body.items.length);
+  await db.postComment.update({where:{id:old.id},data:{status:'HIDDEN'}});
+  assert.ok(!(await call('/showcase/comments/'+postId)).body.items.some((c:any)=>c.id===old.id));
+  assert.ok(!(await call('/feed/'+postId+'/comments',mini)).body.items.some((c:any)=>c.id===old.id));
   const webComments=await call('/showcase/comments/'+postId,web);
   assert.ok(webComments.body.items.some((c:any)=>c.id===wc.body.id));
   assert.equal((await call('/feed/'+postId+'/comments/'+wc.body.id+'/report',web,'POST',{reason:'SPAM'})).status,201);

@@ -5,11 +5,11 @@ publication routes. Core renders the same shared React card structure used by
 the Mini App. The Mini App remains available inside Telegram at its existing
 launch entry. The web session only permits showcase engagement and age checks.
 
-Profiles are excluded from the web by default. A creator can enable approved
-content in Creator Dashboard Settings. Only approved non-test profiles and
-published SAFE posts are included. Comments are public only when their author
-explicitly selects website visibility. The same comment and like records are
-used in both interfaces. Existing comments remain private to the app.
+Published posts and Reels from approved, non-test creators appear automatically,
+using the same publication status as Mini App. Hidden and deleted posts are
+excluded. Existing access controls and moderation remain in force. Visible
+comments and likes use the same records on both platforms. Hidden and deleted
+comments are excluded from lists and counts. No website opt-in is required.
 
 ## Owner configuration
 
@@ -22,8 +22,7 @@ session lifetime and require reauthentication after a Core restart.
 
 Submit `https://gpoint.one/sitemap.xml` to Google Search Console and Bing
 Webmaster Tools after domain verification. DNS changes and account setup
-require the owner. Public URLs are indexed only for explicitly enabled profiles
-and eligible posts. No additional import or AI processing is performed.
+require the owner. Public URLs are indexed for eligible published posts and approved non-test profiles. No additional import or AI processing is performed.
 
 ## Local verification
 
@@ -31,3 +30,15 @@ Use a disposable PostgreSQL database with a name ending in `_test`. Run
 `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `pnpm build`, and the
 browser smoke suite. Verify real Telegram login and the model Message deep
 link on a Telegram client during owner acceptance.
+
+## Analytics setup
+
+Set GPOINT_GTM_CONTAINER_ID to the owner's GTM container ID to enable the
+consent controls. The container is loaded only after consent. Configure GA4 in
+GTM with analytics consent required, automatic page views disabled, and the
+named dataLayer events mapped to GA4. Do not configure user identifiers or
+automatic collection of form contents. The showcase emits page, model, post
+and reel page views. Registration, payment and channel events belong to the
+Telegram flows and require separate consent and instrumentation there.
+Google and Bing account verification, conversion setup and GTM publishing
+require owner access. UTM source and medium are restricted to an allowlist.

@@ -10,7 +10,7 @@ test("Creator Settings manages only its Telegram channel and overview import set
   let paused = true;
   let hashtag: string | null = "gpoint";
   const patches: Array<Record<string, unknown>> = [];
-  await page.route("http://127.0.0.1:5199/creator/**", async (route) => {
+  await page.route("http://127.0.0.1:5399/creator/**", async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
     let data: unknown;
@@ -29,7 +29,7 @@ test("Creator Settings manages only its Telegram channel and overview import set
       data = { id: "settings-fixture-channel", title: "Models Hub", username: "private-channel-handle", avatarUrl: null, status: connected ? "CONNECTED" : "DISCONNECTED", importMode: mode, importPaused: paused, importHashtag: hashtag, lastSuccessfulIngestAt: "2026-12-10T12:00:00Z" };
     } else if (url.pathname === "/creator/channel/reverify" || url.pathname === "/creator/channel/selection/prepare") data = { requestId: "settings-request", challengeId: "settings-challenge", expiresAt: new Date(Date.now() + 60_000).toISOString() };
     else { await route.fallback(); return; }
-    await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "http://127.0.0.1:5189", "access-control-allow-credentials": "true" }, json: data });
+    await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true" }, json: data });
   });
 
   await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
