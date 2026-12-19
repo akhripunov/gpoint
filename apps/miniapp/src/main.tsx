@@ -1373,7 +1373,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     setLanguage(resolved); setUiLanguage(resolved);
     void qc.invalidateQueries({ predicate: q => ["feed", "posts", "creator", "reels"].includes(String(q.queryKey[0])) });
     try { const result = await updateAppLanguage(lang); onUserUpdate({ ...user, ...result }); }
-    catch (error) { setLanguagePreference(previousPreference); setLanguage(previous); setUiLanguage(previous); throw error; }
+    catch (error) { setLanguagePreference(previousPreference); setLanguage(previous); setUiLanguage(previous); void qc.invalidateQueries({ predicate: q => ["feed", "posts", "creator", "reels"].includes(String(q.queryKey[0])) }); throw error; }
   };
   const unread = useMessagesUnread();
   const creatorAccessQuery = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe, enabled: screen === "account", retry: false });

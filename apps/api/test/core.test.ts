@@ -89,3 +89,18 @@ test('ambiguous and unconfirmed detector results remain uncertain', async () => 
     }
   } finally { globalThis.fetch = previous; }
 });
+
+import { localizedPostCaption, contentLanguage } from '../src/post-localization.js';
+
+test('post captions use stored translations only for English and fall back to sanitized text', () => {
+  const post = { sourceLanguage: 'ru', caption: 'raw', sanitizedText: 'clean', translations: [
+    { language: 'en', provider: 'deepseek', text: 'older', updatedAt: new Date(1) },
+    { language: 'en', provider: 'deepseek', text: 'English caption', updatedAt: new Date(2) },
+    { language: 'en', provider: 'fallback-untranslated', text: 'ignored', updatedAt: new Date(3) },
+  ] };
+  assert.equal(localizedPostCaption(post, contentLanguage('en-US')), 'English caption');
+  assert.equal(localizedPostCaption(post, contentLanguage('ru-RU')), 'clean');
+  assert.equal(localizedPostCaption({ ...post, translations: [] }, 'en'), 'clean');
+  assert.equal(localizedPostCaption({ ...post, sourceLanguage: 'en' }, 'en'), 'clean');
+  assert.equal(localizedPostCaption({ ...post, translations: [post.translations[2]] }, 'en'), 'clean');
+});
