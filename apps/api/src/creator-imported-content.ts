@@ -1,11 +1,11 @@
 import { BadRequestException, Controller, Get, Headers, NotFoundException, Param, Patch, Query, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
+import { contentLanguage, localizedPostCaption } from './post-localization.js';
 import { resolveSession } from './session.js';
-import { localizedPostCaption } from './post-localization.js';
 
 const prisma = new PrismaClient();
 export const IMPORTED_CONTENT_PAGE_SIZE = 24;
-export type ImportedContentFilter = 'ALL' | 'POSTS' | 'REELS';
+export type ImportedContentFilter = 'ALL' | 'POSTS' | 'REELS' | 'PUBLISHED' | 'PROCESSING' | 'ATTENTION' | 'HIDDEN';
 type Cursor = { at: Date; id: string };
 type OrderedPost = { id: string; sortAt: Date };
 type ImportedContentDb = {
@@ -20,7 +20,7 @@ type ImportedContentDb = {
 
 function parseFilter(value: string | undefined): ImportedContentFilter {
   if (!value || value === 'ALL') return 'ALL';
-  if (value === 'POSTS' || value === 'REELS') return value;
+  if (['POSTS','REELS','PUBLISHED','PROCESSING','ATTENTION','HIDDEN'].includes(value)) return value as ImportedContentFilter;
   throw new BadRequestException('invalid content filter');
 }
 
@@ -33,7 +33,7 @@ export async function hideImportedContentForSession(authorization: string | unde
   });
   if (!owner) throw new NotFoundException('creator not found');
   const changed = await database.post.updateMany({
-    where: { id: postId, creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL' },
+    where: { id: postId, creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED' },
     data: { status: 'HIDDEN' },
   });
   if (changed.count !== 1) throw new NotFoundException('imported post not found');
@@ -57,83 +57,136 @@ function decodeCursor(value: string | undefined): Cursor | null {
   }
 }
 
+const reasons: Record<string, string> = {
+  'budget-paused': 'Daily import budget reached.',
+  'processing-unavailable': 'Processing is temporarily unavailable.',
+  'safety-unavailable': 'Safety checks are temporarily unavailable.',
+  'analysis-uncertain': 'The content check could not reach a safe decision.',
+  'ordinary-analysis-not-safe': 'The content check could not reach a safe decision.',
+  'ordinary-publication-unavailable': 'The content check could not reach a safe decision.',
+  'video-duration-limit': 'The video exceeds processing limits.',
+  'frame-limit': 'The video exceeds processing limits.',
+  'album-part-excluded': 'The complete album could not be processed.',
+  'album-reconciliation-required': 'The complete album could not be processed.',
+  'partial-media': 'The complete publication could not be processed.',
+  'channel-consent-required': 'Channel rights confirmation is unavailable.',
+  'author-age-required': 'The creator age confirmation is unavailable.',
+  'semantic-block': 'The publication did not pass the safety check.',
+  'independent-safety-blocked': 'The publication did not pass the safety check.',
+  'semantic-skip': 'The publication was not selected by the import rules.',
+  'channel-or-settings': 'Check the channel status or import settings.',
+  'ineligible-edit': 'Check the channel status or import settings.',
+  'analysis-plan-changed': 'The publication changed during processing.',
+  'ambiguous-edit-order': 'The order of edits could not be determined.',
+  'previous-ai-attempt': 'The previous analysis could not be safely repeated.',
+  'private-data-screen': 'The publication may contain private information.',
+  'lease-expired': 'Processing was interrupted.',
+  'superseded': 'A newer revision replaced this publication.',
+  'published': '', 'pending-moderation': 'The publication requires a safety check.',
+};
+export function importedJobStatus(state: string, reason: string | null, nextAttemptAt: Date | null, now = new Date()) {
+  if (state === 'QUEUED') return 'QUEUED';
+  if (state === 'PROCESSING') return 'PROCESSING';
+  if (state === 'RETRY') return nextAttemptAt && nextAttemptAt.getTime() > now.getTime() ? 'RETRY' : 'QUEUED';
+  if (state === 'SKIPPED') return 'NOT_PUBLISHED';
+  if (state === 'REVIEW' || state === 'DONE') return 'REVIEW';
+  return 'REVIEW';
+}
+export function importedReason(reason: string | null) { return reason && reasons[reason] || 'Unable to determine the reason.'; }
+
+// A single SQL snapshot supplies identity, latest revision, counts and keyset page.
+// Source identity includes the channel and chat; albums share one identity.
 export async function creatorImportedContentForSession(
-  authorization: string | undefined,
-  query: { filter?: string; cursor?: string },
+  authorization: string | undefined, query: { filter?: string; cursor?: string; language?: string },
   database: ImportedContentDb = prisma,
-  acceptLanguage?: string,
 ) {
   const userId = resolveSession(authorization?.replace(/^Bearer\s+/i, ''));
   if (!userId) throw new UnauthorizedException();
-  const owner = await database.creatorOwner.findFirst({
-    where: { userId, role: 'OWNER', creator: { profile: { isTestPersona: false } } },
-    select: { creatorId: true },
-  });
+  const owner = await database.creatorOwner.findFirst({ where: { userId, role: 'OWNER', creator: { profile: { isTestPersona: false } } }, select: { creatorId: true } });
   if (!owner) throw new NotFoundException('creator not found');
-
   const filter = parseFilter(query.filter);
   const cursor = decodeCursor(query.cursor);
-  const typeClause = filter === 'POSTS'
-    ? Prisma.sql`AND p."isReel" = false`
-    : filter === 'REELS' ? Prisma.sql`AND p."isReel" = true` : Prisma.empty;
-  const cursorClause = cursor
-    ? Prisma.sql`AND (COALESCE(p."telegramPublishedAt", p."publishedAt", p."createdAt") < ${cursor.at} OR (COALESCE(p."telegramPublishedAt", p."publishedAt", p."createdAt") = ${cursor.at} AND p."id" < ${cursor.id}))`
-    : Prisma.empty;
-
-  const [totalPosts, totalReels, rows] = await Promise.all([
-    database.post.count({ where: { creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED', isReel: false } }),
-    database.post.count({ where: { creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED', isReel: true } }),
-    database.$queryRaw<OrderedPost[]>(Prisma.sql`
-      SELECT p."id", COALESCE(p."telegramPublishedAt", p."publishedAt", p."createdAt") AS "sortAt"
-      FROM "Post" p
-      WHERE p."creatorId" = ${owner.creatorId} AND p."source" = 'TELEGRAM_CHANNEL' AND p."status" = 'PUBLISHED'
-      ${typeClause} ${cursorClause}
-      ORDER BY COALESCE(p."telegramPublishedAt", p."publishedAt", p."createdAt") DESC, p."id" DESC
-      LIMIT ${IMPORTED_CONTENT_PAGE_SIZE + 1}
-    `),
-  ]);
-
-  const hasMore = rows.length > IMPORTED_CONTENT_PAGE_SIZE;
-  const pageRows = rows.slice(0, IMPORTED_CONTENT_PAGE_SIZE);
-  const orderedIds = pageRows.map((row) => row.id);
-  const records = orderedIds.length ? await database.post.findMany({
-    where: { id: { in: orderedIds }, creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', status: 'PUBLISHED' },
-    include: { translations: { where: { language: 'en' }, orderBy: { updatedAt: 'desc' } }, media: { include: { media: true }, orderBy: { sortOrder: 'asc' } }, telegramChannel: { select: { username: true } } },
-  }) : [];
-  const byId = new Map(records.map((post: any) => [post.id, post]));
-  const items = pageRows.flatMap((ordered) => {
-    const post: any = byId.get(ordered.id);
-    if (!post) return [];
-    const telegramUrl = (post.telegramSourceChatId ? post.telegramSourceUsername : post.telegramChannel?.username) && post.telegramMessageId
-      ? `https://t.me/${post.telegramSourceChatId ? post.telegramSourceUsername : post.telegramChannel.username}/${post.telegramMessageId}`
-      : null;
-    return [{
-      id: post.id,
-      type: post.isReel ? 'REEL' : 'POST',
-      caption: localizedPostCaption(post, acceptLanguage),
-      status: post.status,
-      publishedAt: ordered.sortAt.toISOString(),
-      telegramUrl,
-      media: post.media.map((entry: any) => ({
-        id: entry.media.id,
-        kind: entry.media.kind,
-        readUrl: `/media/assets/${encodeURIComponent(entry.media.id)}`,
-      })),
-    }];
+  const cursorClause = cursor ? Prisma.sql`AND ("sortAt", "key") < (${cursor.at}, ${cursor.id})` : Prisma.empty;
+  const filterClause = filter === 'ALL' ? Prisma.empty
+    : filter === 'POSTS' ? Prisma.sql`AND NOT "reel"`
+    : filter === 'REELS' ? Prisma.sql`AND "reel"`
+    : filter === 'PUBLISHED' ? Prisma.sql`AND "displayStatus" = 'PUBLISHED'`
+    : filter === 'HIDDEN' ? Prisma.sql`AND "displayStatus" = 'HIDDEN'`
+    : filter === 'PROCESSING' ? Prisma.sql`AND "displayStatus" IN ('QUEUED','PROCESSING','RETRY')`
+    : Prisma.sql`AND "displayStatus" IN ('REVIEW','NOT_PUBLISHED')`;
+  type Row = { key: string; postId: string | null; jobId: string | null; sortAt: Date; displayStatus: string; reason: string | null; nextAttemptAt: Date | null; reel: boolean; messageId: number | null; username: string | null };
+  type Totals = { posts: number; reels: number; attention: number; processing: number };
+  const rows = await database.$queryRaw<{ totals: Totals; page: Row[] }[]>(Prisma.sql`
+    WITH channels AS (
+      SELECT * FROM "TelegramChannel" WHERE "creatorId" = ${owner.creatorId} AND status = 'CONNECTED'
+    ), latest AS (
+      SELECT DISTINCT ON (j."channelId", j."chatId", COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text)) j.*
+      FROM "SmartImportJob" j JOIN channels c ON c.id = j."channelId" AND c."telegramChatId" = j."chatId"
+      WHERE j."createdAt" >= COALESCE(c."connectedAt", 'infinity'::timestamp)
+      ORDER BY j."channelId", j."chatId", COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text), j."createdAt" DESC, j.id DESC
+    ), posts AS (
+      SELECT p.* FROM "Post" p JOIN channels c ON c.id = p."telegramChannelId" AND c."telegramChatId" = p."telegramSourceChatId"
+      WHERE p."creatorId" = ${owner.creatorId} AND p.source = 'TELEGRAM_CHANNEL' AND p.status IN ('PUBLISHED','HIDDEN')
+    ), linked AS (
+      SELECT j.*, p.id AS "postId", p.status AS "postStatus", p."isReel" AS "postReel", c.username,
+        ROW_NUMBER() OVER (PARTITION BY j."channelId",j."chatId",COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text) ORDER BY p.id) AS rn
+      FROM latest j JOIN channels c ON c.id = j."channelId"
+      LEFT JOIN posts p ON p."telegramChannelId" = j."channelId" AND p."telegramSourceChatId" = j."chatId"
+        AND ((j.result->>'postId' = p.id AND (p."telegramMessageId" = j."messageId" OR (j."groupId" IS NOT NULL AND p."telegramMediaGroupId" = j."groupId")))
+          OR (j."groupId" IS NOT NULL AND p."telegramMediaGroupId" = j."groupId")
+          OR (j."groupId" IS NULL AND p."telegramMessageId" = j."messageId"))
+    ), unified AS (
+      SELECT 'j:' || j."channelId" || ':' || j."chatId" || ':' || COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text) AS key,
+        CASE WHEN j.state = 'DONE' THEN j."postId" ELSE NULL END AS "postId", j.id AS "jobId", j."createdAt" AS "sortAt",
+        CASE WHEN j.state = 'DONE' AND j."postStatus" = 'PUBLISHED' THEN 'PUBLISHED'
+          WHEN j.state = 'DONE' AND j."postStatus" = 'HIDDEN' THEN 'HIDDEN'
+          WHEN j.state = 'QUEUED' THEN 'QUEUED' WHEN j.state = 'PROCESSING' THEN 'PROCESSING'
+          WHEN j.state = 'RETRY' THEN CASE WHEN j."nextAttemptAt" > CURRENT_TIMESTAMP THEN 'RETRY' ELSE 'QUEUED' END
+          WHEN j.state = 'SKIPPED' THEN 'NOT_PUBLISHED' ELSE 'REVIEW' END AS "displayStatus",
+        j.reason, CASE WHEN j.state = 'RETRY' THEN j."nextAttemptAt" ELSE NULL END AS "nextAttemptAt",
+        COALESCE(j."postReel", (j.payload ? 'video' AND j."groupId" IS NULL), false) AS reel,
+        j."messageId", j.username
+      FROM linked j WHERE rn = 1
+      UNION ALL
+      SELECT 'p:' || p.id, p.id, NULL, COALESCE(p."telegramPublishedAt",p."publishedAt",p."createdAt"),
+        p.status, NULL, NULL, p."isReel", p."telegramMessageId", p."telegramSourceUsername"
+      FROM posts p WHERE NOT EXISTS (SELECT 1 FROM linked j WHERE j."postId" = p.id)
+    ), totals AS (
+      SELECT count(*) FILTER (WHERE "displayStatus"='PUBLISHED' AND NOT reel)::int AS posts,
+        count(*) FILTER (WHERE "displayStatus"='PUBLISHED' AND reel)::int AS reels,
+        count(*) FILTER (WHERE "displayStatus" IN ('REVIEW','NOT_PUBLISHED'))::int AS attention,
+        count(*) FILTER (WHERE "displayStatus" IN ('QUEUED','PROCESSING','RETRY'))::int AS processing FROM unified
+    ), page AS (SELECT * FROM unified WHERE true ${filterClause} ${cursorClause} ORDER BY "sortAt" DESC, key DESC LIMIT ${IMPORTED_CONTENT_PAGE_SIZE+1})
+    SELECT row_to_json(totals) AS totals, COALESCE((SELECT json_agg(page ORDER BY "sortAt" DESC, key DESC) FROM page), '[]'::json) AS page FROM totals
+  `);
+  const result = rows[0] ?? { totals: { posts: 0, reels: 0, attention: 0, processing: 0 }, page: [] };
+  const page = result.page.slice(0, IMPORTED_CONTENT_PAGE_SIZE);
+  const ids = page.flatMap(r => r.postId ? [r.postId] : []);
+  const posts = ids.length ? await database.post.findMany({ where: { id: { in: ids }, creatorId: owner.creatorId, source: 'TELEGRAM_CHANNEL', status: { in: ['PUBLISHED','HIDDEN'] } },
+    include: { media: { include: { media: true }, orderBy: { sortOrder: 'asc' } }, translations: true } }) : [];
+  const byId = new Map(posts.map(p => [p.id, p]));
+  const items = page.map(r => {
+    const post: any = r.postId ? byId.get(r.postId) : null;
+    const status = (r.displayStatus === 'PUBLISHED' || r.displayStatus === 'HIDDEN') && !post ? 'REVIEW' : r.displayStatus;
+    const visible = !!post && (status === 'PUBLISHED' || status === 'HIDDEN');
+    return { id: r.key, postId: visible ? post.id : null, type: r.reel ? 'REEL' : 'POST',
+      caption: visible ? localizedPostCaption(post, contentLanguage(query.language)) : null, status,
+      reason: ['PUBLISHED','HIDDEN','QUEUED','PROCESSING'].includes(status) ? null : importedReason(r.reason),
+      nextAttemptAt: status === 'RETRY' && r.nextAttemptAt ? new Date(r.nextAttemptAt).toISOString() : null,
+      publishedAt: new Date(r.sortAt).toISOString(),
+      telegramUrl: r.username && /^[a-zA-Z0-9_]{5,32}$/.test(r.username) && r.messageId ? `https://t.me/${r.username}/${r.messageId}` : null,
+      media: visible ? post.media.map((e: any) => ({ id: e.media.id, kind: e.media.kind, readUrl: `/media/assets/${encodeURIComponent(e.media.id)}` })) : [] };
   });
-  const last = pageRows.at(-1);
-  return {
-    stats: { totalImported: totalPosts + totalReels, posts: totalPosts, reels: totalReels },
-    items,
-    nextCursor: hasMore && last ? encodeCursor({ at: last.sortAt, id: last.id }) : null,
-  };
+  const last = page.at(-1);
+  return { stats: { ...result.totals, totalImported: result.totals.posts + result.totals.reels }, items,
+    nextCursor: result.page.length > IMPORTED_CONTENT_PAGE_SIZE && last ? encodeCursor({ at: new Date(last.sortAt), id: last.key }) : null };
 }
 
 @Controller('creator')
 export class CreatorImportedContentController {
   @Get('me/imported-content')
   async list(@Headers() headers: Record<string, string | undefined>, @Query('filter') filter?: string, @Query('cursor') cursor?: string) {
-    return creatorImportedContentForSession(headers.authorization, { filter, cursor }, prisma, headers['accept-language']);
+    return creatorImportedContentForSession(headers.authorization, { filter, cursor, language: headers['accept-language'] });
   }
 
   @Patch('me/imported-content/:id/hide')

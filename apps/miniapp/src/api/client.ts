@@ -101,8 +101,8 @@ export function openGiftInvoice(url:string,callback:(status:'paid'|'pending'|'ca
   return true;
 }
 export const creatorDashboard=()=>request<{creator:any;channel:any;stats:{importedPostCount:number;publishedCount:number;pendingCount:number;failedCount:number;followersCount:number}|null;importedPosts:any[]}>('/creator/me/dashboard');
-export type CreatorImportedContentFilter='ALL'|'POSTS'|'REELS';
-export type CreatorImportedContentPage={stats:{totalImported:number;posts:number;reels:number};items:Array<{id:string;type:'POST'|'REEL';caption:string|null;status:string;publishedAt:string;telegramUrl:string|null;media:Array<{id:string;kind:'IMAGE'|'VIDEO';readUrl:string}>}>;nextCursor:string|null};
+export type CreatorImportedContentFilter='ALL'|'POSTS'|'REELS'|'PUBLISHED'|'PROCESSING'|'ATTENTION'|'HIDDEN';
+export type CreatorImportedContentPage={stats:{totalImported:number;posts:number;reels:number;attention:number;processing:number};items:Array<{id:string;postId:string|null;type:'POST'|'REEL';caption:string|null;status:string;reason:string|null;nextAttemptAt:string|null;publishedAt:string;telegramUrl:string|null;media:Array<{id:string;kind:'IMAGE'|'VIDEO';readUrl:string}>}>;nextCursor:string|null};
 export const creatorImportedContent=(filter:CreatorImportedContentFilter,cursor?:string)=>request<CreatorImportedContentPage>(`/creator/me/imported-content?filter=${filter}${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`,{headers:{'accept-language':getLanguage()}});
 export const creatorImportedContentHide=(id:string)=>request<any>(`/creator/me/imported-content/${encodeURIComponent(id)}/hide`,{method:'PATCH'});
 export const creatorPosts=()=>request<any>('/creator/me/posts');

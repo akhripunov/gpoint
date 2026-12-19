@@ -817,3 +817,7 @@ body:has(.messages-screen) .bottom-nav{display:grid}
   min-height:0;
   max-height:min(calc(var(--gpoint-viewport-height, 100dvh) * .48), 480px);
 }
+
+.imported-content-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.imported-content-filters{flex-wrap:wrap}
+.imported-content-copy small{display:block;color:var(--gpoint-text-secondary);overflow-wrap:anywhere}

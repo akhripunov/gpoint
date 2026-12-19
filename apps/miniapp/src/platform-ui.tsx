@@ -1000,6 +1000,11 @@ function importedContentDayLabel(value: string, now = new Date()) {
 }
 
 function importedContentStatus(status: string) {
+  if (status === "QUEUED") return { label: "Queued", tone: "neutral" as const };
+  if (status === "PROCESSING") return { label: "Processing", tone: "warm" as const };
+  if (status === "RETRY") return { label: "Retry scheduled", tone: "warm" as const };
+  if (status === "REVIEW") return { label: "Needs attention", tone: "warm" as const };
+  if (status === "NOT_PUBLISHED") return { label: "Not published", tone: "neutral" as const };
   if (status === "PUBLISHED") return { label: "Published", tone: "success" as const };
   if (status === "PENDING" || status === "PENDING_MODERATION") return { label: "Pending review", tone: "warm" as const };
   if (status === "REJECTED") return { label: "Rejected", tone: "danger" as const };
@@ -1032,7 +1037,7 @@ function ImportedContentThumbnail({ media, type }: { media?: { id: string; kind:
 }
 
 function CreatorContentManager() {
-  const [filter, setFilter] = useState<"ALL" | "POSTS" | "REELS">("ALL");
+  const [filter, setFilter] = useState<import("./api/client").CreatorImportedContentFilter>("ALL");
   const content = useInfiniteQuery({
     queryKey: ["creator-imported-content", filter, getLanguage()],
     initialPageParam: undefined as string | undefined,
@@ -1059,25 +1064,29 @@ function CreatorContentManager() {
       <div className="imported-content-stat is-total"><strong>{count(stats?.totalImported)}</strong><span>{tr("Total imported")}</span></div>
       <div className="imported-content-stat"><strong>{count(stats?.posts)}</strong><span>{tr("Posts")}</span></div>
       <div className="imported-content-stat"><strong>{count(stats?.reels)}</strong><span>{tr("Reels")}</span></div>
+      <div className="imported-content-stat"><strong>{count(stats?.attention)}</strong><span>{tr("Needs attention")}</span></div>
     </div>
     <div className="imported-content-filters" role="group" aria-label={tr("Filter imported content")}>
-      {([["ALL", "All"], ["POSTS", "Posts"], ["REELS", "Reels"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? "is-active" : ""} onClick={() => setFilter(value)}>{tr(label)}</button>)}
+      {([["ALL", "All"], ["PUBLISHED", "Published"], ["PROCESSING", "In progress"], ["ATTENTION", "Needs attention"], ["HIDDEN", "Hidden"], ["POSTS", "Posts"], ["REELS", "Reels"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? "is-active" : ""} onClick={() => setFilter(value)}>{tr(label)}</button>)}
     </div>
 
     {content.isLoading && <div className="imported-content-list" aria-label={tr("Loading imported content")} role="status">{Array.from({ length: 5 }, (_, index) => <div className="imported-content-skeleton" key={index}><span /><div><i /><i /></div></div>)}</div>}
     {content.isError && <div className="imported-content-state" role="alert"><FileText size={23} /><strong>{tr("Content is temporarily unavailable")}</strong><p>{tr("Try again in a moment.")}</p><button type="button" onClick={() => void content.refetch()}>{tr("Retry")}</button></div>}
-    {!content.isLoading && !content.isError && items.length === 0 && <div className="imported-content-state"><FileText size={23} /><strong>{stats?.totalImported === 0 ? "No imported content yet." : `No ${filter === "POSTS" ? "posts" : "reels"} to show.`}</strong><p>{stats?.totalImported === 0 ? "Posts and reels imported from Telegram will appear here." : "Try another filter to see more content."}</p></div>}
+    {!content.isLoading && !content.isError && items.length === 0 && <div className="imported-content-state"><FileText size={23} /><strong>{stats?.totalImported === 0 ? tr("No imported content yet.") : `No ${filter === "POSTS" ? "posts" : "reels"} to show.`}</strong><p>{stats?.totalImported === 0 ? tr("Received Telegram posts will appear here.") : tr("Try another filter to see more content.")}</p></div>}
     {!content.isLoading && !content.isError && items.length > 0 && <div className="imported-content-list">
-      {groups.map((group) => <section className="imported-content-day" key={group.label} aria-label={group.label}><h3>{tr(group.label)}</h3>{group.items.map((item) => {
+      {groups.map((group, index) => <section className="imported-content-day" key={group.label + ":" + index} aria-label={group.label}><h3>{tr(group.label)}</h3>{group.items.map((item) => {
         const status = importedContentStatus(item.status);
         const timestamp = new Date(item.publishedAt);
         const actions = [
           ...(item.telegramUrl ? [{ label: "Open in Telegram", onSelect: () => { window.open(item.telegramUrl!, "_blank", "noopener,noreferrer"); } }] : []),
-          ...(item.status !== "HIDDEN" ? [{ label: hide.isPending ? "Hiding…" : "Hide from GPoint", destructive: true, disabled: hide.isPending, onSelect: () => hide.mutate(item.id) }] : []),
+          ...(item.status === "PUBLISHED" && item.postId ? [{ label: hide.isPending ? "Hiding…" : "Hide from GPoint", destructive: true, disabled: hide.isPending, onSelect: () => hide.mutate(item.postId!) }] : []),
         ];
         return <article className="imported-content-card" key={item.id}>
           <ImportedContentThumbnail media={item.media[0]} type={item.type} />
-          <div className="imported-content-copy"><div className="imported-content-meta"><span className={item.type === "REEL" ? "is-reel" : ""}>{item.type === "REEL" ? <Video size={13} /> : <FileText size={13} />}{tr(item.type === "REEL" ? "Reel" : "Post")}</span><time dateTime={item.publishedAt}>{new Intl.DateTimeFormat(getLanguage(), { hour: "numeric", minute: "2-digit" }).format(timestamp)}</time></div><p>{item.caption?.trim() || tr(item.type === "REEL" ? "Video from Telegram" : "Photo from Telegram")}</p>{status && <DesignStatusBadge status={status.label} tone={status.tone} />}</div>
+          <div className="imported-content-copy"><div className="imported-content-meta"><span className={item.type === "REEL" ? "is-reel" : ""}>{item.type === "REEL" ? <Video size={13} /> : <FileText size={13} />}{tr(item.type === "REEL" ? "Reel" : "Post")}</span><time dateTime={item.publishedAt}>{new Intl.DateTimeFormat(getLanguage(), { hour: "numeric", minute: "2-digit" }).format(timestamp)}</time></div><p>{item.caption?.trim() || tr(item.type === "REEL" ? "Video from Telegram" : "Post from Telegram")}</p>
+          {item.reason && <small>{tr(item.reason)}</small>}
+          {item.nextAttemptAt && <small>{tr("Next attempt")}: {new Intl.DateTimeFormat(getLanguage(), { dateStyle: "short", timeStyle: "short" }).format(new Date(item.nextAttemptAt))}</small>}
+          {status && <DesignStatusBadge status={status.label} tone={status.tone} />}</div>
           {actions.length > 0 && <GPointMenu trigger={<button type="button" className="imported-content-actions" aria-label={tr("Content actions")}><MoreHorizontal size={19} /></button>} items={actions} />}
         </article>;
       })}</section>)}

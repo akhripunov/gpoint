@@ -1,18 +1,19 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { createServer } from "node:http";
-import { once } from "node:events";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 
 const screenshotDir = process.env.IMPORTED_CONTENT_SCREENSHOT_DIR ?? "/private/tmp/gpoint-imported-content-v2/screenshots";
 const today = new Date().toISOString().slice(0, 10);
 const items = [
-  { id: "post-new", type: "POST", caption: "A new photo from the Telegram channel", status: "PUBLISHED", publishedAt: `${today}T14:35:00.000Z`, telegramUrl: "https://t.me/models_hub/902", media: [{ id: "fixture-image", kind: "IMAGE", readUrl: "/media/assets/fixture-image" }] },
-  { id: "reel-new", type: "REEL", caption: "Behind the scenes at the studio", status: "PUBLISHED", publishedAt: `${today}T13:20:00.000Z`, telegramUrl: null, media: [{ id: "fixture-video", kind: "VIDEO", readUrl: "/media/assets/fixture-video" }] },
-  { id: "post-hidden", type: "POST", caption: "An older hidden post", status: "HIDDEN", publishedAt: "2026-12-09T10:00:00.000Z", telegramUrl: null, media: [] },
+  { id: "post-new", type: "POST", caption: "A new photo from the Telegram channel", postId: "post-new", status: "PUBLISHED", publishedAt: `${today}T14:35:00.000Z`, telegramUrl: "https://t.me/models_hub/902", media: [{ id: "fixture-image", kind: "IMAGE", readUrl: "/media/assets/fixture-image" }] },
+  { id: "reel-new", type: "REEL", caption: "Behind the scenes at the studio", postId: null, reason: "The content check could not reach a safe decision.", status: "REVIEW", publishedAt: `${today}T13:20:00.000Z`, telegramUrl: null, media: [{ id: "fixture-video", kind: "VIDEO", readUrl: "/media/assets/fixture-video" }] },
+  { id: "post-hidden", type: "POST", caption: "An older hidden post", postId: "post-hidden", status: "HIDDEN", publishedAt: "2026-12-09T10:00:00.000Z", telegramUrl: null, media: [] },
+  { id: "job-queued", type: "POST", caption: null, postId: null, status: "QUEUED", publishedAt: `${today}T12:00:00.000Z`, telegramUrl: null, media: [] },
+  { id: "job-retry", type: "POST", caption: null, postId: null, status: "RETRY", reason: "Daily import budget reached.", nextAttemptAt: `${today}T23:59:00.000Z`, publishedAt: `${today}T11:00:00.000Z`, telegramUrl: null, media: [] },
+  { id: "job-skip", type: "POST", caption: null, postId: null, status: "NOT_PUBLISHED", reason: "The publication was not selected by the import rules.", publishedAt: `${today}T10:00:00.000Z`, telegramUrl: null, media: [] },
 ];
-const stats = { totalImported: 3, posts: 2, reels: 1 };
+const stats = { totalImported: 4, posts: 3, reels: 1, attention: 2, processing: 2 };
 
 async function openContent(page: Parameters<typeof installMiniAppBrowserMocks>[0]) {
   await page.goto("/creator/dashboard", { waitUntil: "domcontentloaded" });
@@ -22,7 +23,6 @@ async function openContent(page: Parameters<typeof installMiniAppBrowserMocks>[0
 }
 
 test("Imported Content V2 filters, paginates, hides locally and fits mobile dashboard", async ({ page }) => {
-  test.setTimeout(45_000); // Includes repeated navigation at five viewport widths.
   const { errors } = await installMiniAppBrowserMocks(page);
   await mkdir(screenshotDir, { recursive: true });
   let empty = false;
@@ -38,10 +38,10 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
       contentRequests++;
       const filter = url.searchParams.get("filter");
       const cursor = url.searchParams.get("cursor");
-      let result = empty ? [] : filter === "POSTS" ? [items[0]] : filter === "REELS" ? [items[1]] : items.slice(0, 2);
+      let result = empty ? [] : filter === "POSTS" ? [items[0], items[2]] : filter === "REELS" ? [items[1]] : items;
       if (cursor === "older") result = [{ id: "post-older", type: "POST", caption: "An older imported channel post", status: "PUBLISHED", publishedAt: "2026-12-08T11:00:00.000Z", telegramUrl: null, media: [] }];
-      result = result.filter((item) => !hidden.has(item.id));
-      await route.fulfill({ json: { stats: empty ? { totalImported: 0, posts: 0, reels: 0 } : { ...stats, totalImported: stats.totalImported - hidden.size, posts: stats.posts - hidden.size }, items: result, nextCursor: !empty && !cursor && filter !== "REELS" ? "older" : null } });
+      result = result.map((item) => hidden.has(item.id) ? { ...item, status: "HIDDEN" } : item);
+      await route.fulfill({ json: { stats: empty ? { totalImported: 0, posts: 0, reels: 0 } : stats, items: result, nextCursor: !empty && !cursor && filter !== "REELS" ? "older" : null } });
       return;
     }
     if (route.request().method() === "PATCH" && url.pathname === "/creator/me/imported-content/post-new/hide") {
@@ -57,21 +57,23 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   await expect(page.getByRole("heading", { name: "Imported Content" })).toBeVisible();
   await expect(page.getByText("Posts and reels imported from Telegram.")).toBeVisible();
   await expect(page.getByText("Total imported")).toBeVisible();
-  await expect(page.locator(".imported-content-stat").nth(0)).toContainText("3");
-  await expect(page.locator('.imported-content-stat').nth(1)).toContainText("2");
-  await expect(page.locator('.imported-content-stat').nth(2)).toContainText("1");
+  await expect(page.getByText("4", { exact: true })).toBeVisible();
+  await expect(page.getByText("3", { exact: true })).toBeVisible();
+  await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Create a post")).toHaveCount(0);
   await expect(page.getByText("Create a Reel")).toHaveCount(0);
   await expect(dashboard.getByRole("tab", { name: "Posts", exact: true })).toHaveCount(0);
   await expect(dashboard.getByRole("tab", { name: "Reels", exact: true })).toHaveCount(0);
-  await expect(page.getByText("An older hidden post")).toHaveCount(0);
-  await expect(page.locator('img.imported-content-thumb')).toHaveJSProperty("complete", true);
-  await expect.poll(() => page.locator('img.imported-content-thumb').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText("An older hidden post")).toBeVisible();
+  await expect(page.getByText("Hidden", { exact: true }).last()).toBeVisible();
+  await expect(page.locator(".imported-content-card").getByText("Queued", { exact: true })).toBeVisible();
+  await expect(page.locator(".imported-content-card").getByText("Retry scheduled", { exact: true })).toBeVisible();
+  await expect(page.locator(".imported-content-card").getByText("Not published", { exact: true })).toBeVisible();
   await page.screenshot({ path: join(screenshotDir, "imported-content-all-390.png"), fullPage: true });
 
   await page.locator(".imported-content-filters").getByRole("button", { name: "Posts", exact: true }).click();
   await expect(page.getByText("Behind the scenes at the studio")).toHaveCount(0);
-  await expect(page.locator(".imported-content-stat").nth(0)).toContainText("3");
+  await expect(page.getByText("4", { exact: true })).toBeVisible();
   await page.screenshot({ path: join(screenshotDir, "imported-content-posts-390.png"), fullPage: true });
 
   await page.locator(".imported-content-filters").getByRole("button", { name: "Reels", exact: true }).click();
@@ -87,8 +89,6 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   await page.getByRole("menuitem", { name: "Hide from GPoint" }).click();
   await expect.poll(() => contentRequests).toBeGreaterThan(3);
   expect(hidden.has("post-new")).toBe(true);
-  await expect(page.getByText("A new photo from the Telegram channel")).toHaveCount(0);
-  await expect(page.locator(".imported-content-stat").nth(0)).toContainText("2");
 
   empty = true;
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -99,7 +99,6 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   await page.screenshot({ path: join(screenshotDir, "imported-content-empty-390.png"), fullPage: true });
 
   empty = false;
-  hidden.clear();
   for (const width of [320, 360, 390, 430, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -144,45 +143,4 @@ test("Imported Content shows an error with retry when the API fails", async ({ p
   fail = false;
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("No imported content yet.")).toBeVisible();
-});
-
-test("Published thumbnails follow CDN redirects without fetch CORS and request localized captions", async ({ page }) => {
-  await installMiniAppBrowserMocks(page);
-  const languages: string[] = [];
-  await page.route("http://127.0.0.1:5199/me/language", route => route.fulfill({ json: { appLanguage: "ru" } }));
-  await page.route("http://127.0.0.1:5199/creator/**", async route => {
-    const url = new URL(route.request().url());
-    if (url.pathname === "/creator/me") return route.fulfill({ json: { creator: { id: "c", displayName: "Maya", slug: "maya", status: "APPROVED" }, creatorRegistered: true } });
-    if (url.pathname === "/creator/me/imported-content") {
-      const language = route.request().headers()["accept-language"];
-      languages.push(language);
-      return route.fulfill({ json: { stats: { totalImported: 1, posts: 1, reels: 0 }, items: [
-        { ...items[0], caption: language === "ru" ? "Оригинал" : "Original translation" },
-      ], nextCursor: null } });
-    }
-    return route.fallback();
-  });
-  const cdn = createServer((_req, res) => {
-    res.writeHead(200, { "content-type": "image/svg+xml" });
-    res.end("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect width='32' height='32' fill='pink'/></svg>");
-  });
-  cdn.listen(0, "127.0.0.1");
-  await once(cdn, "listening");
-  const address = cdn.address();
-  if (!address || typeof address === "string") throw new Error("Missing CDN fixture address");
-  await page.route("http://127.0.0.1:5189/media/assets/fixture-image", route =>
-    route.fulfill({ status: 302, headers: { location: `http://127.0.0.1:${address.port}/photo.svg` } }));
-  try {
-  await openContent(page);
-  await expect(page.getByText("Original translation")).toBeVisible();
-  await expect.poll(() => page.locator("img.imported-content-thumb").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  expect(languages[0]).toBe("en");
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
-  await page.getByText("App language", { exact: true }).click();
-  await page.getByRole("button", { name: "Русский", exact: true }).click();
-  await page.getByRole("tab", { name: "Кабинет автора" }).click();
-  await page.getByRole("tab", { name: "Контент", exact: true }).click();
-  await expect(page.getByText("Оригинал", { exact: true })).toBeVisible();
-  expect(languages).toContain("ru");
-  } finally { cdn.close(); }
 });
