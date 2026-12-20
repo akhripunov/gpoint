@@ -39,8 +39,13 @@ test("a published Reel plays in the main feed and uses Reel preferences", async 
   const video = cards.first().locator("video");
   await expect(video).toBeVisible();
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2);
-  await video.evaluate(async (v: HTMLVideoElement) => { v.muted = true; await v.play(); });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => ({ muted: v.muted, inline: v.playsInline, paused: v.paused })))
+    .toEqual({ muted: true, inline: true, paused: false });
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
   await cards.first().getByRole("button", { name: "Add a comment" }).click();
   const comments = page.getByRole("dialog", { name: "Comments" });
   await expect(comments).toBeVisible();

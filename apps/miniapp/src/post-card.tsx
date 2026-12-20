@@ -1,5 +1,5 @@
 import { PostCardFrame, PostCommentPrompt, postMediaClassName } from "../../../packages/contracts/src/post-card-frame.js";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BlurHashImage } from "./blurhash-image";
 import { Heart, MessageCircle, Send, MoreHorizontal, EyeOff, UserRoundX, Flag, Share2, Link2 } from "lucide-react";
@@ -9,6 +9,29 @@ import { addPostComment, deletePostComment, postComments, reportContent, likePos
 
 export function postLink(id: string) { return `https://t.me/gpointappbot?startapp=post_${encodeURIComponent(id)}`; }
 async function copyLink(id: string) { await navigator.clipboard.writeText(postLink(id)); }
+
+function FeedReelVideo({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const play = () => {
+      video.muted = true;
+      void video.play().catch(() => undefined);
+    };
+    if (!('IntersectionObserver' in window)) {
+      play();
+      return () => video.pause();
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.65) play();
+      else video.pause();
+    }, { threshold: [0, 0.65] });
+    observer.observe(video);
+    return () => { observer.disconnect(); video.pause(); };
+  }, [src]);
+  return <video ref={ref} muted playsInline controls preload="metadata" src={src}/>;
+}
 
 function Comments({ id, onCount }: { id: string; onCount: (delta: number) => void }) {
   const qc = useQueryClient();
@@ -81,7 +104,9 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
         items={[{label:"Not interested",icon:<EyeOff size={19}/>,onSelect:() => preference.mutate(false)},{label:"Hide creator",icon:<UserRoundX size={19}/>,onSelect:() => preference.mutate(true)},{label:"Report",icon:<Flag size={19}/>,onSelect:() => setReportOpen(true)}]}/>
     </>} media={<div className={postMediaClassName(post.media?.length ?? 0)}>
     {post.media?.map((m:any) => <div className="post-media" key={m.id}>{m.kind === "VIDEO"
-      ? <video controls playsInline preload="metadata" src={mediaUrl(m.readUrl)}/>
+      ? post.isReel && mode
+        ? <FeedReelVideo src={mediaUrl(m.readUrl)}/>
+        : <video controls playsInline preload="metadata" src={mediaUrl(m.readUrl)}/>
       : <BlurHashImage hash={m.blurHash} alt={`${post.creator?.displayName ?? "Creator"} post`} width={m.width} height={m.height} prioritize={prioritizeMedia} src={mediaUrl(m.readUrl)}/>}</div>)}
     </div>} actions={<>
       <button type="button" className={liked ? "is-liked" : ""} aria-label={tr(liked ? "Unlike" : "Like")} aria-pressed={liked} disabled={like.isPending} onClick={() => like.mutate(!liked)}><Heart size={24} fill={liked ? "currentColor" : "none"}/><span>{likes}</span></button>
