@@ -58,7 +58,9 @@ export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
           el(ModelProfileGrid,{children:data.items.flatMap(p=>{
             const media=data.profileTab==='media'?p.media:p.media.slice(0,1);
             const href=path(p.isReel?'reel':'post',p.id);
-            return media.length?media.map(m=>el(ModelProfileTile,{key:m.id,src:m.readUrl,kind:m.kind,name:model.displayName,caption:p.caption,href})):
+            return media.length?media.map(m=>el(ModelProfileTile,{key:m.id,src:m.readUrl,kind:m.kind,name:model.displayName,caption:p.caption,href,
+              previewMedia:data.profileTab==='media'?undefined:p.media.slice(0,4).map(item=>({src:item.readUrl,kind:item.kind})),
+              mediaCount:data.profileTab==='media'?1:p.media.length})):
               [el(ModelProfileTile,{key:p.id,name:model.displayName,caption:p.caption,href})];
           })}),
           model.bio&&el(ModelProfileAbout,{label:'About '+model.displayName,bio:model.bio})))

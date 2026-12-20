@@ -367,7 +367,7 @@ function Explore({
     </>
   );
 }
-function Profile({ slug, back, message }: { slug: string; back: () => void; message: (slug: string) => void }) {
+function Profile({ slug, back, message, openPost }: { slug: string; back: () => void; message: (slug: string) => void; openPost: (id: string) => void }) {
   const qc = useQueryClient();
   const [shareStatus, setShareStatus] = useState("");
   const q = useQuery({
@@ -497,17 +497,17 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
       {tab === "Posts" && layout === "list" && <div className="model-profile-post-list">{profilePosts.map(post => <PostCard key={post.id} post={{...post, creator:c}} />)}</div>}
       {tab === "Posts" && layout === "grid" && (
         <ModelProfileGrid layout={layout}>
-          {profilePosts.map((post) => <ProfilePostTile key={post.id} post={post} />)}
+          {profilePosts.map((post) => <ProfilePostTile key={post.id} post={post} open={() => openPost(post.id)} />)}
         </ModelProfileGrid>
       )}
       {tab === "Media" && (
         <ModelProfileGrid layout={layout}>
-          {mediaPosts.map(({ media, post }) => <ProfileMediaTile key={media.id} media={media} name={c.displayName} caption={post.caption} />)}
+          {mediaPosts.map(({ media, post }) => <ProfileMediaTile key={media.id} media={media} name={c.displayName} caption={post.caption} open={() => openPost(post.id)} />)}
         </ModelProfileGrid>
       )}
       {tab === "Reels" && (
         <ModelProfileGrid layout={layout}>
-          {reelPosts.map(({ media, post }) => <ProfileMediaTile key={media.id} media={media} name={c.displayName} caption={post.caption} />)}
+          {reelPosts.map(({ media, post }) => <ProfileMediaTile key={media.id} media={media} name={c.displayName} caption={post.caption} open={() => openPost(post.id)} />)}
         </ModelProfileGrid>
       )}
       {(tab === "Posts" && !profilePosts.length || tab === "Media" && !mediaPosts.length || tab === "Reels" && !reelPosts.length) &&
@@ -522,13 +522,15 @@ function Profile({ slug, back, message }: { slug: string; back: () => void; mess
     </section>
   );
 }
-function ProfileMediaTile({ media, name, caption }: { media: PostDTO["media"][number]; name: string; caption: string | null }) {
-  return <ModelProfileTile src={mediaUrl(media.readUrl)} kind={media.kind} name={name} caption={caption} />;
+function ProfileMediaTile({ media, name, caption, open }: { media: PostDTO["media"][number]; name: string; caption: string | null; open: () => void }) {
+  return <ModelProfileTile src={mediaUrl(media.readUrl)} kind={media.kind} name={name} caption={caption} onOpen={open} />;
 }
-function ProfilePostTile({ post }: { post: PostDTO }) {
+function ProfilePostTile({ post, open }: { post: PostDTO; open: () => void }) {
   const media = post.media[0];
   return <ModelProfileTile src={media ? mediaUrl(media.readUrl) : undefined} kind={media?.kind}
-    name={post.creator?.displayName || "Model"} caption={post.caption} />;
+    name={post.creator?.displayName || "Model"} caption={post.caption} onOpen={open}
+    previewMedia={post.media.slice(0, 4).map(item => ({ src: mediaUrl(item.readUrl), kind: item.kind }))}
+    mediaCount={post.media.length} mediaCountLabel={`${tr("Media")}: ${post.media.length}`} />;
 }
 function Reels({ open }: { open: (slug: string) => void }) {
   const q = useQuery({ queryKey: ["reels"], queryFn: () => reels() });
@@ -1267,6 +1269,9 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   }, []);
   useEffect(() => {
     const onPopState = () => {
+      const postId = window.location.pathname.match(/^\/post\/([a-zA-Z0-9_-]{1,128})\/?$/)?.[1] ?? null;
+      setLinkedPostId(postId);
+      if (postId) { setScreen("for-you"); return; }
       const messageRoute = messagesRouteFromLocation(window.location.pathname);
       const route = modelRouteFromLocation(window.location.pathname);
       if (messageRoute) {
@@ -1292,6 +1297,11 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     const path = next === "admin" ? "/admin" : next === "account" ? "/creator" : next === "messages" ? "/messages" : "/";
     if (next !== "stars" && window.location.pathname !== path) window.history.pushState({ gpoint: true }, "", path);
     setScreen(next);
+  };
+  const openProfilePost = (id: string) => {
+    window.history.pushState({ gpoint: true, fromModelProfile: true }, "", `/post/${encodeURIComponent(id)}`);
+    setLinkedPostId(id);
+    setScreen("for-you");
   };
   const openReferralScreen = (returnScreen: Screen = screen) => {
     setReferralReturn({ screen: returnScreen, accountView: returnScreen === "account" ? "profile" : accountView });
@@ -1358,7 +1368,10 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
       />}
       {screen === "account" && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={(mode) => setAccountView(mode)} />}
       <main className={`page${messagesView ? " messages-page" : ""}`}>
-        {linkedPostId && screen === "for-you" ? <LinkedPost id={linkedPostId} open={open} /> : null}
+        {linkedPostId && screen === "for-you" ? <>
+          {window.history.state?.fromModelProfile && <BackButton onClick={() => window.history.back()} />}
+          <LinkedPost id={linkedPostId} open={open} />
+        </> : null}
         {!linkedPostId && screen === "for-you" && (
           <Feed mode="for-you" open={open} go={navigate} />
         )}{" "}
@@ -1369,7 +1382,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
           <Explore tab={tab} setTab={setTab} open={open} />
         )}{" "}
         {screen === "profile" && (
-          <Profile slug={slug} back={backToFeed} message={openChat} />
+          <Profile slug={slug} back={backToFeed} message={openChat} openPost={openProfilePost} />
         )}{" "}
         {screen === "messages" && <MessagesInbox openChat={openChat} explore={() => navigate("explore")} />}{" "}
         {(screen === "chat" || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><ModelChat slug={chatSlug} back={backToMessages} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></div>}{" "}
