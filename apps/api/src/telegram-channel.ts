@@ -455,7 +455,15 @@ export class TelegramConnectionController {
       const recover = body.recoverPrevious === true;
       if (recover && (!previous || previous.status !== 'DISCONNECTED' || !previous.telegramChatId)) throw new BadRequestException('Previous channel recovery unavailable');
       const now = new Date();
-      const chatId = recover ? previous!.telegramChatId : null;
+      // Telegram may omit my_chat_member when the bot is already an admin.
+      // Resume a previously observed installation for this same actor. The
+      // status endpoint rechecks live channel and bot rights before connecting.
+      const evidence = !recover && !previous ? await tx.telegramChannelInstallEvidence.findFirst({
+        where: { actorTelegramUserId: user.telegramUserId, chatType: 'channel', attempt: { gpointUserId: id } },
+        orderBy: { receivedAt: 'desc' },
+      }) : null;
+      const snapshot = evidence?.botRightsSnapshot as { can_post_messages?: boolean } | null;
+      const chatId = recover ? previous!.telegramChatId : evidence?.newBotStatus === 'administrator' && snapshot?.can_post_messages === true ? evidence.telegramChatId : null;
       const active = await tx.telegramConnectionChallenge.findFirst({
         where: { userId: id, preparedButtonId: null, usedAt: null, telegramChatId: chatId, expiresAt: { gt: now },
           ...(previous?.disconnectedAt ? { createdAt: { gte: previous.disconnectedAt } } : {}) },
@@ -474,7 +482,7 @@ export class TelegramConnectionController {
         await tx.creatorChannelInstallAttempt.updateMany({ where: { id: { in: ids }, state: 'WAITING_FOR_TELEGRAM' }, data: { expiresAt: now } });
       }
       await tx.creatorChannelInstallAttempt.upsert({ where: { id: challenge.id }, create: { id: challenge.id, gpointUserId: id, telegramUserId: user.telegramUserId, expiresAt: challenge.expiresAt }, update: { telegramUserId: user.telegramUserId, state: 'WAITING_FOR_TELEGRAM', expiresAt: challenge.expiresAt, completedAt: null } });
-      return { challengeId: challenge.id, expiresAt: challenge.expiresAt, status: recover ? 'VERIFYING' : 'WAITING_FOR_CHANNEL' };
+      return { challengeId: challenge.id, expiresAt: challenge.expiresAt, status: chatId ? 'VERIFYING' : 'WAITING_FOR_CHANNEL' };
     });
   }
 

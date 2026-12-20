@@ -29,7 +29,7 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
       const result = await startTelegramChannelConnection(agreement.data?.agreement?.version, recoverPrevious);
       if (result.status === 'CONNECTED') { await client.invalidateQueries({ queryKey: ['creator-me'] }); await client.invalidateQueries({ queryKey: ['telegram-channel'] }); onConnected(); return; }
       setChallengeId(result.challengeId);
-      if (!recoverPrevious) openTelegramStartChannel();
+      if (!recoverPrevious && result.status !== 'VERIFYING') openTelegramStartChannel();
     } catch { setChallengeId(''); setError(true); }
     finally { setOpening(false); }
   };
