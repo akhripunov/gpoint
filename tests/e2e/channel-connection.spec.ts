@@ -5,6 +5,7 @@ for (const language of ['en', 'ru'] as const) {
   test(`channel connection uses the shared agreement screen (${language})`, async ({ page }) => {
     await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({ contentType: 'application/javascript',
       body: `window.Telegram = { WebApp: { initData: '', initDataUnsafe: { user: { language_code: '${language}' } }, ready() {}, openTelegramLink(url) { window.openedChannelLink = url; } } };` }));
+    if (language === 'ru') await page.addInitScript(() => Object.defineProperty(navigator, 'language', { get: () => 'ru-RU' }));
     let connected = false;
     await page.route('**/creator/me', route => route.fulfill({ json: { creator: connected ? { id: 'creator', displayName: 'Creator', status: 'APPROVED' } : null, creatorRegistered: connected } }));
     await page.route('**/creator/channel/agreement', route => route.fulfill({ json: { agreement: { version: 'test-v1', url: 'https://example.com/creator-agreement' } } }));
@@ -25,6 +26,7 @@ for (const language of ['en', 'ru'] as const) {
   test(`channel connection works without a published agreement (${language})`, async ({ page }) => {
     await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({ contentType: 'application/javascript',
       body: `window.Telegram = { WebApp: { initData: '', initDataUnsafe: { user: { language_code: '${language}' } }, ready() {}, openTelegramLink(url) { window.openedChannelLink = url; } } };` }));
+    if (language === 'ru') await page.addInitScript(() => Object.defineProperty(navigator, 'language', { get: () => 'ru-RU' }));
     await page.route('**/creator/me', route => route.fulfill({ json: { creator: null, creatorRegistered: false } }));
     await page.route('**/creator/channel/agreement', route => route.fulfill({ json: { agreement: null } }));
     let payload: unknown;
