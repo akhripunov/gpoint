@@ -1150,11 +1150,7 @@ body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
 .model-profile-selector-options :is(a,button){display:block;width:100%;padding:9px;border:0;background:transparent;color:var(--gpoint-text-primary);text-align:left;text-decoration:none;font:500 14px/20px Inter,system-ui,sans-serif}
 .model-profile-heading-title{color:#f2b9aa;font:700 20px/26px Inter,system-ui,sans-serif;letter-spacing:-.02em}
 
-/* A standalone Reel keeps its portrait frame in both feed surfaces. */
-.post-card .post-card-reel .post-media video{display:block;width:100%;height:auto;min-height:0;max-height:none;aspect-ratio:9/16;object-fit:contain;background:#050607}
-.feed>.post-card:has(> .post-card-reel),.showcase-feed>.post-card:has(> .post-card-reel){width:100%;max-width:390px;margin-left:auto;margin-right:auto}
-.reel-card{width:min(100%,390px,calc((100vh - 122px) * 9 / 16));height:auto;min-height:0;aspect-ratio:9/16;margin-left:auto;margin-right:auto}
-.reel-card .reel-visual video{object-fit:contain}
-@supports(height:100dvh){
-  .reel-card{width:min(100%,390px,calc((100dvh - 122px) * 9 / 16));height:auto;min-height:0}
-}
+/* Reels use the same media dimensions as the Mini App feed. */
+.reels .reel-card{width:100%;max-width:var(--feed);height:auto;min-height:0;margin-left:auto;margin-right:auto}
+.reels .reel-visual{height:auto;aspect-ratio:350/438;margin:0 3px 0 7px;overflow:hidden;border-radius:12px}
+.reels .reel-visual video{width:100%;height:100%;object-fit:cover}

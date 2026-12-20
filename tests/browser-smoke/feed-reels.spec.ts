@@ -56,44 +56,35 @@ test("a published Reel plays in the main feed and uses Reel preferences", async 
   expect(errors).toEqual([]);
 });
 
-test("standalone Reels use a portrait frame without cropping in the Mini App feed", async ({ page }) => {
+for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+test.describe(`Mini App layout ${viewport.width}`, () => {
+test.use({ viewport });
+test("Mini App Reels use the same media dimensions as the feed", async ({ page }) => {
   await installMiniAppBrowserMocks(page);
   const creator = { id: "creator", slug: "fixture", displayName: "Fixture", avatarUrl: null };
   const cors = { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true" };
+  const video = { id: "video", kind: "VIDEO", readUrl: "/media/assets/fixture-reel" };
   await page.route("http://127.0.0.1:5399/feed/for-you", async route => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-headers": "authorization,content-type" } });
-    return route.fulfill({ headers: cors, json: { items: [
-      { id: "reel", isReel: true, type: "VIDEO", creator, media: [{ id: "video", kind: "VIDEO", readUrl: "/media/assets/fixture-reel" }] },
-      { id: "photo", isReel: false, type: "IMAGE", creator, media: [{ id: "photo", kind: "IMAGE", readUrl: "/media/assets/fixture-post-01" }] },
-    ], nextCursor: null } });
+    return route.fulfill({ headers: cors, json: { items: [{ id: "reel", isReel: true, type: "VIDEO", creator, media: [video] }], nextCursor: null } });
   });
-  await page.route("http://127.0.0.1:5389/media/assets/fixture-reel", route =>
-    route.fulfill({ contentType: "video/webm", path: "tests/browser-smoke/fixtures/profile-preview.webm" }));
-  await page.goto("/");
-  const video = page.locator(".feed .post-card-reel video");
-  await expect(video).toBeVisible();
-  await expect(video).toHaveCSS("object-fit", "contain");
-  const box = await video.boundingBox();
-  expect(box!.width / box!.height).toBeCloseTo(9 / 16, 2);
-  const photo = page.locator(".feed .post-card:not(:has(.post-card-reel)) .post-media img").first();
-  await expect(photo).toHaveCSS("aspect-ratio", "350 / 438");
-});
-
-test("dedicated Mini App Reels keep a portrait frame", async ({ page }) => {
-  await installMiniAppBrowserMocks(page);
-  const creator = { id: "creator", slug: "fixture", displayName: "Fixture", avatarUrl: null };
-  const cors = { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true" };
   await page.route("http://127.0.0.1:5399/reels", async route => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-headers": "authorization,content-type" } });
-    return route.fulfill({ headers: cors, json: { items: [{ id: "reel", creator, caption: "Reel", media: [{ id: "video", kind: "VIDEO", readUrl: "/media/assets/fixture-reel" }] }], nextCursor: null } });
+    return route.fulfill({ headers: cors, json: { items: [{ id: "reel", creator, caption: "Reel", media: [video] }], nextCursor: null } });
   });
   await page.route("http://127.0.0.1:5389/media/assets/fixture-reel", route =>
     route.fulfill({ contentType: "video/webm", path: "tests/browser-smoke/fixtures/profile-preview.webm" }));
   await page.goto("/");
+  const feedVideo = page.locator(".feed .post-media video").first();
+  await expect(feedVideo).toBeVisible();
+  const feedBox = await feedVideo.boundingBox();
   await page.getByRole("button", { name: "Reels", exact: true }).click();
-  const frame = page.locator(".reel-card").first();
-  await expect(frame).toBeVisible();
-  const box = await frame.boundingBox();
-  expect(box!.width / box!.height).toBeCloseTo(9 / 16, 2);
-  await expect(frame.locator("video")).toHaveCSS("object-fit", "contain");
+  const reelVideo = page.locator(".reels .reel-visual video").first();
+  await expect(reelVideo).toBeVisible();
+  const reelBox = await reelVideo.boundingBox();
+  expect(reelBox!.width).toBeCloseTo(feedBox!.width, 0);
+  expect(reelBox!.height).toBeCloseTo(feedBox!.height, 0);
+  await expect(reelVideo).toHaveCSS("object-fit", "cover");
 });
+});
+}

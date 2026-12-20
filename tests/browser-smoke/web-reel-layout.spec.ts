@@ -8,7 +8,7 @@ const photo = { ...reel, id:'photo', isReel:false, media:[{id:'photo',kind:'IMAG
 for (const viewport of [{width:320,height:700},{width:390,height:844},{width:1440,height:900}]) {
   test.describe(`web Reel layout ${viewport.width}`, () => {
     test.use({viewport});
-    test('feed and Reels preserve portrait video while photos keep their layout', async ({page}) => {
+    test('Reels use the same video dimensions as the feed', async ({page}) => {
       await page.route('**/web-layout-test*', route => {
         const kind = new URL(route.request().url()).searchParams.get('kind') === 'reels' ? 'reels' : 'feed';
         const data = {kind,id:null,lang:'en',loginEnabled:false,analyticsContainerId:null,items:kind==='feed'?[reel,photo]:[reel],nextCursor:null};
@@ -17,19 +17,17 @@ for (const viewport of [{width:320,height:700},{width:390,height:844},{width:144
       await page.route('**/fixture-reel.webm', route => route.fulfill({contentType:'video/webm',path:'tests/browser-smoke/fixtures/profile-preview.webm'}));
       await page.route('**/fixture-photo.jpg', route => route.fulfill({contentType:'image/jpeg',path:'design/assets/creator-profile/post-01.jpg'}));
       await page.goto('/web-layout-test?kind=feed');
-      const feedVideo = page.locator('.showcase-feed .post-card-reel video');
+      const feedVideo = page.locator('.showcase-feed .post-media video');
       await expect(feedVideo).toBeVisible();
-      await expect(feedVideo).toHaveCSS('object-fit','contain');
       const feedBox = await feedVideo.boundingBox();
-      expect(feedBox!.width / feedBox!.height).toBeCloseTo(9 / 16, 2);
-      expect(feedBox!.width).toBeLessThanOrEqual(390);
-      await expect(page.locator('.showcase-feed .post-card:not(:has(.post-card-reel)) img')).toBeVisible();
+      await expect(page.locator('.showcase-feed img')).toBeVisible();
       await page.goto('/web-layout-test?kind=reels');
-      const frame = page.locator('.showcase-reels .reel-card');
-      await expect(frame).toBeVisible();
-      const reelBox = await frame.boundingBox();
-      expect(reelBox!.width / reelBox!.height).toBeCloseTo(9 / 16, 2);
-      await expect(frame.locator('video')).toHaveCSS('object-fit','contain');
+      const reelVideo = page.locator('.showcase-reels .reel-visual video');
+      await expect(reelVideo).toBeVisible();
+      const reelBox = await reelVideo.boundingBox();
+      expect(reelBox!.width).toBeCloseTo(feedBox!.width, 0);
+      expect(reelBox!.height).toBeCloseTo(feedBox!.height, 0);
+      await expect(reelVideo).toHaveCSS('object-fit', 'cover');
     });
   });
 }
