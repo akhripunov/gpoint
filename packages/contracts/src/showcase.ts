@@ -28,7 +28,7 @@ export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
     header:el(ReactFragment,null,el('a',{className:'post-creator',href:path('model',p.creator.slug)},avatar(p.creator),el('strong',null,p.creator.displayName)),el('a',{className:'showcase-follow',href:'https://t.me/gpointappbot?startapp='+encodeURIComponent('model_'+p.creator.slug),'aria-label':p.creator.following?'View followed model in Telegram':'Follow in Telegram',onClick:()=>actions?.followClick?.()},p.creator.following?'Following':'Follow'),el('details',{className:'showcase-post-menu'},el('summary',{'aria-label':'Post actions'},el(MoreHorizontal,{size:24})),
         el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.share?.(p);}},el(Share2,{size:16}),w.share),
         el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.report?.(p);}},'Report')),),
-    media:el('div',{className:postMediaClassName(p.media.length)},...p.media.map(m=>el('div',{key:m.id,className:'post-media'},m.kind==='VIDEO'
+    media:el('div',{className:postMediaClassName(p.media.length, p.isReel)},...p.media.map(m=>el('div',{key:m.id,className:'post-media'},m.kind==='VIDEO'
       ?el('video',{...(p.isReel?{'data-src':m.readUrl,muted:true}:{src:m.readUrl}),controls:true,playsInline:true,preload:'none'})
       :el('img',{src:m.readUrl,alt:p.creator.displayName,loading:'lazy',width:m.width??undefined,height:m.height??undefined})))),
     actions:el(ReactFragment,null,

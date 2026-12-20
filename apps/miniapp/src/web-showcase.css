@@ -13,8 +13,6 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-shell .post-card{border:1px solid var(--gpoint-border-subtle);overflow:hidden;background:var(--gpoint-surface-primary)}
 .showcase-shell .post-creator{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
 .showcase-shell .post-actions a{color:var(--gpoint-text-secondary);display:inline-flex;align-items:center;padding:8px}
-.showcase-reels .post-media video{width:100%;aspect-ratio:9/16;max-height:75vh;object-fit:contain;background:#050607}
-.showcase-feed .post-media video[data-src]{display:block;width:100%;aspect-ratio:9/16;max-height:72vh;object-fit:cover;background:#050607}
 .showcase-reels .post-card{scroll-snap-align:start}
 .showcase-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20;max-width:min(440px,90vw);display:grid;gap:12px}
 .showcase-dialog form{display:flex;gap:8px}
@@ -40,7 +38,7 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-model-bio{color:var(--gpoint-text-secondary);font:400 14px/1.5 Inter,system-ui,sans-serif;white-space:pre-line}
 .model-profile-tile-media{display:block;width:100%;height:100%}
 .showcase-model .model-profile-tile{display:block;color:inherit;text-decoration:none}
-.showcase-reels .reel-card{position:relative;overflow:hidden;height:min(690px,78vh);min-height:320px;margin:12px auto 24px;max-width:390px;border-radius:16px;background:var(--gpoint-surface-primary)}
+.showcase-reels .reel-card{position:relative;overflow:hidden;width:min(100%,390px,calc(690px * 9 / 16),calc(78vh * 9 / 16));height:auto;min-height:0;aspect-ratio:9/16;margin:12px auto 24px;border-radius:16px;background:var(--gpoint-surface-primary)}
 .showcase-reels .reel-visual,.showcase-reels .reel-visual video{width:100%;height:100%;object-fit:contain;background:#050607}
 .showcase-reels .reel-overlay{position:absolute;inset:auto 0 0;padding:72px 16px 16px;background:linear-gradient(transparent,rgba(5,6,7,.9));pointer-events:none}
 .showcase-reels .reel-overlay a{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none;pointer-events:auto}

@@ -55,3 +55,45 @@ test("a published Reel plays in the main feed and uses Reel preferences", async 
   await expect.poll(() => preferences).toContainEqual({ preferenceType: "NOT_INTERESTED", entityType: "REEL", entityId: "reel" });
   expect(errors).toEqual([]);
 });
+
+test("standalone Reels use a portrait frame without cropping in the Mini App feed", async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  const creator = { id: "creator", slug: "fixture", displayName: "Fixture", avatarUrl: null };
+  const cors = { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true" };
+  await page.route("http://127.0.0.1:5399/feed/for-you", async route => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-headers": "authorization,content-type" } });
+    return route.fulfill({ headers: cors, json: { items: [
+      { id: "reel", isReel: true, type: "VIDEO", creator, media: [{ id: "video", kind: "VIDEO", readUrl: "/media/assets/fixture-reel" }] },
+      { id: "photo", isReel: false, type: "IMAGE", creator, media: [{ id: "photo", kind: "IMAGE", readUrl: "/media/assets/fixture-post-01" }] },
+    ], nextCursor: null } });
+  });
+  await page.route("http://127.0.0.1:5389/media/assets/fixture-reel", route =>
+    route.fulfill({ contentType: "video/webm", path: "tests/browser-smoke/fixtures/profile-preview.webm" }));
+  await page.goto("/");
+  const video = page.locator(".feed .post-card-reel video");
+  await expect(video).toBeVisible();
+  await expect(video).toHaveCSS("object-fit", "contain");
+  const box = await video.boundingBox();
+  expect(box!.width / box!.height).toBeCloseTo(9 / 16, 2);
+  const photo = page.locator(".feed .post-card:not(:has(.post-card-reel)) .post-media img").first();
+  await expect(photo).toHaveCSS("aspect-ratio", "350 / 438");
+});
+
+test("dedicated Mini App Reels keep a portrait frame", async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  const creator = { id: "creator", slug: "fixture", displayName: "Fixture", avatarUrl: null };
+  const cors = { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true" };
+  await page.route("http://127.0.0.1:5399/reels", async route => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...cors, "access-control-allow-headers": "authorization,content-type" } });
+    return route.fulfill({ headers: cors, json: { items: [{ id: "reel", creator, caption: "Reel", media: [{ id: "video", kind: "VIDEO", readUrl: "/media/assets/fixture-reel" }] }], nextCursor: null } });
+  });
+  await page.route("http://127.0.0.1:5389/media/assets/fixture-reel", route =>
+    route.fulfill({ contentType: "video/webm", path: "tests/browser-smoke/fixtures/profile-preview.webm" }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Reels", exact: true }).click();
+  const frame = page.locator(".reel-card").first();
+  await expect(frame).toBeVisible();
+  const box = await frame.boundingBox();
+  expect(box!.width / box!.height).toBeCloseTo(9 / 16, 2);
+  await expect(frame.locator("video")).toHaveCSS("object-fit", "contain");
+});

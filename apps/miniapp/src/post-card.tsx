@@ -102,7 +102,7 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
       {open && <button type="button" className="post-follow" disabled={followAction.isPending} onClick={() => followAction.mutate()}>{tr(following ? "Following" : "Follow")}</button>}
       <GPointMenu trigger={<button type="button" className="post-icon" aria-label={tr("Post actions")}><MoreHorizontal size={24}/></button>}
         items={[{label:"Not interested",icon:<EyeOff size={19}/>,onSelect:() => preference.mutate(false)},{label:"Hide creator",icon:<UserRoundX size={19}/>,onSelect:() => preference.mutate(true)},{label:"Report",icon:<Flag size={19}/>,onSelect:() => setReportOpen(true)}]}/>
-    </>} media={<div className={postMediaClassName(post.media?.length ?? 0)}>
+    </>} media={<div className={postMediaClassName(post.media?.length ?? 0, !!post.isReel)}>
     {post.media?.map((m:any) => <div className="post-media" key={m.id}>{m.kind === "VIDEO"
       ? post.isReel && mode
         ? <FeedReelVideo src={mediaUrl(m.readUrl)}/>
