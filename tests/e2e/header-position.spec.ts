@@ -110,9 +110,16 @@ for (const viewport of viewports) {
     };
 
     const rootHeader = await check("for-you", width === 390);
+    const feedTabsGeometry = async () => page.locator(".feed-tabs").evaluate((tabs) => {
+      const rect = tabs.getBoundingClientRect();
+      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    });
+    const forYouTabs = await feedTabsGeometry();
     await page.locator(".feed-tabs").getByRole("tab", { name: "Following", exact: true }).click();
     await page.waitForTimeout(100);
     await check("following", width === 390);
+    const followingTabs = await feedTabsGeometry();
+    assert.deepEqual(followingTabs, forYouTabs, `Following tabs should match For You geometry at ${width}px`);
     await page.getByRole("button", { name: /^Reels$/ }).click();
     await page.waitForTimeout(100);
     await check("reels", width === 390);

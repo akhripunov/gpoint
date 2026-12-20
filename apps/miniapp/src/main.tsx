@@ -1147,14 +1147,14 @@ function Feed({
   const items = q.data?.pages.flatMap((x) => x.items) ?? [];
   if (q.isLoading)
     return (
-      <>
+      <section className="feed">
         <FeedTabs mode={mode} go={go} />
         <FeedSkeleton />
-      </>
+      </section>
     );
   if (q.isError)
     return (
-      <>
+      <section className="feed">
         <FeedTabs mode={mode} go={go} />
         <div className="empty">
           <h3>{tr("Something went wrong")}</h3>
@@ -1162,11 +1162,11 @@ function Feed({
           <button className="primary" onClick={() => q.refetch()}>{tr("Try again")}
           </button>
         </div>
-      </>
+      </section>
     );
   if (!items.length)
     return mode === "for-you" ? (
-      <>
+      <section className="feed">
         <FeedTabs mode={mode} go={go} />
         <div className="empty">
           <h3>{tr("Your For You feed is quiet")}</h3>
@@ -1174,9 +1174,9 @@ function Feed({
           <button className="primary" onClick={() => go("explore")}>{tr("Explore creators")}
           </button>
         </div>
-      </>
+      </section>
     ) : (
-      <>
+      <section className="feed">
         <FeedTabs mode={mode} go={go} />
         <div className="empty">
           <h3>{tr("Your following feed is quiet")}</h3>
@@ -1184,7 +1184,7 @@ function Feed({
           <button className="primary" onClick={() => go("explore")}>{tr("Explore creators")}
           </button>
         </div>
-      </>
+      </section>
     );
   return (
     <section className="feed">
