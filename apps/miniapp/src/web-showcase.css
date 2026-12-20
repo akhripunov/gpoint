@@ -14,6 +14,7 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-shell .post-creator{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
 .showcase-shell .post-actions a{color:var(--gpoint-text-secondary);display:inline-flex;align-items:center;padding:8px}
 .showcase-reels .post-media video{width:100%;aspect-ratio:9/16;max-height:75vh;object-fit:contain;background:#050607}
+.showcase-feed .post-media video[data-src]{display:block;width:100%;aspect-ratio:9/16;max-height:72vh;object-fit:cover;background:#050607}
 .showcase-reels .post-card{scroll-snap-align:start}
 .showcase-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20;max-width:min(440px,90vw);display:grid;gap:12px}
 .showcase-dialog form{display:flex;gap:8px}

@@ -29,7 +29,8 @@ function WebApp() {
   const [busy,setBusy]=useState(false);
   const [cursor,setCursor]=useState<string|null>(null);
   useEffect(()=>{
-    const videos=Array.from(document.querySelectorAll<HTMLVideoElement>('.showcase-reels video'));
+    const videos=Array.from(document.querySelectorAll<HTMLVideoElement>(
+      '.showcase-reels video, .showcase-feed video[data-src]'));
     if(!('IntersectionObserver' in window))return;
     const observer=new IntersectionObserver(entries=>{
       for(const entry of entries){

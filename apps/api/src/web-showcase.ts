@@ -54,14 +54,18 @@ export class ShowcaseController {
       if (!c) throw new NotFoundException();
       const avatars=await connectedTelegramChannelAvatarUrls([c.id],db);
       const [postsCount,reelsCount,followersCount]=await Promise.all([
-        db.post.count({where:{...publicPost,creatorId:c.id,isReel:false}}),
+        // The profile's Posts grid includes feed posts and Reels, while the
+        // Reels tab remains a filtered view of that same published content.
+        db.post.count({where:{...publicPost,creatorId:c.id}}),
         db.post.count({where:{...publicPost,creatorId:c.id,isReel:true}}),
         db.follow.count({where:{creatorId:c.id}})
       ]);
       model={id:c.id,slug:c.slug,displayName:c.displayName,bio:c.profile?.bio ?? null,avatarUrl:avatars.get(c.id) ?? null,postsCount,reelsCount,followersCount};
     }
     const where:any={...publicPost};
-    if (kind === 'feed' || kind === 'reels') where.isReel=kind==='reels';
+    // The main feed includes both regular posts and Reels. The dedicated
+    // Reels surface remains filtered to video Reels only.
+    if (kind === 'reels') where.isReel=true;
     if (kind === 'reels') where.media={some:{media:{kind:'VIDEO',status:'READY'}}};
     if (kind === 'model') { where.creatorId=model!.id; if(tab==='reels') where.isReel=true; }
     if (kind === 'post' || kind === 'reel') { where.id=id ?? ''; where.isReel=kind==='reel'; }
