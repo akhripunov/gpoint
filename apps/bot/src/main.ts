@@ -11,7 +11,6 @@ const ingestUrl = telegramInternalUrl('update', { baseUrl: process.env.GPOINT_IN
 const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
 const publicAppUrl = process.env.PUBLIC_APP_URL;
 const releaseSha = process.env.RELEASE_SHA;
-const mainMiniAppUrl = 'https://t.me/gpointappbot?startapp';
 
 function miniAppLaunchUrl(url: string) {
   const launchUrl = new URL(url);
@@ -34,12 +33,9 @@ if (!token) {
   const starsCheckoutApi = starsTestMode ? new Api(token, { environment: 'test', timeoutSeconds: 4 }) : null;
   let pollingStarted = false;
   const readinessServer = startBotReadinessServer(() => pollingStarted && bot.isRunning());
-  const launchUrl = miniAppLaunchUrl(mainMiniAppUrl);
-  const openKeyboard = starsTestMode
-    ? new InlineKeyboard().webApp('Open GPoint', miniAppLaunchUrl(publicAppUrl))
-    : new InlineKeyboard().url('Open GPoint', launchUrl);
-
   const menuLaunchUrl = miniAppLaunchUrl(publicAppUrl);
+  const openKeyboard = new InlineKeyboard().webApp('Open GPoint', menuLaunchUrl);
+
   void bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Open GPoint', web_app: { url: menuLaunchUrl } } })
     .then(() => console.info('[GPoint] Telegram Mini App menu button synchronized', { releaseShaPresent: Boolean(releaseSha) }))
     .catch(error => console.error('[GPoint] Telegram Mini App menu button sync failed', { reason: error instanceof Error ? error.message : 'UNKNOWN' }));

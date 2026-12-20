@@ -3,7 +3,7 @@ import { ReelFrame } from "../../../packages/contracts/src/reel-frame.js";
 import { ModelProfileHeader } from "../../../packages/contracts/src/model-profile-header.js";
 import { PostCard } from "./post-card";
 import { ChannelConnection } from "./channel-connection";
-import { tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
+import { translateFor, tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
 import { updateAppLanguage } from "./api/client";
 import "./boot-diagnostics";
 import { installTelegramViewport } from "./telegram-viewport.js";
@@ -1513,6 +1513,8 @@ function RecommendationSettings() {
   );
 }
 function AuthenticatedApp() {
+  const [gateLanguage, setGateLanguage] = useState<AppLanguage>("en");
+  const gateTr = (key: string) => translateFor(gateLanguage, key);
   const [user, setUser] = useState<any>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [ageState, setAgeState] = useState<"loading" | "required" | "ready" | "failed">("loading");
@@ -1539,7 +1541,9 @@ function AuthenticatedApp() {
     auth()
       .then((authenticatedUser) => {
         markBootStage("AUTH_SUCCESS", { creatorProfileStatus: "unknown", channelStatus: "unknown" });
-        setLanguage(resolveLanguage(authenticatedUser?.appLanguage, (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? authenticatedUser?.languageCode));
+        const resolvedLanguage = resolveLanguage(authenticatedUser?.appLanguage, (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? authenticatedUser?.languageCode);
+        setLanguage(resolvedLanguage);
+        setGateLanguage(resolvedLanguage);
         setUser(authenticatedUser);
         setState("ready");
         ageAssuranceState()
@@ -1555,21 +1559,21 @@ function AuthenticatedApp() {
     return (
       <main className="gpoint-boot-splash" role="status" aria-live="polite">
         <span className="gpoint-boot-indicator" aria-hidden="true" />
-        <span>{tr("Opening GPoint…")}</span>
+        <span>{gateTr("Opening GPoint…")}</span>
       </main>
     );
   if (state === "ready" && (ageState === "required" || (ageState === "ready" && policyNotice && !policyNotice.accepted))) {
     const requiresAge = ageState === "required";
     const notice = policyNotice && !policyNotice.accepted ? policyNotice : null;
     return <main className="age-assurance-gate" role="main">
-      <p className="eyebrow">{notice ? tr("GPOINT · TERMS & PRIVACY") : tr("AGE ASSURANCE")}</p><h1>{tr("Continue to GPoint")}</h1>
-      {requiresAge && <p>{tr("Confirm that you are at least 18. This is self-attestation, not document verification.")}</p>}
-      {notice && <><p>{tr("You are chatting with an AI character acting on behalf of its creator. The creator may read their character conversations. History is stored in EROS. See the privacy policy for details.")}</p>
-        <p><a href={notice.termsUrl} target="_blank" rel="noopener noreferrer">{tr("Terms of Use")}</a> · <a href={notice.privacyUrl} target="_blank" rel="noopener noreferrer">{tr("Privacy Policy")}</a></p>
-        {!notice.termsAccepted && <p>{tr("By continuing, you accept the current Terms of Use.")}</p>}
-        {!notice.privacyAccepted && <p>{tr("By continuing, you acknowledge the current Privacy Policy.")}</p>}
-        {notice.termsAccepted && notice.privacyAccepted && !notice.disclosureAccepted && <p>{tr("By continuing, you acknowledge the notice about AI and creator access to conversations.")}</p>}</>}
-      {policyError && <p role="alert">{tr("Could not save acceptance. Please try again.")}</p>}
+      <p className="eyebrow">{notice ? gateTr("GPOINT · TERMS & PRIVACY") : gateTr("AGE ASSURANCE")}</p><h1>{gateTr("Continue to GPoint")}</h1>
+      {requiresAge && <p>{gateTr("Confirm that you are at least 18. This is self-attestation, not document verification.")}</p>}
+      {notice && <><p>{gateTr("You are chatting with an AI character acting on behalf of its creator. The creator may read their character conversations. History is stored in EROS. See the privacy policy for details.")}</p>
+        <p><a href={notice.termsUrl} target="_blank" rel="noopener noreferrer">{gateTr("Terms of Use")}</a> · <a href={notice.privacyUrl} target="_blank" rel="noopener noreferrer">{gateTr("Privacy Policy")}</a></p>
+        {!notice.termsAccepted && <p>{gateTr("By continuing, you accept the current Terms of Use.")}</p>}
+        {!notice.privacyAccepted && <p>{gateTr("By continuing, you acknowledge the current Privacy Policy.")}</p>}
+        {notice.termsAccepted && notice.privacyAccepted && !notice.disclosureAccepted && <p>{gateTr("By continuing, you acknowledge the notice about AI and creator access to conversations.")}</p>}</>}
+      {policyError && <p role="alert">{gateTr("Could not save acceptance. Please try again.")}</p>}
       <button type="button" disabled={ageSubmitting || (requiresAge && !ageAllowed)} onClick={async () => {
         setAgeSubmitting(true); setPolicyError(false);
         try {
@@ -1585,19 +1589,19 @@ function AuthenticatedApp() {
           }
         } catch { setPolicyError(true); }
         finally { setAgeSubmitting(false); }
-      }}>{tr(ageSubmitting ? "Checking…" : notice ? ((!notice.termsAccepted || !notice.privacyAccepted) ? (requiresAge ? "I am 18+, accept the terms" : "Accept terms") : (requiresAge ? "I am 18+, continue" : "Continue")) : "I am 18+")}</button>
+      }}>{gateTr(ageSubmitting ? "Checking…" : notice ? ((!notice.termsAccepted || !notice.privacyAccepted) ? (requiresAge ? "I am 18+, accept the terms" : "Accept terms") : (requiresAge ? "I am 18+, continue" : "Continue")) : "I am 18+")}</button>
     </main>;
   }
   if (state === "ready" && ageState === "failed") {
-    return <main className="age-assurance-gate" role="main"><p className="eyebrow">{tr("AGE ASSURANCE")}</p><h1>{tr("Could not verify age")}</h1><p>{tr("Access is unavailable until the server confirms your status. Try again.")}</p><button type="button" onClick={() => { setAgeState("loading"); ageAssuranceState().then(applyAgeState).catch(() => setAgeState("failed")); }}>{tr("Retry")}</button></main>;
+    return <main className="age-assurance-gate" role="main"><p className="eyebrow">{gateTr("AGE ASSURANCE")}</p><h1>{gateTr("Could not verify age")}</h1><p>{gateTr("Access is unavailable until the server confirms your status. Try again.")}</p><button type="button" onClick={() => { setAgeState("loading"); ageAssuranceState().then(applyAgeState).catch(() => setAgeState("failed")); }}>{gateTr("Retry")}</button></main>;
   }
   if (state === "failed")
     return (
       <div className="app-shell">
         <main className="page">
           <div className="empty">
-            <h3>{tr("Telegram authorization unavailable")}</h3>
-            <p>{tr("Close and reopen GPoint from Telegram.")}</p>
+            <h3>{gateTr("Telegram authorization unavailable")}</h3>
+            <p>{gateTr("Close and reopen GPoint from Telegram.")}</p>
           </div>
         </main>
       </div>

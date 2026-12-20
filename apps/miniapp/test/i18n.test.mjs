@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolveLanguage, setLanguage, tr, formatNumber, formatDate, plural, supportedLanguages } from '../src/i18n/index.ts';
+import { translateFor, resolveLanguage, setLanguage, tr, formatNumber, formatDate, plural, supportedLanguages } from '../src/i18n/index.ts';
 
 test('automatic detection and manual preference precedence', () => {
   assert.deepEqual(supportedLanguages, ['en', 'ru']);
@@ -25,4 +25,13 @@ test('Russian dictionary covers English UI keys', () => {
   const en = JSON.parse(readFileSync(new URL('../src/i18n/en.json', import.meta.url)));
   const ru = JSON.parse(readFileSync(new URL('../src/i18n/ru.json', import.meta.url)));
   for (const key of Object.keys(en)) assert.ok(ru[key], 'Missing Russian: ' + key);
+});
+
+test('age gate follows Telegram and preserves explicit language preference', () => {
+  const key = 'Confirm that you are at least 18. This is self-attestation, not document verification.';
+  assert.equal(translateFor(resolveLanguage(null, 'en'), key), key);
+  assert.match(translateFor(resolveLanguage(null, 'ru'), key), /^Подтвердите/);
+  assert.equal(translateFor(resolveLanguage('en', 'ru'), 'I am 18+'), 'I am 18+');
+  assert.equal(translateFor(resolveLanguage('ru', 'en'), 'I am 18+'), 'Мне 18+');
+  assert.equal(translateFor(resolveLanguage(null, 'de'), 'I am 18+'), 'I am 18+');
 });

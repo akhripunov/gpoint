@@ -4,13 +4,12 @@ import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8');
 
-test('/start opens Main Mini App; menu uses the configured direct HTTPS URL', () => {
-  assert.match(source, /const mainMiniAppUrl = 'https:\/\/t\.me\/gpointappbot\?startapp';/);
-  assert.match(source, /const launchUrl = miniAppLaunchUrl\(mainMiniAppUrl\)/);
-  assert.match(source, /new InlineKeyboard\(\)\.url\('Open GPoint', launchUrl\)/);
-  assert.match(source, /new InlineKeyboard\(\)\.webApp\('Open GPoint', miniAppLaunchUrl\(publicAppUrl\)\)/);
+test('/start and menu use the same direct Mini App URL', () => {
   assert.match(source, /const menuLaunchUrl = miniAppLaunchUrl\(publicAppUrl\)/);
+  assert.match(source, /new InlineKeyboard\(\)\.webApp\('Open GPoint', menuLaunchUrl\)/);
   assert.match(source, /setChatMenuButton\([\s\S]*?web_app: \{ url: menuLaunchUrl \}/);
+  assert.doesNotMatch(source, /\.url\('Open GPoint'/);
+  assert.match(source, /payload\.startsWith\('codex_'/);
   assert.match(source, /searchParams\.set\('v', releaseSha!\)/);
   const startHandler = source.match(/bot\.command\('start',[\s\S]*?\n  \}\);/);
   assert.ok(startHandler, 'the bot must keep a /start handler');

@@ -21,9 +21,12 @@ export function setLanguage(language: AppLanguage) {
   if (typeof document !== "undefined") document.documentElement.lang = language;
 }
 export function getLanguage() { return current; }
-export function tr(key: string, values?: Record<string, string | number>) {
-  const template = dictionaries[current][key] ?? dictionaries.en[key] ?? key;
+export function translateFor(language: AppLanguage, key: string, values?: Record<string, string | number>) {
+  const template = dictionaries[language][key] ?? dictionaries.en[key] ?? key;
   return template.replace(/\{(\w+)\}/g, (match: string, name: string) => values?.[name] === undefined ? match : String(values[name]));
+}
+export function tr(key: string, values?: Record<string, string | number>) {
+  return translateFor(current, key, values);
 }
 export function formatNumber(value: number) { return new Intl.NumberFormat(current).format(value); }
 export function formatDate(value: Date, options: Intl.DateTimeFormatOptions) { return new Intl.DateTimeFormat(current, options).format(value); }
