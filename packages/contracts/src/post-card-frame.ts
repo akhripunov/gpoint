@@ -1,5 +1,11 @@
 import { createElement as h, type ReactNode } from 'react';
 
+/** Use the same album layout on the web and in the Mini App. */
+export function postMediaClassName(count: number) {
+  return 'post-card-media' + (count > 1 ? ' post-card-album' : '')
+    + (count === 2 ? ' post-card-album-two' : '') + (count === 3 ? ' post-card-album-three' : '');
+}
+
 /** Shared visual structure for Mini App and public web posts. */
 export function PostCardFrame({ label, header, media, actions, caption, footer }: {
   label: string; header: ReactNode; media: ReactNode; actions: ReactNode; caption: ReactNode; footer?: ReactNode;

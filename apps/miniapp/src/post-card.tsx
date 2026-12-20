@@ -1,4 +1,4 @@
-import { PostCardFrame, PostCommentPrompt } from "../../../packages/contracts/src/post-card-frame.js";
+import { PostCardFrame, PostCommentPrompt, postMediaClassName } from "../../../packages/contracts/src/post-card-frame.js";
 import React, { useEffect, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BlurHashImage } from "./blurhash-image";
@@ -79,7 +79,7 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
       {open && <button type="button" className="post-follow" disabled={followAction.isPending} onClick={() => followAction.mutate()}>{tr(following ? "Following" : "Follow")}</button>}
       <GPointMenu trigger={<button type="button" className="post-icon" aria-label={tr("Post actions")}><MoreHorizontal size={24}/></button>}
         items={[{label:"Not interested",icon:<EyeOff size={19}/>,onSelect:() => preference.mutate(false)},{label:"Hide creator",icon:<UserRoundX size={19}/>,onSelect:() => preference.mutate(true)},{label:"Report",icon:<Flag size={19}/>,onSelect:() => setReportOpen(true)}]}/>
-    </>} media={<div className={`post-card-media${post.media?.length > 1 ? ' post-card-album' : ''}${post.media?.length === 2 ? ' post-card-album-two' : ''}${post.media?.length === 3 ? ' post-card-album-three' : ''}`}>
+    </>} media={<div className={postMediaClassName(post.media?.length ?? 0)}>
     {post.media?.map((m:any) => <div className="post-media" key={m.id}>{m.kind === "VIDEO"
       ? <video controls playsInline preload="metadata" src={mediaUrl(m.readUrl)}/>
       : <BlurHashImage hash={m.blurHash} alt={`${post.creator?.displayName ?? "Creator"} post`} width={m.width} height={m.height} prioritize={prioritizeMedia} src={mediaUrl(m.readUrl)}/>}</div>)}
