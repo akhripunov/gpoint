@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-video-frame-20261220-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-20_REEL_FEED_ASPECT_RELEASE",
+  "owner_task_reference": "OWNER: «сделай так и выкатвай э» after recommendation to display feed videos in 9:16, limit desktop width, preserve Reels and responsive parity.",
+  "task": "Use portrait 9:16 for standalone Reel videos in the feed on web and Mini App, constrain desktop width, preserve video proportions and dedicated Reels.",
+  "production_baseline_sha": "11bb2da6e89843d11490f2f6a2f102f57204905c",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-video-frame-20261220-001.json",
+    "packages/contracts/src/post-card-frame.ts",
+    "apps/miniapp/src/post-card.tsx",
+    "packages/contracts/src/showcase.ts",
+    "apps/miniapp/src/ui/tokens.css",
+    "apps/miniapp/src/web-showcase.css",
+    "apps/miniapp/src/style.css",
+    "apps/miniapp/test/web-album-layout.test.mjs",
+    "tests/browser-smoke/feed-reels.spec.ts",
+    "tests/browser-smoke/web-reel-layout.spec.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Standalone Reel videos in feed display in a 9:16 frame without stretching on web and Mini App.",
+    "Desktop feed Reel card width is bounded, dedicated Reels remain portrait, and existing photo and album layouts remain unchanged.",
+    "Relevant browser tests, typecheck, build and canonical hosted Tests, immutable Build, protected Deploy and Runtime Verify pass."
+  ],
+  "exclusions": [
+    "No API, database, media storage, authorization, Eros, Smart Import or release infrastructure changes.",
+    "No manual production changes."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-video-frame-20261220-001.json",
+        "packages/contracts/src/post-card-frame.ts",
+        "apps/miniapp/src/post-card.tsx",
+        "packages/contracts/src/showcase.ts",
+        "apps/miniapp/src/ui/tokens.css",
+        "apps/miniapp/src/web-showcase.css",
+        "apps/miniapp/src/style.css",
+        "apps/miniapp/test/web-album-layout.test.mjs",
+        "tests/browser-smoke/feed-reels.spec.ts",
+        "tests/browser-smoke/web-reel-layout.spec.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "11bb2da6e89843d11490f2f6a2f102f57204905c",
+      "risk_description": "Scoped presentation and regression tests only, no data, API or infrastructure changes.",
+      "required_gates": [
+        "Full baseline-to-candidate diff stays within the listed paths.",
+        "Live production baseline confirmed and canonical hosted gates pass."
+      ],
+      "backup_plan": "No data changes. Retain immutable rollback images.",
+      "rollback_plan": "Use canonical protected rollback if needed after read-only runtime reconciliation.",
+      "stop_conditions": [
+        "Production baseline or scope drift.",
+        "Any mandatory gate fails or production state is ambiguous."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "state": "ACTIVE",
+  "owner_task_commitment_sha256": "fb480a18fe89b76cd0734259e311426ea7a113d9505836af78ce8a4901f66b9f"
+}
