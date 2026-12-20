@@ -10,10 +10,19 @@ export const supportedLanguages = SUPPORTED_APP_LANGUAGES;
 function isSupported(value: unknown): value is AppLanguage {
   return typeof value === "string" && supportedLanguages.some(language => language === value);
 }
-export function resolveLanguage(preference: unknown, telegramCode: unknown): AppLanguage {
+function primaryLanguage(value: unknown): string | null {
+  return typeof value === "string" ? value.toLowerCase().split(/[-_]/)[0] : null;
+}
+function deviceLanguage(): string | undefined {
+  return typeof navigator === "undefined" ? undefined : navigator.language;
+}
+export function resolveLanguage(preference: unknown, telegramCode: unknown, deviceCode: unknown = deviceLanguage()): AppLanguage {
   if (isSupported(preference)) return preference;
-  const code = typeof telegramCode === "string" ? telegramCode.toLowerCase().split(/[-_]/)[0] : null;
-  return isSupported(code) ? code : "en";
+  const telegram = primaryLanguage(telegramCode);
+  const device = primaryLanguage(deviceCode);
+  // English on either side resolves the supported Russian/English disagreement.
+  if ((telegram === "ru" && device === "en") || (telegram === "en" && device === "ru")) return "en";
+  return isSupported(telegram) ? telegram : "en";
 }
 let current: AppLanguage = resolveLanguage(null, typeof window === "undefined" ? null : (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code);
 export function setLanguage(language: AppLanguage) {
