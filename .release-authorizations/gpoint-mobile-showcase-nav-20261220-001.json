@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-mobile-showcase-nav-20261220-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_2026-12-20_MOBILE_SHOWCASE_NAV_SAFE_AREA_RELEASE",
+  "owner_task_reference": "OWNER requested that mobile website navigation stay fixed while scrolling and said: «Делай пока те правки пока релиз идет, как он пойдет из выкатим».",
+  "task": "Keep the GPoint mobile website logo fixed at the top while scrolling and move the Feed/Reels bottom navigation lower to match the Mini App reference.",
+  "production_baseline_sha": "dbbb9839c81394162dee55c06414b4081793db34",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-mobile-showcase-nav-20261220-001.json",
+    "apps/miniapp/src/web-showcase.css"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "On mobile web, the GPoint logo remains visible at the top during page scrolling and respects the device safe area.",
+    "The Feed/Reels navigation remains fixed at the bottom, is positioned slightly lower as shown in the supplied Mini App reference, and respects the device safe area.",
+    "Desktop fixed navigation remains intact.",
+    "Canonical hosted Tests, immutable Build, protected Deploy, Runtime Verify, and applicable public smoke pass for the exact current-main candidate."
+  ],
+  "exclusions": [
+    "No API, database/schema, content, auth, Telegram link, analytics, secret, release-infrastructure, or unrelated design changes.",
+    "No manual VPS or production configuration changes."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-mobile-showcase-nav-20261220-001.json",
+        "apps/miniapp/src/web-showcase.css"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "dbbb9839c81394162dee55c06414b4081793db34",
+      "risk_description": "Small CSS-only responsive navigation adjustment; no application logic, data, API, schema, credentials, or deployment behavior changes.",
+      "required_gates": [
+        "Full production-to-candidate diff remains limited to the authorization record and apps/miniapp/src/web-showcase.css.",
+        "Production baseline remains dbbb9839c81394162dee55c06414b4081793db34 and canonical preflight confirms runtime identity.",
+        "Canonical hosted tests, immutable build/provenance, protected Deploy, Runtime Verify, and applicable public smoke pass."
+      ],
+      "backup_plan": "No data changes. Rely on canonical protected release workflow and retained immutable rollback images; no manual production edits.",
+      "rollback_plan": "If deployment outcome is ambiguous, stop and inspect canonical read-only runtime state; use only the established protected rollback flow.",
+      "stop_conditions": [
+        "Production source or live runtime baseline differs from the recorded SHA or is ambiguous.",
+        "Any path outside the allowed paths changes or a database/schema migration becomes pending.",
+        "Any hosted test, build/provenance, deploy, runtime verification, or applicable smoke gate fails or is ambiguous."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "state": "ACTIVE",
+  "owner_task_commitment_sha256": "3d0dce3f9b3d42b721fdb409179db03e564ae07c12fb7d3067cf54528b8d9576"
+}
