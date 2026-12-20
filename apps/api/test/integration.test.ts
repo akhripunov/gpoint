@@ -6,6 +6,7 @@ import { bootstrap } from '../src/main.js';
 import { createSession, createVerifiedTelegramTestSession } from '../src/session.js';
 import { reserveMyAiTestChatTurn, settleMyAiTestChatTurn, MyAiTestChatQuotaError } from '../src/my-ai-test-chat.js';
 import { erosGenomeIdentityFor, erosIdentityFor, erosGenomeCardFor } from '../src/eros-adapter.js';
+import { lockCreatorChannelSlug } from '../src/telegram-channel-slug-lock.js';
 
 const prisma = new PrismaClient();
 const port = 3012;
@@ -15,6 +16,14 @@ let creatorToken = '';
 let otherToken = '';
 let creatorId = '';
 let otherId = '';
+
+test('creator channel slug lock is readable by Prisma and held for the transaction', async () => {
+  await prisma.$transaction(async tx => {
+    await lockCreatorChannelSlug(tx, 'integration-test');
+    const locks = await tx.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted`;
+    assert.ok(locks[0].count > 0n);
+  });
+});
 
 async function call(path: string, token: string, method = 'GET', body?: unknown) {
   const headers: Record<string, string> = { authorization: `Bearer ${token}` }; if (body !== undefined) headers['content-type'] = 'application/json';

@@ -10,6 +10,7 @@ import { reconcileTelegramChannelMetadata, type TelegramChannelMetadataSource } 
 import { connectedChannelUpsertData } from './telegram-channel-write.js';
 import { requestChannelDisconnect, retryPendingChannelLeaves } from './telegram-channel-disconnect.js';
 import { channelSlug, shouldAssignFirstChannelSlug, uniqueChannelSlug } from './telegram-channel-slug.js';
+import { lockCreatorChannelSlug } from './telegram-channel-slug-lock.js';
 export { reconcileTelegramChannelMetadata } from './telegram-channel-metadata.js';
 
 const prisma = new PrismaClient();
@@ -102,7 +103,7 @@ async function telegramPhotoBytes(fileId: string) {
 }
 async function uniqueSlug(tx: any, value: string, exceptCreatorId?: string) {
   const base = channelSlug(value);
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`creator-slug:${base}`}))`;
+  await lockCreatorChannelSlug(tx, base);
   return uniqueChannelSlug(value, async slug => {
     const existing = await tx.creator.findUnique({ where: { slug }, select: { id: true } });
     return Boolean(existing && existing.id !== exceptCreatorId);
