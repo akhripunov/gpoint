@@ -1,4 +1,4 @@
-import { createElement as h, type ReactNode } from 'react';
+import { createElement as h, forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
 /** Use the same album layout on the web and in the Mini App. */
 export function postMediaClassName(count: number) {
@@ -19,6 +19,8 @@ export function PostCardFrame({ label, header, media, actions, caption, footer }
 export function PostEngagementActions({ children }: { children: ReactNode }) {
   return h('div', { className: 'post-actions' }, children);
 }
-export function PostCommentPrompt({ label, onClick }: { label: string; onClick?: () => void }) {
-  return h('button', { type: 'button', className: 'post-add-comment', onClick }, label);
-}
+export const PostCommentPrompt = forwardRef<HTMLButtonElement, { label: string } & ButtonHTMLAttributes<HTMLButtonElement>>(
+  function PostCommentPrompt({ label, ...buttonProps }, ref) {
+    return h('button', { type: 'button', className: 'post-add-comment', ...buttonProps, ref }, label);
+  },
+);

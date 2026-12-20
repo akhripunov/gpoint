@@ -53,13 +53,13 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
   const [following,setFollowing] = useState(!!post.following);
   const [reportOpen,setReportOpen] = useState(false);
   useEffect(() => {setLiked(!!post.likedByMe);setLikes(post.likesCount ?? 0);setCount(post.commentsCount ?? 0);setFollowing(!!post.following);}, [post.id,post.likedByMe,post.likesCount,post.commentsCount,post.following]);
-  useEffect(() => { if (mode) void engagement("POST_IMPRESSION","POST",post.id, mode === "for-you" ? "FOR_YOU" : "FOLLOWING").catch(() => undefined); }, [post.id, mode]);
+  useEffect(() => { if (mode) void engagement(post.isReel ? "REEL_IMPRESSION" : "POST_IMPRESSION",post.isReel ? "REEL" : "POST",post.id, mode === "for-you" ? "FOR_YOU" : "FOLLOWING").catch(() => undefined); }, [post.id, post.isReel, mode]);
   const like = useMutation({mutationFn:(next:boolean) => next ? likePost(post.id) : unlikePost(post.id),
     onMutate:async next => { const previous={liked,likes}; setLiked(next); setLikes(Math.max(0,likes+(next?1:-1))); return previous; },
     onError:(_e,_v,previous) => {if(previous){setLiked(previous.liked);setLikes(previous.likes);} toast.error(tr("Something went wrong"));},
     onSuccess:r => {setLiked(r.likedByMe);setLikes(r.likesCount);void qc.invalidateQueries({predicate:q => ["feed","posts","creator","linked-post"].includes(String(q.queryKey[0]))});} });
   const followAction = useMutation({mutationFn:() => follow(post.creator.id,!following),onSuccess:r => {setFollowing(r.following);void qc.invalidateQueries({queryKey:["feed"]});},onError:() => toast.error(tr("Something went wrong"))});
-  const preference = useMutation({mutationFn:(creator:boolean) => setPreference(creator ? "DO_NOT_RECOMMEND_CREATOR" : "NOT_INTERESTED",creator ? "CREATOR" : "POST",creator ? post.creator.id : post.id),
+  const preference = useMutation({mutationFn:(creator:boolean) => setPreference(creator ? "DO_NOT_RECOMMEND_CREATOR" : "NOT_INTERESTED",creator ? "CREATOR" : post.isReel ? "REEL" : "POST",creator ? post.creator.id : post.id),
     onSuccess:() => {toast.success(tr("Preferences saved")); void qc.invalidateQueries({queryKey:["feed"]});},onError:() => toast.error(tr("Something went wrong"))});
   const report = useMutation({mutationFn:(reason:string) => reportContent(post.id,reason),onSuccess:() => {setReportOpen(false); toast.success(tr("Report submitted"));},onError:() => toast.error(tr("Something went wrong"))});
   const copy = () => { void copyLink(post.id).then(() => toast.success(tr("Link copied"))).catch(() => toast.error(tr("Could not copy link"))); };
