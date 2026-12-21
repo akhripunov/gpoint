@@ -3,6 +3,51 @@ import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
+test("all primary screens share the same stationary bottom navigation", async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  await page.route("https://telegram.org/js/telegram-web-app.js", route => route.fulfill({
+    contentType: "application/javascript",
+    body: `
+      const app = window.Telegram?.WebApp || {};
+      Object.assign(app, {
+        platform: "ios", isFullscreen: true,
+        viewportHeight: 844, viewportStableHeight: 844,
+        safeAreaInset: { top: 24, bottom: 20, left: 0, right: 0 },
+        contentSafeAreaInset: { top: 46, bottom: 0, left: 0, right: 0 },
+        onEvent() {}, offEvent() {}
+      });
+      window.Telegram = { WebApp: app };
+    `,
+  }));
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  await expect(nav).toBeVisible();
+  const initial = (await nav.boundingBox())!;
+  for (const name of ["For You", "Reels", "Messages", "Explore", "Profile", "For You"]) {
+    await nav.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await expect(nav).toBeVisible();
+    await expect(nav).toHaveCSS("position", "fixed");
+    // Both the document and any independently scrolling content may move.
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      for (const element of document.querySelectorAll<HTMLElement>("main.page, .reels")) {
+        element.scrollTop = element.scrollHeight;
+      }
+    });
+    const box = (await nav.boundingBox())!;
+    expect(box.x).toBeCloseTo(initial.x, 0);
+    expect(box.y).toBeCloseTo(initial.y, 0);
+    expect(box.y + box.height).toBeLessThanOrEqual(824);
+    expect(await nav.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return !!hit && el.contains(hit);
+    })).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect.poll(async () => Math.round((await nav.boundingBox())!.y)).toBe(Math.round(initial.y - 144));
+});
+
 test("Reels swipes keep navigation visible and within the Telegram viewport", async ({ page, context }) => {
   await installMiniAppBrowserMocks(page);
   await page.route("https://telegram.org/js/telegram-web-app.js", route => route.fulfill({

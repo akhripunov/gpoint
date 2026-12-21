@@ -1,4 +1,8 @@
 :root {
+  --gpoint-nav-height: 76px;
+  --gpoint-nav-gap: 12px;
+  --gpoint-nav-inline-gap: 12px;
+  --gpoint-nav-space: calc(var(--gpoint-nav-height) + 2 * var(--gpoint-nav-gap));
   --gpoint-background-primary: #050607;
   --gpoint-background-elevated: #0b0c0e;
   --gpoint-surface-primary: #111317;
@@ -58,9 +62,7 @@
 .topbar .gpoint-app-home,.topbar .gpoint-app-brand{min-height:44px}
 .model-profile-header .gpoint-app-home,.model-profile-header .gpoint-app-brand{min-height:44px;align-items:center}
 
-/* Fixed shared destination bar with one equal-width target per route. */
-.gpoint-bottom-nav{position:fixed;height:calc(76px + var(--safe-bottom));padding:6px 10px calc(6px + var(--safe-bottom));gap:3px;border:1px solid rgba(232,178,166,.32);border-radius:28px;background:rgba(20,21,25,.97);box-shadow:0 -8px 28px rgba(0,0,0,.22);backdrop-filter:blur(20px);bottom:calc(12px + var(--safe-bottom));width:min(calc(var(--content) - 24px),calc(100% - 24px));}
-.gpoint-bottom-nav::after{content:"";position:absolute;top:calc(100% - 1px);right:-1px;left:-1px;height:calc(13px + var(--safe-bottom));background:var(--gpoint-background-primary);pointer-events:none}
+/* Shared destination bar items. Its viewport placement is defined below. */
 .gpoint-bottom-nav .gpoint-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-width:0;min-height:56px;padding:4px 2px;border:0;border-radius:20px;background:transparent;color:var(--gpoint-text-muted);font:500 10px/13px Inter,system-ui,sans-serif;white-space:nowrap}
 .gpoint-bottom-nav .gpoint-nav-item.active{background:rgba(232,178,166,.16);color:var(--gpoint-accent-primary)}
 .gpoint-nav-icon{display:flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none}
@@ -68,7 +70,6 @@
 .gpoint-nav-label{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:13px}
 .gpoint-nav-item .nav-icon-with-badge{width:24px;height:24px}
 .gpoint-nav-item .nav-icon-with-badge .messages-unread-badge{top:-5px;left:14px}
-@media(min-width:700px){.gpoint-bottom-nav{height:76px;bottom:18px;padding:7px 10px;border-bottom:1px solid rgba(232,178,166,.32);border-radius:28px;width:min(calc(var(--content) - 24px),calc(100% - 24px))}}
 
 /* Explore uses real creator media; filtering is limited to fetched API pages. */
 .explore-heading{padding:18px 0 8px}
@@ -197,7 +198,6 @@
 html,body{background:#050607}
 body{background:radial-gradient(900px 500px at 50% -180px,#111316 0%,#050607 70%)}
 .app-shell{background:linear-gradient(180deg,rgba(5,6,7,.88),rgba(5,6,7,.98) 28%)}
-.gpoint-bottom-nav{position:fixed;left:50%;transform:translateX(-50%);border-bottom:1px solid rgba(232,178,166,.32)}
 .explore-filters{gap:5px}
 .explore-filters button{padding-left:9px;padding-right:9px;font-size:10.5px}
 .creator-card .cover{aspect-ratio:3/4}
@@ -222,7 +222,6 @@ body{background:radial-gradient(900px 500px at 50% -180px,#111316 0%,#050607 70%
 .creator-workspace .gpoint-tool-chevron{align-self:center;margin-top:8px;transform:rotate(90deg)}
 .creator-workspace:is(.visual-fixture, .creator-dashboard) .gpoint-section-eyebrow{display:block}
 .creator-workspace:is(.visual-fixture, .creator-dashboard) .dashboard-channel-panel{margin-top:-3px}
-body:has(.creator-workspace) .gpoint-bottom-nav{left:0;bottom:0;width:100%;height:calc(62px + var(--safe-bottom));padding:0 12px max(0px,var(--safe-bottom));transform:none;border:0;border-top:1px solid var(--gpoint-border-subtle);border-radius:0;background:#050b16;box-shadow:none}
 body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{background:transparent;color:var(--gpoint-accent-primary)}
 @media(max-width:560px){.creator-workspace .gpoint-workspace-status{height:127px;min-height:127px;padding:14px}.creator-workspace .gpoint-telegram-channel{height:146px;min-height:146px;padding:16px}.creator-workspace .gpoint-channel-avatar{width:72px;height:72px}.creator-workspace .gpoint-tool-card{height:156px;min-height:156px}}
 
@@ -282,8 +281,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .app-shell.profile-screen,.app-shell.stars-activity-screen{display:flex;flex-direction:column;height:var(--gpoint-viewport-height);min-height:0;overflow:hidden;padding-bottom:0}
 .profile-screen>.topbar{flex:none}
 .profile-screen>.page,.stars-activity-screen>.page{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:16px}
-.profile-screen>.gpoint-bottom-nav,.stars-activity-screen>.gpoint-bottom-nav{position:relative;inset:auto;left:auto;bottom:auto;flex:none;transform:none;margin:8px auto calc(12px + var(--safe-bottom))}
-.profile-screen>.gpoint-bottom-nav::after,.stars-activity-screen>.gpoint-bottom-nav::after{display:none}
 @media(min-width:700px){.app-shell.profile-screen,.app-shell.stars-activity-screen{height:calc(var(--gpoint-viewport-height) - 36px)}}
 
 .feed-screen .page{padding-top:10px}
@@ -387,8 +384,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .creator-workspace:is(.visual-fixture, .creator-dashboard) .settings-card{min-height:80px;height:auto;border-color:rgba(235,156,118,.38);border-radius:16px}
 .creator-workspace:is(.visual-fixture, .creator-dashboard) .settings-card-text-zone .field-hint{display:none}
 .creator-workspace:is(.visual-fixture, .creator-dashboard) .settings-card-select-zone select{height:38px;font-size:12px}
-body:has(.creator-workspace:is(.visual-fixture, .creator-dashboard)) .gpoint-bottom-nav{left:50%;bottom:calc(12px + var(--safe-bottom));width:min(calc(var(--content) - 24px),calc(100% - 24px));height:calc(76px + var(--safe-bottom));padding:6px 10px calc(6px + var(--safe-bottom));transform:translateX(-50%);border:1px solid rgba(232,178,166,.32);border-radius:28px;background:rgba(20,21,25,.97);box-shadow:0 -8px 28px rgba(0,0,0,.22)}
-body:has(.creator-workspace:is(.visual-fixture, .creator-dashboard)) .gpoint-bottom-nav::after{content:"";position:absolute;top:calc(100% - 1px);right:-1px;left:-1px;height:calc(13px + var(--safe-bottom));background:var(--gpoint-background-primary);pointer-events:none}
 body:has(.creator-workspace:is(.visual-fixture, .creator-dashboard)) .gpoint-bottom-nav .gpoint-nav-item.active{background:rgba(232,178,166,.16);color:var(--gpoint-accent-primary)}
 .reference-recent-activity{margin-top:13px!important}
 .reference-activity-list{padding:5px 10px;border:1px solid rgba(235,156,118,.4);border-radius:16px;background:linear-gradient(140deg,#171719,#101114)}
@@ -815,17 +810,33 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .gpoint-logo-monogram img{position:absolute;top:50%;left:50%;width:46px;height:auto;max-width:none;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none}
 .topbar.gpoint-app-header .gpoint-logo-monogram,.model-profile-header.gpoint-app-header .gpoint-logo-monogram{width:48px;height:48px}
 .model-profile-screen>.topbar.gpoint-app-header{display:none!important}
-.gpoint-bottom-nav,.profile-screen>.gpoint-bottom-nav,.stars-activity-screen>.gpoint-bottom-nav,body:has(.creator-workspace) .gpoint-bottom-nav{position:fixed!important;left:50%!important;bottom:calc(12px + var(--gpoint-safe-bottom))!important;z-index:20!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;width:min(640px,calc(100vw - 24px - var(--gpoint-safe-left) - var(--gpoint-safe-right)))!important;height:76px!important;margin:0!important;padding:5px 8px!important;gap:2px!important;transform:translateX(-50%)!important;border:1px solid rgba(216,210,207,.24)!important;border-radius:999px!important;background:linear-gradient(120deg,rgba(28,28,30,.96),rgba(17,17,19,.96))!important;box-shadow:0 8px 26px rgba(0,0,0,.42)!important;backdrop-filter:blur(20px)!important}
+.gpoint-bottom-nav {
+  position: fixed !important;
+  left: calc(50% + 0.5 * (var(--gpoint-safe-left) - var(--gpoint-safe-right))) !important;
+  top: calc(var(--gpoint-visual-top, 0px) + var(--gpoint-viewport-height, 100dvh) - var(--gpoint-safe-bottom) - var(--gpoint-nav-gap) - var(--gpoint-nav-height)) !important;
+  bottom: auto !important;
+  z-index: 20 !important;
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  width: min(640px, calc(100vw - 2 * var(--gpoint-nav-inline-gap) - var(--gpoint-safe-left) - var(--gpoint-safe-right))) !important;
+  height: var(--gpoint-nav-height) !important;
+  margin: 0 !important;
+  padding: 5px 8px !important;
+  gap: 2px !important;
+  transform: translateX(-50%) !important;
+  border: 1px solid rgba(216,210,207,.24) !important;
+  border-radius: 999px !important;
+  background: linear-gradient(120deg,rgba(28,28,30,.96),rgba(17,17,19,.96)) !important;
+  box-shadow: 0 8px 26px rgba(0,0,0,.42) !important;
+  backdrop-filter: blur(20px) !important;
+}
 .gpoint-bottom-nav::after,body:has(.creator-workspace) .gpoint-bottom-nav::after{display:none!important}
 .gpoint-bottom-nav .gpoint-nav-item,body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item{position:relative;z-index:0;display:flex;width:100%;min-width:0;min-height:56px;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 1px;border:0!important;border-radius:999px!important;background:transparent!important;color:#92939b!important;font:500 10px/13px Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:none!important;filter:none}
 .gpoint-bottom-nav .gpoint-nav-item.active,body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{color:#f2b9aa!important;filter:drop-shadow(0 0 7px rgba(242,185,170,.22))}
 .gpoint-bottom-nav .gpoint-nav-item.active::before{position:absolute;z-index:-1;inset:-5px -5px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(242,185,170,.2),rgba(242,185,170,.06) 47%,transparent 77%);content:"";pointer-events:none}
 .gpoint-bottom-nav .gpoint-nav-icon,.gpoint-bottom-nav .gpoint-nav-icon>svg{width:23px;height:23px}
 .gpoint-bottom-nav .gpoint-nav-label{font:500 10px/13px Inter,system-ui,sans-serif}
-.app-shell .page{padding-bottom:calc(120px + var(--gpoint-safe-bottom))}
-/* Keep the shared destination bar outside independently scrolling content. */
-.profile-screen>.gpoint-bottom-nav,.stars-activity-screen>.gpoint-bottom-nav,body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-bottom-nav{position:relative!important;left:auto!important;bottom:auto!important;flex:none;transform:none!important;margin:8px auto calc(12px + var(--gpoint-safe-bottom))!important}
-
+.app-shell .page{padding-bottom:calc(var(--gpoint-nav-space) + var(--gpoint-space-20) + var(--gpoint-safe-bottom))}
 /* Home and Explore preserve their real routes, filters, and loaded content. */
 .feed-tabs{border-bottom-color:rgba(242,185,170,.25)}
 .feed-tabs button.selected:after{height:3px;background:#f2b9aa;box-shadow:0 0 10px rgba(242,185,170,.24)}
@@ -942,7 +953,7 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .creator-dashboard-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
 .creator-dashboard-metric-card{min-width:0;justify-content:center;align-items:center!important;text-align:center}
 .creator-dashboard-control-card{border-color:rgba(238,173,119,.4);background:radial-gradient(ellipse at 5% 0%,rgba(184,113,74,.15),transparent 55%),linear-gradient(135deg,#211c1b,#101319 68%,#211b1a)}
-@media(max-width:380px){.gpoint-bottom-nav{width:calc(100vw - 16px)!important;padding-right:5px!important;padding-left:5px!important}.gpoint-bottom-nav .gpoint-nav-item{font-size:9px}.explore-controls{margin-left:-2px;margin-right:-2px}.explore-filters button,.explore-filters button:nth-child(n){padding:0 9px;font-size:10px}.creator-dashboard-tabs button{font-size:9px!important}.model-profile .model-profile-main{padding-right:12px!important;padding-left:12px!important}.model-profile .model-profile-controls{gap:6px!important}.model-profile .model-profile-follow,.model-profile .model-profile-message{font-size:14px!important}.model-profile .model-profile-message{gap:5px!important;padding:0 8px!important}.model-profile .model-profile-share{width:44px!important;height:44px!important;flex-basis:44px!important}}
+@media(max-width:380px){:root{--gpoint-nav-inline-gap:8px}.gpoint-bottom-nav{padding-right:5px!important;padding-left:5px!important}.gpoint-bottom-nav .gpoint-nav-item{font-size:9px}.explore-controls{margin-left:-2px;margin-right:-2px}.explore-filters button,.explore-filters button:nth-child(n){padding:0 9px;font-size:10px}.creator-dashboard-tabs button{font-size:9px!important}.model-profile .model-profile-main{padding-right:12px!important;padding-left:12px!important}.model-profile .model-profile-controls{gap:6px!important}.model-profile .model-profile-follow,.model-profile .model-profile-message{font-size:14px!important}.model-profile .model-profile-message{gap:5px!important;padding:0 8px!important}.model-profile .model-profile-share{width:44px!important;height:44px!important;flex-basis:44px!important}}
 
 /* Explore reference alignment: compact peach heading, icon-free primary filters,
    an unobstructed search/filter row, and creator tiles at the reference scale. */
@@ -1061,7 +1072,7 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .invite-friends-screen{display:flex;flex-direction:column;height:var(--gpoint-viewport-height);min-height:0;overflow:hidden;padding-bottom:0}
 .invite-friends-screen>.topbar{display:none}
 .invite-friends-screen>.page{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 20px}
-.invite-friends-screen>.gpoint-bottom-nav{position:relative!important;left:auto!important;bottom:auto!important;flex:none!important;transform:none!important;margin:8px auto calc(12px + var(--gpoint-safe-bottom))!important}
+
 .invite-friends-screen .retained-model-chat{display:none}
 .retained-model-chat{display:contents}
 .user-referral-screen{display:grid;gap:16px;width:100%;max-width:560px;min-width:0;margin:0 auto;padding:0 0 20px;color:var(--gpoint-text-primary)}

@@ -124,8 +124,7 @@ body:has(.chat-screen) {
   right: calc(68px + var(--gpoint-chat-safe-right));
 }
 
-/* Creator messages use the common Telegram viewport; actual flex siblings
- * (header, dashboard tabs, navigation) reserve space, not guessed pixel offsets. */
+/* Creator messages use the common Telegram viewport. */
 html:has(.creator-messages-active),body:has(.creator-messages-active){overflow:hidden;overscroll-behavior:none}
 .app-shell:has(.creator-messages-active){position:fixed;top:var(--gpoint-visual-top);left:0;right:0;margin:0 auto;height:var(--gpoint-viewport-height);min-height:0;max-height:var(--gpoint-viewport-height);padding:var(--gpoint-device-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);display:flex;flex-direction:column;overflow:hidden}
 .app-shell:has(.creator-messages-active)>.gpoint-app-header{position:relative;top:auto;z-index:10;box-sizing:border-box;height:var(--gpoint-header-control-band);min-height:var(--gpoint-header-control-band);padding:0 16px;border:0;background:transparent;backdrop-filter:none;flex:none}
@@ -136,8 +135,6 @@ html:has(.creator-messages-active),body:has(.creator-messages-active){overflow:h
 .creator-messages-active .gpoint-tabs-root,.creator-messages-active .gpoint-tabs-panel{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .creator-messages-active .creator-messages-heading,.creator-messages-active .creator-messages-search,.creator-messages-active .creator-conversation-heading,.creator-messages-active .creator-message-row,.creator-messages-active .creator-chat-message,.creator-messages-active .creator-message-more{flex:none}
 .creator-messages-active .creator-messages-state{min-height:0;overflow:auto}
-body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-bottom-nav{position:relative;flex:none;left:auto;bottom:auto;margin:8px auto 12px;width:calc(100% - 24px);height:76px;padding:6px 10px;transform:none}
-body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-bottom-nav::after{display:none}
 
 /* The fullscreen WebView includes the system bars and Telegram controls.
  * Chat shells already consume these four insets at their own boundary. */
@@ -192,23 +189,10 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
   top: var(--gpoint-safe-top);
 }
 
-/* The device/content insets are resolved once; keep the floating navigation
- * above the home indicator while its background fills the safe-area tail. */
-:root[data-telegram-fullscreen] body:not(:has(.creator-workspace)) .app-shell:not(.profile-screen, .stars-activity-screen) > .gpoint-bottom-nav,
-:root[data-telegram-fullscreen] body:has(.creator-workspace:is(.visual-fixture, .creator-dashboard):not(.creator-messages-active)) .gpoint-bottom-nav {
-  bottom: calc(12px + var(--gpoint-safe-bottom));
-  width: min(calc(var(--content) - 24px), calc(100% - 24px - 2 * max(var(--gpoint-safe-left), var(--gpoint-safe-right))));
-  height: 76px;
-  padding: 6px 10px;
-}
-:root[data-telegram-fullscreen] body:has(.creator-workspace:not(.visual-fixture, .creator-dashboard)) .gpoint-bottom-nav {
-  padding-inline: calc(12px + var(--gpoint-safe-left)) calc(12px + var(--gpoint-safe-right));
-}
-
-/* Profile routes place navigation in flow; reserve the home-indicator inset once. */
-:root[data-telegram-fullscreen] .app-shell:is(.profile-screen, .stars-activity-screen) > .gpoint-bottom-nav {
-  height: 76px;
-  padding: 6px 10px;
+/* Full-height screens reserve the shared navigation space inside their shell. */
+.app-shell:is(.reels-screen, .profile-screen, .stars-activity-screen, .invite-friends-screen),
+.app-shell:has(.creator-messages-active):not(:has(.my-ai-test-chat-active)) {
+  padding-bottom: calc(var(--gpoint-nav-space) + var(--gpoint-safe-bottom)) !important;
 }
 
 /* Keep the WebView itself stationary while the reel list handles vertical swipes. */
@@ -231,21 +215,11 @@ html:has(.reels-screen), body:has(.reels-screen) {
 .reels-screen .reel-observer{height:100%;scroll-snap-align:start;scroll-snap-stop:always}
 .reels-screen .reel-card{width:100%;max-width:none;height:100%;min-height:0;margin:0;border:0;border-radius:16px;background:#050607}
 .reels-screen .reel-visual{position:absolute;inset:0;width:100%;height:100%;margin:0;aspect-ratio:auto;overflow:hidden;border-radius:inherit;background:#050607}
-.reels-screen>.gpoint-bottom-nav,:root[data-telegram-fullscreen] .app-shell.reels-screen>.gpoint-bottom-nav{
-  position:relative;inset:auto;left:auto;bottom:auto;transform:none;flex:none;
-  width:calc(100% - 24px);height:76px;margin:8px auto 12px;padding:6px 10px
-}
-.reels-screen>.gpoint-bottom-nav::after{display:none}
 .reels-screen .reel-load-more{display:block;margin:12px auto;scroll-snap-align:end}
 @media(min-width:700px){.app-shell.reels-screen{top:calc(var(--gpoint-visual-top) + 18px);height:calc(var(--gpoint-viewport-height) - 36px);max-height:calc(var(--gpoint-viewport-height) - 36px)}}
-/* Override the shared floating navigation and page padding inside this viewer. */
+/* The Reels viewer fills the space above the shared navigation. */
 .app-shell.reels-screen > main.page{display:flex;flex-direction:column;flex:1 1 0;min-height:0;padding:0 10px!important}
 .app-shell.reels-screen .reels{flex:1 1 0;min-height:0;height:auto}
-.app-shell.reels-screen > .gpoint-bottom-nav{
-  position:relative!important;left:auto!important;bottom:auto!important;transform:none!important;
-  flex:none;width:min(calc(var(--content) - 24px),calc(100% - 24px))!important;
-  height:76px!important;margin:8px auto 12px!important;padding:5px 8px!important
-}
 @media(min-width:700px){
   .app-shell.reels-screen .reels{width:min(100%,440px,calc((var(--gpoint-viewport-height) - 190px) * .5625))}
 }
