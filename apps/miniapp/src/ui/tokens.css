@@ -1150,7 +1150,26 @@ body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
 .model-profile-selector-options :is(a,button){display:block;width:100%;padding:9px;border:0;background:transparent;color:var(--gpoint-text-primary);text-align:left;text-decoration:none;font:500 14px/20px Inter,system-ui,sans-serif}
 .model-profile-heading-title{color:#f2b9aa;font:700 20px/26px Inter,system-ui,sans-serif;letter-spacing:-.02em}
 
-/* Reels use the same media dimensions as the Mini App feed. */
-.reels .reel-card{width:100%;max-width:var(--feed);height:auto;min-height:0;margin-left:auto;margin-right:auto}
-.reels .reel-visual{height:auto;aspect-ratio:350/438;margin:0 3px 0 7px;overflow:hidden;border-radius:12px}
-.reels .reel-visual video{width:100%;height:100%;object-fit:cover}
+/* Dedicated Reels viewer. Feed media keeps its own dimensions and controls. */
+.reel-player{position:relative;width:100%;height:100%;background:#050607}
+.reel-player video{display:block;width:100%;height:100%;object-fit:cover;background:#050607}
+.reel-toggle{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;display:grid;place-items:center}
+.reel-toggle:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:-3px}
+.reel-resume,.reel-sound,.reel-menu summary,.reel-actions button,.reel-menu>button{display:grid;place-items:center;color:#fff;background:rgba(15,16,19,.65);border:1px solid rgba(255,255,255,.22);border-radius:50%}
+.reel-resume{width:56px;height:56px}
+.reel-sound{position:absolute;top:12px;left:12px;width:44px;height:44px;padding:0;z-index:2}
+.reel-player-error{position:absolute;inset:0;display:grid;place-items:center;color:#ddd}
+.reel-overlay{pointer-events:none;z-index:1;right:58px;padding:64px 14px 18px;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.reel-overlay :is(button,a){pointer-events:auto;color:#fff;text-decoration:none}
+.reel-overlay a,.reel-overlay button{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.reel-overlay p{margin:8px 0 0;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;color:#fff;overflow-wrap:anywhere}
+.reel-actions{position:absolute;z-index:2;right:10px;bottom:20px;display:grid;gap:10px;justify-items:center}
+.reel-actions button{width:44px;min-height:44px;padding:5px 0;gap:2px;font-size:12px;line-height:15px;cursor:pointer}
+.reel-actions button:has(span){border-radius:24px}
+.reel-actions button[aria-pressed=true]{color:var(--gpoint-accent-primary)}
+.reel-menu{position:absolute;top:12px;right:12px;z-index:3}
+.reel-menu summary,.reel-menu>button{width:44px;height:44px;padding:0;cursor:pointer}
+.reel-menu summary::-webkit-details-marker{display:none}
+.reel-menu .showcase-reel-menu-items{position:absolute;right:0;top:48px;display:grid;min-width:140px;padding:4px;background:#17191e;border:1px solid #474449;border-radius:12px}
+.reel-menu .showcase-reel-menu-items button{border:0;background:transparent;color:#fff;text-align:left;padding:10px;min-height:44px}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}

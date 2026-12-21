@@ -1,4 +1,5 @@
 {
+  "No reels yet": "Рилсов пока нет",
   "Other": "Другое",
   "Privacy concern": "Нарушение приватности",
   "Safety concern": "Нарушение безопасности",
@@ -743,5 +744,11 @@
   "Processing": "Обрабатывается",
   "Queued": "В очереди",
   "Needs attention": "Требуют внимания",
-  "In progress": "В обработке"
+  "In progress": "В обработке",
+  "Play reel": "Воспроизвести рилс",
+  "Pause reel": "Остановить рилс",
+  "Mute": "Выключить звук",
+  "Unmute": "Включить звук",
+  "Reel actions": "Действия с рилсом",
+  "Video unavailable": "Видео недоступно"
 }

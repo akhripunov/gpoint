@@ -1,5 +1,5 @@
 import { CommentRow } from '../../../packages/contracts/src/comment-row.js';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { ShowcasePage, type ShowcaseData, type ShowcasePost } from '../../../packages/contracts/src/showcase.js';
 import { startWebAnalytics } from './web-analytics.js';
@@ -28,9 +28,10 @@ function WebApp() {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [cursor,setCursor]=useState<string|null>(null);
+  const attemptedReelCursor=useRef<string|null>(null);
   useEffect(()=>{
     const videos=Array.from(document.querySelectorAll<HTMLVideoElement>(
-      '.showcase-reels video, .showcase-feed video[data-src]'));
+      '.showcase-feed video[data-src]'));
     if(!('IntersectionObserver' in window))return;
     const observer=new IntersectionObserver(entries=>{
       for(const entry of entries){
@@ -101,6 +102,21 @@ function WebApp() {
       setData(d=>({...d,items:[...d.items,...next.items],nextCursor:next.nextCursor}));
     } catch {setError('Could not load more');} finally {setBusy(false);}
   }
+  useEffect(()=>{
+    if(data.kind!=='reels'||!data.nextCursor||busy||!('IntersectionObserver' in window))return;
+    const root=document.querySelector<HTMLElement>('.showcase-reels');
+    const target=root?.querySelector<HTMLButtonElement>('.reel-load-more');
+    if(!root||!target)return;
+    const nextCursor=data.nextCursor;
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry.isIntersecting&&attemptedReelCursor.current!==nextCursor){
+        attemptedReelCursor.current=nextCursor;
+        void more();
+      }
+    },{root,rootMargin:'100% 0px'});
+    observer.observe(target);
+    return ()=>observer.disconnect();
+  },[data.kind,data.nextCursor,busy]);
   return <><ShowcasePage data={data} actions={{like:p=>void perform(p,'like'),comment:p=>void perform(p,'comment'),more:()=>void more(),
       share:p=>{const url=location.origin+'/'+(p.isReel?'reel':'post')+'/'+encodeURIComponent(p.id);void (navigator.share?navigator.share({url}):navigator.clipboard.writeText(url)).catch(()=>setError('Could not share'));},
       followClick:()=>analytics?.emit('telegram_follow_click'),

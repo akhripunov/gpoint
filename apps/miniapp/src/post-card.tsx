@@ -33,13 +33,13 @@ function FeedReelVideo({ src }: { src: string }) {
   return <video ref={ref} muted playsInline controls preload="metadata" src={src}/>;
 }
 
-function Comments({ id, onCount }: { id: string; onCount: (delta: number) => void }) {
+export function PostComments({ id, onCount }: { id: string; onCount: (delta: number) => void }) {
   const qc = useQueryClient();
   const toast = useGPointToast();
   const [text, setText] = useState("");
   const comments = useInfiniteQuery({ queryKey:["post-comments",id], initialPageParam:undefined as string|undefined,
     queryFn:({pageParam}) => postComments(id,pageParam), getNextPageParam:page => page.nextCursor ?? undefined });
-  const refresh = () => { void qc.invalidateQueries({predicate:q => ["feed","posts","creator","linked-post"].includes(String(q.queryKey[0]))}); return qc.invalidateQueries({queryKey:["post-comments",id]}); };
+  const refresh = () => { void qc.invalidateQueries({predicate:q => ["feed","reels","posts","creator","linked-post"].includes(String(q.queryKey[0]))}); return qc.invalidateQueries({queryKey:["post-comments",id]}); };
   const create = useMutation({mutationFn:() => addPostComment(id,text),onSuccess:() => { setText(""); onCount(1); void refresh(); },onError:() => toast.error(tr("Something went wrong"))});
   const remove = useMutation({mutationFn:(commentId:string) => deletePostComment(id,commentId),onSuccess:() => {onCount(-1); void refresh();},onError:() => toast.error(tr("Something went wrong"))});
   const report = useMutation({mutationFn:(commentId:string) => reportContent(id,"OTHER",commentId),onSuccess:() => toast.success(tr("Report submitted")),onError:() => toast.error(tr("Something went wrong"))});
@@ -80,7 +80,7 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
   const like = useMutation({mutationFn:(next:boolean) => next ? likePost(post.id) : unlikePost(post.id),
     onMutate:async next => { const previous={liked,likes}; setLiked(next); setLikes(Math.max(0,likes+(next?1:-1))); return previous; },
     onError:(_e,_v,previous) => {if(previous){setLiked(previous.liked);setLikes(previous.likes);} toast.error(tr("Something went wrong"));},
-    onSuccess:r => {setLiked(r.likedByMe);setLikes(r.likesCount);void qc.invalidateQueries({predicate:q => ["feed","posts","creator","linked-post"].includes(String(q.queryKey[0]))});} });
+    onSuccess:r => {setLiked(r.likedByMe);setLikes(r.likesCount);void qc.invalidateQueries({predicate:q => ["feed","reels","posts","creator","linked-post"].includes(String(q.queryKey[0]))});} });
   const followAction = useMutation({mutationFn:() => follow(post.creator.id,!following),onSuccess:r => {setFollowing(r.following);void qc.invalidateQueries({queryKey:["feed"]});},onError:() => toast.error(tr("Something went wrong"))});
   const preference = useMutation({mutationFn:(creator:boolean) => setPreference(creator ? "DO_NOT_RECOMMEND_CREATOR" : "NOT_INTERESTED",creator ? "CREATOR" : post.isReel ? "REEL" : "POST",creator ? post.creator.id : post.id),
     onSuccess:() => {toast.success(tr("Preferences saved")); void qc.invalidateQueries({queryKey:["feed"]});},onError:() => toast.error(tr("Something went wrong"))});
@@ -111,12 +111,12 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
     </div>} actions={<>
       <button type="button" className={liked ? "is-liked" : ""} aria-label={tr(liked ? "Unlike" : "Like")} aria-pressed={liked} disabled={like.isPending} onClick={() => like.mutate(!liked)}><Heart size={24} fill={liked ? "currentColor" : "none"}/><span>{likes}</span></button>
       <GPointDrawer title="Comments" className="post-comments-sheet" trigger={<button type="button" aria-label={tr("Comments")}><MessageCircle size={24}/><span>{count}</span></button>}>
-        <Comments id={post.id} onCount={delta => setCount((n: number) => Math.max(0,n+delta))}/>
+        <PostComments id={post.id} onCount={delta => setCount((n: number) => Math.max(0,n+delta))}/>
       </GPointDrawer>
       <GPointMenu trigger={<button type="button" aria-label={tr("Share")}><Send size={24}/></button>}
         items={[{label:"Share",icon:<Share2 size={19}/>,onSelect:share},{label:"Copy link",icon:<Link2 size={19}/>,onSelect:copy}]}/>
     </>} caption={<p className="post-caption" onClick={() => open?.(post.creator)}><strong>{post.creator?.displayName}</strong> {post.caption}</p>} footer={<><GPointDrawer title="Comments" className="post-comments-sheet" trigger={<PostCommentPrompt label={tr("Add a comment")}/>}>
-      <Comments id={post.id} onCount={delta => setCount((n: number) => Math.max(0,n+delta))}/>
+      <PostComments id={post.id} onCount={delta => setCount((n: number) => Math.max(0,n+delta))}/>
     </GPointDrawer>
     <GPointDrawer title="Report post" className="post-report-sheet" open={reportOpen} onOpenChange={setReportOpen}>
       <div className="post-report-reasons">{(["SPAM","SAFETY","PRIVACY","OTHER"] as const).map(reason => <button type="button" key={reason} disabled={report.isPending} onClick={() => report.mutate(reason)}>{tr(({SPAM:"Spam",SAFETY:"Safety concern",PRIVACY:"Privacy concern",OTHER:"Other"} as const)[reason])}</button>)}</div>

@@ -1,4 +1,5 @@
 {
+  "No reels yet": "No reels yet",
   "Other": "Other",
   "Privacy concern": "Privacy concern",
   "Safety concern": "Safety concern",
@@ -743,5 +744,11 @@
   "Processing": "Processing",
   "Queued": "Queued",
   "Needs attention": "Needs attention",
-  "In progress": "In progress"
+  "In progress": "In progress",
+  "Play reel": "Play reel",
+  "Pause reel": "Pause reel",
+  "Mute": "Mute",
+  "Unmute": "Unmute",
+  "Reel actions": "Reel actions",
+  "Video unavailable": "Video unavailable"
 }

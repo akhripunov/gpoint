@@ -1,5 +1,5 @@
 import { ModelProfileContentHeading, ModelProfileGrid, ModelProfileTile, ModelProfileSwitcher, ModelProfileAbout } from "../../../packages/contracts/src/model-profile-content.js";
-import { ReelFrame } from "../../../packages/contracts/src/reel-frame.js";
+import { ReelCard } from "./reel-card";
 import { ModelProfileHeader } from "../../../packages/contracts/src/model-profile-header.js";
 import { PostCard } from "./post-card";
 import { ChannelConnection } from "./channel-connection";
@@ -64,7 +64,6 @@ import {
   List,
   MessageCircle,
   Pencil,
-  Play,
   Search,
   Share2,
   Settings,
@@ -74,7 +73,6 @@ import {
   SquarePlay,
   UserRound,
   Users,
-  Video,
   type LucideIcon,
 } from "lucide-react";
 import type { PostDTO, StarsActivityItemDTO } from "../../../packages/contracts/src/index.js";
@@ -532,46 +530,6 @@ function ProfilePostTile({ post, open }: { post: PostDTO; open: () => void }) {
     previewMedia={post.media.slice(0, 4).map(item => ({ src: mediaUrl(item.readUrl), kind: item.kind }))}
     mediaCount={post.media.length} mediaCountLabel={`${tr("Media")}: ${post.media.length}`} />;
 }
-function Reels({ open }: { open: (slug: string) => void }) {
-  const q = useQuery({ queryKey: ["reels"], queryFn: () => reels() });
-  return (
-    <section className="reels">
-      <div className="section-head">
-        <div>
-          <p className="eyebrow">{tr("DISCOVER IN MOTION")}</p>
-          <h2>{tr("Reels")}</h2>
-        </div>
-        <span className="muted">{tr("Free previews")}</span>
-      </div>
-      {q.isLoading && (
-        <div className="empty">
-          <h3>{tr("Loading reels")}</h3>
-        </div>
-      )}
-      {q.isError && (
-        <div className="empty">
-          <h3>{tr("Reels unavailable")}</h3>
-        </div>
-      )}
-      {q.data?.items.map((r: any, i: number) => (
-        <article className="reel-card" key={r.id}>
-          <div className={"reel-visual visual-" + (i % 4)}>
-            <span className="reel-play">▶</span>
-          </div>
-          <div className="reel-overlay">
-            <button onClick={() => open(r.creator.slug)}>
-              <span className="avatar tiny">
-                {r.creator.displayName.slice(0, 2).toUpperCase()}
-              </span>
-              <strong>{r.creator.displayName}</strong>
-            </button>
-            <p>{r.caption}</p>
-          </div>
-        </article>
-      ))}
-    </section>
-  );
-}
 function RealReels({ open }: { open: (slug: string) => void }) {
   const q = useInfiniteQuery({
     queryKey: ["reels"],
@@ -580,15 +538,25 @@ function RealReels({ open }: { open: (slug: string) => void }) {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const items = q.data?.pages.flatMap((x) => x.items) ?? [];
+  const viewerRef = useRef<HTMLElement>(null);
+  const loadRef = useRef<HTMLButtonElement>(null);
+  const attemptedCursor = useRef<string | null>(null);
+  const nextCursor = q.data?.pages.at(-1)?.nextCursor;
+  useEffect(() => {
+    const root = viewerRef.current, target = loadRef.current;
+    if (!root || !target || !nextCursor || q.isFetchingNextPage || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && attemptedCursor.current !== nextCursor) {
+        attemptedCursor.current = nextCursor;
+        void q.fetchNextPage();
+      }
+    }, { root, rootMargin: '100% 0px' });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [nextCursor, q.isFetchingNextPage, q.fetchNextPage]);
   return (
-    <section className="reels">
-      <div className="section-head">
-        <div>
-          <p className="eyebrow">{tr("DISCOVER IN MOTION")}</p>
-          <h2>{tr("Reels")}</h2>
-        </div>
-        <span className="muted">{tr("Free previews")}</span>
-      </div>
+    <section className="reels" ref={viewerRef}>
+      <h2 className="visually-hidden">{tr("Reels")}</h2>
       {q.isLoading && (
         <div className="empty">
           <h3>{tr("Loading reels")}</h3>
@@ -601,12 +569,14 @@ function RealReels({ open }: { open: (slug: string) => void }) {
           </button>
         </div>
       )}
-      {items.map((r: any, i: number) => (
-        <ReelCard key={r.id} reel={r} index={i} open={open} />
+      {q.isSuccess && items.length === 0 && <div className="empty"><p>{tr("No reels yet")}</p></div>}
+      {items.map((r: any) => (
+        <ReelCard key={r.id} reel={r} open={open} vip={r.creator?.vipOffer ? <VipButton offerId={r.creator.vipOffer.id} placement="REEL" /> : undefined} />
       ))}
       {q.hasNextPage && (
         <button
-          className="primary"
+          ref={loadRef}
+          className="primary reel-load-more"
           disabled={q.isFetchingNextPage}
           onClick={() => q.fetchNextPage()}
         >
@@ -614,86 +584,6 @@ function RealReels({ open }: { open: (slug: string) => void }) {
         </button>
       )}
     </section>
-  );
-}
-function ReelCard({
-  reel: r,
-  index: i,
-  open,
-}: {
-  reel: any;
-  index: number;
-  open: (slug: string) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          engagement("REEL_IMPRESSION", "REEL", r.id, "REELS").catch(
-            () => undefined,
-          );
-          video.current?.play().catch(() => undefined);
-        } else video.current?.pause();
-      },
-      { threshold: 0.65 },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [r.id]);
-  const media = r.media?.find((m: any) => m.kind === "VIDEO");
-  const toggle = () => {
-    if (!video.current) return;
-    video.current.paused
-      ? video.current.play().catch(() => undefined)
-      : video.current.pause();
-  };
-  return (
-    <div ref={ref} className="reel-observer">
-      <ReelFrame media={<>
-        {media ? (
-          <>
-            <video
-              ref={video}
-              muted
-              playsInline
-              preload="metadata"
-              src={mediaUrl(media.readUrl)}
-              onClick={toggle}
-              onPlay={() =>
-                engagement("REEL_START", "REEL", r.id, "REELS").catch(
-                  () => undefined,
-                )
-              }
-              onEnded={() =>
-                engagement("REEL_COMPLETE", "REEL", r.id, "REELS").catch(
-                  () => undefined,
-                )
-              }
-            />
-            <button
-              className="reel-play"
-              aria-label={tr("Play or pause reel")}
-              onClick={toggle}
-            >
-              ▶
-            </button>
-          </>
-        ) : (
-          <span className="reel-play">▶</span>
-        )}
-      </>} overlay={<>
-        <button onClick={() => open(r.creator.slug)}>
-          <span className="avatar tiny">{r.creator.displayName.slice(0, 2).toUpperCase()}</span>
-          <strong>{r.creator.displayName}</strong>
-        </button>
-        <p>{r.caption}</p>
-        {r.creator.vipOffer && <VipButton offerId={r.creator.vipOffer.id} placement="REEL" />}
-      </>} actions={<PreferenceMenu entityType="REEL" entityId={r.id} creatorId={r.creator.id} />} />
-    </div>
   );
 }
 function CreatorArea() {
@@ -1359,7 +1249,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const messagesView = screen === "messages" || screen === "chat";
   const activeNavigation = screen === "profile" || screen === "stars" || screen === "invite-friends" ? "account" : screen === "following" ? "for-you" : screen;
   return (
-    <div className={`app-shell${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" || screen === "following" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}${screen === "invite-friends" ? " invite-friends-screen" : ""}`}>
+    <div className={`app-shell${screen === "reels" ? " reels-screen" : ""}${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" || screen === "following" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}${screen === "invite-friends" ? " invite-friends-screen" : ""}`}>
       {screen !== "chat" && screen !== "stars" && screen !== "invite-friends" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
         onHome={creatorWorkspace ? undefined : () => navigate("for-you")}

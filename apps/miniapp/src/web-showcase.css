@@ -13,7 +13,7 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-shell .post-card{border:1px solid var(--gpoint-border-subtle);overflow:hidden;background:var(--gpoint-surface-primary)}
 .showcase-shell .post-creator{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
 .showcase-shell .post-actions a{color:var(--gpoint-text-secondary);display:inline-flex;align-items:center;padding:8px}
-.showcase-feed .post-media video[data-src],.showcase-reels .reel-visual video{display:block;width:100%;height:auto;aspect-ratio:9/16;max-height:72vh;object-fit:cover;background:#050607}
+.showcase-feed .post-media video[data-src]{display:block;width:100%;height:auto;aspect-ratio:9/16;max-height:72vh;object-fit:cover;background:#050607}
 .showcase-reels .post-card{scroll-snap-align:start}
 .showcase-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20;max-width:min(440px,90vw);display:grid;gap:12px}
 .showcase-dialog form{display:flex;gap:8px}
@@ -30,6 +30,10 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-main section:not(.showcase-model) h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;margin:24px 12px 8px}
 
 .showcase-privacy{max-width:760px;margin:12px auto;padding:10px 16px;color:#b9b5b3;font-size:13px}.showcase-privacy summary{cursor:pointer}.showcase-privacy button{margin:8px 4px 0;padding:7px 12px;border:1px solid #474449;border-radius:8px;background:#111317;color:#f7f5f3}
+@media(max-width:700px){
+  .showcase-privacy{margin-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+  #showcase:has(.showcase-reels)>.showcase-privacy{position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:12;margin:0;padding:6px;background:#111317;border-radius:8px}
+}
 /* The profile uses the Mini App's shared structure and token styles. */
 .showcase-model{max-width:590px;margin:auto}
 .showcase-model .model-profile-main{padding:8px 16px 24px}
@@ -39,16 +43,19 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-model-bio{color:var(--gpoint-text-secondary);font:400 14px/1.5 Inter,system-ui,sans-serif;white-space:pre-line}
 .model-profile-tile-media{display:block;width:100%;height:100%}
 .showcase-model .model-profile-tile{display:block;color:inherit;text-decoration:none}
-.showcase-reels .reel-card{position:relative;overflow:hidden;width:100%;height:auto;min-height:0;margin:12px auto 24px;border:1px solid var(--gpoint-border-subtle);border-radius:16px;background:var(--gpoint-surface-primary)}
-.showcase-reels .reel-visual{width:100%;height:auto;overflow:hidden;background:#050607}
-@media(max-width:560px){
-  .showcase-reels .reel-card{width:auto;margin-left:-2px;margin-right:-2px}
+/* Reels has its own viewport. The feed keeps its existing card layout. */
+.showcase-shell:has(.showcase-reels){height:100dvh;min-height:0;overflow:hidden}
+.showcase-main:has(.showcase-reels){height:100%;padding:24px}
+.showcase-reels{height:100%;width:min(100%,440px);max-width:440px;margin:auto;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory;scrollbar-width:none}
+.showcase-reels::-webkit-scrollbar{display:none}
+.showcase-reels .reel-card{height:100%;min-height:0;width:100%;margin:0;border:0;border-radius:16px;scroll-snap-align:start;scroll-snap-stop:always;background:#050607}
+.showcase-reels .reel-visual{position:absolute;inset:0;width:100%;height:100%;margin:0;aspect-ratio:auto;overflow:hidden;border-radius:inherit;background:#050607}
+.showcase-reels .reel-load-more{display:block;margin:12px auto;scroll-snap-align:end}
+.showcase-reels .reel-empty{height:100%;display:grid;place-items:center;color:var(--gpoint-text-secondary)}
+.showcase-reels .reel-actions button{font-family:inherit}
+@media(max-width:700px){
+  .showcase-main:has(.showcase-reels){padding:calc(65px + env(safe-area-inset-top,0px)) 10px calc(66px + env(safe-area-inset-bottom,0px))}
 }
-.showcase-reels .reel-overlay{position:absolute;inset:auto 0 0;padding:72px 16px 16px;background:linear-gradient(transparent,rgba(5,6,7,.9));pointer-events:none}
-.showcase-reels .reel-overlay a{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none;pointer-events:auto}
-.showcase-reels .reel-overlay p{margin:8px 0 0;color:var(--gpoint-text-primary)}
-.showcase-reel-actions{position:absolute;right:10px;bottom:110px;display:grid;gap:8px}
-.showcase-reel-actions button{display:grid;place-items:center;gap:3px;min-width:42px;min-height:42px;border:1px solid var(--gpoint-border-subtle);border-radius:24px;background:var(--gpoint-surface-primary);color:var(--gpoint-text-primary)}
 .showcase-shell .post-actions{position:relative}
 .showcase-post-menu{position:relative;margin-left:auto}
 .showcase-post-menu summary{list-style:none;cursor:pointer;padding:7px}
@@ -76,3 +83,6 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-model .model-profile-controls{display:flex;align-items:center;gap:8px}
 .showcase-model .model-profile-controls a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .showcase-model .model-profile-share{display:inline-flex;align-items:center;justify-content:center;color:var(--gpoint-accent-primary);border-radius:50%}
+@media(min-width:701px){
+  .showcase-reels{max-width:min(440px,calc((100dvh - 48px) * .5625))}
+}

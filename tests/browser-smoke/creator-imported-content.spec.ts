@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { join } from "node:path";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 
