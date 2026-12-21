@@ -40,8 +40,8 @@ test('recommendation controls work from For You and Reels; Profile retains Creat
   await page.locator('nav.bottom-nav button').nth(1).click();
   const reel = page.locator('.reel-card').first();
   await expect(reel).toBeVisible();
-  await reel.locator('summary[aria-label="Recommendation actions"]').click();
-  await waitForApi(page, '/preferences', () => reel.getByRole('button', { name: 'Not interested', exact: true }).click());
+  await reel.getByRole('button', { name: 'Reel actions' }).click();
+  await waitForApi(page, '/preferences', () => page.getByRole('menuitem', { name: 'Not interested', exact: true }).click());
   prefs = await apiRead<any>(page, '/preferences');
   expect(prefs.items.some((item: any) => item.preferenceType === 'NOT_INTERESTED' && item.entityType === 'REEL')).toBeTruthy();
   await reel.getByRole('button', { name: 'Undo', exact: true }).click();

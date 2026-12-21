@@ -4,7 +4,7 @@ import { EyeOff, Flag, Heart, Link2, MessageCircle, MoreHorizontal, Send, UserRo
 import { ReelFrame } from "../../../packages/contracts/src/reel-frame.js";
 import { ReelVideo } from "../../../packages/contracts/src/reel-video.js";
 import type { ReelDTO } from "../../../packages/contracts/src/index.js";
-import { engagement, likePost, mediaUrl, reportContent, setPreference, unlikePost } from "./api/client";
+import { engagement, likePost, mediaUrl, removePreference, reportContent, setPreference, unlikePost } from "./api/client";
 import { AvatarImage, GPointDrawer, GPointMenu, useGPointToast } from "./ui";
 import { PostComments, postLink } from "./post-card";
 import { tr } from "./i18n";
@@ -16,6 +16,7 @@ export function ReelCard({ reel: r, open, vip }: { reel: ReelDTO; open: (slug: s
   const [likes, setLikes] = useState<number>(r.likesCount ?? 0);
   const [comments, setComments] = useState<number>(r.commentsCount ?? 0);
   const [reportOpen, setReportOpen] = useState(false);
+  const [savedPreference, setSavedPreference] = useState<boolean | null>(null);
   useEffect(() => {
     setLiked(!!r.likedByMe);
     setLikes(r.likesCount ?? 0);
@@ -38,7 +39,12 @@ export function ReelCard({ reel: r, open, vip }: { reel: ReelDTO; open: (slug: s
   });
   const preference = useMutation({
     mutationFn: (creator: boolean) => setPreference(creator ? "DO_NOT_RECOMMEND_CREATOR" : "NOT_INTERESTED", creator ? "CREATOR" : "REEL", creator ? r.creator.id : r.id),
-    onSuccess: () => { toast.success(tr("Preferences saved")); void refresh(); },
+    onSuccess: (_result, creator) => { setSavedPreference(creator); void qc.invalidateQueries({ queryKey: ["preferences"] }); },
+    onError: () => toast.error(tr("Something went wrong")),
+  });
+  const undoPreference = useMutation({
+    mutationFn: (creator: boolean) => removePreference(creator ? "DO_NOT_RECOMMEND_CREATOR" : "NOT_INTERESTED", creator ? "CREATOR" : "REEL", creator ? r.creator.id : r.id),
+    onSuccess: () => { setSavedPreference(null); void qc.invalidateQueries({ queryKey: ["preferences"] }); void refresh(); },
     onError: () => toast.error(tr("Something went wrong")),
   });
   const report = useMutation({
@@ -68,6 +74,7 @@ export function ReelCard({ reel: r, open, vip }: { reel: ReelDTO; open: (slug: s
         </button>
         {r.caption && <p>{r.caption}</p>}
         {vip}
+        {savedPreference !== null && <small role="status">{tr(savedPreference ? "We won't recommend this creator" : "We'll show less like this")} <button type="button" disabled={undoPreference.isPending} onClick={() => undoPreference.mutate(savedPreference)}>{tr("Undo")}</button></small>}
       </>}
       actions={<>
         <button type="button" className={liked ? "is-liked" : ""} aria-label={tr(liked ? "Unlike" : "Like")} aria-pressed={liked} disabled={like.isPending} onClick={() => like.mutate(!liked)}><Heart size={25} fill={liked ? "currentColor" : "none"}/><span>{likes}</span></button>

@@ -218,7 +218,7 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
   display:flex;flex-direction:column;overflow:hidden;
   padding:var(--gpoint-chat-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);
 }
-.reels-screen>.gpoint-app-header{position:relative;top:auto;flex:none;height:var(--gpoint-header-control-band);min-height:var(--gpoint-header-control-band);border:0;background:transparent}
+.app-shell.reels-screen>.gpoint-app-header,:root[data-telegram-fullscreen] .app-shell.reels-screen>.gpoint-app-header{position:relative;top:auto;flex:none;height:var(--gpoint-header-control-band);min-height:var(--gpoint-header-control-band);border:0;background:transparent}
 .reels-screen>.page{flex:1 1 0;min-height:0;width:100%;padding:0 10px;overflow:hidden}
 .reels-screen .reels{height:100%;width:min(100%,440px);margin:0 auto;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory;scrollbar-width:none}
 .reels-screen .reels::-webkit-scrollbar{display:none}
