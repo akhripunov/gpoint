@@ -163,7 +163,8 @@ for (const viewport of viewports) {
       }
     }
     await page.goto(`${baseURL}/model/kristina`, { waitUntil: "networkidle" });
-    await page.waitForSelector(".model-profile-header .gpoint-logo-monogram img:visible", { state: "visible", timeout: 5000 });
+    await page.getByRole("heading", { name: "Kristina" }).waitFor({ state: "visible" });
+    await page.waitForSelector(".gpoint-app-header .gpoint-logo-monogram img:visible", { state: "visible", timeout: 5000 });
     await check("model-profile", width === 390);
 
     if (width === 390) {
