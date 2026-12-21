@@ -211,6 +211,12 @@ body:has(.creator-workspace.creator-dashboard.creator-messages-active) .gpoint-b
   padding: 6px 10px;
 }
 
+/* Keep the WebView itself stationary while the reel list handles vertical swipes. */
+html:has(.reels-screen), body:has(.reels-screen) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 /* Reserve the Telegram control band and navigation outside the swipe area. */
 .app-shell.reels-screen{
   position:fixed;top:var(--gpoint-visual-top);left:0;right:0;margin:0 auto;
