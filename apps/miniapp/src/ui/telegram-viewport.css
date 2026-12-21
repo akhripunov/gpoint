@@ -155,6 +155,23 @@ html:has(.creator-messages-active),body:has(.creator-messages-active){overflow:h
   padding-top: var(--gpoint-device-safe-top);
   padding-inline: var(--gpoint-safe-left) var(--gpoint-safe-right);
 }
+/* The sticky header starts below the device inset. Cover the entire native
+ * top area as well, so scrolling content cannot appear behind Telegram's
+ * status bar or controls. The shared header stays above this background. */
+:root[data-telegram-fullscreen] .app-shell::before {
+  content: "";
+  position: fixed;
+  top: var(--gpoint-visual-top);
+  left: 0;
+  right: 0;
+  height: var(--gpoint-chat-safe-top);
+  background: var(--gpoint-background-primary);
+  z-index: 9;
+  pointer-events: none;
+}
+:root[data-telegram-fullscreen] .app-shell:is(.stars-activity-screen, .invite-friends-screen) {
+  padding-top: var(--gpoint-chat-safe-top);
+}
 :root[data-telegram-fullscreen] .app-shell > .topbar {
   --safe-top: 0px;
 }
