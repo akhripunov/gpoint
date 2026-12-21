@@ -199,7 +199,10 @@ test("public model profile uses the shared gift sheet and hides self-gifting", a
   await page.screenshot({ path: join(screenshotDir, "gift-unavailable-390x844.png"), fullPage: true });
   await unavailableDrawer.getByRole("button", { name: "Close" }).click();
 
-  await page.route("http://127.0.0.1:5399/creator/me", async (route) => route.fulfill({ json: { creator: { ...creator, id: "browser-smoke-model-id" }, vip: null } }));
+  await page.route("http://127.0.0.1:5399/creators/models_hub", async (route) => route.fulfill({
+    headers: { "access-control-allow-origin": "http://127.0.0.1:5389" },
+    json: { ...creator, id: "browser-smoke-model-id", viewerOwnsCreator: true, posts: [], tags: [], following: false, followersCount: 0 },
+  }));
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Models Hub" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send a gift" })).toHaveCount(0);

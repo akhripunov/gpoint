@@ -1,3 +1,4 @@
+import { viewerOwnsCreator as checkViewerOwnsCreator } from './creator-profile-ownership.js';
 import { createWebSession } from './session.js';
 import { verifyTelegramWebLogin } from './telegram-web-login.js';
 import { localizedPostCaption, contentLanguage } from './post-localization.js';
@@ -6,7 +7,7 @@ import { productionMonetizationConfigured, telegramIdentityFingerprint } from '.
 import { createVerifiedTelegramProductionSession } from './session.js';
 import { referralFlags } from './user-referral-policy.js';
 import { registerVerifiedTelegram } from './user-referral.js';
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Headers, HttpException, NotFoundException, Param, Patch, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, Headers, HttpException, NotFoundException, Param, Patch, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { validateTelegramInitData } from './telegram-init-data.js';
 import { createSession, createVerifiedTelegramTestSession, resolveSession, resolveVerifiedTelegramTestSession } from './session.js';
@@ -147,7 +148,45 @@ export class MeController {
     return { id, ...identity };
   }
 }
- @Controller('creators') export class CreatorController { @Get(':slug') async get(@Param('slug') slug:string,@Headers() h:Record<string,string|undefined>){const uid=resolveSession(h.authorization?.replace(/^Bearer\s+/i,''));const c=await prisma.creator.findFirst({where:{slug,profile:{status:'APPROVED'}},include:{profile:true,telegramChannel:{select:{status:true,title:true,username:true,description:true}},vipOffers:{where:{status:'ACTIVE'},take:1},posts:{where:{status:'PUBLISHED'},orderBy:{publishedAt:'desc'},take:12,include:{translations:true,media:{include:{media:true}},likes:{where:{userId:uid ?? ''}},_count:{select:{likes:true,comments:{where:{status:'VISIBLE'}}}}}}}});if(!c)throw new NotFoundException('Creator unavailable');if(uid){const viewed=await prisma.productEvent.findFirst({where:{userId:uid,creatorId:c.id,eventType:'CREATOR_PROFILE_VIEW',createdAt:{gte:new Date(Date.now()-30*60*1000)}}});if(!viewed)await prisma.productEvent.create({data:{userId:uid,creatorId:c.id,eventType:'CREATOR_PROFILE_VIEW'}});}const channelAvatarUrls=await connectedTelegramChannelAvatarUrls([c.id],prisma);return {...await publicCreator(c),channelAvatarUrl:channelAvatarUrls.get(c.id)??null,tags:[],followersCount:await prisma.follow.count({where:{creatorId:c.id}}),following:uid?!!await prisma.follow.findUnique({where:{userId_creatorId:{userId:uid,creatorId:c.id}}}):false,posts:await Promise.all(c.posts.map(p=>dtoPost(p, contentLanguage(h['accept-language']))))};}
+@Controller('creators')
+export class CreatorController {
+  @Get(':slug')
+  @Header('Cache-Control', 'private, no-store')
+  async get(@Param('slug') slug: string, @Headers() h: Record<string, string | undefined>) {
+    const uid = resolveSession(h.authorization?.replace(/^Bearer\s+/i, ''));
+    const c = await prisma.creator.findFirst({
+      where: { slug, profile: { status: 'APPROVED' } },
+      include: {
+        profile: true,
+        telegramChannel: { select: { status: true, title: true, username: true, description: true } },
+        vipOffers: { where: { status: 'ACTIVE' }, take: 1 },
+        posts: {
+          where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 12,
+          include: {
+            translations: true, media: { include: { media: true } },
+            likes: { where: { userId: uid ?? '' } },
+            _count: { select: { likes: true, comments: { where: { status: 'VISIBLE' } } } },
+          },
+        },
+      },
+    });
+    if (!c) throw new NotFoundException('Creator unavailable');
+    const viewerOwnsCreator = await checkViewerOwnsCreator(prisma, uid, c.id);
+    if (uid) {
+      const viewed = await prisma.productEvent.findFirst({
+        where: { userId: uid, creatorId: c.id, eventType: 'CREATOR_PROFILE_VIEW',
+          createdAt: { gte: new Date(Date.now() - 30 * 60 * 1000) } },
+      });
+      if (!viewed) await prisma.productEvent.create({ data: { userId: uid, creatorId: c.id, eventType: 'CREATOR_PROFILE_VIEW' } });
+    }
+    const channelAvatarUrls = await connectedTelegramChannelAvatarUrls([c.id], prisma);
+    return {
+      ...await publicCreator(c), viewerOwnsCreator, channelAvatarUrl: channelAvatarUrls.get(c.id) ?? null,
+      tags: [], followersCount: await prisma.follow.count({ where: { creatorId: c.id } }),
+      following: uid ? !!await prisma.follow.findUnique({ where: { userId_creatorId: { userId: uid, creatorId: c.id } } }) : false,
+      posts: await Promise.all(c.posts.map(p => dtoPost(p, contentLanguage(h['accept-language'])))),
+    };
+  }
  @Get(':id/posts') async posts(@Param('id') id:string,@Headers() h:Record<string,string|undefined>,@Query('cursor') cursor?:string){const uid=resolveSession(h.authorization?.replace(/^Bearer\s+/i,''));const take=12;const rows=await prisma.post.findMany({where:{creatorId:id,status:'PUBLISHED',creator:{profile:{status:'APPROVED'}}},orderBy:[{publishedAt:'desc'},{id:'desc'}],take:take+1,cursor:cursor?{id:cursor}:undefined,skip:cursor?1:0,include:{translations:true,media:{include:{media:true}},likes:{where:{userId:uid ?? ''}},_count:{select:{likes:true,comments:{where:{status:'VISIBLE'}}}}}});return {items:await Promise.all(rows.slice(0,take).map(p=>dtoPost(p, contentLanguage(h['accept-language'])))),nextCursor:rows.length>take?rows[take-1].id:null};}
  @Post(':id/follow') async follow(@Param('id') creatorId:string,@Headers() h:Record<string,string|undefined>){const uid=userId(h);const result=await prisma.follow.upsert({where:{userId_creatorId:{userId:uid,creatorId}},create:{userId:uid,creatorId},update:{}});const exists=await prisma.productEvent.findFirst({where:{userId:uid,creatorId,eventType:'FOLLOW_CREATOR'},orderBy:{createdAt:'desc'}});if(!exists){await prisma.productEvent.create({data:{userId:uid,creatorId,eventType:'FOLLOW_CREATOR'}});await notificationProvider.publish({event:'USER_FOLLOWED_CREATOR',subscriberId:creatorId,actorUserId:uid,entityId:creatorId,idempotencyKey:`follow:${uid}:${creatorId}`}).catch(()=>undefined);}return {following:true,creatorId:result.creatorId};}
  @Delete(':id/follow') async unfollow(@Param('id') creatorId:string,@Headers() h:Record<string,string|undefined>){const uid=userId(h);await prisma.follow.deleteMany({where:{userId:uid,creatorId}});const exists=await prisma.productEvent.findFirst({where:{userId:uid,creatorId,eventType:'UNFOLLOW_CREATOR'},orderBy:{createdAt:'desc'}});if(!exists)await prisma.productEvent.create({data:{userId:uid,creatorId,eventType:'UNFOLLOW_CREATOR'}});return {following:false,creatorId};}}

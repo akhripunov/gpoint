@@ -16,7 +16,7 @@ export interface StarsActivityPageDTO { paymentsEnabled: boolean; unit: 'XTR'; i
 export interface CreatorSummaryDTO { id: string; slug: string; displayName: string; bio: string | null; avatarUrl: string | null; coverUrl: string | null; verified: boolean; vipPriceStars: number | null; telegramTitle?: string | null; telegramUsername?: string | null; telegramDescription?: string | null; vipOffer?: VipOfferDTO; }
 export interface PostDTO { id: string; isReel?: boolean; type: 'IMAGE' | 'VIDEO' | 'TEXT' | 'MIXED'; caption: string | null; media: { id: string; kind: 'IMAGE' | 'VIDEO'; readUrl: string }[]; publishedAt: string | null; likedByMe?: boolean; likesCount?: number; commentsCount?: number; creator?: CreatorSummaryDTO; following?: boolean; }
 export interface MediaDTO { id: string; kind: 'IMAGE' | 'VIDEO'; readUrl: string; }
-export interface CreatorProfileDTO extends CreatorSummaryDTO { channelAvatarUrl: string | null; tags: string[]; posts: PostDTO[]; following: boolean; followersCount: number; vipOffer?: VipOfferDTO; }
+export interface CreatorProfileDTO extends CreatorSummaryDTO { viewerOwnsCreator?: boolean | null; channelAvatarUrl: string | null; tags: string[]; posts: PostDTO[]; following: boolean; followersCount: number; vipOffer?: VipOfferDTO; }
 export interface ReelDTO extends PostDTO { creator: CreatorSummaryDTO; }
 export interface VipOfferDTO { id: string; title: string; description: string | null; priceStars: number | null; billingLabel: string | null; }
 export interface VipClickResponseDTO { redirectUrl: string; clickRecorded: true; }

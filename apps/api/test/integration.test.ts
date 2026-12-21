@@ -160,6 +160,45 @@ test('unsupported and oversized media are rejected by the real API', async () =>
   assert.equal(badMime.response.status, 400); assert.equal(hugeImage.response.status, 400); assert.equal(hugeVideo.response.status, 400);
 });
 
+test('model profiles report ownership of the opened creator for viewers and owners', async () => {
+  const suffix = randomUUID();
+  const stamp = BigInt(Date.now()) * 1_000n;
+  const users = await Promise.all([801n, 802n, 803n].map(n =>
+    prisma.user.create({ data: { telegramUserId: stamp + n } })));
+  const creators = await Promise.all(['a', 'b'].map(label =>
+    prisma.creator.create({ data: { displayName: 'Profile fixture ' + label, slug: `profile-${label}-${suffix}`,
+      profile: { create: { status: 'APPROVED', isTestPersona: false } } } })));
+  try {
+    await prisma.creatorOwner.createMany({ data: [
+      { creatorId: creators[0].id, userId: users[0].id },
+      { creatorId: creators[1].id, userId: users[1].id },
+    ] });
+    const [owner, otherOwner, viewer] = users.map(user => createSession(user.id));
+    const viewerMe = await call('/creator/me', viewer);
+    const otherOwnerMe = await call('/creator/me', otherOwner);
+    const ownerMe = await call('/creator/me', owner);
+    const unauthenticatedMe = await call('/creator/me', '');
+    for (const result of [viewerMe, otherOwnerMe, ownerMe]) assert.equal(result.response.status, 200);
+    assert.equal(viewerMe.data.creator, null);
+    assert.equal(otherOwnerMe.data.creator.id, creators[1].id);
+    assert.equal(ownerMe.data.creator.id, creators[0].id);
+    assert.equal(unauthenticatedMe.response.status, 401);
+    for (const [token, owns] of [[viewer, false], [otherOwner, false], [owner, true], ['', null]] as const) {
+      const result = await call(`/creators/${creators[0].slug}`, token);
+      assert.equal(result.response.status, 200);
+      assert.match(result.response.headers.get('cache-control') ?? '', /no-store/);
+      assert.equal(result.data.viewerOwnsCreator, owns);
+    }
+  } finally {
+    const creatorIds = creators.map(c => c.id);
+    await prisma.productEvent.deleteMany({ where: { creatorId: { in: creatorIds } } });
+    await prisma.creatorOwner.deleteMany({ where: { creatorId: { in: creatorIds } } });
+    await prisma.creatorProfile.deleteMany({ where: { creatorId: { in: creatorIds } } });
+    await prisma.creator.deleteMany({ where: { id: { in: creatorIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: users.map(user => user.id) } } });
+  }
+});
+
 test('Creator Messages reads complete EROS text history for the mapped owned persona without subscriber-date filtering', async () => {
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
   const ownerA = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 701n, firstName: 'Synthetic Owner A' } });

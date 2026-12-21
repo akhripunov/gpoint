@@ -16,6 +16,7 @@ const creator = {
   tags: ["Fashion", "Lifestyle", "Beauty"],
   posts: [],
   following: false,
+  viewerOwnsCreator: false,
   followersCount: 248,
 };
 

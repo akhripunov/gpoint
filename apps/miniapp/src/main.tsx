@@ -375,13 +375,6 @@ function Profile({ slug, back, message, openPost }: { slug: string; back: () => 
     refetchInterval: 5 * 60_000,
     refetchIntervalInBackground: false,
   });
-  const viewerCreator = useQuery({
-    queryKey: ["creator-me"],
-    queryFn: creatorMe,
-    enabled: Boolean(q.data),
-    retry: false,
-    staleTime: 30_000,
-  });
   const [tab, setTab] = useState("Posts");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const f = useMutation({
@@ -399,19 +392,20 @@ function Profile({ slug, back, message, openPost }: { slug: string; back: () => 
         <h3>{tr("Loading model")}</h3>
       </div>
     );
-  if (q.isError || !q.data)
+  if (!q.data)
     return (
       <div className="empty">
         <h3>{tr("Model unavailable")}</h3>
+        <button type="button" disabled={q.isFetching} onClick={() => void q.refetch()}>{tr("Retry")}</button>
         <button className="back" onClick={back}>{tr("← Back")}
         </button>
       </div>
     );
   const c = q.data;
-  const viewerCreatorStatus = (viewerCreator.error as { status?: number } | null)?.status;
-  const canSendGift = viewerCreator.data
-    ? viewerCreator.data.creator?.id !== c.id
-    : viewerCreator.isError && viewerCreatorStatus === 404;
+  // Ownership is evaluated for the opened creator by the profile endpoint.
+  // An unknown result never enables gifting, including during an API failure.
+  const canSendGift = !q.isError && c.viewerOwnsCreator === false;
+  const giftOwnershipUnknown = q.isError || c.viewerOwnsCreator == null;
   const profilePosts = p.data?.items ?? c.posts;
   const fixturePostCount = (c as typeof c & { postsCount?: number }).postsCount;
   const postCount = isReferenceVisualFixture
@@ -461,6 +455,10 @@ function Profile({ slug, back, message, openPost }: { slug: string; back: () => 
         </>}
         afterControls={<>
           {canSendGift && <GiftSheet creatorName={c.displayName} creatorId={c.id} source="profile" triggerClassName="model-profile-gift" />}
+          {giftOwnershipUnknown && <div className="model-profile-gift" role="status">
+            <span>{tr("Gift availability could not be checked")}</span>{" "}
+            <button type="button" disabled={q.isFetching} onClick={() => void q.refetch()}>{tr("Retry gift availability")}</button>
+          </div>}
           {shareStatus && <small className="model-profile-share-status" role="status">{shareStatus}</small>}
         </>}
         stats={<><span><strong>{postCount}</strong><small>{tr("Posts")}</small></span><span><strong>{Intl.NumberFormat(getLanguage(), { notation: "compact" }).format(c.followersCount)}</strong><small>{tr("Followers")}</small></span></>}
