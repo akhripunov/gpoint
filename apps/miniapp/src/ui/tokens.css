@@ -50,7 +50,7 @@
 /* Shared GPoint V2 shell, brand, and responsive navigation. */
 .gpoint-logo{display:inline-flex;align-items:baseline;color:var(--gpoint-text-primary);font-family:'Cormorant Garamond',Georgia,serif;font-size:32px;font-weight:600;line-height:1;letter-spacing:-.055em;white-space:nowrap}
 .gpoint-logo>span{margin-left:1px;color:var(--gpoint-accent-primary);font:600 .78em/1 Inter,system-ui,sans-serif;letter-spacing:0;transform:translateY(-.04em)}
-.gpoint-app-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gpoint-app-header{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--gpoint-background-primary)}
 .gpoint-header-brand,.gpoint-header-center{min-width:0}
 .gpoint-app-home,.gpoint-app-brand{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:44px;min-height:44px;padding:0;border:0;background:none;text-align:left}
 .gpoint-app-subtitle{color:var(--gpoint-accent-primary);font:500 9px/12px Inter,system-ui,sans-serif;letter-spacing:.19em;text-transform:none}
@@ -58,7 +58,6 @@
 .gpoint-header-center{display:flex;align-items:center;justify-content:center;min-width:0}
 .gpoint-app-header-centered .gpoint-app-home,.gpoint-app-header-centered .gpoint-app-brand{align-items:center}
 .gpoint-app-header-centered .gpoint-logo{font-size:32px}
-.topbar.gpoint-app-header{background:rgba(5,6,7,.92);border-color:rgba(232,178,166,.11)}
 .topbar .gpoint-app-home,.topbar .gpoint-app-brand{min-height:44px}
 .model-profile-header .gpoint-app-home,.model-profile-header .gpoint-app-brand{min-height:44px;align-items:center}
 
@@ -284,7 +283,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 @media(min-width:700px){.app-shell.profile-screen,.app-shell.stars-activity-screen{height:calc(var(--gpoint-viewport-height) - 36px)}}
 
 .feed-screen .page{padding-top:10px}
-.feed-screen .topbar.gpoint-app-header{border:0;background:radial-gradient(ellipse 250px 120px at 88% -35px,rgba(232,178,166,.2),transparent 75%),transparent;backdrop-filter:none}
 .feed-screen .gpoint-app-home{gap:1px}
 .feed-screen .gpoint-app-subtitle{font-size:10px;line-height:13px;letter-spacing:.22em}
 .feed-screen .feed>.feed-tabs{margin-top:16px}
@@ -301,7 +299,6 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .post-card .post-card-album:not(.post-card-album-three) .post-media:last-child:nth-child(odd){grid-column:1 / -1;aspect-ratio:2}
 
 .explore-screen .page{padding-top:4px}
-.explore-screen .topbar.gpoint-app-header{border:0;background:transparent;backdrop-filter:none}
 .explore-screen .explore-heading{padding:8px 0 5px}
 .explore-screen .explore-heading h1{font:700 38px/1.04 Inter,system-ui,sans-serif;letter-spacing:-.045em}
 .explore-screen .explore-controls{margin:4px 0 12px}
@@ -731,13 +728,6 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 
 /* Approved reference alignment for the existing React UI.
    Pure presentation: no fixture data or API contract changes. */
-.app-shell:has(.feed) .topbar.gpoint-app-header{
-  background:
-    radial-gradient(ellipse 275px 150px at 87% -43px,
-      rgba(232,178,166,.26) 0%,rgba(115,72,63,.13) 53%,transparent 72%),
-    linear-gradient(115deg,#070809,#141014 82%,#080809);
-  border-bottom-color:rgba(232,178,166,.15);
-}
 .feed>.feed-tabs{justify-content:center;gap:24px}
 .feed .feed-discovery{margin-top:70px}
 .model-profile-avatar{
