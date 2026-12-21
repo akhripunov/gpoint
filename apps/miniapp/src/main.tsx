@@ -7,7 +7,7 @@ import { translateFor, tr, resolveLanguage, setLanguage, getLanguage, type AppLa
 import { updateAppLanguage } from "./api/client";
 import "./boot-diagnostics";
 import { installTelegramViewport } from "./telegram-viewport.js";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   QueryClient,
@@ -443,7 +443,6 @@ function Profile({ slug, back, message, openPost }: { slug: string; back: () => 
   };
   return (
     <section className="profile-view model-profile" aria-label={`${c.displayName} model profile`}>
-      <GPointAppHeader centered onHome={back} logo={<GPointLogo variant="monogram" />} className="model-profile-header" />
       <ModelProfileHeader
         avatar={<AvatarImage src={creatorChannelAvatarSource(c)} name={c.displayName} fallbackLength={2} alt={`${c.displayName} avatar`} />}
         name={c.displayName} verified={c.verified}
@@ -1143,6 +1142,12 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     creatorRoute ? "creator" : "profile",
   );
   const [referralReturn, setReferralReturn] = useState<{ screen: Screen; accountView: "profile" | "creator" }>({ screen: "account", accountView: "profile" });
+  const pageRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (document.documentElement.matches(":is([data-telegram-fullscreen], [data-telegram-webview])")) {
+      pageRef.current?.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [screen, slug, accountView, linkedPostId]);
   const initialStartHandle = modelHandleFromStartParam(launchStartParam);
   useEffect(() => {
     if (initialRoute.screen !== "profile" || !initialStartHandle) return;
@@ -1250,12 +1255,12 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     <div className={`app-shell${screen === "reels" ? " reels-screen" : ""}${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" || screen === "following" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}${screen === "invite-friends" ? " invite-friends-screen" : ""}`}>
       {screen !== "chat" && screen !== "stars" && screen !== "invite-friends" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
-        onHome={creatorWorkspace ? undefined : () => navigate("for-you")}
+        onHome={creatorWorkspace ? undefined : screen === "profile" ? backToFeed : () => navigate("for-you")}
         logo={<GPointLogo variant="monogram" />}
         centered
       />}
       {screen === "account" && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={(mode) => setAccountView(mode)} />}
-      <main className={`page${messagesView ? " messages-page" : ""}`}>
+      <main ref={pageRef} className={`page${messagesView ? " messages-page" : ""}`}>
         {linkedPostId && screen === "for-you" ? <>
           {window.history.state?.fromModelProfile && <BackButton onClick={() => window.history.back()} />}
           <LinkedPost id={linkedPostId} open={open} />

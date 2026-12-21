@@ -63,9 +63,10 @@ test("primary screens share the same dark header and Telegram inset", async ({ p
     const spacer = document.createElement("div");
     spacer.style.height = "1200px";
     element.appendChild(spacer);
-    window.scrollTo(0, 500);
+    element.scrollTop = 500;
   });
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect.poll(() => page.locator("main.page").evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(await headerStyle()).toEqual(reference);
 });
 
@@ -77,8 +78,10 @@ test("model profile uses the same header and keeps it visible when scrolling", a
   await expect(header).toHaveCount(1);
   await expect(header).toHaveCSS("background-color", "rgb(5, 6, 7)");
   await expect(header).toHaveCSS("background-image", "none");
-  await page.evaluate(() => window.scrollTo(0, 500));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const main = page.locator("main.page");
+  await main.evaluate(el => { el.scrollTop = 500; });
+  await expect.poll(() => main.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect.poll(async () => Math.round((await header.boundingBox())!.y)).toBe(24);
 });
 

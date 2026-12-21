@@ -88,21 +88,24 @@ for (const [platform, isFullscreen, supportedVersions, expected] of [
   assert.equal(installTelegramViewport(win), cleanup);
   assert.deepEqual(calls, expected);
   assert.equal(attrs.has("data-telegram-fullscreen"), isFullscreen);
+  assert.equal(attrs.has("data-telegram-webview"), ["ios", "android", "android_x"].includes(platform));
   assert.deepEqual([...handlers.keys()], ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged", "activated"]);
   cleanup();
+  assert.equal(attrs.size, 0);
 });
 
 
 test("fullscreen feed uses shared page scrolling and safe areas", async () => {
   const { readFile } = await import("node:fs/promises");
   const css = await readFile(new URL("../src/ui/telegram-viewport.css", import.meta.url), "utf8");
+  const tokens = await readFile(new URL("../src/ui/tokens.css", import.meta.url), "utf8");
   const source = await readFile(new URL("../src/main.tsx", import.meta.url), "utf8");
   assert.match(css, /--gpoint-chat-safe-top:\s*calc\(max\([^;]+\+ var\(--gpoint-content-inset-top/);
   assert.match(css, /--gpoint-chat-safe-bottom:\s*calc\(max\([^;]+\+ var\(--gpoint-content-inset-bottom/);
   assert.match(css, /--gpoint-native-control-band:\s*max\(0px, var\(--gpoint-content-inset-top/);
   assert.match(css, /padding-top:\s*var\(--gpoint-device-safe-top\)/);
   assert.match(css, /top:\s*var\(--gpoint-native-header-center-y, 50%\)/);
-  assert.doesNotMatch(css, /:root\[data-telegram-fullscreen\][^{]*\.feed-screen/);
-  assert.match(css, /:root\[data-telegram-fullscreen\] \.app-shell:is\(\.profile-screen, \.stars-activity-screen\) > \.gpoint-bottom-nav[\s\S]*?height:\s*76px/);
+  assert.match(css, /:root:is\(\[data-telegram-fullscreen\], \[data-telegram-webview\]\) \.app-shell:not\([^{}]+ > main\.page\s*\{[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior-y:\s*contain/);
+  assert.match(tokens, /\.gpoint-bottom-nav\s*\{[^}]*position:\s*fixed !important/);
   assert.match(source, /screen === "for-you" \\|\\| screen === "following" \? " feed-screen"/);
 });

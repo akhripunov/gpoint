@@ -39,7 +39,6 @@
 @media(min-width:700px){.app-shell{max-width:700px}.page{padding-left:18px;padding-right:18px}.bottom-nav{height:60px;bottom:18px}}
 @media(max-width:560px){.page{padding-left:10px;padding-right:10px}.post-card{margin-left:-2px;margin-right:-2px}}
 /* Approved UserProfile — Mobile 390x844 */
-.profile-screen .topbar{display:none}
 .profile-screen .page{padding:0 10px 105px}
 .my-profile{position:relative;max-width:560px;margin:0 auto;padding:30px 2px 34px;min-height:calc(100vh - var(--nav));background:radial-gradient(460px 260px at 50% 5%,rgba(48,67,95,.23),transparent 72%)}
 .my-profile-brand{font-family:'Playfair Display',Georgia,serif;font-size:28px;line-height:1;color:var(--text);letter-spacing:-.055em;margin:1px 8px 24px}.my-profile-brand span{color:var(--accent);margin-left:2px}
@@ -538,7 +537,6 @@ body:has(.creator-workspace) { background: #050b16; }
   .creator-workspace .gpoint-tool-card strong{font-size:14px;line-height:17px}
   .creator-workspace .gpoint-tool-card small{font-size:11px;line-height:15px}
 }
-.model-profile-screen .topbar{display:none}
 .model-profile-screen .page{padding:0}
 .model-profile{min-height:calc(100dvh - var(--nav));padding-bottom:18px;background:var(--gpoint-background-primary);color:var(--gpoint-text-primary)}
 

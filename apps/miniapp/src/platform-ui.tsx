@@ -1106,7 +1106,11 @@ function displayRevenueStars(value: string) {
 function CreatorEarningsPanel() {
   const [earningsDetail, setEarningsDetail] = useState<"conversations" | "referrals" | "tips" | "paid-content" | null>(null);
   const query = useQuery({ queryKey: ["creator-earnings"], queryFn: creatorEarnings, staleTime: 30_000 });
-  useEffect(() => { window.scrollTo(0, 0); }, [earningsDetail]);
+  useEffect(() => {
+    const page = document.querySelector<HTMLElement>(".app-shell > main.page");
+    if (page && ["auto", "scroll"].includes(getComputedStyle(page).overflowY)) page.scrollTo(0, 0);
+    else window.scrollTo(0, 0);
+  }, [earningsDetail]);
   if (query.isLoading) return <div className="creator-earnings-state" role="status">{tr("Loading earnings…")}</div>;
   if (query.isError) {
     const status = (query.error as { status?: number } | null)?.status;

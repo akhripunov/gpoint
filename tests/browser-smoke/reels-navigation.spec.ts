@@ -142,5 +142,6 @@ test("Reels swipes keep navigation visible and within the Telegram viewport", as
   await checkNavigation(620, 30);
   await nav.getByRole("button", { name: "For You" }).click();
   await expect(page.locator(".feed-screen")).toBeVisible();
-  expect(await page.evaluate(() => getComputedStyle(document.body).overflowY)).not.toBe("hidden");
+  expect(await page.evaluate(() => getComputedStyle(document.body).overflowY)).toBe("hidden");
+  await expect(page.locator(".feed-screen > main.page")).toHaveCSS("overflow-y", "auto");
 });

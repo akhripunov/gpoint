@@ -59,7 +59,6 @@
 .gpoint-app-header-centered .gpoint-app-home,.gpoint-app-header-centered .gpoint-app-brand{align-items:center}
 .gpoint-app-header-centered .gpoint-logo{font-size:32px}
 .topbar .gpoint-app-home,.topbar .gpoint-app-brand{min-height:44px}
-.model-profile-header .gpoint-app-home,.model-profile-header .gpoint-app-brand{min-height:44px;align-items:center}
 
 /* Shared destination bar items. Its viewport placement is defined below. */
 .gpoint-bottom-nav .gpoint-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-width:0;min-height:56px;padding:4px 2px;border:0;border-radius:20px;background:transparent;color:var(--gpoint-text-muted);font:500 10px/13px Inter,system-ui,sans-serif;white-space:nowrap}
@@ -798,8 +797,7 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .gpoint-app-header-centered .gpoint-app-home,.gpoint-app-header-centered .gpoint-app-brand{align-items:center;justify-content:center;min-height:44px}
 .gpoint-logo-monogram{position:relative;width:48px;height:48px;display:block;flex:none;overflow:hidden;color:transparent;font-size:0;line-height:0}
 .gpoint-logo-monogram img{position:absolute;top:50%;left:50%;width:46px;height:auto;max-width:none;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none}
-.topbar.gpoint-app-header .gpoint-logo-monogram,.model-profile-header.gpoint-app-header .gpoint-logo-monogram{width:48px;height:48px}
-.model-profile-screen>.topbar.gpoint-app-header{display:none!important}
+.topbar.gpoint-app-header .gpoint-logo-monogram{width:48px;height:48px}
 .gpoint-bottom-nav {
   position: fixed !important;
   left: calc(50% + 0.5 * (var(--gpoint-safe-left) - var(--gpoint-safe-right))) !important;

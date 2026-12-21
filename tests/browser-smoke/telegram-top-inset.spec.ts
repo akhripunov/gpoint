@@ -35,6 +35,7 @@ test("fullscreen scrolling never exposes page content in the device top inset", 
   // A high-contrast element makes any content leaking behind the native inset visible.
   await page.locator("main.page").evaluate(main => {
     const marker = document.createElement("div");
+    marker.dataset.testid = "scroll-marker";
     marker.style.cssText = "height:1200px;background:#ff00ff";
     main.prepend(marker);
   });
@@ -46,11 +47,14 @@ test("fullscreen scrolling never exposes page content in the device top inset", 
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  const main = page.locator("main.page");
+  await expect.poll(() => main.evaluate(el => el.scrollTop)).toBeGreaterThan(100);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect.poll(async () => Math.round((await header.boundingBox())!.y)).toBe(24);
   expect(await page.screenshot({ clip: strip })).toEqual(initial);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByTestId("scroll-marker").evaluate(el => el.remove());
+  await main.evaluate(el => { el.scrollTop = 0; });
+  await expect.poll(() => main.evaluate(el => el.scrollTop)).toBe(0);
   expect(await page.screenshot({ clip: strip })).toEqual(initial);
 });
 

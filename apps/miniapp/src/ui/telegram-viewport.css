@@ -48,23 +48,6 @@
   left: 50%;
   transform: translate(-50%, -50%);
 }
-.model-profile-screen .model-profile-header.gpoint-app-header {
-  position: sticky;
-  top: var(--gpoint-device-safe-top);
-  z-index: 10;
-  box-sizing: border-box;
-  height: var(--gpoint-header-control-band);
-  min-height: var(--gpoint-header-control-band);
-  padding: 0 16px;
-  border: 0;
-  backdrop-filter: none;
-}
-.model-profile-screen .model-profile-header.gpoint-app-header .gpoint-header-center {
-  position: absolute;
-  top: var(--gpoint-native-header-center-y, 50%);
-  left: 50%;
-  transform: translate(-50%, -50%);
-}
 @supports (height: 100dvh) {
   :root {
     --gpoint-viewport-height: 100dvh;
@@ -168,6 +151,37 @@ html:has(.creator-messages-active),body:has(.creator-messages-active){overflow:h
   background: var(--gpoint-background-primary);
   z-index: 9;
   pointer-events: none;
+}
+/* In Telegram the WebView itself stays still. Only the page below the
+ * shared header scrolls, including when a gesture starts at the top. */
+:root:is([data-telegram-fullscreen], [data-telegram-webview]),
+:root:is([data-telegram-fullscreen], [data-telegram-webview]) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+:root:is([data-telegram-fullscreen], [data-telegram-webview]) .app-shell:not(.chat-screen, .reels-screen, .stars-activity-screen, .invite-friends-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) {
+  position: fixed;
+  top: var(--gpoint-visual-top);
+  left: 0;
+  right: 0;
+  height: var(--gpoint-viewport-height);
+  max-height: var(--gpoint-viewport-height);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: calc(var(--gpoint-nav-space) + var(--gpoint-safe-bottom));
+}
+:root:is([data-telegram-fullscreen], [data-telegram-webview]) .app-shell:not(.chat-screen, .reels-screen, .stars-activity-screen, .invite-friends-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) > .gpoint-app-header {
+  position: relative;
+  top: auto !important;
+  flex: none;
+}
+:root:is([data-telegram-fullscreen], [data-telegram-webview]) .app-shell:not(.chat-screen, .reels-screen, .stars-activity-screen, .invite-friends-screen, :has(.creator-messages-active, .my-ai-test-chat-active)) > main.page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 :root[data-telegram-fullscreen] .app-shell:is(.stars-activity-screen, .invite-friends-screen) {
   padding-top: var(--gpoint-chat-safe-top);
