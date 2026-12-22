@@ -50,7 +50,7 @@ if (!token) {
       return;
     }
     if (ctx.chat.type !== 'private' || !ctx.from) return;
-    await ctx.reply('Welcome to GPoint — a creator-first feed.', { reply_markup: openKeyboard });
+    await ctx.reply('Welcome to GPoint — More than a beautiful face.', { reply_markup: openKeyboard });
   });
 
   const forward = async (update: any) => {
