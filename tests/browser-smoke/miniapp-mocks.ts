@@ -34,7 +34,7 @@ const modelPost = (index: number) => ({
 
 export async function installMiniAppBrowserMocks(
   page: Page,
-  options: { telegramStartParam?: string; appLanguage?: "en" | "ru"; ageAssuranceRequired?: boolean; ageAttestationWriteStatus?: number; creatorPolicyNotice?: { accepted: boolean; termsAccepted: boolean; privacyAccepted: boolean; disclosureAccepted: boolean; termsVersion: string; privacyVersion: string; disclosureVersion: number; termsUrl: string; privacyUrl: string }; aiAvailable?: boolean; pendingReply?: boolean; chatHistoryAccepted?: boolean; memoryOptIn?: boolean; existingHistory?: boolean; browserAuthDelayMs?: number; ageAssuranceDelayMs?: number } = {},
+  options: { telegramStartParam?: string; telegramActive?: boolean; appLanguage?: "en" | "ru"; ageAssuranceRequired?: boolean; ageAttestationWriteStatus?: number; creatorPolicyNotice?: { accepted: boolean; termsAccepted: boolean; privacyAccepted: boolean; disclosureAccepted: boolean; termsVersion: string; privacyVersion: string; disclosureVersion: number; termsUrl: string; privacyUrl: string }; aiAvailable?: boolean; pendingReply?: boolean; chatHistoryAccepted?: boolean; memoryOptIn?: boolean; existingHistory?: boolean; browserAuthDelayMs?: number; ageAssuranceDelayMs?: number } = {},
 ) {
   const errors: string[] = [];
   let chatHistoryAccepted = options.chatHistoryAccepted ?? false;
@@ -54,16 +54,28 @@ export async function installMiniAppBrowserMocks(
   // Individual viewport tests can register a more specific SDK fixture afterwards.
   await page.route("https://telegram.org/js/telegram-web-app.js", route =>
     route.fulfill({ contentType: "application/javascript", body: "/* synthetic Telegram bridge */" }));
-  await page.addInitScript(({ telegramStartParam }) => {
+  await page.addInitScript(({ telegramStartParam, telegramActive }) => {
     Object.defineProperty(navigator, "share", {
       configurable: true,
       value: async ({ url }: { url: string }) => {
         (window as Window & { __sharedUrl?: string }).__sharedUrl = url;
       },
     });
-    (window as Window & { Telegram?: unknown }).Telegram = {
-      WebApp: { initDataUnsafe: { start_param: telegramStartParam } },
+    const handlers = new Map<string, Set<() => void>>();
+    const app = {
+      initDataUnsafe: { start_param: telegramStartParam },
+      ...(telegramActive === undefined ? {} : {
+        platform: 'tdesktop', isActive: telegramActive,
+        onEvent(name: string, handler: () => void) { if (!handlers.has(name)) handlers.set(name, new Set()); handlers.get(name)!.add(handler); },
+        offEvent(name: string, handler: () => void) { handlers.get(name)?.delete(handler); },
+      }),
     };
+    (window as any).Telegram = { WebApp: app };
+    if (telegramActive !== undefined) window.addEventListener('test:telegram-activity', event => {
+      const active = (event as CustomEvent<boolean>).detail;
+      Object.assign(app, { isActive: active });
+      for (const handler of handlers.get(active ? 'activated' : 'deactivated') ?? []) handler();
+    });
   }, options);
 
   await page.route("http://127.0.0.1:5399/**", async (route: Route) => {

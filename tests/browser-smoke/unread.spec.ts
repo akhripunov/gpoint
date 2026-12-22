@@ -1,8 +1,8 @@
 import {expect,test,type Page} from '@playwright/test';
 import {installMiniAppBrowserMocks} from './miniapp-mocks';
 
-async function unreadFixture(page:Page, options:{count?:number;other?:number;long?:boolean;failReads?:number;staleInbox?:boolean;chunked?:boolean}={}) {
-  const {errors}=await installMiniAppBrowserMocks(page,{chatHistoryAccepted:true});
+async function unreadFixture(page:Page, options:{count?:number;other?:number;long?:boolean;failReads?:number;staleInbox?:boolean;chunked?:boolean;telegramActive?:boolean}={}) {
+  const {errors}=await installMiniAppBrowserMocks(page,{chatHistoryAccepted:true,telegramActive:options.telegramActive});
   const count=options.count??2;
   const rows=Array.from({length:count},(_,i)=>({id:`2396112c-8425-440b-890a-${String(i).padStart(12,'0')}`,role:'assistant',text:`Incoming ${i} ${options.long?'Long visible text. '.repeat(90):''}`,occurredAt:new Date().toISOString(),incomingReadAt:null as string|null}));
   const state={cursors:[] as Array<string|undefined>,summaryCalls:0,inboxCalls:0,reads:[] as string[][],failReads:options.failReads??0,holdNext:false,held:false,release:()=>{},hidden:false,other:options.other??0};
@@ -105,6 +105,62 @@ test('hidden chat does not acknowledge messages and read failures retry without 
   expect(rows[0].incomingReadAt).toBeNull();
   await expect.poll(()=>rows[0].incomingReadAt,{timeout:7000}).not.toBeNull();
   expect(state.reads).toHaveLength(2);
+});
+
+test('active Telegram WebView opens history and reads visible messages even when document is hidden',async({page})=>{
+  const {state,rows}=await unreadFixture(page,{count:3,telegramActive:true});
+  await page.addInitScript(()=>Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'}));
+  await page.goto('/messages/models_hub');
+  await expect(page.getByText('New messages',{exact:true})).toBeVisible();
+  await expect.poll(()=>state.reads.length).toBeGreaterThan(0);
+  await expect.poll(()=>rows[0].incomingReadAt).not.toBeNull();
+});
+
+test('inactive Telegram WebView keeps messages unread until activated',async({page})=>{
+  const {state,rows}=await unreadFixture(page,{count:3,telegramActive:false});
+  await page.addInitScript(()=>Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'}));
+  await page.goto('/messages/models_hub');
+  await expect(page.getByText('New messages',{exact:true})).toBeVisible();
+  expect(state.reads).toEqual([]);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('test:telegram-activity',{detail:true})));
+  await expect.poll(()=>rows[0].incomingReadAt).not.toBeNull();
+});
+
+test('Telegram deactivation stops read receipts even when the document is visible',async({page})=>{
+  const {state,rows}=await unreadFixture(page,{count:3,long:true,telegramActive:false});
+  await page.goto('/messages/models_hub');
+  await expect(page.getByText('New messages',{exact:true})).toBeVisible();
+  expect(state.reads).toEqual([]);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('test:telegram-activity',{detail:true})));
+  await expect.poll(()=>rows[0].incomingReadAt).not.toBeNull();
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('test:telegram-activity',{detail:false})));
+  const reads=state.reads.length;
+  await page.locator('.chat-history').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  await page.waitForTimeout(500);
+  expect(state.reads).toHaveLength(reads);
+  expect(rows.at(-1)!.incomingReadAt).toBeNull();
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('test:telegram-activity',{detail:true})));
+  await expect.poll(()=>rows.at(-1)!.incomingReadAt).not.toBeNull();
+});
+
+test('a browser reporting hidden can load history without marking it read',async({page})=>{
+  const {state}=await unreadFixture(page,{count:3});
+  await page.addInitScript(()=>Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'}));
+  await page.goto('/messages/models_hub');
+  await expect(page.getByText('New messages',{exact:true})).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(state.reads).toEqual([]);
+});
+
+test('active Telegram refreshes unread counts while document is hidden and stops when deactivated',async({page})=>{
+  const {state}=await unreadFixture(page,{count:3,telegramActive:true});
+  await page.addInitScript(()=>Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'}));
+  await page.goto('/messages');
+  await expect.poll(()=>state.summaryCalls,{timeout:8000}).toBeGreaterThan(1);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('test:telegram-activity',{detail:false})));
+  const calls=state.summaryCalls;
+  await page.waitForTimeout(3500);
+  expect(state.summaryCalls).toBe(calls);
 });
 
 test('late polling response cannot restore a badge after a successful read',async({page})=>{

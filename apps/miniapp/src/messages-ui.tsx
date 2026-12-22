@@ -115,7 +115,9 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
     retry: false,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    enabled: Boolean(active && visible && creatorId && state.data?.enabled && !state.data.ageAssuranceRequired),
+    // Opening a chat must load its history even if the WebView reports hidden.
+    // Read receipts remain gated by the active state in ChatReading.
+    enabled: Boolean(active && creatorId && state.data?.enabled && !state.data.ageAssuranceRequired),
   });
   // Poll the newest page only. Refetch the paginated history if the new page
   // no longer overlaps, so a burst of messages cannot create a gap.

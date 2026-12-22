@@ -6,6 +6,21 @@ import { useThreadViewport } from '@assistant-ui/react';
 
 type UnreadContextValue = { userId: string; visible: boolean; hasSummary: boolean; total: number; counts: Map<string, number>; acknowledgeIds(creatorId: string, ids: string[], signal: AbortSignal): Promise<void>; acknowledge(creatorId: string, throughMessageId: string, signal: AbortSignal, cursor?: string): Promise<{ throughMessageId: string; complete: boolean; nextCursor: string | null }> };
 const UnreadContext = createContext<UnreadContextValue | null>(null);
+type TelegramActivity = {
+  platform?: string; initData?: string; isActive?: boolean;
+  isVersionAtLeast?: (version: string) => boolean;
+  onEvent?: (event: string, handler: () => void) => void;
+  offEvent?: (event: string, handler: () => void) => void;
+};
+function telegramActivity(): TelegramActivity | undefined {
+  const app = (window as Window & { Telegram?: { WebApp?: TelegramActivity } }).Telegram?.WebApp;
+  if (!app || (!app.initData && (!app.platform || app.platform === 'unknown'))) return undefined;
+  if (app.isVersionAtLeast && !app.isVersionAtLeast('8.0')) return undefined;
+  return typeof app.isActive === 'boolean' ? app : undefined;
+}
+function chatIsVisible() {
+  return telegramActivity()?.isActive ?? document.visibilityState === 'visible';
+}
 export function useMessagesUnread() {
   const state = useContext(UnreadContext);
   if (!state) throw new Error('MessagesUnreadProvider required');
@@ -14,16 +29,32 @@ export function useMessagesUnread() {
 
 export function MessagesUnreadProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
+  const [visible, setVisible] = useState(chatIsVisible);
   const [ready, setReady] = useState(false);
   const failures = useRef(0);
   const priorSignature = useRef<string | null>(null);
   const key = useMemo(() => ['messages-unread', userId], [userId]);
   useEffect(() => {
-    const update = () => setVisible(document.visibilityState === 'visible');
+    let app: TelegramActivity | undefined;
+    const activated = () => setVisible(true);
+    const deactivated = () => setVisible(false);
+    const detach = () => { app?.offEvent?.('activated', activated); app?.offEvent?.('deactivated', deactivated); };
+    const update = () => {
+      const next = telegramActivity();
+      if (next !== app) {
+        detach(); app = next;
+        app?.onEvent?.('activated', activated); app?.onEvent?.('deactivated', deactivated);
+      }
+      setVisible(chatIsVisible());
+    };
+    // The Telegram SDK may finish loading after the app has mounted.
+    const onScriptLoad = (event: Event) => { if (event.target instanceof HTMLScriptElement) update(); };
+    update();
     document.addEventListener('visibilitychange', update);
+    document.addEventListener('load', onScriptLoad, true);
+    window.addEventListener('pageshow', update);
     const timer = setTimeout(() => setReady(true), initialPollDelay());
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', update); };
+    return () => { clearTimeout(timer); detach(); document.removeEventListener('visibilitychange', update); document.removeEventListener('load', onScriptLoad, true); window.removeEventListener('pageshow', update); };
   }, []);
   const summary = useQuery({
     queryKey: key,
@@ -33,7 +64,9 @@ export function MessagesUnreadProvider({ userId, children }: { userId: string; c
     },
     enabled: Boolean(userId && ready && visible), retry: false,
     refetchInterval: () => visible ? unreadPollDelay(failures.current) : false,
-    refetchIntervalInBackground: false, refetchOnWindowFocus: true, refetchOnReconnect: true,
+    // Telegram can be active while React Query's document-based focus is false.
+    // The enabled/interval guards above still stop polling when Telegram is inactive.
+    refetchIntervalInBackground: true, refetchOnWindowFocus: true, refetchOnReconnect: true,
   });
   useEffect(() => {
     if (!summary.data) return;
