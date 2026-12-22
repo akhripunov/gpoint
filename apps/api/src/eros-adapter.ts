@@ -1,6 +1,8 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { CURRENT_EROS_CHARACTER_VERSION, EROS_CHARACTER_VERSIONS, type ErosCharacterCard } from '../../../packages/contracts/src/persona-genome.js';
 import { SignJWT } from 'jose';
+import { Prisma } from '@prisma/client';
+import { erosMessageUuid, erosMessageUlid } from './eros-message-identity.js';
 import { GPOINT_EROS_RESPONSE_PROMPT_TRAITS } from './eros-response-prompt.js';
 import { signBridgeIdentity } from './eros-worker-contract.js';
 import { createErosWorldEnrollment, type ErosWorldEnrollment } from './eros-world-enrollment.js';
@@ -267,6 +269,7 @@ export interface ErosAssistantMessageStateStore {
 
 export interface ErosAssistantMessageStateDatabase {
   erosAssistantMessageState: ErosAssistantMessageStateStore;
+  $executeRaw(query: Prisma.Sql): Promise<number>;
 }
 
 function assertMessageStateIdentity(userId: string, creatorId: string, sessionId: string): void {
@@ -283,8 +286,9 @@ export async function recordErosAssistantMessage(
 ): Promise<void> {
   assertMessageStateIdentity(userId, creatorId, sessionId);
   if (!MESSAGE_ID_PATTERN.test(messageId)) throw new ErosAdapterError('eros_response_invalid');
+  const canonicalId = erosMessageUuid(messageId) ?? messageId;
   await db.erosAssistantMessageState.createMany({
-    data: [{ userId, creatorId, sessionId, messageId, readAt: null }],
+    data: [{ userId, creatorId, sessionId, messageId: canonicalId, readAt: null }],
     skipDuplicates: true,
   });
 }
@@ -306,6 +310,32 @@ export async function syncErosAssistantMessageStates(
   });
   if (!data.length) return;
   await db.erosAssistantMessageState.createMany({ data, skipDuplicates: true });
+  // Only history-confirmed UUIDs can identify a legacy ULID in this exact scope.
+  const pairs = [...new Set(data.map(row => row.messageId))].flatMap(id => {
+    const uuid = erosMessageUuid(id), ulid = erosMessageUlid(id);
+    return uuid && ulid ? [Prisma.sql`(${ulid}::text, ${uuid}::text)`] : [];
+  });
+  if (!pairs.length) return;
+  // Lock the legacy rows, merge readAt into the canonical row, then remove only
+  // those proven duplicates in one PostgreSQL statement. Concurrent reads retain readAt.
+  await db.$executeRaw(Prisma.sql`
+    WITH pairs("legacyId", "canonicalId") AS (VALUES ${Prisma.join(pairs)}),
+    legacy AS MATERIALIZED (
+      SELECT s.*, p."canonicalId" FROM "ErosAssistantMessageState" s
+      JOIN pairs p ON s."messageId" = p."legacyId"
+      WHERE s."userId" = ${userId} AND s."creatorId" = ${creatorId} AND s."sessionId" = ${sessionId}::uuid
+      ORDER BY s."messageId" FOR UPDATE OF s
+    ), merged AS (
+      INSERT INTO "ErosAssistantMessageState" ("userId", "creatorId", "sessionId", "messageId", "readAt")
+      SELECT "userId", "creatorId", "sessionId", "canonicalId", "readAt" FROM legacy
+      ON CONFLICT ("userId", "creatorId", "sessionId", "messageId") DO UPDATE
+        SET "readAt" = COALESCE("ErosAssistantMessageState"."readAt", EXCLUDED."readAt")
+      RETURNING "messageId"
+    )
+    DELETE FROM "ErosAssistantMessageState" s USING legacy l, merged m
+    WHERE s."userId" = l."userId" AND s."creatorId" = l."creatorId" AND s."sessionId" = l."sessionId"
+      AND s."messageId" = l."messageId" AND m."messageId" = l."canonicalId"
+  `);
 }
 
 export async function markErosAssistantMessagesRead(
@@ -368,13 +398,15 @@ export async function markErosAssistantMessagesReadThrough(
   if (cursor !== undefined) before = decodeReadCursor(cursor, scope, secret);
   else {
     // Resolve the anchor in this session, including outgoing messages.
-    const page = await eros.history(erosUserId, sessionId, 1, undefined, throughMessageId);
-    if (page.messages.length !== 1 || page.messages[0].id !== throughMessageId) throw new ErosAdapterError('eros_read_messages_not_owned', 404);
+    // Older clients may still hold the SSE ULID. Eros history expects a UUID.
+    const anchorId = erosMessageUuid(throughMessageId) ?? throughMessageId;
+    const page = await eros.history(erosUserId, sessionId, 1, undefined, anchorId);
+    if (page.messages.length !== 1 || page.messages[0].id !== anchorId) throw new ErosAdapterError('eros_read_messages_not_owned', 404);
     await syncErosAssistantMessageStates(db, userId, creatorId, sessionId, page.messages);
     if (page.messages[0].role === 'assistant') await db.erosAssistantMessageState.updateMany({
-      where: { userId, creatorId, sessionId, messageId: { in: [throughMessageId] }, readAt: null }, data: { readAt: new Date() },
+      where: { userId, creatorId, sessionId, messageId: { in: [anchorId] }, readAt: null }, data: { readAt: new Date() },
     });
-    before = throughMessageId;
+    before = anchorId;
   }
   // Return progress after each page so a later network failure can resume.
   const page = await eros.history(erosUserId, sessionId, 50, before);
@@ -752,7 +784,9 @@ export class ErosEngineClient {
     if (!sawDone || !sawFinal || truncatedAttempt || !MESSAGE_ID_PATTERN.test(messageId) || actionType !== 'reply' || !text.trim()) {
       throw new ErosAdapterError('eros_response_invalid');
     }
-    return { id: messageId, text };
+    const canonicalId = erosMessageUuid(messageId);
+    if (!canonicalId) throw new ErosAdapterError('eros_response_invalid');
+    return { id: canonicalId, text };
   }
 
   async history(userId: string, sessionId: string, limit = 50, before?: string, around?: string): Promise<ErosHistoryPage> {

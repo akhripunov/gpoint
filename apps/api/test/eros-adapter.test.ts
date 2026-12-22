@@ -456,10 +456,10 @@ test('Eros client fails closed on an upstream ghost fallback', async () => {
 
 test('Eros stream discards truncated attempt text and only returns a complete final reply', async () => {
   const frames = [
-    { type: 'meta', message_id: '01JABCDEF0123456789ABCDEFGH', action_type: 'reply' },
+    { type: 'meta', message_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', action_type: 'reply' },
     { type: 'delta', content: 'partial answer' },
     { type: 'done', truncated: true },
-    { type: 'meta', message_id: '01JBCDEF0123456789ABCDEFGH1', action_type: 'reply' },
+    { type: 'meta', message_id: '01ARZ3NDEKTSV4RRFFQ69G5FAW', action_type: 'reply' },
     { type: 'delta', content: 'complete answer' },
     { type: 'done', truncated: false, ghost_fallback: false },
     { type: 'final', filtered: false },
@@ -469,12 +469,12 @@ test('Eros stream discards truncated attempt text and only returns a complete fi
   });
   const client = new ErosEngineClient({ baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes', ...bridgeTestOptions, fetchImpl });
   const reply = await client.sendMessage('7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0', '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1', '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc2', 'hello', bridgeTestIdentity);
-  assert.deepEqual(reply, { id: '01JBCDEF0123456789ABCDEFGH1', text: 'complete answer' });
+  assert.deepEqual(reply, { id: '01563e3a-b5d3-d676-4c61-efb99302bd5c', text: 'complete answer' });
 });
 
 test('Eros stream rejects a partial reply without protocol terminal frames', async () => {
   const fetchImpl: typeof fetch = async () => new Response([
-    `data: ${JSON.stringify({ type: 'meta', message_id: '01JABCDEF0123456789ABCDEFGH', action_type: 'reply' })}`,
+    `data: ${JSON.stringify({ type: 'meta', message_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', action_type: 'reply' })}`,
     `data: ${JSON.stringify({ type: 'delta', content: 'partial' })}`,
   ].join('\n\n') + '\n\n', { headers: { 'content-type': 'text/event-stream' } });
   const client = new ErosEngineClient({ baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes', ...bridgeTestOptions, fetchImpl });
@@ -505,7 +505,7 @@ test('Eros cancels the upstream stream after a protocol error', async () => {
 test('Eros maps a timeout while reading a response stream to a gateway timeout', async () => {
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'meta', message_id: '01JABCDEF0123456789ABCDEFGH', action_type: 'reply' })}\\n\\n`));
+      controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'meta', message_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', action_type: 'reply' })}\\n\\n`));
       controller.error(new DOMException('synthetic stream deadline', 'TimeoutError'));
     },
   });
@@ -601,6 +601,7 @@ function mockErosMessageStateStore(initial: Array<{ userId: string; creatorId: s
     (where.readAt === undefined || row.readAt === where.readAt);
   return {
     records,
+    async $executeRaw() { return 0; },
     erosAssistantMessageState: {
       async createMany({ data }: { data: typeof records; skipDuplicates: boolean }) {
         let count = 0;

@@ -9,7 +9,7 @@ import { erosGenomeIdentityFor, erosIdentityFor, erosGenomeCardFor } from '../sr
 import { lockCreatorChannelSlug } from '../src/telegram-channel-slug-lock.js';
 
 const prisma = new PrismaClient();
-const port = 3012;
+const port = Number(process.env.GPOINT_TEST_API_PORT ?? 3012);
 const base = `http://127.0.0.1:${port}`;
 let app: Awaited<ReturnType<typeof bootstrap>>;
 let creatorToken = '';
