@@ -1204,14 +1204,18 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     setAccountView(referralReturn.accountView);
     setScreen(referralReturn.screen);
   };
-  const openChat = (handle: string) => {
+  const openChat = (handle: string, origin: "profile" | "messages" = "messages") => {
     setChatSlug(handle);
     const path = messagesPath(handle);
-    if (window.location.pathname !== path) window.history.pushState({ gpoint: true, modelHandle: handle }, "", path);
+    if (window.location.pathname !== path) window.history.pushState({ gpoint: true, modelHandle: handle, chatOrigin: origin }, "", path);
     setScreen("chat");
   };
-  const backToMessages = () => {
-    if (window.location.pathname !== "/messages") window.history.pushState({ gpoint: true }, "", "/messages");
+  const backFromChat = () => {
+    if (window.history.state?.gpoint && window.history.state?.chatOrigin) {
+      window.history.back();
+      return;
+    }
+    window.history.replaceState({ gpoint: true }, "", "/messages");
     setScreen("messages");
   };
   const backToFeed = () => {
@@ -1275,10 +1279,10 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
           <Explore tab={tab} setTab={setTab} open={open} />
         )}{" "}
         {screen === "profile" && (
-          <Profile slug={slug} back={backToFeed} message={openChat} openPost={openProfilePost} />
+          <Profile slug={slug} back={backToFeed} message={(handle) => openChat(handle, "profile")} openPost={openProfilePost} />
         )}{" "}
         {screen === "messages" && <MessagesInbox openChat={openChat} explore={() => navigate("explore")} />}{" "}
-        {(screen === "chat" || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><ModelChat slug={chatSlug} back={backToMessages} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></div>}{" "}
+        {(screen === "chat" || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><ModelChat slug={chatSlug} back={backFromChat} fromProfile={window.history.state?.chatOrigin === "profile"} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></div>}{" "}
         {screen === "reels" && <RealReels open={clickReel} />}{" "}
         {screen === "account" &&
           (accountView === "creator" ? (

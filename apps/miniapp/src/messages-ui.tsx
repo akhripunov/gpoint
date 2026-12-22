@@ -82,7 +82,7 @@ export function MessagesInbox({ openChat, explore }: { openChat: (slug: string) 
 type PendingMessage = { id: string; text: string; status: "sending" | "waiting" | "failed"; createdAt: number };
 type DisplayMessage = ChatMessageDTO & { status?: PendingMessage["status"] | "accepted" };
 
-export function ModelChat({ slug, back, onInviteFriends = () => undefined, showTrialEndedPreview = false }: { slug: string; back: () => void; onInviteFriends?: () => void; showTrialEndedPreview?: boolean }) {
+export function ModelChat({ slug, back, fromProfile = false, onInviteFriends = () => undefined, showTrialEndedPreview = false }: { slug: string; back: () => void; fromProfile?: boolean; onInviteFriends?: () => void; showTrialEndedPreview?: boolean }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [ageRequired, setAgeRequired] = useState(false);
@@ -223,7 +223,7 @@ export function ModelChat({ slug, back, onInviteFriends = () => undefined, showT
   const displayById = new Map(displayItems.map((item) => [item.id, item]));
 
   return <section className="messages-chat gpoint-chat-layout" aria-label={tr("Chat")}>
-    <header className="chat-header"><button type="button" onClick={back} aria-label={tr("Back to messages")}><ArrowLeft size={22} /></button>{model.data && <><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} /><div className="chat-header-name"><strong>{model.data.displayName}</strong><span>@{model.data.slug}</span><small>{tr("AI character · the creator may read this conversation")}</small></div></>}</header>
+    <header className="chat-header"><button type="button" onClick={back} aria-label={tr(fromProfile ? "Back to model profile" : "Back to messages")}><ArrowLeft size={22} /></button>{model.data && <><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} /><div className="chat-header-name"><strong>{model.data.displayName}</strong></div></>}</header>
     {model.isLoading || state.isLoading ? <div className="messages-state"><span className="messages-spinner" /><p>{tr("Opening conversation…")}</p></div> : model.isError || !model.data ? <div className="messages-state"><h2>{tr("Model unavailable")}</h2><p>{tr("This model profile can't be opened right now.")}</p><Button variant="secondary" onClick={back}>{tr("Back to messages")}</Button></div> : state.isError || !state.data?.enabled ? <div className="messages-state"><h2>{tr("Messages unavailable")}</h2><p>{tr("Conversations are temporarily unavailable.")}</p></div> : ageBlocked ? <div className="messages-gate" role="alert"><ShieldAlert size={25} /><h2>{tr("Messages are unavailable")}</h2><p>{tr("Age assurance is required before you can send messages. Messages cannot collect or change your age status.")}</p></div> : <>
         <AssistantRuntimeProvider runtime={runtime}>
         <ThreadPrimitive.Root className="subscriber-assistant-thread">
