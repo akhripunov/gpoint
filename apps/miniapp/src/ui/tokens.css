@@ -1063,6 +1063,7 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 
 .invite-friends-screen .retained-model-chat{display:none}
 .retained-model-chat{display:contents}
+.retained-model-chat[hidden]{display:none}
 .user-referral-screen{display:grid;gap:16px;width:100%;max-width:560px;min-width:0;margin:0 auto;padding:0 0 20px;color:var(--gpoint-text-primary)}
 .user-referral-header{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;min-width:0;margin-bottom:0}
 .user-referral-header .gpoint-back-button{width:44px;height:44px;min-width:44px;min-height:44px;border:0;background:transparent}

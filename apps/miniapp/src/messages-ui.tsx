@@ -16,6 +16,7 @@ import { useMessagesUnread, useVisibleMessageReads } from "./messages-unread";
 import { chatMessagePresentation } from "./messages-unread-policy.js";
 import { GiftEventCard, GiftSheet, isGiftEventVisualFixture } from "./gifts-ui";
 import { TrialEndedPanel } from "./premium-referral-ui";
+import { modelProfilePath } from "./model-routing.js";
 
 function Avatar({ src, name, className = "" }: { src: string | null; name: string; className?: string }) {
   return <span className={`messages-avatar ${className}`}><AvatarImage src={src} name={name} /></span>;
@@ -82,7 +83,7 @@ export function MessagesInbox({ openChat, explore }: { openChat: (slug: string) 
 type PendingMessage = { id: string; text: string; status: "sending" | "waiting" | "failed"; createdAt: number };
 type DisplayMessage = ChatMessageDTO & { status?: PendingMessage["status"] | "accepted" };
 
-export function ModelChat({ slug, back, fromProfile = false, onInviteFriends = () => undefined, showTrialEndedPreview = false }: { slug: string; back: () => void; fromProfile?: boolean; onInviteFriends?: () => void; showTrialEndedPreview?: boolean }) {
+export function ModelChat({ slug, back, openProfile, active = true, fromProfile = false, onInviteFriends = () => undefined, showTrialEndedPreview = false }: { slug: string; back: () => void; openProfile: (slug: string) => void; active?: boolean; fromProfile?: boolean; onInviteFriends?: () => void; showTrialEndedPreview?: boolean }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [ageRequired, setAgeRequired] = useState(false);
@@ -103,7 +104,7 @@ export function ModelChat({ slug, back, fromProfile = false, onInviteFriends = (
   const gifts = useInfiniteQuery({
     queryKey: ["gift-events", creatorId], queryFn: ({ pageParam }) => giftEvents(creatorId!, pageParam),
     initialPageParam: undefined as string | undefined, getNextPageParam: page => page.nextCursor ?? undefined,
-    enabled: Boolean(visible && creatorId && canSendGift && state.data?.giftTestEnabled && state.data.enabled && !state.data.ageAssuranceRequired),
+    enabled: Boolean(active && visible && creatorId && canSendGift && state.data?.giftTestEnabled && state.data.enabled && !state.data.ageAssuranceRequired),
     retry: false,
   });
   const history = useInfiniteQuery({
@@ -112,7 +113,7 @@ export function ModelChat({ slug, back, fromProfile = false, onInviteFriends = (
     refetchInterval: 3000,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    enabled: Boolean(visible && creatorId && state.data?.enabled && !state.data.ageAssuranceRequired),
+    enabled: Boolean(active && visible && creatorId && state.data?.enabled && !state.data.ageAssuranceRequired),
   });
   const send = useMutation({
     mutationFn: ({ id, text }: { id: string; text: string }) => sendCreatorMessage(creatorId!, { clientMessageId: id, text }),
@@ -169,7 +170,7 @@ export function ModelChat({ slug, back, fromProfile = false, onInviteFriends = (
   useEffect(() => {
     if (state.data?.ageAssuranceRequired) window.dispatchEvent(new Event("gpoint:age-assurance-required"));
   }, [state.data?.ageAssuranceRequired]);
-  useVisibleMessageReads(creatorId, historyRoot, displayItems, Boolean(state.data?.enabled && !ageBlocked && !history.isLoading && !history.isError));
+  useVisibleMessageReads(creatorId, historyRoot, displayItems, Boolean(active && state.data?.enabled && !ageBlocked && !history.isLoading && !history.isError));
   const canSend = Boolean(!accessExpired && creatorId && state.data?.enabled && !ageBlocked && !aiUnavailable && !send.isPending);
 
   useEffect(() => {
@@ -223,7 +224,11 @@ export function ModelChat({ slug, back, fromProfile = false, onInviteFriends = (
   const displayById = new Map(displayItems.map((item) => [item.id, item]));
 
   return <section className="messages-chat gpoint-chat-layout" aria-label={tr("Chat")}>
-    <header className="chat-header"><button type="button" onClick={back} aria-label={tr(fromProfile ? "Back to model profile" : "Back to messages")}><ArrowLeft size={22} /></button>{model.data && <><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} /><div className="chat-header-name"><strong>{model.data.displayName}</strong></div></>}</header>
+    <header className="chat-header"><button type="button" onClick={back} aria-label={tr(fromProfile ? "Back to model profile" : "Back to messages")}><ArrowLeft size={22} /></button>{model.data && <a className="chat-header-profile" href={modelProfilePath(model.data.slug)} aria-label={`${tr("View profile")}: ${model.data.displayName}`} onClick={(event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openProfile(model.data.slug);
+    }}><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} /><span className="chat-header-name"><strong>{model.data.displayName}</strong></span></a>}</header>
     {model.isLoading || state.isLoading ? <div className="messages-state"><span className="messages-spinner" /><p>{tr("Opening conversation…")}</p></div> : model.isError || !model.data ? <div className="messages-state"><h2>{tr("Model unavailable")}</h2><p>{tr("This model profile can't be opened right now.")}</p><Button variant="secondary" onClick={back}>{tr("Back to messages")}</Button></div> : state.isError || !state.data?.enabled ? <div className="messages-state"><h2>{tr("Messages unavailable")}</h2><p>{tr("Conversations are temporarily unavailable.")}</p></div> : ageBlocked ? <div className="messages-gate" role="alert"><ShieldAlert size={25} /><h2>{tr("Messages are unavailable")}</h2><p>{tr("Age assurance is required before you can send messages. Messages cannot collect or change your age status.")}</p></div> : <>
         <AssistantRuntimeProvider runtime={runtime}>
         <ThreadPrimitive.Root className="subscriber-assistant-thread">

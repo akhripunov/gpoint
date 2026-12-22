@@ -62,12 +62,30 @@ test("Codex connection controls never appear in the Mini App", async ({ page }) 
   await expect(page.getByRole("button", { name: /Codex/i })).toHaveCount(0);
 });
 
+test("chat avatar and name open the model profile and return to the conversation", async ({ page }) => {
+  await page.goto("/messages/models_hub", { waitUntil: "domcontentloaded" });
+  const profileLink = page.getByRole("link", { name: "View profile: Models Hub" });
+  await expect(profileLink).toBeVisible();
+  await profileLink.locator(".messages-avatar").click();
+  await expect(page).toHaveURL(/\/model\/models_hub$/);
+  await expect(page.getByRole("heading", { name: "Models Hub" })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/messages\/models_hub$/);
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+  await profileLink.getByText("Models Hub").click();
+  await expect(page).toHaveURL(/\/model\/models_hub$/);
+  await page.getByRole("button", { name: "Message Models Hub" }).click();
+  await expect(page).toHaveURL(/\/messages\/models_hub$/);
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+});
+
 test("Messages discloses AI and creator access without a per-chat permission prompt", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (request) => requests.push(`${request.method()} ${new URL(request.url()).pathname}`));
   await page.goto("/messages/models_hub", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".chat-welcome")).toBeVisible();
-  await expect(page.locator(".chat-header-name small")).toHaveText("AI character · the creator may read this conversation");
+  await expect(page.locator(".chat-header-name")).toHaveText("Models Hub");
+  await expect(page.locator(".chat-header-name span, .chat-header-name small")).toHaveCount(0);
   await expect(page.getByText("BEFORE YOUR FIRST MESSAGE")).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /allow creator to view/i })).toHaveCount(0);

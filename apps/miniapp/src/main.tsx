@@ -1117,7 +1117,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   );
   const [tab, setTab] = useState("Trending");
   const [slug, setSlug] = useState(initialRoute.screen === "profile" ? initialRoute.handle : "");
-  const [chatSlug, setChatSlug] = useState(initialMessagesRoute?.screen === "chat" ? initialMessagesRoute.slug : "");
+  const [chatSlug, setChatSlug] = useState(initialMessagesRoute?.screen === "chat" ? initialMessagesRoute.slug : window.history.state?.profileOrigin === "chat" && initialRoute.screen === "profile" ? initialRoute.handle : "");
   const user = initialUser;
   const [language, setUiLanguage] = useState<AppLanguage>(() => {
     const lang = resolveLanguage(initialUser?.appLanguage, (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? initialUser?.languageCode);
@@ -1172,6 +1172,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         if (messageRoute.screen === "chat") setChatSlug(messageRoute.slug);
       } else if (route.screen === "profile") {
         setSlug(route.handle);
+        if (window.history.state?.profileOrigin === "chat") setChatSlug(route.handle);
         setScreen("profile");
       } else if (route.screen === "admin") {
         setScreen("admin");
@@ -1206,6 +1207,10 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   };
   const openChat = (handle: string, origin: "profile" | "messages" = "messages") => {
     setChatSlug(handle);
+    if (origin === "profile" && window.history.state?.profileOrigin === "chat" && window.history.state?.modelHandle === handle) {
+      window.history.back();
+      return;
+    }
     const path = messagesPath(handle);
     if (window.location.pathname !== path) window.history.pushState({ gpoint: true, modelHandle: handle, chatOrigin: origin }, "", path);
     setScreen("chat");
@@ -1224,6 +1229,18 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     }
     setLinkedPostId(null);
     setScreen("for-you");
+  };
+  const openChatProfile = (handle: string) => {
+    setSlug(handle);
+    window.history.pushState({ gpoint: true, modelHandle: handle, profileOrigin: "chat" }, "", modelProfilePath(handle));
+    setScreen("profile");
+  };
+  const backFromProfile = () => {
+    if (window.history.state?.gpoint && window.history.state?.profileOrigin === "chat") {
+      window.history.back();
+      return;
+    }
+    backToFeed();
   };
   const open = (c: any) => {
     if (c.slug) {
@@ -1279,10 +1296,13 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
           <Explore tab={tab} setTab={setTab} open={open} />
         )}{" "}
         {screen === "profile" && (
-          <Profile slug={slug} back={backToFeed} message={(handle) => openChat(handle, "profile")} openPost={openProfilePost} />
+          <>
+            {window.history.state?.profileOrigin === "chat" && <BackButton onClick={backFromProfile} />}
+            <Profile slug={slug} back={backFromProfile} message={(handle) => openChat(handle, "profile")} openPost={openProfilePost} />
+          </>
         )}{" "}
         {screen === "messages" && <MessagesInbox openChat={openChat} explore={() => navigate("explore")} />}{" "}
-        {(screen === "chat" || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><ModelChat slug={chatSlug} back={backFromChat} fromProfile={window.history.state?.chatOrigin === "profile"} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></div>}{" "}
+        {(screen === "chat" || (screen === "profile" && window.history.state?.profileOrigin === "chat") || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><ModelChat slug={chatSlug} back={backFromChat} openProfile={openChatProfile} active={screen === "chat"} fromProfile={window.history.state?.chatOrigin === "profile"} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></div>}{" "}
         {screen === "reels" && <RealReels open={clickReel} />}{" "}
         {screen === "account" &&
           (accountView === "creator" ? (
