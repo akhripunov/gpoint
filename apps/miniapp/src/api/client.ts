@@ -72,7 +72,7 @@ export const acceptCreatorPolicy=(notice:CreatorPolicyNoticeDTO)=>request<Creato
 export const selfAttest18Plus=()=>request<AgeAssuranceDTO>('/app-age/self-attest',{method:'POST',body:JSON.stringify({confirmed18Plus:true})});
 export const revokeMessagesConsent=(purpose:'chat_history'|'long_term_memory')=>request<MessagesStateDTO>('/messages/consent/revoke',{method:'POST',body:JSON.stringify({purpose})});
 export const messages=(cursor?:string)=>request<MessageThreadListDTO>(`/messages${cursor?`?cursor=${encodeURIComponent(cursor)}`:''}`);
-export const creatorMessages=(creatorId:string,cursor?:string,limit=50)=>request<ChatHistoryDTO>(`/messages/creator/${encodeURIComponent(creatorId)}?limit=${limit}${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`);
+export const creatorMessages=(creatorId:string,cursor?:string,limit=50,signal?:AbortSignal)=>request<ChatHistoryDTO>(`/messages/creator/${encodeURIComponent(creatorId)}?limit=${limit}${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`,{signal});
 export const sendCreatorMessage=(creatorId:string,body:{clientMessageId:string;text:string})=>request<SendMessageDTO>(`/messages/creator/${encodeURIComponent(creatorId)}`,{method:'POST',body:JSON.stringify(body)});
 export const posts=(id:string,cursor?:string)=>request<PaginatedResponse<PostDTO>>(`/creators/${id}/posts${cursor?`?cursor=${encodeURIComponent(cursor)}`:''}`);
 export const reels=(cursor?:string)=>request<PaginatedResponse<ReelDTO>>(`/reels${cursor?`?cursor=${encodeURIComponent(cursor)}`:''}`);
@@ -178,3 +178,5 @@ export const addPostComment = (id: string, text: string) => request<PostCommentD
 export const deletePostComment = (id: string, commentId: string) => request(`/feed/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, {method:'DELETE'});
 export const reportContent = (id: string, reason: string, commentId?: string) => request(`/feed/${encodeURIComponent(id)}${commentId ? `/comments/${encodeURIComponent(commentId)}` : ''}/report`, {method:'POST',body:JSON.stringify({reason})});
 export const getFeedPost = (id: string) => request<any>(`/feed/${encodeURIComponent(id)}`);
+
+export const markCreatorMessagesRead = (creatorId: string, messageIds: string[], signal?: AbortSignal) => request<{ acknowledgedMessageIds: string[] }>(`/messages/creator/${encodeURIComponent(creatorId)}/read`, { method: 'POST', body: JSON.stringify({ messageIds }), signal });

@@ -2,17 +2,18 @@ import { unreadMessages } from "./ui/components";
 import { getLanguage } from "./i18n";
 import { tr } from "./i18n";
 import { useUserAccess } from './user-referral-client';
-import { useEffect, useMemo, useState } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUp, MessageCircle, Search, ShieldAlert } from "lucide-react";
 import { AuiIf, AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, type ThreadMessageLike, useAuiState, useExternalStoreRuntime } from "@assistant-ui/react";
 import { ApiError, creator, creatorMe, creatorMessages, giftEvents, messages, messagesState, sendCreatorMessage } from "./api/client";
-import type { ChatMessageDTO, MessageThreadDTO } from "../../../packages/contracts/src/index.js";
+import type { ChatHistoryDTO, ChatMessageDTO, MessageThreadDTO } from "../../../packages/contracts/src/index.js";
 import { mergePendingMessages } from "./messages-pending.js";
 import { messageChannelAvatarSource } from "./avatar-display.js";
 import { AvatarImage, Button, UnreadBadge } from "./ui";
 import { filterMessageThreads } from "./messages-search.js";
-import { useMessagesUnread, ReadAtThreadBottom } from "./messages-unread";
+import { useMessagesUnread } from "./messages-unread";
+import { ChatReading, firstUnreadInHistory, type ChatOpening } from "./messages-reading";
 import { chatMessagePresentation } from "./messages-unread-policy.js";
 import { GiftEventCard, GiftSheet, isGiftEventVisualFixture } from "./gifts-ui";
 import { TrialEndedPanel } from "./premium-referral-ui";
@@ -83,7 +84,9 @@ export function MessagesInbox({ openChat, explore }: { openChat: (slug: string) 
 type PendingMessage = { id: string; text: string; status: "sending" | "waiting" | "failed"; createdAt: number };
 type DisplayMessage = ChatMessageDTO & { status?: PendingMessage["status"] | "accepted" };
 
-export function ModelChat({ slug, back, openProfile, active = true, fromProfile = false, onInviteFriends = () => undefined, showTrialEndedPreview = false }: { slug: string; back: () => void; openProfile: (slug: string) => void; active?: boolean; fromProfile?: boolean; onInviteFriends?: () => void; showTrialEndedPreview?: boolean }) {
+type ModelChatProps = { slug: string; back: () => void; openProfile: (slug: string) => void; active?: boolean; fromProfile?: boolean; onInviteFriends?: () => void; showTrialEndedPreview?: boolean };
+export function ModelChat(props: ModelChatProps) { return <ModelChatContent key={props.slug} {...props} />; }
+function ModelChatContent({ slug, back, openProfile, active = true, fromProfile = false, onInviteFriends = () => undefined, showTrialEndedPreview = false }: ModelChatProps) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [ageRequired, setAgeRequired] = useState(false);
@@ -108,12 +111,47 @@ export function ModelChat({ slug, back, openProfile, active = true, fromProfile 
   });
   const history = useInfiniteQuery({
     queryKey: ["creator-messages", creatorId],
-    queryFn: ({ pageParam }) => creatorMessages(creatorId!, pageParam),
-    refetchInterval: 3000,
+    queryFn: ({ pageParam, signal }) => creatorMessages(creatorId!, pageParam, 50, signal),
+    retry: false,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: Boolean(active && visible && creatorId && state.data?.enabled && !state.data.ageAssuranceRequired),
   });
+  // Poll the newest page only. Refetch the paginated history if the new page
+  // no longer overlaps, so a burst of messages cannot create a gap.
+  const hasHistory = Boolean(history.data);
+  useEffect(() => {
+    if (!active || !visible || !creatorId || !hasHistory || !state.data?.enabled) return;
+    const key = ["creator-messages", creatorId];
+    const controller = new AbortController();
+    let busy = false;
+    const poll = async () => {
+      if (busy || queryClient.isFetching({ queryKey: key, exact: true })) return;
+      busy = true;
+      try {
+        const latest = await creatorMessages(creatorId, undefined, 50, controller.signal);
+        if (controller.signal.aborted || queryClient.isFetching({ queryKey: key, exact: true })) return;
+        const current = queryClient.getQueryData<InfiniteData<ChatHistoryDTO, string | undefined>>(key);
+        if (!current?.pages.length) return;
+        const first = current.pages[0];
+        const fresh = new Map(latest.items.map(item => [item.id, item]));
+        if (first.items.length && latest.items.length && !first.items.some(item => fresh.has(item.id))) {
+          await queryClient.invalidateQueries({ queryKey: key, exact: true });
+          return;
+        }
+        const existing = new Set(first.items.map(item => item.id));
+        const items = [...first.items.map(item => {
+          const updated = fresh.get(item.id);
+          if (!updated) return item;
+          return item.incomingReadAt && !updated.incomingReadAt ? { ...updated, incomingReadAt: item.incomingReadAt } : updated;
+        }), ...latest.items.filter(item => !existing.has(item.id))];
+        queryClient.setQueryData(key, { ...current, pages: [{ ...first, items, unreadCount: latest.unreadCount }, ...current.pages.slice(1)] });
+      } catch { /* The next poll retries; keep the loaded history and counters. */ }
+      finally { busy = false; }
+    };
+    const timer = setInterval(() => void poll(), 3000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [active, visible, creatorId, hasHistory, state.data?.enabled, queryClient]);
   const send = useMutation({
     mutationFn: ({ id, text }: { id: string; text: string }) => sendCreatorMessage(creatorId!, { clientMessageId: id, text }),
     onSuccess: (result, variables) => {
@@ -161,9 +199,38 @@ export function ModelChat({ slug, back, openProfile, active = true, fromProfile 
       void queryClient.invalidateQueries({ queryKey: ["creator-messages", creatorId] });
     },
   });
+  const [opening, setOpening] = useState<ChatOpening | null>(null);
+  const [openingError, setOpeningError] = useState(false);
+  const [openingRetry, setOpeningRetry] = useState(0);
+  const [following, setFollowing] = useState(false);
+  const enableFollowing = useCallback(() => setFollowing(true), []);
+  const initialUnread = useRef<number | null | undefined>(undefined);
+  const initialLastId = useRef<string | undefined>(undefined);
+  const loadingOpening = useRef(false);
+  const [locallyRead, setLocallyRead] = useState<Set<string>>(() => new Set());
   const pages = history.data?.pages ?? [];
   // Eros pages are chronological and use (sent_at, id) keysets. Preserve that order for timestamp ties.
   const historyItems = [...pages].reverse().flatMap((page) => page.items);
+  // Find the earliest unread across pages before enabling any read acknowledgements.
+  useEffect(() => {
+    if (!active || opening || history.isError || !history.isFetchedAfterMount || (history.isFetching && initialUnread.current === undefined) || !history.data?.pages.length || openingError || loadingOpening.current) return;
+    if (initialUnread.current === undefined) {
+      initialUnread.current = history.data.pages[0].unreadCount ?? null;
+      initialLastId.current = history.data.pages[0].items.at(-1)?.id;
+    }
+    const count = initialUnread.current;
+    const boundary = historyItems.findIndex(item => item.id === initialLastId.current);
+    const unreadLoaded = historyItems.slice(0, boundary < 0 ? undefined : boundary + 1).filter(item => item.role === "assistant" && item.incomingReadAt === null).length;
+    if (count === 0 || !history.hasNextPage || (count !== null && unreadLoaded >= count)) {
+      setOpening({ firstUnreadId: firstUnreadInHistory(historyItems) });
+      return;
+    }
+    loadingOpening.current = true;
+    void history.fetchNextPage({ throwOnError: true }).then(() => {
+      loadingOpening.current = false;
+      setOpeningRetry(n => n + 1);
+    }, () => { loadingOpening.current = false; setOpeningError(true); });
+  }, [active, opening, openingError, openingRetry, history.data, history.isError, history.isFetchedAfterMount, history.isFetching, history.hasNextPage, history.fetchNextPage]);
   const displayItems = mergePendingMessages(historyItems, pending) as DisplayMessage[];
   const ageBlocked = ageRequired || state.data?.ageAssuranceRequired === true;
   const aiUnavailable = providerUnavailable || state.data?.aiAvailable === false;
@@ -234,16 +301,21 @@ export function ModelChat({ slug, back, openProfile, active = true, fromProfile 
         <AuiIf condition={(state) => state.thread.isEmpty && !giftItems.length && !isGiftEventVisualFixture && !history.isLoading && !history.isError && !aiUnavailable}>
           <div className="chat-welcome subscriber-grok-empty-state"><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} className="large" /><h2>{model.data.displayName}</h2><p>{tr("Start a conversation with this creator’s AI character. The creator may read the conversation.")}</p></div>
         </AuiIf>
-        <ThreadPrimitive.Viewport className="chat-history gpoint-chat-scroll" aria-live="polite" turnAnchor="bottom" style={{ display: !displayItems.length && !giftItems.length && !history.isLoading && !history.isError && !aiUnavailable ? "none" : undefined }}>
-        <ReadAtThreadBottom creatorId={creatorId} throughMessageId={historyItems.at(-1)?.id} enabled={Boolean(active && state.data?.enabled && !ageBlocked && history.isSuccess)} />
+        {!opening && history.isError && history.data && !openingError && <div className="chat-load-error" role="alert">{tr("Couldn't load chat history.")} <button type="button" onClick={() => void history.refetch()}>{tr("Retry")}</button></div>}
+        {!opening && !openingError && !history.isError && <div className="messages-state" role="status"><span className="messages-spinner" /><p>{tr("Loading conversation…")}</p></div>}
+        {openingError && <div className="chat-load-error" role="alert">{tr("Couldn't load chat history.")} <button type="button" onClick={() => { setOpeningError(false); setOpeningRetry(n => n + 1); }}>{tr("Retry")}</button></div>}
+        <ThreadPrimitive.Viewport className="chat-history gpoint-chat-scroll" aria-live="polite" turnAnchor="bottom" autoScroll={following} scrollToBottomOnInitialize={false} scrollToBottomOnThreadSwitch={false} scrollToBottomOnRunStart={false} style={{ visibility: opening || (history.isError && !history.data) ? undefined : "hidden", display: !displayItems.length && !giftItems.length && !history.isLoading && !history.isError && !aiUnavailable ? "none" : undefined }}>
+        {opening && creatorId && <ChatReading creatorId={creatorId} opening={opening} enabled={Boolean(active && state.data?.enabled && !ageBlocked)} items={historyItems} onPositioned={enableFollowing} onReadIds={ids => setLocallyRead(previous => new Set([...previous, ...ids]))} />}
         <AuiIf condition={(state) => !state.thread.isEmpty || isGiftEventVisualFixture || history.isLoading || history.isError || aiUnavailable}>
         {aiUnavailable && <div className="chat-provider-unavailable" role="status">{tr("Eros Engine is temporarily unavailable. Please try again later.")}</div>}
-      {history.isError && <div className="chat-load-error" role="alert">{tr("Couldn't load chat history.")} <button type="button" onClick={() => void history.refetch()}>{tr("Retry")}</button></div>}
+      {history.isError && !history.data && <div className="chat-load-error" role="alert">{tr("Couldn't load chat history.")} <button type="button" onClick={() => void history.refetch()}>{tr("Retry")}</button></div>}
         {history.hasNextPage && <ThreadPrimitive.LoadEarlier className="chat-older">{tr("Load earlier messages")}</ThreadPrimitive.LoadEarlier>}
         {gifts.hasNextPage && <button type="button" className="chat-older" disabled={gifts.isFetchingNextPage} onClick={() => void gifts.fetchNextPage()}>{tr("Load earlier gifts")}</button>}
         {history.isFetchingNextPage && <p className="chat-load-error" role="status">{tr("Loading earlier messages…")}</p>}
         {history.isLoading && <div className="messages-state"><span className="messages-spinner" /><p>{tr("Loading conversation…")}</p></div>}
-        {!history.isLoading && <ThreadPrimitive.Messages>{({ message }) => { if (isGiftEventVisualFixture && message.id === giftFixtureId) return <div className="chat-message-row mine gift-event-row"><GiftEventCard giftId="rose" giftName="Rose" amount={100} occurredAt={giftFixtureTime} status="confirmed" fixture /></div>; const gift = giftById.get(message.id); if (gift) return <div className="chat-message-row mine gift-event-row"><GiftEventCard giftId={gift.giftId as "heart" | "rose" | "teddy" | "diamond"} giftName={gift.giftName} amount={gift.amountStars} occurredAt={gift.occurredAt} status={gift.status} /></div>; const item = displayById.get(message.id) as DisplayMessage | undefined; const presentation = chatMessagePresentation(message.role); return <div className={`chat-message-row ${presentation.side}`}><article className={`chat-bubble ${presentation.side}`}><MessagePrimitive.Root><MessagePrimitive.Content /></MessagePrimitive.Root>{item?.reaction && <span className="chat-reaction" role="img" aria-label={`${item.role === "user" ? "Character reaction" : "Your reaction"}: ${item.reaction.emoji}`}>{item.reaction.emoji}</span>}{item?.status && <small className={item.status}>{item.status === "sending" ? tr("Sending…") : item.status === "waiting" ? tr("AI is replying…") : item.status === "accepted" ? tr("Sent") : <>{tr("Couldn't confirm ·")} <button type="button" onClick={() => retry({ id: item.clientMessageId ?? item.id, text: item.text, status: "failed", createdAt: Date.now() })}>{tr("Retry")}</button></>}</small>}{message.createdAt && <time>{activityTime(message.createdAt.toISOString())}</time>}</article></div>; }}</ThreadPrimitive.Messages>}
+        {!history.isLoading && <ThreadPrimitive.Messages>{({ message }) => { if (isGiftEventVisualFixture && message.id === giftFixtureId) return <div className="chat-message-row mine gift-event-row"><GiftEventCard giftId="rose" giftName="Rose" amount={100} occurredAt={giftFixtureTime} status="confirmed" fixture /></div>; const gift = giftById.get(message.id); if (gift) return <div className="chat-message-row mine gift-event-row"><GiftEventCard giftId={gift.giftId as "heart" | "rose" | "teddy" | "diamond"} giftName={gift.giftName} amount={gift.amountStars} occurredAt={gift.occurredAt} status={gift.status} /></div>; const item = displayById.get(message.id) as DisplayMessage | undefined; const presentation = chatMessagePresentation(message.role); return <>{opening?.firstUnreadId === message.id && <div className="chat-new-messages" data-new-messages>{tr("New messages")}</div>}
+          <div className={`chat-message-row ${presentation.side}`} data-incoming-id={item?.role === "assistant" && item.incomingReadAt === null && !locallyRead.has(item.id) ? item.id : undefined}>
+          <article className={`chat-bubble ${presentation.side}`}><MessagePrimitive.Root><MessagePrimitive.Content /></MessagePrimitive.Root>{item?.reaction && <span className="chat-reaction" role="img" aria-label={`${item.role === "user" ? "Character reaction" : "Your reaction"}: ${item.reaction.emoji}`}>{item.reaction.emoji}</span>}{item?.status && <small className={item.status}>{item.status === "sending" ? tr("Sending…") : item.status === "waiting" ? tr("AI is replying…") : item.status === "accepted" ? tr("Sent") : <>{tr("Couldn't confirm ·")} <button type="button" onClick={() => retry({ id: item.clientMessageId ?? item.id, text: item.text, status: "failed", createdAt: Date.now() })}>{tr("Retry")}</button></>}</small>}{message.createdAt && <time>{activityTime(message.createdAt.toISOString())}</time>}</article></div></>; }}</ThreadPrimitive.Messages>}
         </AuiIf>
         </ThreadPrimitive.Viewport>
         {(showTrialEndedPreview || accessExpired) && <TrialEndedPanel onInviteFriends={onInviteFriends} preview={showTrialEndedPreview} />}

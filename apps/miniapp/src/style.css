@@ -824,3 +824,8 @@ body:has(.messages-screen) .bottom-nav{display:grid}
 
 .imported-channel-settings{border:0;background:none;color:var(--gpoint-text-primary);text-decoration:underline;font:inherit;cursor:pointer;padding:2px 0;margin-left:4px}
 .imported-channel-settings:focus-visible{outline:2px solid var(--gpoint-accent,#e2a6bd);outline-offset:2px}
+
+.chat-new-messages{display:flex;align-items:center;gap:10px;width:100%;margin:12px 0;color:var(--gpoint-accent-primary);font-size:12px;font-weight:600;white-space:nowrap;scroll-margin-top:8px}
+.chat-new-messages::before,.chat-new-messages::after{content:"";height:1px;flex:1;background:var(--gpoint-border-subtle)}
+.subscriber-assistant-thread{position:relative}
+.chat-jump-latest{position:absolute;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:2;padding:8px 14px;border:1px solid var(--gpoint-border-subtle);border-radius:999px;background:var(--gpoint-background-elevated);color:var(--gpoint-accent-primary);font-size:12px}

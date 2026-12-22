@@ -18,14 +18,18 @@ async function unreadFixture(page:Page, options:{count?:number;other?:number;lon
     }else if(path==='/messages/state')data={enabled:true,chatHistory:true,onboardingCompleted:true,disclosureRequired:false,longTermMemory:false,memoryOptIn:false,aiAvailable:true};
     else if(path==='/messages'){state.inboxCalls++;data={items:[{creator:{id:'browser-smoke-model-id',slug:'models_hub',displayName:'Models Hub',avatarUrl:null,verified:true},lastMessagePreview:'Incoming',lastMessageRole:'assistant',lastMessageAt:new Date().toISOString(),unreadCount:options.staleInbox?count:n}],nextCursor:null};}
     else if(path.endsWith('/read')){
-      const body=route.request().postDataJSON(); const anchor=body.throughMessageId as string; state.reads.push([anchor]); state.cursors.push(body.cursor);
+      const body=route.request().postDataJSON();
+      const ids: string[] = body.messageIds ?? [];
+      const anchor = body.throughMessageId as string | undefined;
+      state.reads.push(ids.length ? ids : [anchor!]); state.cursors.push(body.cursor);
       if(state.failReads-->0){status=503;data={code:'MESSAGES_TEMPORARILY_UNAVAILABLE'};}
+      else if(ids.length){for(const row of rows) if(ids.includes(row.id) && row.role==='assistant') row.incomingReadAt=new Date().toISOString();data={acknowledgedMessageIds:ids};}
       else {const end=rows.findIndex(row=>row.id===anchor);if(end<0){status=404;data={code:'NOT_FOUND'};}else if(options.chunked&&!body.cursor){data={throughMessageId:anchor,complete:false,nextCursor:'signed-next'};}
       else {for(const row of rows.slice(0,end+1))if(row.role==='assistant')row.incomingReadAt=new Date().toISOString();data={throughMessageId:anchor,complete:true,nextCursor:null};}}
     }else if(path==='/messages/creator/browser-smoke-model-id'){
       const cursor=new URL(route.request().url()).searchParams.get('cursor');
       const end=cursor?Number(cursor):rows.length;const start=Math.max(0,end-50);
-      data={creator:{id:'browser-smoke-model-id',slug:'models_hub',displayName:'Models Hub'},items:rows.slice(start,end),nextCursor:start?String(start):null};
+      data={creator:{id:'browser-smoke-model-id',slug:'models_hub',displayName:'Models Hub'},items:rows.slice(start,end),nextCursor:start?String(start):null,unreadCount:n};
     }
     else{await route.fallback();return;}
     try{await route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(data)});}catch(error){if(!route.request().failure())throw error;}
@@ -45,33 +49,34 @@ test('unread count updates outside Messages and background polling pauses',async
   expect(state.reads).toEqual([]);
 });
 
-test('reaching the bottom acknowledges the whole incoming prefix including offscreen rows',async({page})=>{
+test('jumping to latest acknowledges the whole incoming prefix including unloaded rows',async({page})=>{
   const {state,rows}=await unreadFixture(page,{count:120,long:true});
   await page.goto('/messages/models_hub');
-  await expect(page.locator('.chat-bubble')).toHaveCount(50);
+  await expect(page.getByText('New messages',{exact:true})).toBeVisible();
+  expect(rows.at(-1)!.incomingReadAt).toBeNull();
+  await page.getByRole('button',{name:'Jump to latest message'}).click();
   await expect.poll(()=>rows.filter(row=>row.incomingReadAt===null).length).toBe(0);
-  expect(state.reads[0]).toEqual([rows.at(-1)!.id]);
-  await page.locator('.chat-history').evaluate(el=>{el.scrollTop=0;});
-  expect(rows.every(row=>row.incomingReadAt!==null)).toBe(true);
-  await page.getByRole('button',{name:'Load earlier messages'}).click();
-  await expect(page.locator('.chat-bubble')).toHaveCount(100);
-  await expect(page.getByRole('button',{name:'Load earlier messages'})).toBeVisible();
+  expect(state.reads.some(ids=>ids.includes(rows.at(-1)!.id))).toBe(true);
 });
 
-test('long histories follow the server continuation before clearing badges',async({page})=>{
-  const {state,rows}=await unreadFixture(page,{count:270,chunked:true});
+test('jumping to latest follows server continuation before clearing badges',async({page})=>{
+  const {state,rows}=await unreadFixture(page,{count:270,long:true,chunked:true});
   await page.goto('/messages/models_hub');
+  await expect(page.getByText('New messages',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Jump to latest message'}).click();
   await expect.poll(()=>rows.filter(row=>row.incomingReadAt===null).length).toBe(0);
-  expect(state.cursors).toEqual([undefined,'signed-next']);
+  expect(state.cursors).toContain('signed-next');
 });
 
-test('an outgoing final message also acknowledges earlier incoming messages',async({page})=>{
-  const {state,rows}=await unreadFixture(page,{count:2});
-  rows[1].role='user';
+test('an outgoing final message is a valid jump boundary',async({page})=>{
+  const {state,rows}=await unreadFixture(page,{count:5,long:true});
+  rows[4].role='user';
   await page.goto('/messages/models_hub');
+  await expect(page.getByText('New messages',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Jump to latest message'}).click();
   await expect.poll(()=>rows[0].incomingReadAt).not.toBeNull();
-  expect(state.reads[0]).toEqual([rows[1].id]);
-  expect(rows[1].incomingReadAt).toBeNull();
+  expect(state.reads.some(ids=>ids.includes(rows[4].id))).toBe(true);
+  expect(rows[4].incomingReadAt).toBeNull();
 });
 
 test('scrolling up prevents acknowledgement of a new arrival until returning to the bottom',async({page})=>{
@@ -172,4 +177,17 @@ test('first summary reconciles an Inbox snapshot taken before a new incoming dia
   });
   await page.goto('/messages');await expect(page.locator('.bottom-nav .messages-unread-badge')).toHaveText('1');
   await expect(page.getByRole('button',{name:/Models Hub/})).toBeVisible();
+});
+
+test('reading one conversation leaves other conversation badges unchanged', async ({page}) => {
+  const { rows, state } = await unreadFixture(page, { count: 8, other: 7, long: true });
+  await page.goto('/messages');
+  await expect(page.locator('.bottom-nav .messages-unread-badge')).toHaveText('15');
+  await page.getByRole('button', { name: /Models Hub/ }).click();
+  await expect(page.getByText('New messages', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Jump to latest message' }).click();
+  await expect.poll(() => rows.filter(row => row.incomingReadAt === null).length).toBe(0);
+  await page.getByRole('button', { name: 'Back to messages' }).click();
+  await expect(page.locator('.bottom-nav .messages-unread-badge')).toHaveText('7');
+  expect(state.other).toBe(7);
 });

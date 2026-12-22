@@ -1046,3 +1046,58 @@ test('read-through resumes a signed bounded cursor and isolates later messages i
     await prisma.erosAssistantMessageState.deleteMany({ where: { userId: user.id, creatorId, sessionId } });
   }
 });
+
+test('chat history reports scoped unread totals and read receipts persist across pages', async () => {
+  const tenant = randomUUID(), sessionId = randomUUID(), instanceId = randomUUID();
+  const user = await prisma.user.create({ data: { id: randomUUID(), telegramUserId: BigInt(Date.now()) * 1000n + 601n, telegramUsername: 'eros_test_reader' } });
+  const creator = await prisma.creator.create({ data: { id: randomUUID(), displayName: 'Synthetic reader', slug: 'eros-test-reader' } });
+  const policyId = randomUUID();
+  const env = { NODE_ENV: 'test', EROS_ENABLED: 'true', EROS_DATA_MODE: 'synthetic', EROS_TEST_USER_IDS: user.id, EROS_TEST_CREATOR_IDS: creator.id,
+    EROS_SERVICE_URL: 'http://127.0.0.1:3013', EROS_JWT_SECRET: 'synthetic-history-test-secret-at-least-32-bytes',
+    GPOINT_CHAT_POLICY_TENANT_ID: tenant, DATABASE_URL: process.env.DATABASE_URL! };
+  const previous = new Map(Object.keys(env).map(key => [key, process.env[key]]));
+  const previousFetch = globalThis.fetch;
+  try {
+    await prisma.creatorProfile.create({ data: { creatorId: creator.id, status: 'APPROVED' } });
+    await prisma.erosRelationshipMapping.create({ data: { userId: user.id, creatorId: creator.id, instanceId } });
+    await prisma.gpointChatPolicyProfile.create({ data: { id: policyId, sourceTenantId: tenant, version: 1, termsVersion: 'test-terms', privacyVersion: 'test-privacy', status: 'active', effectiveFrom: new Date('2026-01-01'), rules: { minimum_age: 18, ai_disclosure_required: true } } });
+    await prisma.gpointAgeAssurance.create({ data: { id: randomUUID(), sourceTenantId: tenant, userId: user.id, ageBand: 'adult', status: 'verified', method: 'document', verifiedAt: new Date(), version: 1 } });
+    const messages = Array.from({ length: 75 }, (_, i) => ({ id: 'history_' + i, role: i % 2 ? 'user' : 'assistant', content: 'Synthetic', sent_at: new Date(1700000000000 + i * 1000).toISOString() }));
+    const { syncErosAssistantMessageStates } = await import('../src/eros-adapter.js');
+    await syncErosAssistantMessageStates(prisma, user.id, creator.id, sessionId, messages);
+    Object.assign(process.env, env);
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.origin !== env.EROS_SERVICE_URL) return previousFetch(input, init);
+      if (url.pathname.endsWith('/sessions')) return Response.json({ sessions: [{ instance_id: instanceId, session_id: sessionId, channel: 'text', last_active_at: new Date().toISOString() }] });
+      if (url.pathname === `/bff/v1/comp/chat/${sessionId}/history`) {
+        const before = url.searchParams.get('before'), end = before ? messages.findIndex(m => m.id === before) : messages.length;
+        assert.ok(end >= 0);
+        const page = messages.slice(Math.max(0, end - Number(url.searchParams.get('limit'))), end);
+        return Response.json({ messages: page, total: page.length });
+      }
+      assert.fail('Unexpected Eros request');
+    };
+    const { MessagesController } = await import('../src/messages.js');
+    const controller = new MessagesController();
+    const headers = { authorization: `Bearer ${createSession(user.id)}` };
+    const latest = await controller.history(creator.id, headers);
+    assert.equal(latest.unreadCount, 38);
+    assert.ok(latest.nextCursor);
+    const older = await controller.history(creator.id, headers, latest.nextCursor);
+    assert.equal(older.items[0].id, 'history_0');
+    await controller.read(creator.id, headers, { messageIds: ['history_0', 'history_2'] });
+    assert.equal((await controller.history(creator.id, headers)).unreadCount, 36);
+    assert.equal((await prisma.erosAssistantMessageState.findUniqueOrThrow({ where: { userId_creatorId_sessionId_messageId: { userId: user.id, creatorId: creator.id, sessionId, messageId: 'history_4' } } })).readAt, null);
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [key, value] of previous) value === undefined ? delete process.env[key] : process.env[key] = value;
+    await prisma.erosAssistantMessageState.deleteMany({ where: { userId: user.id } });
+    await prisma.erosRelationshipMapping.deleteMany({ where: { userId: user.id } });
+    await prisma.gpointAgeAssurance.deleteMany({ where: { userId: user.id } });
+    await prisma.gpointChatPolicyProfile.deleteMany({ where: { id: policyId } });
+    await prisma.creatorProfile.deleteMany({ where: { creatorId: creator.id } });
+    await prisma.creator.delete({ where: { id: creator.id } });
+    await prisma.user.delete({ where: { id: user.id } });
+  }
+});

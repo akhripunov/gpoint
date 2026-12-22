@@ -390,7 +390,7 @@ export class MessagesController {
       if (!await canRouteErosChat(userId, creator)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
       const session = await findErosSession(userId, creatorId, creator.profile?.isTestPersona === true);
       const dto = await publicCreator(creator);
-      if (!session) return { creator: dto, items: [], nextCursor: null };
+      if (!session) return { creator: dto, items: [], nextCursor: null, unreadCount: 0 };
       const before = decodeErosCursor(cursor);
       const client = createErosEngineClient();
       if (!client) throw new ErosAdapterError('eros_disabled');
@@ -398,8 +398,10 @@ export class MessagesController {
       await syncErosAssistantMessageStates(prisma, userId, creatorId, session.sessionId, history.messages);
       const readAtById = await erosAssistantReadAtById(prisma, userId, creatorId, session.sessionId, history.messages.filter((item) => item.role === 'assistant').map((item) => item.id));
       const pageSize = Math.min(limit, 50);
+      const unreadCounts = await unreadErosAssistantCounts(prisma, userId, [{ creatorId, sessionId: session.sessionId }]);
       return {
         creator: dto,
+        unreadCount: unreadCounts.get(session.sessionId) ?? 0,
         items: history.messages.filter(item => item.role === 'user' || item.role === 'assistant' || item.role === 'system_error').map(item => ({
           id: item.id,
           role: item.role === 'system_error' ? 'system' : item.role,
