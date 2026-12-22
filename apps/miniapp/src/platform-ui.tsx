@@ -836,7 +836,7 @@ export function TelegramChannelControls() {
 }
 
 type PublicationMode = "MINI_APP_AND_WEB" | "MINI_APP_ONLY";
-const importHelp = "GPoint does not copy the whole channel. It selects and checks posts, removes detected external links and mentions, and tries to remove promotional calls. Telegram video notes are not imported. Publication mode sets where approved posts appear, in the Mini App and on the website, or only in the Mini App.";
+const importHelp = "GPoint automatically selects and reviews posts from your Telegram channel. Only eligible photos and videos are imported. External links, mentions and promotional calls to action are removed. Telegram video notes and text-only posts are not imported. Publication mode determines where your content appears.";
 
 function CreatorImportControls() {
   const channelQuery = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });

@@ -1,7 +1,7 @@
 import { Controller, Get, Headers, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
-import { viewerPostVisibility } from './telegram-publication-visibility.js';
+import { viewerPostVisibility, telegramMediaPost } from './telegram-publication-visibility.js';
 import { creatorSearchHits, creatorSearchWhere } from './creator-search.js';
 export { creatorSearchHits, creatorSearchWhere } from './creator-search.js';
 
@@ -48,7 +48,7 @@ export class SearchService {
     const base = process.env.MEILISEARCH_URL!.replace(/\/$/, ''); const headers = { 'content-type': 'application/json', authorization: `Bearer ${process.env.MEILISEARCH_MASTER_KEY ?? ''}` };
     const [creators, posts] = await Promise.all([
       prisma.creator.findMany({ where: { profile: { status: 'APPROVED' } }, select: { id: true, displayName: true, slug: true, profile: { select: { bio: true, tagsJson: true } }, telegramChannel: { select: { status: true, title: true, username: true, description: true } } } }),
-      prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } } }, select: { id: true, caption: true, sanitizedText: true, creatorId: true } }),
+      prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } }, ...telegramMediaPost }, select: { id: true, caption: true, sanitizedText: true, creatorId: true } }),
     ]);
     for (const [index, documents] of [['creators', creators.map(x => ({ id: x.id, displayName: x.displayName, slug: x.slug, bio: x.profile?.bio ?? '', tags: x.profile?.tagsJson ?? '[]', telegramTitle: x.telegramChannel?.status === 'CONNECTED' ? x.telegramChannel.title ?? '' : '', telegramUsername: x.telegramChannel?.status === 'CONNECTED' ? x.telegramChannel.username ?? '' : '', telegramDescription: x.telegramChannel?.status === 'CONNECTED' ? x.telegramChannel.description ?? '' : '' }))], ['posts', posts.map(x => ({ id: x.id, caption: x.caption ?? '', sanitizedText: x.sanitizedText ?? '', creatorId: x.creatorId }))] ] as const) {
       const create = await fetch(`${base}/indexes`, { method: 'POST', headers, body: JSON.stringify({ uid: index, primaryKey: 'id' }) }); if (!create.ok && create.status !== 400 && create.status !== 409) throw new Error(`meilisearch index ${create.status}`);

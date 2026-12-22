@@ -37,7 +37,7 @@ test('global smart import authorizes independent channels and fails closed', { s
       const creator = await db.creator.create({ data: { displayName: 'Fixture', slug: 'fixture-' + stamp,
         profile: { create: { status: 'APPROVED' } }, owners: { create: { userId: user.id } } } });
       const channel = await db.telegramChannel.create({ data: { creatorId: creator.id, telegramChatId: '-' + stamp,
-        status: 'CONNECTED', connectedAt: new Date() } });
+        status: 'CONNECTED', connectedAt: new Date(), publicationMode: i ? 'MINI_APP_ONLY' : 'MINI_APP_AND_WEB' } });
       fixtures.push({ user: user.id, creator: creator.id, channel: channel.id });
       await writeChannelRights(db, user.id, channel, new Date());
       await db.gpointAgeAssurance.create({ data: { userId: user.id, sourceTenantId: 'gpoint-app-entry-age-v1', ageBand: 'adult',
@@ -56,6 +56,8 @@ test('global smart import authorizes independent channels and fails closed', { s
       const edit = await enqueue(1, true);
       assert.equal((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status, 'HIDDEN');
       assert.equal((await processSmartImport(edit.id, deps)).status, 'DONE');
+      assert.equal((await enqueueSmartImport(db, { chat: message.chat, message_id: 1, edit_date: 124, text: 'Text replacement' }, true)).status, 'IGNORED');
+      assert.equal((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status, 'HIDDEN');
       const unsafe = await enqueue(3);
       assert.equal((await processSmartImport(unsafe.id, { ...deps, analyze: async (...args) => {
         const r = await deps.analyze(args[0], args[1], args[2]); return { ...r, analysis: { ...r.analysis, safetyAssessment: 'UNCERTAIN' as const } };
@@ -73,10 +75,9 @@ test('global smart import authorizes independent channels and fails closed', { s
       assert.notEqual((await processSmartImport(fenced.id, loseLease)).status, 'DONE');
       assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: 6 } }), 0);
       const textMessage = { chat: { id: channel.telegramChatId }, message_id: 7, text: 'Original text' };
-      await enqueueSmartImport(db, textMessage);
-      const textJob = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 7 } });
-      assert.equal((await processSmartImport(textJob.id, deps)).status, 'DONE');
-      assert.equal((await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMessageId: 7 } })).type, 'TEXT');
+      assert.equal((await enqueueSmartImport(db, textMessage)).status, 'IGNORED');
+      assert.equal(await db.smartImportJob.count({ where: { channelId: channel.id, messageId: 7 } }), 0);
+      assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: 7 } }), 0);
       const videoMessage = { chat: { id: channel.telegramChatId }, message_id: 8, caption: 'Hello', video: { mime_type: 'video/mp4' } };
       await enqueueSmartImport(db, videoMessage);
       const videoJob = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 8 } });
@@ -86,6 +87,13 @@ test('global smart import authorizes independent channels and fails closed', { s
         } };
       assert.equal((await processSmartImport(videoJob.id, videoDeps)).status, 'DONE');
       assert.equal((await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMessageId: 8 } })).type, 'VIDEO');
+      for (const id of [20, 21]) await enqueueSmartImport(db, { ...message, message_id: id, media_group_id: 'album' });
+      await db.smartImportJob.updateMany({ where: { channelId: channel.id, groupId: 'album' }, data: { nextAttemptAt: new Date(0) } });
+      const albumJob = await db.smartImportJob.findFirstOrThrow({ where: { channelId: channel.id, messageId: 20 } });
+      assert.equal((await processSmartImport(albumJob.id, deps)).status, 'DONE');
+      const album = await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMediaGroupId: 'album' }, include: { media: true } });
+      assert.equal(album.media.length, 2);
+      assert.equal(album.telegramPublicationMode, i ? 'MINI_APP_ONLY' : 'MINI_APP_AND_WEB');
       const budget = await enqueue(5); process.env.GPOINT_IMPORT_DAILY_BUDGET_USD = '0.01';
       assert.equal((await processSmartImport(budget.id, deps)).status, 'BUDGET_PAUSED');
       process.env.GPOINT_IMPORT_DAILY_BUDGET_USD = '1';

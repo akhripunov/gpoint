@@ -16,7 +16,7 @@ export class SmartImportAnalyzer {
     const key = this.env.GPOINT_IMPORT_OPENROUTER_KEY || this.env.OPENROUTER_API_KEY;
     if (!key || this.env.GPOINT_IMPORT_STRICT_ZDR_CONFIRMED !== 'true' || model !== 'deepseek/deepseek-v4.1-flash-1214'
       || !provider || !/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,99}$/.test(provider)
-      || (!images.length && !sourceText.trim()) || images.length > 12 || mediaIds.length !== images.length) throw Error('import AI unavailable');
+      || !images.length || images.length > 12 || mediaIds.length !== images.length) throw Error('import AI unavailable');
     const response = await this.fetcher('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
       headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },

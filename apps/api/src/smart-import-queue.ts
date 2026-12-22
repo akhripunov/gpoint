@@ -27,11 +27,10 @@ export function preflightApproved(job: { channelId: string; version: string; res
     && approval.rights === true && approval.consent === true && approval.age === true
     && approval.privacy === true && approval.fullMediaReviewed === true && approval.aiProcessing === true);
 }
-export function supportedMedia(m: TelegramChannelPost): 'image/jpeg'|'video/mp4'|'text/plain'|null {
+export function supportedMedia(m: TelegramChannelPost): 'image/jpeg'|'video/mp4'|null {
   if (m.video_note) return null;
   if (m.photo?.length) return 'image/jpeg';
   if (m.video && (!m.video.mime_type || m.video.mime_type === 'video/mp4')) return 'video/mp4';
-  if (!m.video && !m.document && m.text?.trim()) return 'text/plain';
   return null;
 }
 export function eligibleMessage(m: TelegramChannelPost, channel: { status: string; importPaused: boolean }) {

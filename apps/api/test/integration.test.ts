@@ -540,7 +540,8 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     await prisma.telegramChannel.update({ where: { id: nextChannel.id }, data: { importPaused: false } });
     const { TelegramIngestionService } = await import('../src/telegram-ingestion.js');
     const importedNew = await new TelegramIngestionService().ingest({ channel_post: { chat: { id: 456 }, message_id: 7, text: 'New #gpoint' } });
-    assert.equal(importedNew.status, 'CREATED');
+    assert.equal(importedNew.status, 'IGNORED');
+    assert.equal(await prisma.post.count({ where: { telegramChannelId: nextChannel.id, telegramSourceChatId: '456', telegramMessageId: 7 } }), 0);
     assert.equal((await prisma.post.findUniqueOrThrow({ where: { id: imported.id } })).caption, 'preserved');
     await prisma.postTranslation.deleteMany({ where: { post: { telegramChannelId: originalChannel.id } } });
     await prisma.post.deleteMany({ where: { telegramChannelId: originalChannel.id } });

@@ -1,4 +1,4 @@
-import { miniAppMediaUrl } from './telegram-publication-visibility.js';
+import { miniAppMediaUrl, telegramMediaPost } from './telegram-publication-visibility.js';
 import { localizedPostCaption, contentLanguage } from './post-localization.js';
 import { Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -25,7 +25,7 @@ export class FeedController {
     const order = new Map(ranked.items.map((x, i) => [x.id, i]));
     // Published Reels are also posts in the main feed. The dedicated Reels view remains filtered.
     const rows = await prisma.post.findMany({
-      where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED', isTestPersona: false } } },
+      where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED', isTestPersona: false } }, ...telegramMediaPost },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: 100, include: include(uid),
     });
     const prefs = await prisma.userPreference.findMany({ where: { userId: uid }, select: { preferenceType: true, entityType: true, entityId: true } });
@@ -40,14 +40,14 @@ export class FeedController {
     return { items: await Promise.all(page.map(x => postDto(x, uid, avatars.get(x.creatorId) ?? null, contentLanguage(h['accept-language'])))),
       nextCursor: filtered.length > start + 12 ? page.at(-1)!.id : null, tab: 'for-you' };
   }
-  @Get('following') async following(@Headers() h: Record<string, string | undefined>, @Query('cursor') cursor?: string) { const uid = userId(h); const rows = await prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' }, follows: { some: { userId: uid } } } }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: 13, cursor: cursor ? { id: cursor } : undefined, skip: cursor ? 1 : 0, include: include(uid) }); const page=rows.slice(0,12); const avatars=await connectedTelegramChannelAvatarUrls(page.map(x => x.creatorId), prisma); return { items: await Promise.all(page.map(x => postDto(x, uid, avatars.get(x.creatorId) ?? null, contentLanguage(h["accept-language"])))), nextCursor: rows.length > 12 ? rows[11].id : null, tab: 'following' }; }
+  @Get('following') async following(@Headers() h: Record<string, string | undefined>, @Query('cursor') cursor?: string) { const uid = userId(h); const rows = await prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' }, follows: { some: { userId: uid } } }, ...telegramMediaPost }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: 13, cursor: cursor ? { id: cursor } : undefined, skip: cursor ? 1 : 0, include: include(uid) }); const page=rows.slice(0,12); const avatars=await connectedTelegramChannelAvatarUrls(page.map(x => x.creatorId), prisma); return { items: await Promise.all(page.map(x => postDto(x, uid, avatars.get(x.creatorId) ?? null, contentLanguage(h["accept-language"])))), nextCursor: rows.length > 12 ? rows[11].id : null, tab: 'following' }; }
   @Get(':id') async one(@Headers() h: Record<string, string | undefined>, @Param('id') id: string) {
     const uid = userId(h);
-    const post = await prisma.post.findFirst({where:{id,status:'PUBLISHED',creator:{profile:{status:'APPROVED'}}},include:include(uid)});
+    const post = await prisma.post.findFirst({where:{id,status:'PUBLISHED',creator:{profile:{status:'APPROVED'}},...telegramMediaPost},include:include(uid)});
     if (!post) throw new NotFoundException('post unavailable');
     const avatars = await connectedTelegramChannelAvatarUrls([post.creatorId], prisma);
     return postDto(post, uid, avatars.get(post.creatorId) ?? null, contentLanguage(h["accept-language"]));
   }
-  @Post(':id/like') async like(@Headers() h: Record<string, string | undefined>, @Param('id') id: string) { const uid = userId(h); const post = await prisma.post.findFirst({ where: { id, status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } } }, select: { id: true, creatorId: true } }); if (!post) throw new UnauthorizedException('post unavailable'); const existing = await prisma.postLike.findUnique({ where: { userId_postId: { userId: uid, postId: id } } }); await prisma.postLike.upsert({ where: { userId_postId: { userId: uid, postId: id } }, create: { userId: uid, postId: id }, update: {} }); if (!existing) { await prisma.productEvent.create({ data: { userId: uid, creatorId: post.creatorId, eventType: 'LIKE', entityType: 'POST', entityId: id, metadataJson: { source: 'feed' } } }); await notificationProvider.publish({ event: 'POST_LIKED', subscriberId: post.creatorId, actorUserId: uid, entityId: id, idempotencyKey: `like:${uid}:${id}` }).catch(() => undefined); } const likesCount = await prisma.postLike.count({ where: { postId: id } }); return { likedByMe: true, likesCount }; }
+  @Post(':id/like') async like(@Headers() h: Record<string, string | undefined>, @Param('id') id: string) { const uid = userId(h); const post = await prisma.post.findFirst({ where: { id, status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } }, ...telegramMediaPost }, select: { id: true, creatorId: true } }); if (!post) throw new UnauthorizedException('post unavailable'); const existing = await prisma.postLike.findUnique({ where: { userId_postId: { userId: uid, postId: id } } }); await prisma.postLike.upsert({ where: { userId_postId: { userId: uid, postId: id } }, create: { userId: uid, postId: id }, update: {} }); if (!existing) { await prisma.productEvent.create({ data: { userId: uid, creatorId: post.creatorId, eventType: 'LIKE', entityType: 'POST', entityId: id, metadataJson: { source: 'feed' } } }); await notificationProvider.publish({ event: 'POST_LIKED', subscriberId: post.creatorId, actorUserId: uid, entityId: id, idempotencyKey: `like:${uid}:${id}` }).catch(() => undefined); } const likesCount = await prisma.postLike.count({ where: { postId: id } }); return { likedByMe: true, likesCount }; }
   @Delete(':id/like') async unlike(@Headers() h: Record<string, string | undefined>, @Param('id') id: string) { const uid = userId(h); await prisma.postLike.deleteMany({ where: { userId: uid, postId: id } }); const likesCount = await prisma.postLike.count({ where: { postId: id } }); return { likedByMe: false, likesCount }; }
 }

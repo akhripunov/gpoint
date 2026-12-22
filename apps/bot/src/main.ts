@@ -67,7 +67,7 @@ if (!token) {
       if (!invalidated.ok) throw Error('TELEGRAM_INGEST_FAILED');
     }
     try {
-      const media = message?.video?.file_id ?? message?.document?.file_id ?? message?.photo?.at(-1)?.file_id;
+      const media = message?.video?.file_id ?? message?.photo?.at(-1)?.file_id;
       if (media && message && !smartImport) {
         const file = await bot.api.getFile(media);
         if (file.file_path) {
@@ -85,7 +85,7 @@ if (!token) {
             const bytes = Buffer.from(await response.arrayBuffer());
             if (bytes.length <= 20 * 1024 * 1024) {
               message.mediaBytesBase64 = bytes.toString('base64');
-              message.mediaMimeType = message.video?.mime_type ?? message.document?.mime_type ?? 'image/jpeg';
+              message.mediaMimeType = message.video?.mime_type ?? 'image/jpeg';
               message.mediaFileSize = bytes.length;
             } else message.mediaDownloadFailed = true;
           }

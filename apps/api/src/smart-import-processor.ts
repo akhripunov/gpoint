@@ -9,7 +9,7 @@ import { smartImportAuthorEvidence } from './smart-import-evidence.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 import { inspectImage } from './media-metadata.js';
 import { reserveImportCall, settleImportCall } from './smart-import-budget.js';
-import { contentPolicyV1, type ContentAnalysis } from './content-policy/index.js';
+import { contentPolicyV2, type ContentAnalysis } from './content-policy/index.js';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
 
 const db = new PrismaClient();
@@ -85,7 +85,7 @@ export async function processSmartImport(id: string, deps: {
     if (!channel || !channel.connectedAt || channel.telegramChatId !== initial.chatId
       || members.some(j => (j.result as any)?.connectedAt !== channel.connectedAt?.toISOString())
       || messages.some(m => !eligibleMessage(m, channel))) return finish('SKIPPED','channel-or-settings');
-    const extended = messages.some(m => !!m.video || (!m.photo?.length && !!m.text));
+    const extended = messages.some(m => !!m.video);
     const fullScope = await channelHasImportConsent(db, channel, true, true);
     const channelAuthorized = await channelHasImportConsent(db, channel, extended);
     const broadChannelRights = await channelHasImportConsent(db, channel, true);
@@ -112,13 +112,13 @@ export async function processSmartImport(id: string, deps: {
     const captionMessages = messages.filter(m => (m.caption ?? m.text ?? '').trim());
     const source = captionMessages.map(m => m.caption ?? m.text ?? '').join('\n');
     const sourceForAnalysis = captionMessages.map(privateAnalysisText).filter(Boolean).join('\n');
-    if (!frames.length && !sourceForAnalysis) return finish('SKIPPED','empty-after-cleanup');
+    if (!media.length || !frames.length) return finish('SKIPPED','media-required');
     const max = Number(process.env.GPOINT_IMPORT_MAX_CALL_USD);
     const daily = Number(process.env.GPOINT_IMPORT_DAILY_BUDGET_USD);
     if (!(Number.isFinite(max) && max > 0 && Number.isFinite(daily) && daily >= max)) throw Error('budget unavailable');
     const hasVideo = media.some(m => m.mime === 'video/mp4');
     const plan = createHash('sha256').update(JSON.stringify([members.map(m => m.version), frameIds, sourceForAnalysis,
-      process.env.GPOINT_IMPORT_MODEL, process.env.GPOINT_IMPORT_PROVIDER, contentPolicyV1.promptVersion, fullScope, broadChannelRights, 'full-frames-v1']));
+      process.env.GPOINT_IMPORT_MODEL, process.env.GPOINT_IMPORT_PROVIDER, contentPolicyV2.promptVersion, fullScope, broadChannelRights, 'full-frames-v1']));
     for (const frame of frames) plan.update(createHash('sha256').update(frame).digest());
     const planHash = plan.digest('hex');
     const checkpoint = (pending[0].result as any)?.analysisCheckpoint;
@@ -236,12 +236,12 @@ export async function processSmartImport(id: string, deps: {
       const data = { creatorId: channel.creatorId, source: 'TELEGRAM_CHANNEL', telegramChannelId: channel.id, telegramPublicationMode: current.publicationMode, telegramSourceChatId: initial.chatId,
         telegramSourceUsername: channel.username, telegramMessageId: first.message_id, telegramMediaGroupId: initial.groupId,
         telegramPublishedAt: first.date ? new Date(first.date*1000) : null, telegramEditedAt: first.edit_date ? new Date(first.edit_date*1000) : null,
-        type: !selected.length ? 'TEXT' : kinds.size > 1 ? 'MIXED' : selected[0].mime === 'video/mp4' ? 'VIDEO' : 'IMAGE', isReel: selected.length === 1 && selected[0].mime === 'video/mp4',
+        type: kinds.size > 1 ? 'MIXED' : selected[0].mime === 'video/mp4' ? 'VIDEO' : 'IMAGE', isReel: selected.length === 1 && selected[0].mime === 'video/mp4',
         caption: analysis.cleanedText, sanitizedText: analysis.cleanedText, sourceText: source,
         sourceLanguage: analysis.sourceLanguage, status: publish ? 'PUBLISHED' : 'PENDING_MODERATION', ingestStatus: publish ? 'PUBLISHED' : 'PENDING_MODERATION',
         safetyClassification: publish ? 'SAFE' : 'UNCERTAIN',
         safetyReason: analysis.decision === 'REVIEW' ? 'smart-import-review' : 'smart-import-v1',
-        moderationEvidence: publish ? { action: 'AUTO_APPROVE', policy: 'gpoint-content-policy-v1', safetyPolicy: 'deepseek-policy-v1',
+        moderationEvidence: publish ? { action: 'AUTO_APPROVE', policy: contentPolicyV2.version, safetyPolicy: 'deepseek-policy-v1',
           revision: members.map(j => j.version), at: checkTime.toISOString() } : {}, publishedAt: publish ? checkTime : null };
       const post = existing ? await tx.post.update({ where: { id: existing.id }, data }) : await tx.post.create({ data });
       await tx.postMedia.deleteMany({ where: { postId: post.id } });

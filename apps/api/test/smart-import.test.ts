@@ -102,6 +102,19 @@ test('prefilter excludes notes, paused channels and opt-outs; identity is messag
   assert.equal(eligibleMessage(message, { ...channel, importPaused: true }), false);
   assert.notEqual(importVersion(message), importVersion({ ...message, caption: 'Changed' }));
 });
+test('only actual photos and videos qualify in either publication mode', () => {
+  for (const publicationMode of ['MINI_APP_AND_WEB', 'MINI_APP_ONLY']) {
+    const settings = { ...channel, publicationMode };
+    for (const item of [
+      { text: 'Hello' }, { caption: 'Hello', media_group_id: 'album' },
+      { document: { mime_type: 'application/pdf' } }, { video: { mime_type: 'video/webm' } },
+      { video_note: {}, video: { mime_type: 'video/mp4' } },
+    ]) assert.equal(eligibleMessage({ ...message, photo: undefined, ...item }, settings), false);
+    for (const item of [{ photo: [{}] }, { video: { mime_type: 'video/mp4' } },
+      { photo: [{}], media_group_id: 'album' }, { video: { mime_type: 'video/mp4' }, media_group_id: 'album' }])
+      assert.equal(eligibleMessage({ chat: { id: 1 }, message_id: 2, ...item }, settings), true);
+  }
+});
 test('thematic validation does not grant publication or permit invented text', () => {
   const context = { mediaIds: ['1'], sourceText: 'Hello', rightsConfirmed: false, consentConfirmed: false, ageRequired: true, ageConfirmed: false, independentSafety: 'UNCERTAIN' as const };
   assert.equal(validateThematicAnalysis(result, context).decision, 'IMPORT');
@@ -237,10 +250,10 @@ test('broad channel rights allow non-explicit non-intimate creator imagery witho
   assert.equal((await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true, true)).analysis.reasonCode, 'ORDINARY_CONTENT');
 });
 
-test('text and captionless media validate without inventing captions', () => {
-  assert.equal(eligibleMessage({ chat: { id: 1 }, message_id: 2, text: 'Hello' }, channel), true);
+test('text-only is excluded and captionless media validates without inventing captions', () => {
+  assert.equal(eligibleMessage({ chat: { id: 1 }, message_id: 2, text: 'Hello' }, channel), false);
   assert.equal(eligibleMessage({ chat: { id: 1 }, message_id: 2, video_note: {}, text: 'Hello' }, channel), false);
-  assert.equal(validateThematicAnalysis({ ...result, mediaCategory: 'TEXT', acceptedMediaIds: [] }, { mediaIds: [], sourceText: 'Hello' }).decision, 'IMPORT');
+  assert.throws(() => validateThematicAnalysis({ ...result, mediaCategory: 'TEXT', acceptedMediaIds: [] }, { mediaIds: [], sourceText: 'Hello' }));
   assert.equal(validateThematicAnalysis({ ...result, cleanedText: '', englishText: '' }, { mediaIds: ['1'], sourceText: '' }).decision, 'IMPORT');
   assert.throws(() => validateThematicAnalysis(result, { mediaIds: ['1'], sourceText: '' }));
 });

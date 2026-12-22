@@ -2,6 +2,7 @@ import { BadRequestException, Body, ForbiddenException, Controller, Delete, Get,
 import { PrismaClient } from '@prisma/client';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
 import { resolveSession } from './session.js';
+import { telegramMediaPost } from './telegram-publication-visibility.js';
 
 const db = new PrismaClient();
 function user(h: Record<string, string | undefined>) {
@@ -13,7 +14,7 @@ export function commentText(value: unknown): string {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) throw new BadRequestException('invalid comment');
   return value.trim();
 }
-const visiblePost = (id: string) => ({ id, status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } } });
+const visiblePost = (id: string) => ({ id, status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } }, ...telegramMediaPost });
 async function requirePost(id: string) {
   if (!await db.post.findFirst({ where: visiblePost(id), select: { id: true } })) throw new NotFoundException('post unavailable');
 }

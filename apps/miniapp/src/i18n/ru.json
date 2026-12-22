@@ -758,5 +758,5 @@
   "Publication mode": "Режим публикации",
   "Mini App and website": "Mini App и сайт",
   "Mini App only": "Только Mini App",
-  "GPoint does not copy the whole channel. It selects and checks posts, removes detected external links and mentions, and tries to remove promotional calls. Telegram video notes are not imported. Publication mode sets where approved posts appear, in the Mini App and on the website, or only in the Mini App.": "GPoint не копирует канал целиком. Он отбирает и проверяет публикации, удаляет найденные внешние ссылки и упоминания и старается убрать рекламные призывы. Telegram-кружки не импортируются. Режим определяет, где показывать одобренные посты — в Mini App и на сайте или только в Mini App."
+  "GPoint automatically selects and reviews posts from your Telegram channel. Only eligible photos and videos are imported. External links, mentions and promotional calls to action are removed. Telegram video notes and text-only posts are not imported. Publication mode determines where your content appears.": "GPoint автоматически отбирает и проверяет публикации из вашего Telegram-канала. Импортируются только подходящие фото и видео. Внешние ссылки, упоминания и рекламные призывы удаляются. Telegram-кружки и публикации без фото или видео не импортируются. Режим публикации определяет, где будет отображаться контент."
 }

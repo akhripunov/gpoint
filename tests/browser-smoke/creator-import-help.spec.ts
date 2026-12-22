@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 
-const englishText = "GPoint does not copy the whole channel. It selects and checks posts, removes detected external links and mentions, and tries to remove promotional calls. Telegram video notes are not imported. Publication mode sets where approved posts appear, in the Mini App and on the website, or only in the Mini App.";
-const russianText = "GPoint не копирует канал целиком. Он отбирает и проверяет публикации, удаляет найденные внешние ссылки и упоминания и старается убрать рекламные призывы. Telegram-кружки не импортируются. Режим определяет, где показывать одобренные посты — в Mini App и на сайте или только в Mini App.";
+const englishText = "GPoint automatically selects and reviews posts from your Telegram channel. Only eligible photos and videos are imported. External links, mentions and promotional calls to action are removed. Telegram video notes and text-only posts are not imported. Publication mode determines where your content appears.";
+const russianText = "GPoint автоматически отбирает и проверяет публикации из вашего Telegram-канала. Импортируются только подходящие фото и видео. Внешние ссылки, упоминания и рекламные призывы удаляются. Telegram-кружки и публикации без фото или видео не импортируются. Режим публикации определяет, где будет отображаться контент.";
 
 test("Telegram import help fits the screen and dismisses without changing import settings", async ({ page }, testInfo) => {
   test.setTimeout(60_000);

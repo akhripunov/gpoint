@@ -1,18 +1,27 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isWebSession, resolveSession } from './session.js';
 
+// Imported posts require at least one ready photo or video in every destination.
+const readyTelegramMedia = { some: { media: { kind: { in: ['IMAGE', 'VIDEO'] }, status: 'READY' } } };
+export const telegramMediaPost = {
+  OR: [
+    { source: { not: 'TELEGRAM_CHANNEL' } },
+    { source: 'TELEGRAM_CHANNEL', media: readyTelegramMedia },
+  ],
+};
+
 // The destination is stored on the post so a channel reconnect cannot expose
 // publications from a previously connected channel.
 export const webVisiblePost = {
   OR: [
     { source: { not: 'TELEGRAM_CHANNEL' } },
-    { source: 'TELEGRAM_CHANNEL', telegramPublicationMode: 'MINI_APP_AND_WEB' },
+    { source: 'TELEGRAM_CHANNEL', telegramPublicationMode: 'MINI_APP_AND_WEB', media: readyTelegramMedia },
   ],
 };
 
 export function viewerPostVisibility(authorization?: string) {
   const token = authorization?.replace(/^Bearer\s+/i, '');
-  return resolveSession(token) && !isWebSession(token) ? {} : webVisiblePost;
+  return resolveSession(token) && !isWebSession(token) ? telegramMediaPost : webVisiblePost;
 }
 
 // Media elements cannot send bearer headers. Short-lived, asset-bound
