@@ -2,6 +2,7 @@ import { ChannelConnection } from "./channel-connection";
 import { getLanguage } from "./i18n";
 import { tr } from "./i18n";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Popover } from "@base-ui/react/popover";
 import { ChangeEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   adminCreators,
@@ -777,8 +778,7 @@ const visualFixtureChannel = {
   photoUrl: null,
   avatarReadUrl: null,
   status: "CONNECTED",
-  importMode: "AUTO",
-  importHashtag: null,
+  publicationMode: "MINI_APP_AND_WEB",
   lastSuccessfulIngestAt: "2026-09-18T16:54:00.000Z",
   lastSync: "18 Sep, 16:54",
   lastError: null,
@@ -835,33 +835,40 @@ export function TelegramChannelControls() {
   </section>;
 }
 
-type CreatorImportMode = "AUTO" | "HASHTAG" | "MANUAL";
+type PublicationMode = "MINI_APP_AND_WEB" | "MINI_APP_ONLY";
+const importHelp = "GPoint does not copy the whole channel. It selects and checks posts, removes detected external links and mentions, and tries to remove promotional calls. Telegram video notes are not imported. Publication mode sets where approved posts appear, in the Mini App and on the website, or only in the Mini App.";
 
 function CreatorImportControls() {
   const channelQuery = useQuery({ queryKey: ["telegram-channel"], queryFn: telegramChannel });
   const channel = creatorDashboardVisualFixture ? visualFixtureChannel : channelQuery.data;
   const connected = channel?.status === "CONNECTED";
-  const [mode, setMode] = useState<CreatorImportMode>("AUTO");
-  const [hashtag, setHashtag] = useState("gpoint");
-  const [editingSavedManual, setEditingSavedManual] = useState(false);
-  useEffect(() => {
-    if (!channel) return;
-    const nextMode = (channel.importMode || "AUTO") as CreatorImportMode;
-    setMode(nextMode);
-    setHashtag(channel.importHashtag || "gpoint");
-    setEditingSavedManual(nextMode !== "MANUAL");
-  }, [channel?.id, channel?.importMode, channel?.importHashtag]);
   const update = useMutation({ mutationFn: updateTelegramChannel, onSuccess: () => channelQuery.refetch() });
-  const savedManual = channel?.importMode === "MANUAL" && mode === "MANUAL" && !editingSavedManual;
-  const normalizedHashtag = hashtag.trim().replace(/^#/, "");
-  const modeDirty = !!channel && (mode !== channel.importMode || (mode === "HASHTAG" && normalizedHashtag !== (channel.importHashtag || "")));
+  const mode: PublicationMode = channel?.publicationMode === "MINI_APP_ONLY" ? "MINI_APP_ONLY" : "MINI_APP_AND_WEB";
   const paused = channel?.importPaused === true;
   const statusLabel = channelQuery.isLoading ? "Checking Telegram connection…" : channelQuery.isError ? "Import settings unavailable" : !connected ? "Connect Telegram to manage imports" : paused ? "Import paused" : "Import active";
-  const saveMode = () => update.mutate({ importMode: mode as "AUTO" | "HASHTAG", importHashtag: mode === "HASHTAG" ? normalizedHashtag : null });
   return <section className="creator-dashboard-control-card creator-dashboard-import-card" aria-label={tr("Telegram import controls")}>
     <span className="creator-dashboard-control-icon"><Import size={21} aria-hidden="true" /></span>
     <div className="creator-dashboard-control-copy">
-      <strong>{tr("Import from Telegram")}</strong>
+      <div className="creator-dashboard-import-title">
+        <strong>{tr("Import from Telegram")}</strong>
+        <Popover.Root>
+          <Popover.Trigger className="creator-dashboard-import-help-trigger" aria-label={tr("About Telegram import")}>
+            <Info size={16} aria-hidden="true" />
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner className="creator-dashboard-import-help-positioner" side="top" align="start" sideOffset={9} collisionPadding={12} positionMethod="fixed">
+              <Popover.Popup className="creator-dashboard-import-help-popup">
+                <Popover.Arrow className="creator-dashboard-import-help-arrow" />
+                <div className="creator-dashboard-import-help-heading">
+                  <Popover.Title>{tr("About Telegram import")}</Popover.Title>
+                  <Popover.Close className="creator-dashboard-import-help-close" aria-label={tr("Close")}>×</Popover.Close>
+                </div>
+                <Popover.Description>{tr(importHelp)}</Popover.Description>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
       <span>{tr(statusLabel)}</span>
       {update.isError && <span className="dashboard-error" role="alert">{tr("Import setting could not be saved.")}</span>}
     </div>
@@ -873,28 +880,18 @@ function CreatorImportControls() {
       onCheckedChange={(next) => update.mutate({ importPaused: !next })}
     />
     <div className="creator-dashboard-import-mode-row">
-      <span className="creator-dashboard-import-mode-label">{tr("Import mode")}</span>
-      {savedManual ? <>
-        <span className="creator-dashboard-import-saved-mode">{tr("Manual mode is saved")}</span>
-        <button type="button" className="creator-dashboard-import-change" disabled={!connected || update.isPending} onClick={() => { setMode("AUTO"); setEditingSavedManual(true); }}>{tr("Change import mode")}</button>
-      </> : <SelectField
-        label="Import mode"
+      <span className="creator-dashboard-import-mode-label">{tr("Publication mode")}</span>
+      <SelectField
+        label="Publication mode"
         labelClassName="sr-only"
         className="creator-dashboard-import-mode-select"
         triggerClassName="creator-dashboard-import-mode-trigger"
         value={mode}
         disabled={!connected || channelQuery.isLoading || channelQuery.isError || update.isPending}
-        options={[{ value: "AUTO", label: "Auto" }, { value: "HASHTAG", label: "Hashtag" }]}
-        onChange={(value) => { setMode(value as "AUTO" | "HASHTAG"); setEditingSavedManual(true); }}
-      />}
+        options={[{ value: "MINI_APP_AND_WEB", label: "Mini App and website" }, { value: "MINI_APP_ONLY", label: "Mini App only" }]}
+        onChange={(value) => update.mutate({ publicationMode: value as PublicationMode })}
+      />
     </div>
-    {mode === "HASHTAG" && <div className="creator-dashboard-import-hashtag-row">
-      <label className="dashboard-field">{tr("Hashtag")}<input aria-label={tr("Import hashtag")} value={hashtag} onChange={(event) => setHashtag(event.target.value)} placeholder={tr("gpoint")} /></label>
-      <button type="button" className="dashboard-secondary" disabled={!connected || !modeDirty || !normalizedHashtag || update.isPending} onClick={saveMode}>{update.isPending ? "Saving…" : "Save import settings"}</button>
-    </div>}
-    {mode !== "HASHTAG" && !savedManual && modeDirty && <div className="creator-dashboard-import-save-row">
-      <button type="button" className="dashboard-secondary" disabled={!connected || update.isPending} onClick={saveMode}>{update.isPending ? "Saving…" : "Save import settings"}</button>
-    </div>}
   </section>;
 }
 

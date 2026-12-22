@@ -526,7 +526,7 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     assert.equal((await call(`/creator/channel/start/${recovery.data.challengeId}`, creatorToken)).data.status, 'CONNECTED');
     assert.equal((await prisma.creatorChannelInstallAttempt.findUniqueOrThrow({ where: { id: recovery.data.challengeId } })).state, 'CONNECTED');
     assert.equal((await prisma.telegramChannel.findUniqueOrThrow({ where: { creatorId } })).id, originalChannel.id);
-    await prisma.telegramChannel.update({ where: { id: originalChannel.id }, data: { importMode: 'HASHTAG', importHashtag: 'gpoint', importPaused: true } });
+    await prisma.telegramChannel.update({ where: { id: originalChannel.id }, data: { publicationMode: 'MINI_APP_ONLY', importPaused: true } });
     await call('/creator/me/telegram-channel', creatorToken, 'DELETE');
     const another = await call('/creator/channel/start', creatorToken, 'POST', { accepted: true, agreementVersion: 'test-v1' });
     created.push(another.data.challengeId); selectedChatId = 456;
@@ -536,7 +536,7 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     const switched = await fetch(`${base}/internal/telegram/my-chat-member`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'test-webhook-secret' }, body: JSON.stringify({ updateId: 9004, from: { id: actor }, chat: { id: 456, type: 'channel', title: 'Other channel' }, new_chat_member: { status: 'administrator', can_post_messages: true } }) });
     assert.equal((await switched.json() as { status: string }).status, 'CONNECTED');
     const nextChannel = await prisma.telegramChannel.findUniqueOrThrow({ where: { creatorId } });
-    assert.equal(nextChannel.telegramChatId, '456'); assert.equal(nextChannel.importMode, 'HASHTAG'); assert.equal(nextChannel.importPaused, true); assert.equal(nextChannel.importHashtag, 'gpoint');
+    assert.equal(nextChannel.telegramChatId, '456'); assert.equal(nextChannel.publicationMode, 'MINI_APP_ONLY'); assert.equal(nextChannel.importPaused, true);
     await prisma.telegramChannel.update({ where: { id: nextChannel.id }, data: { importPaused: false } });
     const { TelegramIngestionService } = await import('../src/telegram-ingestion.js');
     const importedNew = await new TelegramIngestionService().ingest({ channel_post: { chat: { id: 456 }, message_id: 7, text: 'New #gpoint' } });

@@ -8,7 +8,7 @@ import { mediaStorageFromEnv, mediaStorageForProvider } from './media-storage.js
 import { safetyProviderFromEnv } from './safety-provider.js';
 import { HttpTranslationProvider } from './translation-provider.js';
 import { inspectImage } from './media-metadata.js';
-import { safetyPublicationStatus, type SafetyClassification } from './content-safety-policy.js';
+import { type SafetyClassification } from './content-safety-policy.js';
 
 const prisma = new PrismaClient();
 export interface ContentSafetyProvider { classify(input: { text: string; mimeTypes: string[]; imageBytes?: Buffer }): Promise<{ classification: SafetyClassification; reason?: string; provider?: string; providerVersion?: string; confidence?: number; failureReason?: string }> }
@@ -24,16 +24,16 @@ export class FallbackTranslationProvider implements TranslationProvider { async 
 export function sourceHash(text: string) { return createHash('sha256').update(text).digest('hex'); }
 function messageText(m: TelegramChannelPost) { return m.caption ?? m.text ?? ''; }
 function hasNoGpoint(text: string) { return /(^|\s)#nogpoint\b/i.test(text); }
-export function isEligibleImport(mode: string, hashtag: string | null, text: string, paused = false) { if (paused || hasNoGpoint(text)) return false; if (mode === 'HASHTAG') return new RegExp(`(^|\\s)#${(hashtag || 'gpoint').replace(/^#/, '')}\\b`, 'i').test(text); return mode === 'AUTO' || mode === 'MANUAL'; }
+export function isEligibleImport(text: string, paused = false) { return !paused && !hasNoGpoint(text); }
 
 // Serialize the final write with disconnect, which updates the same channel row.
-async function withConnectedChannel<T>(channel: { id: string; telegramChatId: string; connectedAt: Date | null }, write: (tx: any) => Promise<T>) {
+async function withConnectedChannel<T>(channel: { id: string; telegramChatId: string; connectedAt: Date | null }, write: (tx: any, current: any) => Promise<T>) {
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
     const current = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
     if (!current || current.status !== 'CONNECTED' || current.importPaused || current.telegramChatId !== channel.telegramChatId
       || current.connectedAt?.getTime() !== channel.connectedAt?.getTime()) return { status: 'IGNORED', reason: 'channel-not-connected' };
-    return write(tx);
+    return write(tx, current);
   });
 }
 
@@ -60,7 +60,7 @@ export class TelegramIngestionService {
     }
     if (message.video_note) return { status: 'IGNORED', reason: 'unsupported-update' };
     if (channel.importPaused) return { status: 'IGNORED', reason: 'import-paused' };
-    const raw = messageText(message); if (!isEligibleImport(channel.importMode, channel.importHashtag, raw)) { const existing = await prisma.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: chatId, telegramMessageId: message.message_id } }); await prisma.telegramChannel.update({ where: { id: channel.id }, data: { lastPostReceivedAt: new Date() } }); if (existing && update.edited_channel_post) { const sanitized = this.sanitizer.sanitize(raw, message.entities ?? message.caption_entities ?? []); return withConnectedChannel(channel, async tx => { await tx.postTranslation.deleteMany({ where: { postId: existing.id } }); await tx.post.update({ where: { id: existing.id }, data: { sourceText: raw || null, sanitizedText: sanitized.text || null, caption: sanitized.text || null, status: 'HIDDEN', ingestStatus: 'ARCHIVED', telegramEditedAt: new Date() } }); return { status: 'UPDATED', postId: existing.id, reason: 'ineligible-edit' }; }); } return { status: 'IGNORED', reason: 'ineligible' }; }
+    const raw = messageText(message); if (!isEligibleImport(raw)) { const existing = await prisma.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: chatId, telegramMessageId: message.message_id } }); await prisma.telegramChannel.update({ where: { id: channel.id }, data: { lastPostReceivedAt: new Date() } }); if (existing && update.edited_channel_post) { const sanitized = this.sanitizer.sanitize(raw, message.entities ?? message.caption_entities ?? []); return withConnectedChannel(channel, async tx => { await tx.postTranslation.deleteMany({ where: { postId: existing.id } }); await tx.post.update({ where: { id: existing.id }, data: { sourceText: raw || null, sanitizedText: sanitized.text || null, caption: sanitized.text || null, status: 'HIDDEN', ingestStatus: 'ARCHIVED', telegramEditedAt: new Date() } }); return { status: 'UPDATED', postId: existing.id, reason: 'ineligible-edit' }; }); } return { status: 'IGNORED', reason: 'ineligible' }; }
     const existing = await prisma.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: chatId, telegramMessageId: message.message_id } });
     if (existing && !update.edited_channel_post) { await prisma.telegramChannel.update({ where: { id: channel.id }, data: { lastPostReceivedAt: new Date() } }); return { status: 'DUPLICATE', postId: existing.id }; }
     const sanitized = this.sanitizer.sanitize(raw, message.entities ?? message.caption_entities ?? []); const mediaTypes = [message.video?.mime_type, message.document?.mime_type, message.photo?.length ? 'image/jpeg' : undefined].filter(Boolean) as string[]; if (message.mediaDownloadFailed) { await prisma.telegramChannel.update({ where: { id: channel.id }, data: { lastPostReceivedAt: new Date(), lastError: 'Telegram Bot API media download failed or exceeded V1 limit' } }); return { status: 'FAILED', reason: 'telegram-media-download-failed' }; }
@@ -87,14 +87,15 @@ export class TelegramIngestionService {
       }
     }
     const data = { creatorId: channel.creatorId, type: staged?.kind ?? 'TEXT', caption: sanitized.text || null, sanitizedText: sanitized.text || null, sourceText: raw || null, sourceLanguage: 'und', source: 'TELEGRAM_CHANNEL', telegramChannelId: channel.id, telegramSourceChatId: chatId, telegramSourceUsername: channel.username, telegramMessageId: message.message_id, telegramMediaGroupId: message.media_group_id ?? null, telegramPublishedAt: message.date ? new Date(message.date * 1000) : null, telegramEditedAt: message.edit_date ? new Date(message.edit_date * 1000) : (isEdit ? new Date() : null), safetyClassification: safety.classification, safetyReason: safety.reason ?? null, ingestStatus: 'PENDING_MODERATION', status, publishedAt };
-    const result = await withConnectedChannel(channel, async tx => {
+    const result = await withConnectedChannel(channel, async (tx, current) => {
       const currentPost = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: chatId, telegramMessageId: message.message_id } });
       if (currentPost && !isEdit) return { status: 'DUPLICATE', postId: currentPost.id };
       if (currentPost?.telegramEditedAt && (!isEdit || (message.edit_date && currentPost.telegramEditedAt.getTime() > message.edit_date * 1000))) return { status: 'IGNORED', reason: 'stale-edit' };
       const asset = staged ? await tx.mediaAsset.update({ where: { id: staged.id, status: 'UPLOADING' }, data: {
         status: 'READY', ...staged.metadata, ...(staged.kind === 'IMAGE' ? {
           safetyProvider: safety.provider ?? null, safetyConfidence: safety.confidence ?? null, safetyEvaluatedAt: new Date(), safetyFailureReason: safety.failureReason ?? null } : {}) } }) : null;
-      const post = currentPost ? await tx.post.update({ where: { id: currentPost.id }, data }) : await tx.post.create({ data });
+      const publicationData = { ...data, telegramPublicationMode: current.publicationMode };
+      const post = currentPost ? await tx.post.update({ where: { id: currentPost.id }, data: publicationData }) : await tx.post.create({ data: publicationData });
       if (currentPost) {
         const old = await tx.postMedia.findMany({ where: { postId: post.id }, include: { media: true } });
         await tx.postMedia.deleteMany({ where: { postId: post.id } });

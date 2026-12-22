@@ -12,15 +12,12 @@ test('sanitizer preserves ordinary caption and removes outbound promotion', () =
   assert.equal(result.text.includes('t.me'), false);
   assert.equal(result.text.includes('@example'), false);
 });
-test('import policy supports AUTO, HASHTAG, MANUAL and opt-out', () => {
-  assert.equal(isEligibleImport('AUTO', null, 'hello'), true);
-  assert.equal(isEligibleImport('MANUAL', null, 'hello'), true);
-  assert.equal(isEligibleImport('AUTO', null, 'hello', true), false);
-  assert.equal(isEligibleImport('HASHTAG', '#gpoint', 'hello #gpoint', true), false);
-  assert.equal(isEligibleImport('MANUAL', null, 'hello', true), false);
-  assert.equal(isEligibleImport('HASHTAG', '#gpoint', 'hello #gpoint'), true);
-  assert.equal(isEligibleImport('HASHTAG', '#gpoint', 'hello'), false);
-  assert.equal(isEligibleImport('AUTO', null, 'hello #nogpoint'), false);
+test('import eligibility respects pause and explicit opt-out without requiring a hashtag', () => {
+  assert.equal(isEligibleImport('hello'), true);
+  assert.equal(isEligibleImport('hello #gpoint'), true);
+  assert.equal(isEligibleImport('hello', true), false);
+  assert.equal(isEligibleImport('hello #nogpoint'), false);
+  assert.equal(isEligibleImport('hello #NOGPOINT', true), false);
 });
 test('safety provider never treats explicit or uncertain markers as safe', async () => {
   const provider = new DeterministicSafetyProvider();
@@ -33,14 +30,14 @@ test('unconfigured safety provider fails closed', async () => assert.equal((awai
 test('canonical policy auto-publishes suggestive while preserving its class', () => {
   assert.equal(publicationDecision('SAFE'), 'AUTO_PUBLISH');
   assert.equal(publicationDecision('SUGGESTIVE'), 'AUTO_PUBLISH');
-  assert.equal(publicationStatus('SUGGESTIVE', 'AUTO'), 'PUBLISHED');
+  assert.equal(publicationStatus('SUGGESTIVE', false), 'PUBLISHED');
   assert.equal(manualApprovalAllowed('SUGGESTIVE'), true);
 });
 test('canonical policy keeps uncertain and erotic pending and blocks explicit', () => {
   assert.equal(publicationDecision('UNCERTAIN'), 'PENDING_MODERATION');
   assert.equal(publicationDecision('EROTIC'), 'PENDING_MODERATION');
   assert.equal(publicationDecision('EXPLICIT'), 'BLOCKED');
-  assert.equal(publicationStatus('EXPLICIT', 'AUTO'), 'PENDING_MODERATION');
+  assert.equal(publicationStatus('EXPLICIT', false), 'PENDING_MODERATION');
   assert.equal(manualApprovalAllowed('EXPLICIT'), false);
   assert.equal(manualApprovalAllowed('EROTIC'), false);
 });
@@ -71,7 +68,12 @@ test('restored Misskey cannot enable automatic publication without separate acti
   const { safetyProviderFromEnv, UnconfiguredSafetyProvider } = await import('../src/safety-provider.js');
   const env = { GPOINT_SAFETY_PROVIDER: 'misskey-sensitive-detector', GPOINT_SAFETY_URL: 'http://detector', GPOINT_MISSKEY_ENABLED: 'false' };
   assert.ok(safetyProviderFromEnv(env) instanceof UnconfiguredSafetyProvider);
-  assert.equal(safetyPublicationStatus('SAFE', 'AUTO', env), 'PENDING_MODERATION');
-  assert.equal(safetyPublicationStatus('SUGGESTIVE', 'AUTO', { ...env, GPOINT_MISSKEY_ENABLED: 'true' }), 'PENDING_MODERATION');
-  assert.equal(safetyPublicationStatus('UNCERTAIN', 'AUTO', { ...env, GPOINT_MISSKEY_PUBLICATION_ENABLED: 'true' }), 'PENDING_MODERATION');
+  assert.equal(safetyPublicationStatus('SAFE', false, env), 'PENDING_MODERATION');
+  assert.equal(safetyPublicationStatus('SUGGESTIVE', false, { ...env, GPOINT_MISSKEY_ENABLED: 'true' }), 'PENDING_MODERATION');
+  assert.equal(safetyPublicationStatus('UNCERTAIN', false, { ...env, GPOINT_MISSKEY_PUBLICATION_ENABLED: 'true' }), 'PENDING_MODERATION');
+});
+
+test('legacy review requirement remains independent of publication location', () => {
+  assert.equal(publicationStatus('SAFE', true), 'PENDING');
+  assert.equal(publicationStatus('EXPLICIT', true), 'PENDING_MODERATION');
 });

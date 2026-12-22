@@ -439,6 +439,8 @@ model TelegramChannel {
   photoFileUniqueId String?
   avatarMediaId String?
   status String @default("PENDING")
+  publicationMode String @default("MINI_APP_AND_WEB")
+  importRequiresReview Boolean @default(false)
   importMode String @default("AUTO")
   importPaused Boolean @default(false)
   importHashtag String?
@@ -723,6 +725,7 @@ model Post {
   updatedAt DateTime @updatedAt
   source String @default("GPOINT")
   telegramChannelId String?
+  telegramPublicationMode String @default("MINI_APP_AND_WEB")
   telegramMessageId Int?
   telegramSourceChatId String?
   telegramSourceUsername String?

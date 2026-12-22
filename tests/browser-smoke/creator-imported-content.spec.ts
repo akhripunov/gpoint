@@ -34,7 +34,7 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
     const url = new URL(route.request().url());
     if (url.pathname === "/creator/me") { await route.fulfill({ json: { creator: { id: "fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" }, creatorRegistered: true, vip: null } }); return; }
     if (url.pathname === "/creator/me/dashboard") { await route.fulfill({ json: { creator: null, channel: null, stats: null, importedPosts: [] } }); return; }
-    if (url.pathname === "/creator/me/telegram-channel") { await route.fulfill({ json: { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false } }); return; }
+    if (url.pathname === "/creator/me/telegram-channel") { await route.fulfill({ json: { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", publicationMode: "MINI_APP_AND_WEB", importPaused: false } }); return; }
     if (url.pathname === "/creator/me/analytics") { await route.fulfill({ json: { followers: 0, profileViews: 0, activeChats: 0 } }); return; }
     if (url.pathname === "/creator/me/imported-content") {
       contentRequests++;
@@ -132,7 +132,7 @@ test("Imported Content shows an error with retry when the API fails", async ({ p
     const url = new URL(route.request().url());
     if (url.pathname === "/creator/me") { await route.fulfill({ json: { creator: { id: "fixture-creator", displayName: "Maya", slug: "maya", bio: "", status: "APPROVED" }, creatorRegistered: true, vip: null } }); return; }
     if (url.pathname === "/creator/me/dashboard") { await route.fulfill({ json: { creator: null, channel: null, stats: null, importedPosts: [] } }); return; }
-    if (url.pathname === "/creator/me/telegram-channel") { await route.fulfill({ json: { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false } }); return; }
+    if (url.pathname === "/creator/me/telegram-channel") { await route.fulfill({ json: { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", publicationMode: "MINI_APP_AND_WEB", importPaused: false } }); return; }
     if (url.pathname === "/creator/me/analytics") { await route.fulfill({ json: { followers: 0, profileViews: 0, activeChats: 0 } }); return; }
     if (url.pathname === "/creator/me/imported-content") {
       if (fail) { await route.fulfill({ status: 503, json: { message: "unavailable" } }); return; }

@@ -15,7 +15,7 @@ async function installCreatorEarningsFixture(page: Parameters<typeof installMini
       : path === "/creator/me/dashboard"
         ? { creator, channel: null, stats: null, importedPosts: [] }
         : path === "/creator/me/telegram-channel"
-          ? { id: "gift-test-channel", title: "Models Hub", status: "CONNECTED", importMode: "AUTO", importPaused: false }
+          ? { id: "gift-test-channel", title: "Models Hub", status: "CONNECTED", publicationMode: "MINI_APP_AND_WEB", importPaused: false }
           : path === "/creator/me/analytics"
             ? { followers: 0, profileViews: 0, activeChats: 0 }
             : path === "/creator/me/earnings"

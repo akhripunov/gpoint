@@ -13,12 +13,12 @@ test("Creator Dashboard Overview removes AI Assistant card and retains existing 
     if (path === "/creator/me") data = { creator, creatorRegistered: true, vip: null };
     else if (path === "/creator/me/dashboard") data = {
       creator,
-      channel: { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false },
+      channel: { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", publicationMode: "MINI_APP_AND_WEB", importPaused: false },
       stats: { importedPostCount: 0, publishedCount: 0, pendingCount: 0, failedCount: 0, followersCount: 124 },
       importedPosts: [],
     };
     else if (path === "/creator/me/telegram-channel") data = {
-      id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", avatarUrl: "/media/assets/fixture-avatar", importMode: "AUTO", importPaused: false,
+      id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", avatarUrl: "/media/assets/fixture-avatar", publicationMode: "MINI_APP_AND_WEB", importPaused: false,
     };
     else if (path === "/creator/me/analytics") data = { followers: 124, profileViews: 560, activeChats: 38 };
     else { await route.fallback(); return; }
@@ -125,7 +125,7 @@ test("Creator Messages renders synthetic history, follows shared viewport and hi
     let status = 200;
     if (path === "/creator/me") data = { creator, creatorRegistered: true, vip: null };
     else if (path === "/creator/me/dashboard") data = { creator, channel: null, stats: null, importedPosts: [] };
-    else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false };
+    else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", publicationMode: "MINI_APP_AND_WEB", importPaused: false };
     else if (path === "/creator/me/analytics") data = { followers: 0, profileViews: 0, activeChats: 0 };
     else if (path === "/creator/me/messages") {
       if (closed) { status = 404; data = {code:"CREATOR_MESSAGES_NOT_AVAILABLE"}; }

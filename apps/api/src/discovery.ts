@@ -1,3 +1,5 @@
+import { miniAppMediaUrl, viewerPostVisibility } from './telegram-publication-visibility.js';
+import { isWebSession } from './session.js';
 import { BadRequestException, Body, Controller, Get, Headers, Post, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
@@ -62,7 +64,7 @@ export class DiscoveryHealthController {
 export class FollowingController {
   @Get() async feed(@Headers() h: Record<string, string | undefined>) {
     const userId = auth(h);
-    const rows = await prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' }, follows: { some: { userId } } } }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: 24, include: { media: { include: { media: true } }, creator: { include: { profile: true, vipOffers: { where: { status: 'ACTIVE' }, take: 1 } } } } });
-    return { items: rows.map(p => ({ id: p.id, type: p.type, isReel: p.isReel, caption: p.caption, publishedAt: p.publishedAt?.toISOString() ?? null, creator: { id: p.creator.id, slug: p.creator.slug, displayName: p.creator.displayName }, media: p.media.map(m => ({ id: m.media.id, kind: m.media.kind, readUrl: `/media/assets/${encodeURIComponent(m.media.id)}` })) })), nextCursor: null };
+    const rows = await prisma.post.findMany({ where: { status: 'PUBLISHED', ...viewerPostVisibility(h.authorization), creator: { profile: { status: 'APPROVED' }, follows: { some: { userId } } } }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: 24, include: { media: { include: { media: true } }, creator: { include: { profile: true, vipOffers: { where: { status: 'ACTIVE' }, take: 1 } } } } });
+    return { items: rows.map(p => ({ id: p.id, type: p.type, isReel: p.isReel, caption: p.caption, publishedAt: p.publishedAt?.toISOString() ?? null, creator: { id: p.creator.id, slug: p.creator.slug, displayName: p.creator.displayName }, media: p.media.map(m => ({ id: m.media.id, kind: m.media.kind, readUrl: miniAppMediaUrl(m.media.id, p.source, !isWebSession(h.authorization?.replace(/^Bearer\s+/i, ''))) })) })), nextCursor: null };
   }
 }

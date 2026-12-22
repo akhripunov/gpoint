@@ -257,6 +257,7 @@
   "I am 18+, accept the terms": "Мне 18+, принимаю условия",
   "I am 18+, continue": "Мне 18+, продолжить",
   "Import active": "Импорт активен",
+  "About Telegram import": "Об импорте из Telegram",
   "Import from Telegram": "Импорт из Telegram",
   "Import hashtag": "Хештег импорта",
   "Import mode": "Режим импорта",
@@ -753,5 +754,9 @@
   "Mute": "Выключить звук",
   "Unmute": "Включить звук",
   "Reel actions": "Действия с рилсом",
-  "Video unavailable": "Видео недоступно"
+  "Video unavailable": "Видео недоступно",
+  "Publication mode": "Режим публикации",
+  "Mini App and website": "Mini App и сайт",
+  "Mini App only": "Только Mini App",
+  "GPoint does not copy the whole channel. It selects and checks posts, removes detected external links and mentions, and tries to remove promotional calls. Telegram video notes are not imported. Publication mode sets where approved posts appear, in the Mini App and on the website, or only in the Mini App.": "GPoint не копирует канал целиком. Он отбирает и проверяет публикации, удаляет найденные внешние ссылки и упоминания и старается убрать рекламные призывы. Telegram-кружки не импортируются. Режим определяет, где показывать одобренные посты — в Mini App и на сайте или только в Mini App."
 }

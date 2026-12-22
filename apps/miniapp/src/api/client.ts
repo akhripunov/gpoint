@@ -61,7 +61,7 @@ export function requestCreatorTelegramChannel(requestId: string) {
   return requestTelegramChat(telegramWebApp(), requestId);
 }
 export const connectTelegramChannel=(body:any)=>request<any>('/creator/me/telegram-channel',{method:'POST',body:JSON.stringify(body)});
-export const updateTelegramChannel=(body:{importMode?:'AUTO'|'HASHTAG'|'MANUAL';importHashtag?:string|null;importPaused?:boolean})=>request<any>('/creator/me/telegram-channel',{method:'PATCH',body:JSON.stringify(body)});
+export const updateTelegramChannel=(body:{publicationMode?:'MINI_APP_AND_WEB'|'MINI_APP_ONLY';importPaused?:boolean})=>request<any>('/creator/me/telegram-channel',{method:'PATCH',body:JSON.stringify(body)});
 export const disconnectTelegramChannel=()=>request<any>('/creator/me/telegram-channel',{method:'DELETE'});
 export const creator=(slug:string)=>request<CreatorProfileDTO>(`/creators/${encodeURIComponent(slug)}`);
 export const messagesState=()=>request<MessagesStateDTO>('/messages/state');

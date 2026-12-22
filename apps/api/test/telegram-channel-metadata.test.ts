@@ -15,17 +15,17 @@ const current = {
   avatarMediaId: 'old-avatar',
 };
 
-test('reconnecting a channel defaults importMode only on create and preserves existing settings on update', () => {
+test('reconnecting a channel preserves publication and pause settings', () => {
   const write = connectedChannelUpsertData('creator-a', {
     telegramChatId: '-10042',
     title: 'Models Hub',
     username: 'models_hub',
     description: 'Channel description',
-    importMode: 'AUTO',
+    publicationMode: 'MINI_APP_AND_WEB', importPaused: false, importRequiresReview: false,
   });
 
-  assert.equal(write.create.importMode, 'AUTO');
-  assert.equal('importMode' in write.update, false);
+  assert.equal(write.create.publicationMode, 'MINI_APP_AND_WEB');
+  for (const key of ['publicationMode', 'importPaused', 'importRequiresReview']) assert.equal(key in write.update, false);
   assert.equal(write.update.telegramChatId, '-10042');
 });
 

@@ -1,3 +1,5 @@
+import { miniAppMediaUrl, viewerPostVisibility } from './telegram-publication-visibility.js';
+import { isWebSession } from './session.js';
 import { Controller, Get, Headers, Query } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
@@ -19,7 +21,7 @@ export class PersonalizedReelsController {
     const hidden = prefs.filter(p => p.preferenceType === 'NOT_INTERESTED' && (p.entityType === 'REEL' || p.entityType === 'POST')).map(p => p.entityId);
     const rows = await prisma.post.findMany({
       where: {
-        isReel: true, status: 'PUBLISHED', creator: { profile: { status: 'APPROVED', isTestPersona: false } },
+        isReel: true, status: 'PUBLISHED', ...viewerPostVisibility(h.authorization), creator: { profile: { status: 'APPROVED', isTestPersona: false } },
         media: { some: { media: { kind: 'VIDEO', status: 'READY' } } },
         ...(hidden.length ? { id: { notIn: hidden } } : {}),
         ...(blocked.length ? { creatorId: { notIn: blocked } } : {}),
@@ -59,7 +61,7 @@ export class PersonalizedReelsController {
       media: p.media.filter((m: any) => m.media.creatorId === p.creatorId && m.media.status === 'READY').map((m: any) => ({
         id: m.media.id, kind: m.media.kind, mimeType: m.media.mimeType, width: m.media.width ?? null, height: m.media.height ?? null,
         aspectRatio: m.media.aspectRatio ?? null, blurHash: m.media.blurHash ?? null, durationMs: m.media.durationMs ?? null,
-        readUrl: `/media/assets/${encodeURIComponent(m.media.id)}`,
+        readUrl: miniAppMediaUrl(m.media.id, p.source, !!userId && !isWebSession(h.authorization?.replace(/^Bearer\s+/i, ''))),
       })),
       creator: {
         id: p.creator.id, slug: p.creator.slug, displayName: p.creator.displayName, bio: p.creator.profile?.bio ?? null,

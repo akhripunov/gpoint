@@ -1,3 +1,4 @@
+import { webVisiblePost } from './telegram-publication-visibility.js';
 import { Controller, Get, Headers, NotFoundException, Param, Query, Res } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { createElement as h } from 'react';
@@ -21,7 +22,7 @@ export function analyticsId(env:NodeJS.ProcessEnv=process.env) {
 }
 
 export const publicProfile = { status: 'APPROVED', isTestPersona: false };
-export const publicPost = { status: 'PUBLISHED', creator: { profile: publicProfile } };
+export const publicPost = { status: 'PUBLISHED', creator: { profile: publicProfile }, ...webVisiblePost };
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export const safeJson = (x: unknown) => JSON.stringify(x).replace(/</g, String.fromCharCode(92) + 'u003c').replace(/\u2028/g, String.fromCharCode(92) + 'u2028').replace(/\u2029/g, String.fromCharCode(92) + 'u2029');
 const include = { translations: true, creator: { include: { profile: true } }, media: { include: { media: true }, orderBy: { sortOrder: 'asc' as const } }, _count: { select: { likes: true, comments: { where: { status: 'VISIBLE' } } } } };

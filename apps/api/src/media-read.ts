@@ -1,9 +1,10 @@
+import { isWebSession, resolveSession } from './session.js';
+import { validMiniAppMediaToken } from './telegram-publication-visibility.js';
 import { Controller, Get, NotFoundException, Param, Req, Res, StreamableFile } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { readFile } from 'node:fs/promises';
 import { join, normalize, relative } from 'node:path';
 import { mediaStorageForProvider } from './media-storage.js';
-import { resolveSession } from './session.js';
 import { connectedChannelAvatarFilter } from './telegram-channel-avatars.js';
 
 const prisma = new PrismaClient();
@@ -24,10 +25,19 @@ export class MediaReadController {
     const isPublicPost = !pendingImport && asset.postMedia.some((x: any) => (!importedAsset || x.post.source === 'TELEGRAM_CHANNEL')
       && x.post.status === 'PUBLISHED' && x.post.creator.profile?.status === 'APPROVED');
     const profile = await prisma.creatorProfile.findFirst({ where: { OR: [{ avatarMediaId: id }, { coverMediaId: id }] }, select: { creator: { select: { profile: { select: { status: true } } } } } });
-    const isPublicProfile = !pendingImport && !importedAsset && profile?.creator.profile?.status === 'APPROVED';
+    const webRestricted = asset.postMedia.some((x: any) => x.post.source === 'TELEGRAM_CHANNEL'
+      && x.post.telegramPublicationMode !== 'MINI_APP_AND_WEB');
+    // Raw media URLs are public. Restricted imports require an authenticated
+    // Mini App capability or an owner/admin session, even if already published.
+    const token = (req.query as { mini?: unknown } | undefined)?.mini;
+    const bearer = req.headers?.authorization?.replace(/^Bearer\s+/i, '');
+    const miniAccess = Boolean(session && !isWebSession(bearer)) || validMiniAppMediaToken(id, token);
+    if (webRestricted && !miniAccess) throw new NotFoundException('media unavailable');
+    const isPublicProfile = !webRestricted && !pendingImport && !importedAsset && profile?.creator.profile?.status === 'APPROVED';
     const isConnectedChannelAvatar = !pendingImport && !!await prisma.telegramChannel.findFirst({ where: connectedChannelAvatarFilter(id, asset.creatorId), select: { id: true } });
     const isAdmin = session ? !!await prisma.userRole.findUnique({ where: { userId_role: { userId: session, role: 'ADMIN' } } }) : false;
     if (asset.status !== 'READY' || (!isOwner && !isAdmin && !isPublicPost && !isPublicProfile && !isConnectedChannelAvatar)) throw new NotFoundException('media unavailable');
+    res.header('Cache-Control', 'private, no-store');
     if (asset.storageProvider === 'local') {
       const path = normalize(join(mediaRoot, asset.storageKey));
       if (relative(mediaRoot, path).startsWith('..') || !relative(mediaRoot, path)) throw new NotFoundException('media unavailable');

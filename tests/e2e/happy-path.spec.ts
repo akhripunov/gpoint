@@ -20,7 +20,7 @@ test('creator dashboard exposes the canonical workspace surface', async ({ page 
   await expect(settings.getByRole('button', { name: 'Connect channel' })).toBeVisible();
   await expect(dashboard.getByText('Public profile:', { exact: false })).toHaveCount(0);
   await expect(dashboard.getByLabel('Creator display name')).toHaveCount(0);
-  await expect(dashboard.getByRole('combobox', { name: 'Import mode' })).toHaveCount(0);
+  await expect(dashboard.getByRole('combobox', { name: 'Publication mode' })).toHaveCount(0);
   await dashboard.getByRole('tab', { name: 'Content', exact: true }).click();
   await expectEmptyImportedContent(page);
   const content = page.getByRole('region', { name: 'Imported Content' });

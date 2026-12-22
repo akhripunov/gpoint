@@ -17,7 +17,7 @@ import { privateBunnyStorageConfigured, deepSeekImageSafetyConfigured } from '..
 import { automaticImportEnabled, automaticPublicationDecision } from '../src/smart-import-publication.js';
 import { channelImportGrant, ordinaryChannelImportGrant, smartImportAuthorEvidence } from '../src/smart-import-evidence.js';
 
-const channel = { status: 'CONNECTED', importPaused: false, importMode: 'AUTO', importHashtag: null };
+const channel = { status: 'CONNECTED', importPaused: false };
 const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
 const result = { decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
   reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [], safetyAssessment: 'SAFE' };
@@ -95,6 +95,8 @@ test('production storage guard requires HTTPS Bunny storage and signed CDN confi
 });
 test('prefilter excludes notes, paused channels and opt-outs; identity is message based', () => {
   assert.equal(eligibleMessage(message, channel), true);
+  assert.equal(eligibleMessage({ ...message, caption: 'Hello #other' }, channel), true);
+  assert.equal(eligibleMessage(message, { ...channel, status: 'DISCONNECTED' }), false);
   assert.equal(eligibleMessage({ ...message, video_note: {} }, channel), false);
   assert.equal(eligibleMessage({ ...message, caption: '#nogpoint' }, channel), false);
   assert.equal(eligibleMessage(message, { ...channel, importPaused: true }), false);

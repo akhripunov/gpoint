@@ -2,6 +2,7 @@ import { BadRequestException, Controller, Get, Headers, NotFoundException, Param
 import { Prisma, PrismaClient } from '@prisma/client';
 import { contentLanguage, localizedPostCaption } from './post-localization.js';
 import { resolveSession } from './session.js';
+import { miniAppMediaUrl } from './telegram-publication-visibility.js';
 
 const prisma = new PrismaClient();
 export const IMPORTED_CONTENT_PAGE_SIZE = 24;
@@ -193,7 +194,7 @@ export async function creatorImportedContentForSession(
       nextAttemptAt: status === 'RETRY' && r.nextAttemptAt ? new Date(r.nextAttemptAt).toISOString() : null,
       publishedAt: new Date(r.sortAt).toISOString(),
       telegramUrl: r.username && /^[a-zA-Z0-9_]{5,32}$/.test(r.username) && r.messageId ? `https://t.me/${r.username}/${r.messageId}` : null,
-      media: visible ? post.media.map((e: any) => ({ id: e.media.id, kind: e.media.kind, readUrl: `/media/assets/${encodeURIComponent(e.media.id)}` })) : [] };
+      media: visible ? post.media.map((e: any) => ({ id: e.media.id, kind: e.media.kind, readUrl: miniAppMediaUrl(e.media.id, 'TELEGRAM_CHANNEL', true) })) : [] };
   });
   const last = page.at(-1);
   return { stats: { ...result.totals, totalImported: result.totals.posts + result.totals.reels }, items,

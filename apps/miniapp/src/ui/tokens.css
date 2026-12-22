@@ -761,21 +761,30 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
 .creator-settings-connect-card h2{margin:0;color:var(--gpoint-text-primary);font:600 18px/24px Inter,system-ui,sans-serif}
 .creator-settings-connect-card p{margin:4px 0 0;color:var(--gpoint-text-muted);font:400 13px/19px Inter,system-ui,sans-serif}
 .creator-settings-connect-card .dashboard-primary{min-height:44px}
-.creator-dashboard-import-card{display:grid;grid-template-columns:44px minmax(0,1fr) 48px;grid-template-areas:"icon copy switch" "mode mode mode" "tag tag tag";align-items:center;gap:10px 12px}
+.creator-dashboard-import-card{display:grid;grid-template-columns:44px minmax(0,1fr) 48px;grid-template-areas:"icon copy switch" "mode mode mode";align-items:center;gap:10px 12px}
 .creator-dashboard-import-card>.creator-dashboard-control-icon{grid-area:icon}
 .creator-dashboard-import-card>.creator-dashboard-control-copy{grid-area:copy}
+.creator-dashboard-import-title{display:flex;align-items:center;gap:4px;min-width:0}
+.creator-dashboard-import-title>strong{color:var(--gpoint-text-primary);font:600 16px/20px Inter,system-ui,sans-serif}
+.creator-dashboard-import-help-trigger{position:relative;display:grid;place-items:center;flex:none;width:24px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--gpoint-accent-soft);cursor:pointer}
+.creator-dashboard-import-help-trigger::after{content:"";position:absolute;inset:-10px -8px}
+.creator-dashboard-import-help-trigger:focus-visible,.creator-dashboard-import-help-close:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:2px}
+.creator-dashboard-import-help-positioner{z-index:1100;outline:0}
+.creator-dashboard-import-help-popup{position:relative;box-sizing:border-box;width:min(320px,calc(100vw - 24px));max-width:var(--available-width,calc(100vw - 24px));padding:14px 16px;border:1px solid rgba(232,178,166,.4);border-radius:14px;background:#17171b;color:var(--gpoint-text-primary);box-shadow:0 12px 32px rgba(0,0,0,.5);font:400 14px/20px Inter,system-ui,sans-serif}
+.creator-dashboard-import-help-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.creator-dashboard-import-help-heading h2{margin:0;font:600 15px/20px Inter,system-ui,sans-serif}
+.creator-dashboard-import-help-close{display:grid;place-items:center;width:30px;height:30px;flex:none;padding:0;border:0;border-radius:8px;background:transparent;color:var(--gpoint-text-muted);font:400 23px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.creator-dashboard-import-help-popup p{margin:0;color:var(--gpoint-text-secondary);overflow-wrap:anywhere}
+.creator-dashboard-import-help-arrow{width:10px;height:10px;box-sizing:border-box;background:#17171b;border:1px solid rgba(232,178,166,.4);transform:rotate(45deg)}
+.creator-dashboard-import-help-arrow[data-side="top"]{bottom:-6px;border-top:0;border-left:0}
+.creator-dashboard-import-help-arrow[data-side="bottom"]{top:-6px;border-bottom:0;border-right:0}
+.creator-dashboard-import-help-arrow[data-side="left"]{right:-6px;border-bottom:0;border-left:0}
+.creator-dashboard-import-help-arrow[data-side="right"]{left:-6px;border-top:0;border-right:0}
 .creator-dashboard-import-card>.gpoint-switch-field{grid-area:switch;justify-self:end}
 .creator-dashboard-import-mode-row{grid-area:mode;display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding-top:9px;border-top:1px solid rgba(238,173,119,.18)}
 .creator-dashboard-import-mode-label{color:var(--gpoint-text-muted);font:500 12px/16px Inter,system-ui,sans-serif}
 .creator-dashboard-import-mode-select{min-width:0;margin:0}
 .creator-workspace .gpoint-select-trigger.creator-dashboard-import-mode-trigger{width:100%;min-height:44px;justify-content:space-between;border-radius:13px}
-.creator-dashboard-import-saved-mode{min-width:0;color:var(--gpoint-text-secondary);font:500 12px/16px Inter,system-ui,sans-serif}
-.creator-dashboard-import-change{min-height:44px;justify-self:end;padding:0 8px;border:0;background:transparent;color:var(--gpoint-accent-soft);font:600 12px/16px Inter,system-ui,sans-serif}
-.creator-dashboard-import-hashtag-row{grid-area:tag;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;min-width:0}
-.creator-dashboard-import-hashtag-row .dashboard-field{min-width:0;margin:0;color:var(--gpoint-text-muted);font-size:12px}
-.creator-dashboard-import-hashtag-row .dashboard-field input{min-height:44px;font-size:14px}
-.creator-dashboard-import-hashtag-row .dashboard-secondary,.creator-dashboard-import-save-row .dashboard-secondary{min-height:44px;max-width:100%;padding:0 13px;white-space:nowrap}
-.creator-dashboard-import-save-row{grid-area:tag;display:flex;justify-content:flex-end;min-width:0}
 .creator-dashboard-import-card .dashboard-error{grid-column:1/-1;margin:0;font-size:11px}
 @media(max-width:360px){
   .creator-settings-channel-card{gap:11px;padding:14px}
@@ -785,8 +794,6 @@ body:has(.creator-dashboard) .gpoint-bottom-nav .gpoint-nav-item.active{border:1
   .creator-dashboard-import-card{grid-template-columns:38px minmax(0,1fr) 48px;gap:9px 10px;padding:10px}
   .creator-dashboard-control-icon{width:38px;height:38px}
   .creator-dashboard-import-mode-row{grid-template-columns:76px minmax(0,1fr);gap:8px}
-  .creator-dashboard-import-hashtag-row{grid-template-columns:minmax(0,1fr);gap:8px}
-  .creator-dashboard-import-hashtag-row .dashboard-secondary{justify-self:end}
 }
 
 /* Design V3 shared identity and floating navigation, aligned to the current GPoint references. */

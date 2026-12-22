@@ -13,7 +13,7 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
     let data: unknown;
     if (path === "/creator/me") data = { creator, creatorRegistered: true, vip: null };
     else if (path === "/creator/me/dashboard") data = { creator, channel: null, stats: null, importedPosts: [] };
-    else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false };
+    else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", publicationMode: "MINI_APP_AND_WEB", importPaused: false };
     else if (path === "/creator/me/analytics") data = { followers: 0, profileViews: 0, activeChats: 0 };
     else if (path === "/creator/me/earnings") data = {
       creatorId: creator.id, screenStatus: "ready",
@@ -242,7 +242,7 @@ test("Creator Earnings reports API failures and offers a retry without showing a
     let status = 200;
     if (path === "/creator/me") data = { creator, creatorRegistered: true, vip: null };
     else if (path === "/creator/me/dashboard") data = { creator, channel: null, stats: null, importedPosts: [] };
-    else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false };
+    else if (path === "/creator/me/telegram-channel") data = { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", publicationMode: "MINI_APP_AND_WEB", importPaused: false };
     else if (path === "/creator/me/analytics") data = { followers: 0, profileViews: 0, activeChats: 0 };
     else if (path === "/creator/me/earnings") { earningsRequests++; status = 503; data = { code: "TEMPORARILY_UNAVAILABLE" }; }
     else { await route.fallback(); return; }

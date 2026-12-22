@@ -6,7 +6,7 @@ test('Edit Profile replaces profile content below the mode switch and restores i
   await page.route('**/creator/me/telegram-channel', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ id: 'e2e-channel', title: 'E2E Channel', status: 'CONNECTED', importMode: 'AUTO', importPaused: false }),
+    body: JSON.stringify({ id: 'e2e-channel', title: 'E2E Channel', status: 'CONNECTED', publicationMode: 'MINI_APP_AND_WEB', importPaused: false }),
   }));
   await creatorPage(page, 'profile-edit-layout');
   const modes = page.getByRole('tablist', { name: 'Profile mode' });

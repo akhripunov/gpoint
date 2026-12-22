@@ -194,7 +194,7 @@ export async function processSmartImport(id: string, deps: {
       : media;
     if (selected.length !== media.length) return finish('REVIEW','partial-media');
     // Require a SAFE result for every decoded frame, plus scoped authorization.
-    const autoEnabled = automaticImportEnabled() && channel.importMode !== 'MANUAL';
+    const autoEnabled = automaticImportEnabled() && !channel.importRequiresReview;
     const safetyPolicyApproved = deepSeekImageSafetyConfigured();
     const publication = automaticPublicationDecision({ enabled: autoEnabled, analysis, authorized: channelAuthorized,
       safetyPolicyApproved, hasVideo, fullVideoSafetyVerified: hasVideo && frameIds.length > 0 && analysis.acceptedMediaIds.length === frameIds.length, allMediaAccepted: selected.length === media.length });
@@ -226,14 +226,14 @@ export async function processSmartImport(id: string, deps: {
         || messages.some(m => !eligibleMessage(m, current)) || held !== ids.length || newer) return null;
       // Recheck ownership and age after external work and before publication.
       const checkTime = new Date();
-      const publish = publication === 'PUBLISH' && automaticImportEnabled() && current.importMode !== 'MANUAL'
+      const publish = publication === 'PUBLISH' && automaticImportEnabled() && !current.importRequiresReview
         && await channelHasImportConsent(tx, current, extended || broadChannelRights, fullScope) && (await smartImportAuthorEvidence(tx, current.creatorId)).adult && deepSeekImageSafetyConfigured();
       if (!publish) return null;
       const first = messages[0];
       const existing = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,
         ...(initial.groupId ? { telegramMediaGroupId: initial.groupId } : { telegramMessageId: first.message_id }) }, include: { media: true } });
       const kinds = new Set(selected.map(m => m.mime));
-      const data = { creatorId: channel.creatorId, source: 'TELEGRAM_CHANNEL', telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,
+      const data = { creatorId: channel.creatorId, source: 'TELEGRAM_CHANNEL', telegramChannelId: channel.id, telegramPublicationMode: current.publicationMode, telegramSourceChatId: initial.chatId,
         telegramSourceUsername: channel.username, telegramMessageId: first.message_id, telegramMediaGroupId: initial.groupId,
         telegramPublishedAt: first.date ? new Date(first.date*1000) : null, telegramEditedAt: first.edit_date ? new Date(first.edit_date*1000) : null,
         type: !selected.length ? 'TEXT' : kinds.size > 1 ? 'MIXED' : selected[0].mime === 'video/mp4' ? 'VIDEO' : 'IMAGE', isReel: selected.length === 1 && selected[0].mime === 'video/mp4',

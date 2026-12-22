@@ -3,9 +3,8 @@ import { creatorPage, apiRead, expectEmptyImportedContent } from './helpers';
 import type { CreatorEarningsSummaryDTO } from '../../packages/contracts/src/index';
 
 test('default creator dashboard route renders live metrics and never exposes preview fixtures', async ({ page }) => {
-  let serverImportMode = 'HASHTAG';
+  let serverPublicationMode = 'MINI_APP_AND_WEB';
   let serverImportPaused = false;
-  let serverImportHashtag: string | null = 'gpoint';
   let channelConnected = true;
   const importPatches: Array<Record<string, unknown>> = [];
   await page.route('**/app-age/state', (route) => route.fulfill({
@@ -17,16 +16,15 @@ test('default creator dashboard route renders live metrics and never exposes pre
     if (route.request().method() === 'PATCH') {
       const patch = route.request().postDataJSON();
       importPatches.push(patch);
-      if (typeof patch.importMode === 'string') serverImportMode = patch.importMode;
+      if (typeof patch.publicationMode === 'string') serverPublicationMode = patch.publicationMode;
       if (typeof patch.importPaused === 'boolean') serverImportPaused = patch.importPaused;
-      if (typeof patch.importHashtag === 'string' || patch.importHashtag === null) serverImportHashtag = patch.importHashtag;
     } else if (route.request().method() === 'DELETE') {
       channelConnected = false;
     }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ id: 'e2e-channel', title: 'E2E Channel', username: 'e2e-channel', status: channelConnected ? 'CONNECTED' : 'DISCONNECTED', importMode: serverImportMode, importPaused: serverImportPaused, importHashtag: serverImportHashtag, lastSuccessfulIngestAt: null, lastError: null }),
+      body: JSON.stringify({ id: 'e2e-channel', title: 'E2E Channel', username: 'e2e-channel', status: channelConnected ? 'CONNECTED' : 'DISCONNECTED', publicationMode: serverPublicationMode, importPaused: serverImportPaused, lastSuccessfulIngestAt: null, lastError: null }),
     });
   });
   await page.route('**/creator/channel/reverify', (route) => route.fulfill({
@@ -69,36 +67,29 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-overview-without-ai-assistant-390.png', scale: 'css' });
   await expect(dashboard.locator('.creator-dashboard-import-card')).toHaveCount(1);
-  const overviewImportMode = page.getByRole('combobox', { name: 'Import mode' });
+  const overviewImportMode = page.getByRole('combobox', { name: 'Publication mode' });
   await expect(overviewImportMode).toBeVisible();
-  expect(await overviewImportMode.evaluate((element) => element.getBoundingClientRect().height), 'Import mode hit area should meet the 44px touch target').toBeGreaterThanOrEqual(44);
+  expect(await overviewImportMode.evaluate((element) => element.getBoundingClientRect().height), 'Publication mode hit area should meet the 44px touch target').toBeGreaterThanOrEqual(44);
   await overviewImportMode.click();
   const overviewImportPopup = page.getByRole('listbox');
-  await expect(overviewImportPopup.getByRole('option', { name: 'Auto', exact: true })).toBeVisible();
-  await expect(overviewImportPopup.getByRole('option', { name: 'Hashtag', exact: true })).toBeVisible();
-  await expect(overviewImportPopup.getByRole('option', { name: 'Manual', exact: true })).toHaveCount(0);
+  await expect(overviewImportPopup.getByRole('option', { name: 'Mini App and website', exact: true })).toBeVisible();
+  await expect(overviewImportPopup.getByRole('option', { name: 'Mini App only', exact: true })).toBeVisible();
+  await expect(overviewImportPopup.getByRole('option')).toHaveCount(2);
   expect(await overviewImportPopup.evaluate((element) => !document.querySelector('.app-shell')?.contains(element)), 'Base UI select should portal outside the clipped app shell').toBe(true);
-  await overviewImportPopup.getByRole('option', { name: 'Hashtag', exact: true }).click();
-  const overviewHashtag = page.getByRole('textbox', { name: 'Import hashtag' });
-  await expect(overviewHashtag).toBeVisible();
-  await overviewHashtag.fill('models-hub');
-  await page.getByRole('button', { name: 'Save import settings' }).click();
-  await expect.poll(() => serverImportHashtag).toBe('models-hub');
-  expect(serverImportMode).toBe('HASHTAG');
-  expect(importPatches.at(-1)).toEqual({ importMode: 'HASHTAG', importHashtag: 'models-hub' });
+  await overviewImportPopup.getByRole('option', { name: 'Mini App only', exact: true }).click();
+  await expect.poll(() => serverPublicationMode).toBe('MINI_APP_ONLY');
+  expect(importPatches.at(-1)).toEqual({ publicationMode: 'MINI_APP_ONLY' });
   const importSwitch = page.getByRole('switch', { name: 'Telegram import' });
   await importSwitch.click();
   await expect(importSwitch).not.toBeChecked();
   await expect(page.getByText('Telegram connected', { exact: true })).toBeVisible();
   await expect.poll(() => serverImportPaused).toBe(true);
-  expect(serverImportMode).toBe('HASHTAG');
-  expect(serverImportHashtag).toBe('models-hub');
+  expect(serverPublicationMode).toBe('MINI_APP_ONLY');
   expect(importPatches.at(-1)).toEqual({ importPaused: true });
   await importSwitch.click();
   await expect(importSwitch).toBeChecked();
   await expect.poll(() => serverImportPaused).toBe(false);
-  expect(serverImportMode).toBe('HASHTAG');
-  expect(serverImportHashtag).toBe('models-hub');
+  expect(serverPublicationMode).toBe('MINI_APP_ONLY');
   expect(importPatches.at(-1)).toEqual({ importPaused: false });
   for (const label of ['Overview', 'Messages', 'Earnings', 'My AI', 'Content', 'Settings']) {
     await expect(dashboard.getByRole('tab', { name: label, exact: true })).toBeVisible();
@@ -160,7 +151,7 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByLabel('Creator handle')).toHaveCount(0);
   await expect(page.getByLabel('Creator bio')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Save profile' })).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: 'Import mode' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Publication mode' })).toHaveCount(0);
   await expect(page.locator('.creator-dashboard-import-card')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Re-verify' })).toHaveCount(0);
   const disconnectTrigger = page.getByRole('button', { name: 'Disconnect channel' });

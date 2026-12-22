@@ -1,6 +1,7 @@
 import { Controller, Get, Headers, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
+import { viewerPostVisibility } from './telegram-publication-visibility.js';
 import { creatorSearchHits, creatorSearchWhere } from './creator-search.js';
 export { creatorSearchHits, creatorSearchWhere } from './creator-search.js';
 
@@ -21,16 +22,25 @@ export class SearchService {
     for (let attempt = 0; attempt < 30; attempt++) { const task = await fetch(`${base}/tasks/${taskUid}`, { headers }); if (task.ok) { const state = (await task.json() as { status?: string }).status; if (state === 'succeeded') return; if (state === 'failed' || state === 'canceled') throw new Error(`meilisearch task ${state}`); } await new Promise(resolve => setTimeout(resolve, 100)); }
     throw new Error('meilisearch task timeout');
   }
-  async search(q: string) {
+  async search(q: string, authorization?: string) {
     const query = q.trim().slice(0, 100); if (!query) return { query: '', items: [], provider: this.enabled ? 'meilisearch' : 'postgres-fallback' };
     const [creatorRows, posts] = await Promise.all([
       prisma.creator.findMany({ where: creatorSearchWhere(query), take: 20, select: { id: true, displayName: true, slug: true, telegramChannel: { select: { status: true, title: true, username: true, description: true } } } }),
-      this.enabled ? this.meili('posts', query).catch(() => this.postgresPostHits(query)) : this.postgresPostHits(query),
+      this.enabled ? this.meili('posts', query).then(hits => this.visibleIndexHits(hits, authorization)).catch(() => this.postgresPostHits(query, authorization)) : this.postgresPostHits(query, authorization),
     ]);
     return { query, provider: this.enabled ? 'meilisearch' : 'postgres-fallback', items: [...creatorSearchHits(creatorRows), ...posts] };
   }
-  private async postgresPostHits(query: string): Promise<SearchHit[]> {
-    const posts = await prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } }, OR: [{ caption: { contains: query, mode: 'insensitive' } }, { sanitizedText: { contains: query, mode: 'insensitive' } }] }, take: 20, select: { id: true, caption: true, creatorId: true } });
+  private async visibleIndexHits(hits: SearchHit[], authorization?: string): Promise<SearchHit[]> {
+    if (!hits.length) return [];
+    // The search index may lag behind a publication-mode change or an unpublish.
+    const posts = await prisma.post.findMany({ where: { id: { in: hits.map(h => h.id) }, status: 'PUBLISHED',
+      creator: { profile: { status: 'APPROVED' } }, ...viewerPostVisibility(authorization) },
+      select: { id: true, caption: true, creatorId: true } });
+    const byId = new Map(posts.map(p => [p.id, p]));
+    return hits.flatMap(hit => { const post = byId.get(hit.id); return post ? [{ ...post, type: 'post' as const }] : []; });
+  }
+  private async postgresPostHits(query: string, authorization?: string): Promise<SearchHit[]> {
+    const posts = await prisma.post.findMany({ where: { status: 'PUBLISHED', creator: { profile: { status: 'APPROVED' } }, ...viewerPostVisibility(authorization), AND: [{ OR: [{ caption: { contains: query, mode: 'insensitive' } }, { sanitizedText: { contains: query, mode: 'insensitive' } }] }] }, take: 20, select: { id: true, caption: true, creatorId: true } });
     return posts.map(x => ({ ...x, type: 'post' as const }));
   }
   async reindex() {
@@ -49,4 +59,4 @@ export class SearchService {
   }
 }
 
-@Controller('search') export class SearchController { private readonly service = new SearchService(); @Get() search(@Query('q') q?: string) { return this.service.search(q ?? ''); } @Post('reindex') async reindex(@Headers() h: Record<string, string | undefined>) { const uid = resolveSession(h.authorization?.replace(/^Bearer\s+/i, '')); if (!uid || !(await prisma.userRole.findUnique({ where: { userId_role: { userId: uid, role: 'ADMIN' } } }))) throw new UnauthorizedException('admin required'); return this.service.reindex(); } }
+@Controller('search') export class SearchController { private readonly service = new SearchService(); @Get() search(@Query('q') q: string | undefined, @Headers() h: Record<string, string | undefined>) { return this.service.search(q ?? '', h.authorization); } @Post('reindex') async reindex(@Headers() h: Record<string, string | undefined>) { const uid = resolveSession(h.authorization?.replace(/^Bearer\s+/i, '')); if (!uid || !(await prisma.userRole.findUnique({ where: { userId_role: { userId: uid, role: 'ADMIN' } } }))) throw new UnauthorizedException('admin required'); return this.service.reindex(); } }

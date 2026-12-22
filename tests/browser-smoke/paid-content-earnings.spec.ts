@@ -11,7 +11,7 @@ test("Paid content shows unavailable statistics and returns to Earnings", async 
     const responses: Record<string, unknown> = {
       "/creator/me": { creator, creatorRegistered: true, vip: null },
       "/creator/me/dashboard": { creator, channel: null, stats: null, importedPosts: [] },
-      "/creator/me/telegram-channel": { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", importMode: "AUTO", importPaused: false },
+      "/creator/me/telegram-channel": { id: "fixture-channel", title: "Maya Channel", status: "CONNECTED", publicationMode: "MINI_APP_AND_WEB", importPaused: false },
       "/creator/me/analytics": { followers: 0, profileViews: 0, activeChats: 0 },
       "/creator/me/earnings": { creatorId: creator.id, screenStatus: "ready", accounting: { status: "unavailable", unit: "XTR", thisMonthStars: null, lifetimeStars: null, withdrawableStars: null, historyStatus: "not_active" }, payments: { status: "disabled", unit: "XTR" }, sources: { conversations: "coming_soon", paidContent: "coming_soon", tips: "coming_soon", referrals: "coming_soon" } },
     };

@@ -34,14 +34,9 @@ export function supportedMedia(m: TelegramChannelPost): 'image/jpeg'|'video/mp4'
   if (!m.video && !m.document && m.text?.trim()) return 'text/plain';
   return null;
 }
-export function eligibleMessage(m: TelegramChannelPost, channel: { status: string; importPaused: boolean; importMode: string; importHashtag: string|null }) {
+export function eligibleMessage(m: TelegramChannelPost, channel: { status: string; importPaused: boolean }) {
   const raw = m.caption ?? m.text ?? '';
-  if (channel.status !== 'CONNECTED' || channel.importPaused || !supportedMedia(m) || /(^|\s)#nogpoint\b/i.test(raw)) return false;
-  if (channel.importMode === 'HASHTAG') {
-    const tag = (channel.importHashtag || 'gpoint').replace(/^#/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp('(^|\\s)#' + tag + '\\b', 'i').test(raw);
-  }
-  return channel.importMode === 'AUTO' || channel.importMode === 'MANUAL';
+  return channel.status === 'CONNECTED' && !channel.importPaused && Boolean(supportedMedia(m)) && !/(^|\s)#nogpoint\b/i.test(raw);
 }
 export async function enqueueSmartImport(db: any, m: TelegramChannelPost, edited = false) {
   const channel = await db.telegramChannel.findUnique({ where: { telegramChatId: String(m.chat.id) } });

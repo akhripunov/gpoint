@@ -15,7 +15,7 @@ export { reconcileTelegramChannelMetadata } from './telegram-channel-metadata.js
 
 const prisma = new PrismaClient();
 const storage = mediaStorageFromEnv();
-const modes = new Set(['AUTO', 'HASHTAG', 'MANUAL']);
+const publicationModes = new Set(['MINI_APP_AND_WEB', 'MINI_APP_ONLY']);
 const challengeLifetimeMs = 10 * 60_000;
 export const telegramApiTimeoutMs = 8_000;
 export const telegramPhotoDownloadTimeoutMs = 8_000;
@@ -115,7 +115,7 @@ async function assignFirstChannelSlug(tx: any, creatorId: string, title: string,
   const slug = await uniqueSlug(tx, title, creatorId);
   await tx.creator.update({ where: { id: creatorId }, data: { slug } });
 }
-export function publicChannel(c: any) { if (!c) return null; return { id: c.id, title: c.title, username: c.username, description: c.description ?? null, status: c.status, disconnectPending: Boolean(c.leaveChatRequestedAt && !c.leaveChatConfirmedAt && c.status === 'DISCONNECTED'), avatarUrl: c.avatarMediaId ? `/media/assets/${encodeURIComponent(c.avatarMediaId)}` : null, importMode: c.importMode, importPaused: c.importPaused ?? false, importHashtag: c.importHashtag, connectedAt: c.connectedAt, disconnectedAt: c.disconnectedAt, lastPostReceivedAt: c.lastPostReceivedAt, lastSuccessfulIngestAt: c.lastSuccessfulIngestAt, lastError: c.lastError }; }
+export function publicChannel(c: any) { if (!c) return null; return { id: c.id, title: c.title, username: c.username, description: c.description ?? null, status: c.status, disconnectPending: Boolean(c.leaveChatRequestedAt && !c.leaveChatConfirmedAt && c.status === 'DISCONNECTED'), avatarUrl: c.avatarMediaId ? `/media/assets/${encodeURIComponent(c.avatarMediaId)}` : null, publicationMode: c.publicationMode, importPaused: c.importPaused ?? false, connectedAt: c.connectedAt, disconnectedAt: c.disconnectedAt, lastPostReceivedAt: c.lastPostReceivedAt, lastSuccessfulIngestAt: c.lastSuccessfulIngestAt, lastError: c.lastError }; }
 async function prepareChannelAvatar(creatorId: string, chatId: string, photo?: { big_file_id?: string; small_file_id?: string }) {
   const fileId = photo?.big_file_id ?? photo?.small_file_id;
   if (!fileId) return null;
@@ -310,7 +310,7 @@ async function completeChannelSelection(challenge: any, senderId: string, chatId
     if (currentChannel?.status === 'CONNECTED' && currentChannel.telegramChatId !== chatId) throw new BadRequestException('Disconnect the current channel first');
     await assignFirstChannelSlug(tx, creatorId, channelTitle, currentChannel);
     const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.telegramChatId === chatId ? currentChannel.avatarMediaId : null);
-    const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, leaveChatRequestedAt: null, leaveChatConfirmedAt: null, leaveChatLeaseUntil: null, lastError: null };
+    const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', connectedAt: completedAt, disconnectedAt: null, leaveChatRequestedAt: null, leaveChatConfirmedAt: null, leaveChatLeaseUntil: null, lastError: null };
     const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, ...connectedChannelUpsertData(creatorId, channelData) });
     await recordConnectionConsent(tx, challenge.userId, challenge.id, channel);
     await tx.creatorProfile.updateMany({ where: { creatorId, channelRegisteredAt: null }, data: { channelRegisteredAt: completedAt } });
@@ -370,7 +370,7 @@ async function reconcileCreatorChannelConnection(challenge: any, senderId: strin
     if (currentChannel?.status === 'CONNECTED' && currentChannel.telegramChatId !== chatId) throw new BadRequestException('Disconnect the current channel first');
     await assignFirstChannelSlug(tx, creatorId, chat.title ?? shared.title ?? 'Telegram Creator', currentChannel);
     const avatarMediaId = await attachChannelAvatar(tx, creatorId, avatar, currentChannel?.telegramChatId === chatId ? currentChannel.avatarMediaId : null);
-    const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', importMode: 'AUTO', connectedAt: completedAt, disconnectedAt: null, leaveChatRequestedAt: null, leaveChatConfirmedAt: null, leaveChatLeaseUntil: null, lastError: null };
+    const channelData = { telegramChatId: chatId, title: chat.title ?? shared.title, username: chat.username ?? shared.username, description: chat.description ?? null, photoFileUniqueId: chat.photo?.big_file_unique_id ?? chat.photo?.small_file_unique_id ?? null, avatarMediaId, lastTelegramMetadataSyncAt: completedAt, lastTelegramMetadataSyncAttemptAt: completedAt, status: 'CONNECTED', connectedAt: completedAt, disconnectedAt: null, leaveChatRequestedAt: null, leaveChatConfirmedAt: null, leaveChatLeaseUntil: null, lastError: null };
     const channel = await (tx.telegramChannel as any).upsert({ where: { creatorId }, ...connectedChannelUpsertData(creatorId, channelData) });
     await recordConnectionConsent(tx, challenge.userId, challenge.id, channel);
     await tx.creatorProfile.updateMany({ where: { creatorId, channelRegisteredAt: null }, data: { channelRegisteredAt: completedAt } });
@@ -574,7 +574,32 @@ export class TelegramConnectionController {
 @Controller('creator/me/telegram-channel')
 export class TelegramChannelController {
   @Get() async get(@Headers() h: Record<string, string | undefined>) { const { creatorId } = await owned(h); const channel = await prisma.telegramChannel.findUnique({ where: { creatorId } }); return publicChannel(await hydrateConnectedChannelAvatar(channel)); }
-  @Patch() async update(@Headers() h: Record<string, string | undefined>, @Body() body: { importMode?: string; importHashtag?: string | null; importPaused?: boolean }) { const { creatorId } = await owned(h); const data: { importMode?: string; importHashtag?: string | null; importPaused?: boolean } = {}; if (body.importMode !== undefined) { if (!modes.has(body.importMode)) throw new BadRequestException('invalid import mode'); data.importMode = body.importMode; } if (body.importHashtag !== undefined) data.importHashtag = body.importHashtag?.trim().replace(/^#/, '') || null; if (body.importPaused !== undefined) { if (typeof body.importPaused !== 'boolean') throw new BadRequestException('invalid import pause state'); data.importPaused = body.importPaused; } if (!Object.keys(data).length) throw new BadRequestException('at least one channel setting is required'); return publicChannel(await prisma.telegramChannel.update({ where: { creatorId }, data })); }
+  @Patch() async update(@Headers() h: Record<string, string | undefined>, @Body() body: { publicationMode?: string; importPaused?: boolean; importMode?: unknown; importHashtag?: unknown }) {
+    const { creatorId } = await owned(h);
+    if (!body || body.importMode !== undefined || body.importHashtag !== undefined) throw new BadRequestException('obsolete import settings');
+    const data: { publicationMode?: string; importPaused?: boolean } = {};
+    if (body.publicationMode !== undefined) {
+      if (!publicationModes.has(body.publicationMode)) throw new BadRequestException('invalid publication mode');
+      data.publicationMode = body.publicationMode;
+    }
+    if (body.importPaused !== undefined) {
+      if (typeof body.importPaused !== 'boolean') throw new BadRequestException('invalid import pause state');
+      data.importPaused = body.importPaused;
+    }
+    if (!Object.keys(data).length) throw new BadRequestException('at least one channel setting is required');
+    const channel = await prisma.$transaction(async tx => {
+      // The importer locks this same row before publishing. Update existing
+      // publications and the setting together, including pending revisions.
+      await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "creatorId" = ${creatorId} FOR UPDATE`;
+      const current = await tx.telegramChannel.update({ where: { creatorId }, data });
+      if (data.publicationMode !== undefined) {
+        await tx.post.updateMany({ where: { source: 'TELEGRAM_CHANNEL', telegramChannelId: current.id,
+          telegramSourceChatId: current.telegramChatId }, data: { telegramPublicationMode: data.publicationMode } });
+      }
+      return current;
+    });
+    return publicChannel(channel);
+  }
   @Delete() async disconnect(@Headers() h: Record<string, string | undefined>) { const { creatorId } = await owned(h); return publicChannel(await requestChannelDisconnect(creatorId, telegramApi, prisma)); }
   @Post('posts/:id/archive') async archive(@Headers() h: Record<string, string | undefined>, @Param('id') id: string) { const { creatorId } = await owned(h); const post = await prisma.post.findFirst({ where: { id, creatorId, source: 'TELEGRAM_CHANNEL' } }); if (!post) throw new BadRequestException('imported post not found'); return prisma.post.update({ where: { id }, data: { status: 'HIDDEN', ingestStatus: 'ARCHIVED' } }); }
 }

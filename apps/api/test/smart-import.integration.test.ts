@@ -37,7 +37,7 @@ test('global smart import authorizes independent channels and fails closed', { s
       const creator = await db.creator.create({ data: { displayName: 'Fixture', slug: 'fixture-' + stamp,
         profile: { create: { status: 'APPROVED' } }, owners: { create: { userId: user.id } } } });
       const channel = await db.telegramChannel.create({ data: { creatorId: creator.id, telegramChatId: '-' + stamp,
-        status: 'CONNECTED', importMode: 'AUTO', connectedAt: new Date() } });
+        status: 'CONNECTED', connectedAt: new Date() } });
       fixtures.push({ user: user.id, creator: creator.id, channel: channel.id });
       await writeChannelRights(db, user.id, channel, new Date());
       await db.gpointAgeAssurance.create({ data: { userId: user.id, sourceTenantId: 'gpoint-app-entry-age-v1', ageBand: 'adult',
