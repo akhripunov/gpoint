@@ -1012,3 +1012,37 @@ test('post comments enforce ownership and persist reports', async () => {
   const removed = await call(`/feed/${post.id}/comments/${created.data.id}`, creatorToken, 'DELETE');
   assert.equal(removed.response.status, 200);
 });
+
+test('read-through resumes a signed bounded cursor and isolates later messages in PostgreSQL', async () => {
+  const { markErosAssistantMessagesReadThrough, syncErosAssistantMessageStates } = await import('../src/eros-adapter.js');
+  const user = await prisma.user.findFirstOrThrow({ where: { id: (await prisma.creatorOwner.findFirstOrThrow({ where: { creatorId } })).userId } });
+  const sessionId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
+  const messages = Array.from({ length: 270 }, (_, i) => ({
+    id: 'reply_' + i, role: 'assistant', content: '', sent_at: new Date(1700000000000 + i * 1000).toISOString(),
+  }));
+  const eros = { async history(_user: string, _session: string, limit = 50, before?: string, around?: string) {
+    if (around) { const found = messages.find(m => m.id === around); return { messages: found ? [found] : [], total: found ? 1 : 0 }; }
+    const end = messages.findIndex(message => message.id === before);
+    assert.ok(end >= 0);
+    const page = messages.slice(Math.max(0, end - limit), end);
+    return { messages: page, total: page.length };
+  } };
+  try {
+    await syncErosAssistantMessageStates(prisma, user.id, creatorId, sessionId, [messages[260], messages[261]]);
+    const secret = 'integration-read-cursor-secret-at-least-32-bytes';
+    const first = await markErosAssistantMessagesReadThrough(prisma, eros, user.id, creatorId, sessionId, 'eros-user', 'reply_260', secret);
+    assert.equal(first.complete, false);
+    assert.ok(first.nextCursor);
+    let cursor = first.nextCursor;
+    for (;;) {
+      const result = await markErosAssistantMessagesReadThrough(prisma, eros, user.id, creatorId, sessionId, 'eros-user', 'reply_260', secret, cursor);
+      if (result.complete) break;
+      assert.ok(result.nextCursor);
+      cursor = result.nextCursor;
+    }
+    assert.equal(await prisma.erosAssistantMessageState.count({ where: { userId: user.id, creatorId, sessionId, readAt: null } }), 1);
+    assert.equal(await prisma.erosAssistantMessageState.count({ where: { userId: user.id, creatorId, sessionId, readAt: { not: null } } }), 261);
+  } finally {
+    await prisma.erosAssistantMessageState.deleteMany({ where: { userId: user.id, creatorId, sessionId } });
+  }
+});

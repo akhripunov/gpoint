@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { CURRENT_EROS_CHARACTER_VERSION, EROS_CHARACTER_VERSIONS, type ErosCharacterCard } from '../../../packages/contracts/src/persona-genome.js';
 import { SignJWT } from 'jose';
 import { GPOINT_EROS_RESPONSE_PROMPT_TRAITS } from './eros-response-prompt.js';
@@ -333,6 +333,61 @@ export async function markErosAssistantMessagesRead(
     data: { readAt: new Date() },
   });
   return messageIds;
+}
+
+// A signed continuation keeps bounded history scans resumable without storing
+// conversation bodies or introducing a new database table.
+function readCursorSignature(scope: string[], before: string, secret: string): Buffer {
+  if (Buffer.byteLength(secret) < 32) throw new ErosAdapterError('eros_read_cursor_not_configured');
+  return createHmac('sha256', secret).update('gpoint-read-through-v1\0').update(JSON.stringify([...scope, before])).digest();
+}
+function encodeReadCursor(scope: string[], before: string, secret: string): string {
+  return before + '.' + readCursorSignature(scope, before, secret).toString('base64url');
+}
+function decodeReadCursor(cursor: string, scope: string[], secret: string): string {
+  const match = /^([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9_-]{43})$/.exec(cursor);
+  if (!match) throw new ErosAdapterError('eros_read_cursor_invalid', 400);
+  const [, before, signature] = match;
+  const supplied = Buffer.from(signature, 'base64url');
+  const expected = readCursorSignature(scope, before, secret);
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) throw new ErosAdapterError('eros_read_cursor_invalid', 400);
+  return before;
+}
+
+/** Acknowledge only incoming messages at or before an owned Eros anchor. */
+export async function markErosAssistantMessagesReadThrough(
+  db: ErosAssistantMessageStateDatabase, eros: Pick<ErosEngineClient, 'history'>,
+  userId: string, creatorId: string, sessionId: string, erosUserId: string,
+  throughMessageId: string, secret: string, cursor?: string,
+): Promise<{ throughMessageId: string; complete: boolean; nextCursor: string | null }> {
+  assertMessageStateIdentity(userId, creatorId, sessionId);
+  if (!MESSAGE_ID_PATTERN.test(throughMessageId)) throw new ErosAdapterError('eros_read_request_invalid', 400);
+  if (Buffer.byteLength(secret) < 32) throw new ErosAdapterError('eros_read_cursor_not_configured');
+  const scope = [userId, creatorId, sessionId, throughMessageId];
+  let before: string;
+  if (cursor !== undefined) before = decodeReadCursor(cursor, scope, secret);
+  else {
+    // Resolve the anchor in this session, including outgoing messages.
+    const page = await eros.history(erosUserId, sessionId, 1, undefined, throughMessageId);
+    if (page.messages.length !== 1 || page.messages[0].id !== throughMessageId) throw new ErosAdapterError('eros_read_messages_not_owned', 404);
+    await syncErosAssistantMessageStates(db, userId, creatorId, sessionId, page.messages);
+    if (page.messages[0].role === 'assistant') await db.erosAssistantMessageState.updateMany({
+      where: { userId, creatorId, sessionId, messageId: { in: [throughMessageId] }, readAt: null }, data: { readAt: new Date() },
+    });
+    before = throughMessageId;
+  }
+  // Return progress after each page so a later network failure can resume.
+  const page = await eros.history(erosUserId, sessionId, 50, before);
+  if (page.messages.some(message => message.id === before)) throw new ErosAdapterError('eros_response_invalid');
+  await syncErosAssistantMessageStates(db, userId, creatorId, sessionId, page.messages);
+  const ids = page.messages.filter(message => message.role === 'assistant').map(message => message.id);
+  if (ids.length) await db.erosAssistantMessageState.updateMany({
+    where: { userId, creatorId, sessionId, messageId: { in: ids }, readAt: null }, data: { readAt: new Date() },
+  });
+  if (page.messages.length < 50) return { throughMessageId, complete: true, nextCursor: null };
+  const next = page.messages[0]?.id;
+  if (!next || next === before) throw new ErosAdapterError('eros_response_invalid');
+  return { throughMessageId, complete: false, nextCursor: encodeReadCursor(scope, next, secret) };
 }
 
 export async function unreadErosAssistantCounts(
@@ -700,13 +755,14 @@ export class ErosEngineClient {
     return { id: messageId, text };
   }
 
-  async history(userId: string, sessionId: string, limit = 50, before?: string): Promise<ErosHistoryPage> {
-    if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(sessionId) || !Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && !MESSAGE_ID_PATTERN.test(before))) {
+  async history(userId: string, sessionId: string, limit = 50, before?: string, around?: string): Promise<ErosHistoryPage> {
+    if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(sessionId) || !Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && !MESSAGE_ID_PATTERN.test(before)) || (around !== undefined && (!MESSAGE_ID_PATTERN.test(around) || before !== undefined))) {
       throw new ErosAdapterError('eros_request_invalid', 400);
     }
     const pageSize = Math.min(limit, EROS_HISTORY_PAGE_SIZE);
     const params = new URLSearchParams({ limit: String(pageSize) });
     if (before) params.set('before', before);
+    if (around) params.set('around', around);
     const response = await this.fetchImpl(`${this.baseUrl}/bff/v1/comp/chat/${encodeURIComponent(sessionId)}/history?${params}`, {
       method: 'GET',
       headers: { authorization: `Bearer ${await this.bearer(userId)}`, accept: 'application/json' },

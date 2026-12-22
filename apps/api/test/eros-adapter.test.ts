@@ -7,7 +7,7 @@ import { createErosWorldEnrollment, enrollErosWorld, worldEnrollmentConnection }
 import { PrismaClient } from '@prisma/client';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { createErosEngineClient, decodeErosCursor, encodeErosCursor, ErosAdapterError, ErosEngineClient, erosGenomeCardFor, erosGenomeIdentityFor, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isSyntheticErosPair, markErosAssistantMessagesRead, erosInboxLastMessageSummary, parseErosGenomeCard, prepareErosRelationship, recordErosAssistantMessage, resolveErosRelationshipInstanceId, syncErosAssistantMessageStates, unreadErosAssistantCounts, uuidV5 } from '../src/eros-adapter.js';
+import { createErosEngineClient, decodeErosCursor, encodeErosCursor, ErosAdapterError, ErosEngineClient, erosGenomeCardFor, erosGenomeIdentityFor, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isSyntheticErosPair, markErosAssistantMessagesRead, markErosAssistantMessagesReadThrough, erosInboxLastMessageSummary, parseErosGenomeCard, prepareErosRelationship, recordErosAssistantMessage, resolveErosRelationshipInstanceId, syncErosAssistantMessageStates, unreadErosAssistantCounts, uuidV5 } from '../src/eros-adapter.js';
 
 test('Creator genomes use a stable identity namespace and a non-invented stock card', () => {
   const genomeId = erosGenomeIdentityFor('creator_cuid_1');
@@ -553,6 +553,21 @@ test('Eros history clamps pages to the upstream 50-message cap and uses a stable
   assert.equal(history.total, 50);
 });
 
+test('Eros history resolves a single anchor in its session and rejects mixed cursors', async () => {
+  const user = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
+  const session = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
+  const anchor = '01a1630d-4127-0726-2b87-9b2624548592';
+  const client = new ErosEngineClient({
+    baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes',
+    fetchImpl: async (input) => {
+      assert.ok(String(input).endsWith(`history?limit=1&around=${anchor}`));
+      return Response.json({ total: 1, messages: [{ id: anchor, role: 'user', content: '', sent_at: '2026-10-16T07:00:00Z' }] });
+    },
+  });
+  assert.equal((await client.history(user, session, 1, undefined, anchor)).messages[0].id, anchor);
+  await assert.rejects(client.history(user, session, 1, anchor, anchor), /eros_request_invalid/);
+});
+
 test('Eros session listing is user-scoped, validates sessions, and preserves channel identity', async () => {
   const userId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
   const sessionId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
@@ -580,26 +595,25 @@ test('Eros session listing is user-scoped, validates sessions, and preserves cha
 
 function mockErosMessageStateStore(initial: Array<{ userId: string; creatorId: string; sessionId: string; messageId: string; readAt: Date | null }> = []) {
   const records = [...initial];
-  const key = (row: { userId: string; sessionId: string; messageId: string }) => `${row.userId}/${row.sessionId}/${row.messageId}`;
+  const matches = (row: typeof records[number], where: any) =>
+    row.userId === where.userId && row.creatorId === where.creatorId && row.sessionId === where.sessionId &&
+    (!where.messageId || where.messageId.in.includes(row.messageId)) &&
+    (where.readAt === undefined || row.readAt === where.readAt);
   return {
     records,
     erosAssistantMessageState: {
       async createMany({ data }: { data: typeof records; skipDuplicates: boolean }) {
         let count = 0;
         for (const row of data) {
-          if (records.some(existing => key(existing) === key(row))) continue;
+          if (records.some(existing => matches(existing, { ...row, messageId: { in: [row.messageId] }, readAt: undefined }))) continue;
           records.push({ ...row }); count++;
         }
         return { count };
       },
-      async findMany({ where }: { where: { userId: string; creatorId: string; sessionId: string; messageId?: { in: string[] }; readAt?: null } }) {
-        return records.filter(row => row.userId === where.userId && row.creatorId === where.creatorId && row.sessionId === where.sessionId &&
-          (!where.messageId || where.messageId.in.includes(row.messageId)) && (where.readAt !== null || row.readAt === null))
-          .map(({ messageId, readAt }) => ({ messageId, readAt }));
-      },
-      async updateMany({ where, data }: { where: { userId: string; creatorId: string; sessionId: string; messageId: { in: string[] }; readAt: null }; data: { readAt: Date } }) {
+      async findMany({ where }: { where: any }) { return records.filter(row => matches(row, where)).map(({ messageId, readAt }) => ({ messageId, readAt })); },
+      async updateMany({ where, data }: { where: any; data: { readAt: Date } }) {
         let count = 0;
-        for (const row of records) if (row.userId === where.userId && row.creatorId === where.creatorId && row.sessionId === where.sessionId && where.messageId.in.includes(row.messageId) && row.readAt === null) { row.readAt = data.readAt; count++; }
+        for (const row of records) if (matches(row, where)) { Object.assign(row, data); count++; }
         return { count };
       },
       async groupBy({ where }: { where: { userId: string; readAt: null; OR: Array<{ creatorId: string; sessionId: string }> } }) {
@@ -915,4 +929,72 @@ test('history reads the character reaction, tolerates absent and malformed metad
   assert.deepEqual(page.messages[0].reaction, reaction);
   assert.ok(page.messages.slice(1).every(row => !('reaction' in row)));
   assert.ok(page.messages.every(row => !('private' in row)));
+});
+
+const readCursorSecret = 'unit-test-read-cursor-secret-at-least-32-bytes';
+
+test('read through includes unloaded history, resumes after failure and never reads later arrivals or other chats', async () => {
+  const user = 'user_a', creator = 'creator_a', session = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
+  const messages = Array.from({ length: 312 }, (_, i) => ({
+    id: 'm_' + i, role: i % 3 === 0 ? 'user' : 'assistant', content: 'private', sent_at: new Date(1700000000000 + i * 1000).toISOString(),
+  }));
+  const db = mockErosMessageStateStore([
+    { userId: user, creatorId: creator, sessionId: session, messageId: 'm_310', readAt: null },
+    { userId: 'user_b', creatorId: creator, sessionId: session, messageId: 'm_310', readAt: null },
+    { userId: user, creatorId: 'other', sessionId: session, messageId: 'm_310', readAt: null },
+  ]);
+  let calls = 0, fail = true;
+  const eros = { async history(_user: string, _session: string, limit = 50, before?: string, around?: string) {
+    if (around) { const found = _user === 'eros_user' && _session === session ? messages.find(m => m.id === around) : undefined; return { messages: found ? [found] : [], total: found ? 1 : 0 }; }
+    calls++;
+    if (fail && calls === 2) throw Error('network');
+    const end = messages.findIndex(m => m.id === before);
+    assert.ok(end >= 0);
+    return { messages: messages.slice(Math.max(0, end - limit), end), total: Math.min(end, limit) };
+  } };
+  const first = await markErosAssistantMessagesReadThrough(db, eros, user, creator, session, 'eros_user', 'm_310', readCursorSecret);
+  assert.equal(first.complete, false);
+  assert.ok(first.nextCursor);
+  await assert.rejects(markErosAssistantMessagesReadThrough(db, eros, user, creator, session, 'eros_user', 'm_310', readCursorSecret, first.nextCursor), /network/);
+  fail = false;
+  await syncErosAssistantMessageStates(db, user, creator, session, [messages[311]]);
+  let cursor = first.nextCursor;
+  for (;;) {
+    const result = await markErosAssistantMessagesReadThrough(db, eros, user, creator, session, 'eros_user', 'm_310', readCursorSecret, cursor);
+    if (result.complete) break;
+    assert.ok(result.nextCursor);
+    cursor = result.nextCursor;
+  }
+  assert.equal(db.records.filter(r => r.userId === user && r.creatorId === creator && r.readAt === null).length, 1);
+  assert.equal(db.records.find(r => r.messageId === 'm_311')?.readAt, null);
+  assert.ok(db.records.filter(r => r.creatorId === 'other' || r.userId === 'user_b').every(r => r.readAt === null));
+  await assert.rejects(markErosAssistantMessagesReadThrough(db, eros, 'user_b', 'other', session, 'eros_other', 'm_310', readCursorSecret), /not_owned/);
+  await assert.rejects(markErosAssistantMessagesReadThrough(db, eros, 'user_b', 'other', session, 'eros_user', 'm_310', readCursorSecret, first.nextCursor), /cursor_invalid/);
+  await assert.rejects(markErosAssistantMessagesReadThrough(db, eros, user, creator, session, 'eros_user', 'm_309', readCursorSecret, first.nextCursor), /cursor_invalid/);
+  await assert.rejects(markErosAssistantMessagesReadThrough(db, eros, user, creator, session, 'eros_user', 'm_310', readCursorSecret, first.nextCursor + 'x'), /cursor_invalid/);
+  await assert.rejects(markErosAssistantMessagesReadThrough(db, eros, user, creator, session, 'eros_user', 'm_310', 'another-test-secret-at-least-32-bytes', first.nextCursor), /cursor_invalid/);
+});
+
+test('read through an outgoing anchor leaves later incoming messages unread', async () => {
+  const user = 'u', creator = 'c', session = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
+  const rows = Array.from({ length: 140 }, (_, i) => ({ id: 'm_' + i, role: 'assistant', content: '', sent_at: new Date(1700000000000 + i * 1000).toISOString() }));
+  rows[130].role = 'user';
+  const db = mockErosMessageStateStore();
+  const eros = { async history(_u: string, _s: string, limit = 50, before?: string, around?: string) {
+    if (around) { const found = rows.find(m => m.id === around); return { messages: found ? [found] : [], total: found ? 1 : 0 }; }
+    const end = rows.findIndex(row => row.id === before);
+    assert.ok(end >= 0);
+    const messages = rows.slice(Math.max(0, end - limit), end);
+    return { messages, total: messages.length };
+  } };
+  await syncErosAssistantMessageStates(db, user, creator, session, [rows[130], rows[131]]);
+  let result = await markErosAssistantMessagesReadThrough(db, eros, user, creator, session, 'eu', 'm_130', readCursorSecret);
+  while (!result.complete) {
+    assert.ok(result.nextCursor);
+    result = await markErosAssistantMessagesReadThrough(db, eros, user, creator, session, 'eu', 'm_130', readCursorSecret, result.nextCursor);
+  }
+  assert.equal(result.complete, true);
+  assert.equal(db.records.find(r => r.messageId === 'm_130'), undefined);
+  assert.equal(db.records.find(r => r.messageId === 'm_131')?.readAt, null);
+  assert.equal(db.records.filter(r => r.readAt !== null).length, 130);
 });

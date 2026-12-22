@@ -1,10 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { markCreatorMessagesRead, messagesUnread } from './api/client';
-import { createReadQueue, initialPollDelay, unreadPollDelay, type ReadQueue } from './messages-unread-policy.js';
-import type { ChatMessageDTO } from '../../../packages/contracts/src/index.js';
+import { ApiError, markCreatorMessagesReadThrough, messagesUnread } from './api/client';
+import { initialPollDelay, unreadPollDelay } from './messages-unread-policy.js';
+import { useAuiState, useThreadViewport } from '@assistant-ui/react';
 
-type UnreadContextValue = { userId: string; visible: boolean; hasSummary: boolean; total: number; counts: Map<string, number>; acknowledge(creatorId: string, ids: string[]): Promise<{ acknowledgedMessageIds: string[] }> };
+type UnreadContextValue = { userId: string; visible: boolean; hasSummary: boolean; total: number; counts: Map<string, number>; acknowledge(creatorId: string, throughMessageId: string, signal: AbortSignal, cursor?: string): Promise<{ throughMessageId: string; complete: boolean; nextCursor: string | null }> };
 const UnreadContext = createContext<UnreadContextValue | null>(null);
 export function useMessagesUnread() {
   const state = useContext(UnreadContext);
@@ -46,17 +46,20 @@ export function MessagesUnreadProvider({ userId, children }: { userId: string; c
       void queryClient.cancelQueries({ queryKey }); queryClient.removeQueries({ queryKey });
     }
   }, [queryClient, key]);
-  const acknowledge = useCallback(async (creatorId: string, ids: string[]) => {
+  const acknowledge = useCallback(async (creatorId: string, throughMessageId: string, signal: AbortSignal, cursor?: string) => {
     await queryClient.cancelQueries({ queryKey: key });
-    const result = await markCreatorMessagesRead(creatorId, ids);
-    // Stop requests started during the write too; never publish their old snapshot.
-    await queryClient.cancelQueries({ queryKey: key });
-    await queryClient.cancelQueries({ queryKey: ['messages-inbox'] });
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: key }),
-      queryClient.invalidateQueries({ queryKey: ['messages-inbox'] }),
-      queryClient.invalidateQueries({ queryKey: ['creator-messages', creatorId] }),
-    ]);
+    const result = await markCreatorMessagesReadThrough(creatorId, throughMessageId, signal, cursor);
+    if (result.throughMessageId !== throughMessageId) throw new Error('read acknowledgement mismatch');
+    if (result.complete) {
+      // Discard snapshots started before or during the write.
+      await queryClient.cancelQueries({ queryKey: key });
+      await queryClient.cancelQueries({ queryKey: ['messages-inbox'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: key }),
+        queryClient.invalidateQueries({ queryKey: ['messages-inbox'] }),
+        queryClient.invalidateQueries({ queryKey: ['creator-messages', creatorId] }),
+      ]);
+    }
     return result;
   }, [queryClient, key]);
   const counts = useMemo(() => new Map(summary.data?.items.map(item => [item.creatorId, item.unreadCount]) ?? []), [summary.data]);
@@ -64,47 +67,40 @@ export function MessagesUnreadProvider({ userId, children }: { userId: string; c
   return <UnreadContext.Provider value={value}>{children}</UnreadContext.Provider>;
 }
 
-export function useVisibleMessageReads(creatorId: string | undefined, root: RefObject<HTMLDivElement>, messages: ChatMessageDTO[], enabled: boolean) {
+// Must be mounted inside ThreadPrimitive.Viewport to use Assistant UI's viewport state.
+export function ReadAtThreadBottom({ creatorId, throughMessageId, enabled }: { creatorId?: string; throughMessageId?: string; enabled: boolean }) {
   const { visible, acknowledge } = useMessagesUnread();
-  const queue = useRef<ReadQueue | null>(null);
-  const active = useRef(false);
-  active.current = Boolean(visible && enabled && creatorId);
+  const isAtBottom = useThreadViewport(state => state.isAtBottom);
+  const lastDisplayed = useAuiState(state => Boolean(throughMessageId && state.thread.messages.some(message => message.id === throughMessageId)));
+  const lastMessageId = lastDisplayed ? throughMessageId : undefined;
+  const confirmed = useRef<string | null>(null);
   useEffect(() => {
-    if (!creatorId) return;
-    const next = createReadQueue({ acknowledge: ids => acknowledge(creatorId, ids), isActive: () => active.current });
-    queue.current = next;
-    return () => { next.dispose(); if (queue.current === next) queue.current = null; };
-  }, [creatorId, acknowledge]);
-  const ids = messages.filter(message => message.role === 'assistant' && message.incomingReadAt === null).map(message => message.id);
-  const signature = JSON.stringify(ids);
-  useEffect(() => {
-    const current = queue.current;
-    const element = root.current;
-    if (!current || !element || !active.current) return;
-    const eligible = new Set<string>(JSON.parse(signature));
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const id = (entry.target as HTMLElement).dataset.incomingMessageId;
-        if (id) current.view(id, entry.isIntersecting && entry.intersectionRatio > 0 && active.current);
-      }
-    }, { root: element, threshold: 0.01 });
-    const observeRows = (node: Node) => {
-      if (!(node instanceof HTMLElement)) return;
-      const candidates = [node, ...Array.from(node.querySelectorAll<HTMLElement>('[data-incoming-message-id]'))];
-      for (const row of candidates) {
-        const id = row.dataset.incomingMessageId;
-        if (id && eligible.has(id)) observer.observe(row);
+    if (!creatorId || !lastMessageId || !enabled || !visible || !isAtBottom) return;
+    const key = `${creatorId}:${lastMessageId}`;
+    if (confirmed.current === key) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+    let cursor: string | undefined;
+    const attempt = async () => {
+      if (controller.signal.aborted) return;
+      try {
+        const result = await acknowledge(creatorId, lastMessageId, controller.signal, cursor);
+        if (controller.signal.aborted) return;
+        if (result.complete) { confirmed.current = key; return; }
+        if (typeof result.nextCursor !== 'string' || !result.nextCursor || result.nextCursor === cursor) throw new Error('invalid read continuation');
+        cursor = result.nextCursor;
+        failures = 0;
+        timer = setTimeout(() => void attempt(), 250);
+      } catch (error) {
+        if (controller.signal.aborted || (error instanceof ApiError && (error.status === 401 || error.status === 403))) return;
+        // A cursor can expire when its anchor is deleted or the signing key changes.
+        if (cursor && error instanceof ApiError && (error.status === 400 || error.status === 404)) cursor = undefined;
+        timer = setTimeout(() => void attempt(), unreadPollDelay(++failures));
       }
     };
-    element.querySelectorAll<HTMLElement>('[data-incoming-message-id]').forEach(row => observeRows(row));
-    // assistant-ui can publish its external-store rows after this hook's first
-    // effect. Observe late mounts too so their visible incoming messages are
-    // acknowledged without relying on another query-data change.
-    const mutations = new MutationObserver(records => {
-      for (const record of records) record.addedNodes.forEach(observeRows);
-    });
-    mutations.observe(element, { childList: true, subtree: true });
-    current.wake();
-    return () => { mutations.disconnect(); observer.disconnect(); for (const id of eligible) current.view(id, false); };
-  }, [creatorId, signature, visible, enabled, acknowledge, root]);
+    void attempt();
+    return () => { controller.abort(); if (timer !== undefined) clearTimeout(timer); };
+  }, [creatorId, lastMessageId, enabled, visible, isAtBottom, acknowledge]);
+  return null;
 }

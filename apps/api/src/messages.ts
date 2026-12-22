@@ -12,7 +12,7 @@ import { productionMonetizationConfigured, telegramIdentityFingerprint } from '.
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
 import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserIds, parseCodexTestCreatorIds, resolveCodexMessageSession, resolveCodexTestPersonaManagementSession } from './codex-chat-auth.js';
 import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
-import { decodeErosCursor, encodeErosCursor, ErosAdapterError, createErosEngineClient, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isGpointOwnedErosMode, isGpointOwnedChatIdentity, isSyntheticErosPair, prepareErosRelationship, markErosAssistantMessagesRead, erosInboxLastMessageSummary, unreadErosAssistantCounts, resolveErosRelationshipInstanceId, recordErosAssistantMessage, syncErosAssistantMessageStates, erosAssistantReadAtById } from './eros-adapter.js';
+import { decodeErosCursor, encodeErosCursor, ErosAdapterError, createErosEngineClient, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isGpointOwnedErosMode, isGpointOwnedChatIdentity, isSyntheticErosPair, prepareErosRelationship, markErosAssistantMessagesRead, markErosAssistantMessagesReadThrough, erosInboxLastMessageSummary, unreadErosAssistantCounts, resolveErosRelationshipInstanceId, recordErosAssistantMessage, syncErosAssistantMessageStates, erosAssistantReadAtById } from './eros-adapter.js';
 import { creatorServiceNotice, acceptCreatorServiceNotice } from './creator-messages.js';
 import { withOptionalCreatorPolicyNotice } from './creator-policy-notice.js';
 import { isGpointMessageAgeEligible, loadGpointAgeAssurance, loadGpointChatState, recordGpointChatConsent, recordGpointSelfAttestation, revokeGpointChatConsent } from './gpoint-chat-store.js';
@@ -292,18 +292,37 @@ export class MessagesController {
   @Post('creator/:creatorId/read')
   async read(@Param('creatorId') creatorId: string, @Headers() headers: Record<string, string | undefined>, @Body() body: unknown) {
     const userId = authenticatedUser(headers);
-    const ids = validateReadBatch(body, true);
+    const through = body && typeof body === 'object' && !Array.isArray(body) && 'throughMessageId' in body
+      ? (body as { throughMessageId: unknown }).throughMessageId : undefined;
+    const cursor = through !== undefined ? (body as { cursor?: unknown }).cursor : undefined;
+    if (through !== undefined && (
+      Object.keys(body as object).some(key => key !== 'throughMessageId' && key !== 'cursor') ||
+      typeof through !== 'string' || !EROS_MESSAGE_ID_PATTERN.test(through) ||
+      (cursor !== undefined && (typeof cursor !== 'string' || cursor.length < 1 || cursor.length > 1024))
+    )) {
+      throw new BadRequestException({ code: 'invalid_read_batch' });
+    }
+    const ids = through === undefined ? validateReadBatch(body, true) : null;
     try {
       const creator = await findApprovedCreator(creatorId, userId);
       if (isErosChatAllowed(userId, creatorId)) {
         await requireMessageAgeAssurance(userId);
         if (await canRouteErosChat(userId, creator)) {
           const session = await findErosSession(userId, creatorId, creator.profile?.isTestPersona === true);
-          if (!session) return { acknowledgedMessageIds: [] };
-          const acknowledgedMessageIds = await markErosAssistantMessagesRead(prisma, userId, creatorId, session.sessionId, ids);
+          if (!session) {
+            if (through !== undefined) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 404);
+            return { acknowledgedMessageIds: [] };
+          }
+          if (typeof through === 'string') {
+            const client = createErosEngineClient();
+            if (!client) throw new ErosAdapterError('eros_disabled');
+            return await markErosAssistantMessagesReadThrough(prisma, client, userId, creatorId, session.sessionId, session.userId, through, process.env.EROS_JWT_SECRET ?? '', cursor as string | undefined);
+          }
+          const acknowledgedMessageIds = await markErosAssistantMessagesRead(prisma, userId, creatorId, session.sessionId, ids!);
           return { acknowledgedMessageIds };
         }
       }
+      if (through !== undefined) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
       return { acknowledgedMessageIds: [] };
     } catch (error) {
       if (error instanceof HttpException) throw error;

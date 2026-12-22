@@ -53,6 +53,17 @@ test('unread and acknowledgement require a GPoint session before touching upstre
   const controller=new MessagesController();
   await assert.rejects(controller.unread({}), (e:any)=>e.getStatus()===401);
   await assert.rejects(controller.read('creator',{}, {messageIds:[]}), (e:any)=>e.getStatus()===401);
+  await assert.rejects(controller.read('creator',{}, {throughMessageId:'message_1'}), (e:any)=>e.getStatus()===401);
+});
+
+test('read-through rejects unsafe cursors and client-selected identities before accessing data', async () => {
+  const controller = new MessagesController();
+  const headers = { authorization: `Bearer ${createSession('test-user')}` };
+  for (const body of [
+    { throughMessageId: '../../other' }, { throughMessageId: '' }, { throughMessageId: null },
+    { throughMessageId: 'message_1', userId: 'other' }, { throughMessageId: 'message_1', messageIds: ['message_2'] },
+    { throughMessageId: 'message_1', cursor: null }, { throughMessageId: 'message_1', cursor: 'x'.repeat(1025) },
+  ]) await assert.rejects(controller.read('creator', headers, body), (e:any)=>e.getStatus()===400);
 });
 
 test('Messages state uses GPoint state and never calls a configured legacy AGATA service', async () => {

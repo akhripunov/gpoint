@@ -144,7 +144,7 @@ export const myAiTestChatSend=(creatorId:string,body:{clientMessageId:string;tex
 export const myAiTestChatReset=(creatorId:string,resetRequestId:string,generation:number)=>request<MyAiTestChatPage>(`${myAiTestChatPath(creatorId)}/reset`,{method:'POST',body:JSON.stringify({resetRequestId,generation})});
 
 export const messagesUnread=(signal?:AbortSignal)=>request<MessagesUnreadDTO>('/messages/unread',{signal});
-export const markCreatorMessagesRead=(creatorId:string,messageIds:string[])=>request<{acknowledgedMessageIds:string[]}>(`/messages/creator/${encodeURIComponent(creatorId)}/read`,{method:'POST',body:JSON.stringify({messageIds})});
+export const markCreatorMessagesReadThrough=(creatorId:string,throughMessageId:string,signal?:AbortSignal,cursor?:string)=>request<{throughMessageId:string;complete:boolean;nextCursor:string|null}>(`/messages/creator/${encodeURIComponent(creatorId)}/read`,{method:'POST',body:JSON.stringify({throughMessageId,cursor}),signal},60000);
 export type CreatorInboxMessageDTO={id:string;subscriberId:string;subscriberName:string;lastMessagePreview:string;lastMessageRole:'subscriber'|'character';lastMessageAt:string;sessionCount:number};
 export type CreatorInboxDTO={creator:{id:string;displayName:string};items:CreatorInboxMessageDTO[];nextCursor:string|null};
 export const creatorMessagesInbox=(cursor?:string,query?:string)=>request<CreatorInboxDTO>(`/creator/me/messages?limit=20${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}${query?`&q=${encodeURIComponent(query)}`:''}`);

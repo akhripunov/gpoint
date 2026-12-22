@@ -1,16 +1,16 @@
 import {expect,test,type Page} from '@playwright/test';
 import {installMiniAppBrowserMocks} from './miniapp-mocks';
 
-async function unreadFixture(page:Page, options:{count?:number;other?:number;long?:boolean;failReads?:number;staleInbox?:boolean}={}) {
+async function unreadFixture(page:Page, options:{count?:number;other?:number;long?:boolean;failReads?:number;staleInbox?:boolean;chunked?:boolean}={}) {
   const {errors}=await installMiniAppBrowserMocks(page,{chatHistoryAccepted:true});
   const count=options.count??2;
   const rows=Array.from({length:count},(_,i)=>({id:`2396112c-8425-440b-890a-${String(i).padStart(12,'0')}`,role:'assistant',text:`Incoming ${i} ${options.long?'Long visible text. '.repeat(90):''}`,occurredAt:new Date().toISOString(),incomingReadAt:null as string|null}));
-  const state={summaryCalls:0,inboxCalls:0,reads:[] as string[][],failReads:options.failReads??0,holdNext:false,held:false,release:()=>{},hidden:false,other:options.other??0};
+  const state={cursors:[] as Array<string|undefined>,summaryCalls:0,inboxCalls:0,reads:[] as string[][],failReads:options.failReads??0,holdNext:false,held:false,release:()=>{},hidden:false,other:options.other??0};
   await page.route('http://127.0.0.1:5399/messages**',async route=>{
     if(route.request().method()==='OPTIONS'){await route.fallback();return;}
     const path=new URL(route.request().url()).pathname;
     const headers={'access-control-allow-origin':'http://127.0.0.1:5389','access-control-allow-credentials':'true'};
-    const n=rows.filter(r=>r.incomingReadAt===null).length;
+    const n=rows.filter(r=>r.role==='assistant'&&r.incomingReadAt===null).length;
     let data:any;let status=200;
     if(path==='/messages/unread'){
       state.summaryCalls++;data={totalUnread:n+state.other,items:[...(n?[{creatorId:'browser-smoke-model-id',unreadCount:n}]:[]),...(state.other?[{creatorId:'other',unreadCount:state.other}]:[])]};
@@ -18,10 +18,15 @@ async function unreadFixture(page:Page, options:{count?:number;other?:number;lon
     }else if(path==='/messages/state')data={enabled:true,chatHistory:true,onboardingCompleted:true,disclosureRequired:false,longTermMemory:false,memoryOptIn:false,aiAvailable:true};
     else if(path==='/messages'){state.inboxCalls++;data={items:[{creator:{id:'browser-smoke-model-id',slug:'models_hub',displayName:'Models Hub',avatarUrl:null,verified:true},lastMessagePreview:'Incoming',lastMessageRole:'assistant',lastMessageAt:new Date().toISOString(),unreadCount:options.staleInbox?count:n}],nextCursor:null};}
     else if(path.endsWith('/read')){
-      const ids=route.request().postDataJSON().messageIds;state.reads.push(ids);
+      const body=route.request().postDataJSON(); const anchor=body.throughMessageId as string; state.reads.push([anchor]); state.cursors.push(body.cursor);
       if(state.failReads-->0){status=503;data={code:'MESSAGES_TEMPORARILY_UNAVAILABLE'};}
-      else {for(const row of rows)if(ids.includes(row.id))row.incomingReadAt=new Date().toISOString();data={acknowledgedMessageIds:ids};}
-    }else if(path==='/messages/creator/browser-smoke-model-id')data={creator:{id:'browser-smoke-model-id',slug:'models_hub',displayName:'Models Hub'},items:rows,nextCursor:null};
+      else {const end=rows.findIndex(row=>row.id===anchor);if(end<0){status=404;data={code:'NOT_FOUND'};}else if(options.chunked&&!body.cursor){data={throughMessageId:anchor,complete:false,nextCursor:'signed-next'};}
+      else {for(const row of rows.slice(0,end+1))if(row.role==='assistant')row.incomingReadAt=new Date().toISOString();data={throughMessageId:anchor,complete:true,nextCursor:null};}}
+    }else if(path==='/messages/creator/browser-smoke-model-id'){
+      const cursor=new URL(route.request().url()).searchParams.get('cursor');
+      const end=cursor?Number(cursor):rows.length;const start=Math.max(0,end-50);
+      data={creator:{id:'browser-smoke-model-id',slug:'models_hub',displayName:'Models Hub'},items:rows.slice(start,end),nextCursor:start?String(start):null};
+    }
     else{await route.fallback();return;}
     try{await route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(data)});}catch(error){if(!route.request().failure())throw error;}
   });
@@ -40,15 +45,48 @@ test('unread count updates outside Messages and background polling pauses',async
   expect(state.reads).toEqual([]);
 });
 
-test('offscreen incoming rows stay unread until scrolled into view',async({page})=>{
+test('reaching the bottom acknowledges the whole incoming prefix including offscreen rows',async({page})=>{
+  const {state,rows}=await unreadFixture(page,{count:120,long:true});
+  await page.goto('/messages/models_hub');
+  await expect(page.locator('.chat-bubble')).toHaveCount(50);
+  await expect.poll(()=>rows.filter(row=>row.incomingReadAt===null).length).toBe(0);
+  expect(state.reads[0]).toEqual([rows.at(-1)!.id]);
+  await page.locator('.chat-history').evaluate(el=>{el.scrollTop=0;});
+  expect(rows.every(row=>row.incomingReadAt!==null)).toBe(true);
+  await page.getByRole('button',{name:'Load earlier messages'}).click();
+  await expect(page.locator('.chat-bubble')).toHaveCount(100);
+  await expect(page.getByRole('button',{name:'Load earlier messages'})).toBeVisible();
+});
+
+test('long histories follow the server continuation before clearing badges',async({page})=>{
+  const {state,rows}=await unreadFixture(page,{count:270,chunked:true});
+  await page.goto('/messages/models_hub');
+  await expect.poll(()=>rows.filter(row=>row.incomingReadAt===null).length).toBe(0);
+  expect(state.cursors).toEqual([undefined,'signed-next']);
+});
+
+test('an outgoing final message also acknowledges earlier incoming messages',async({page})=>{
+  const {state,rows}=await unreadFixture(page,{count:2});
+  rows[1].role='user';
+  await page.goto('/messages/models_hub');
+  await expect.poll(()=>rows[0].incomingReadAt).not.toBeNull();
+  expect(state.reads[0]).toEqual([rows[1].id]);
+  expect(rows[1].incomingReadAt).toBeNull();
+});
+
+test('scrolling up prevents acknowledgement of a new arrival until returning to the bottom',async({page})=>{
   const {state,rows}=await unreadFixture(page,{count:12,long:true});
   await page.goto('/messages/models_hub');
-  await expect(page.locator('.chat-bubble')).toHaveCount(12);
-  await expect.poll(()=>state.reads.flat().length).toBeGreaterThan(0);
-  expect(new Set(state.reads.flat()).size).toBeLessThan(12);
-  expect(rows[0].incomingReadAt).toBeNull();
-  await page.locator('.chat-history').evaluate(el=>{el.scrollTop=0;});
-  await expect.poll(()=>rows[0].incomingReadAt).not.toBeNull();
+  await expect.poll(()=>state.reads.length).toBeGreaterThan(0);
+  const history=page.locator('.chat-history');
+  await history.evaluate(el=>{el.scrollTop=0;});
+  await page.waitForTimeout(200);
+  const newRow={...rows[0],id:'2396112c-8425-440b-890a-999999999999',text:'New arrival',occurredAt:new Date(Date.now()+1000).toISOString(),incomingReadAt:null};
+  rows.push(newRow);
+  await expect(page.getByText('New arrival')).toBeAttached({timeout:8000});
+  expect(newRow.incomingReadAt).toBeNull();
+  await history.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  await expect.poll(()=>newRow.incomingReadAt).not.toBeNull();
 });
 
 test('hidden chat does not acknowledge messages and read failures retry without clearing early',async({page})=>{
