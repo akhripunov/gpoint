@@ -429,6 +429,18 @@ export function creatorAgreementConfig(env: NodeJS.ProcessEnv = process.env) {
   } catch { return null; }
 }
 
+// Re-entry may only continue a connection the user explicitly authorized.
+async function hasAutomaticConnectionConsent(tx: any, userId: string, challengeId: string) {
+  const consent = await tx.productEvent.findFirst({ where: {
+    userId, eventType: CONSENT_REQUEST, entityType: 'TELEGRAM_CHALLENGE', entityId: challengeId,
+  } });
+  if (consent?.metadataJson?.version !== CHANNEL_RIGHTS_VERSION) return false;
+  const agreement = creatorAgreementConfig();
+  if (!agreement) return true;
+  const acceptance = await tx.creatorAgreementAcceptance.findUnique({ where: { userId_version: { userId, version: agreement.version } } });
+  return acceptance?.documentUrl === agreement.url;
+}
+
 @Controller('creator/channel')
 export class TelegramConnectionController {
   @Get('agreement')
@@ -458,12 +470,14 @@ export class TelegramConnectionController {
     const owner = await prisma.creatorOwner.findFirst({ where: { userId: id }, select: { creatorId: true } });
     const channel = owner ? await prisma.telegramChannel.findUnique({ where: { creatorId: owner.creatorId } }) : null;
     if (channel?.status === 'CONNECTED' || (channel?.disconnectedAt && channel.disconnectedAt >= challenge.createdAt)) return { status: 'NONE' };
-    return { status: challenge.expiresAt > new Date() ? 'VERIFYING' : 'RECOVERABLE', challengeId: challenge.id };
+    return { status: challenge.expiresAt > new Date() ? 'VERIFYING' : 'RECOVERABLE', challengeId: challenge.id,
+      canAutoResume: await hasAutomaticConnectionConsent(prisma, id, challenge.id) };
   }
 
   @Post('start')
-  async startChannel(@Headers() h: Record<string, string | undefined>, @Body() body: { agreementVersion?: unknown; accepted?: unknown; importConsentVersion?: unknown; recoverPrevious?: unknown; resumeAttemptId?: unknown } = {}) {
+  async startChannel(@Headers() h: Record<string, string | undefined>, @Body() body: { agreementVersion?: unknown; accepted?: unknown; importConsentVersion?: unknown; recoverPrevious?: unknown; resumeAttemptId?: unknown; autoResume?: unknown } = {}) {
     const { userId: id, user } = await authenticated(h); if (user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel selection');
+    if (body.autoResume === true && (body.agreementVersion !== undefined || body.accepted !== undefined || body.importConsentVersion !== undefined)) throw new BadRequestException('Invalid automatic connection');
     const agreement = creatorAgreementConfig();
     if (agreement && body.accepted === true && body.agreementVersion === agreement.version) {
       const acceptance = await prisma.creatorAgreementAcceptance.upsert({ where: { userId_version: { userId: id, version: agreement.version } },
@@ -483,6 +497,7 @@ export class TelegramConnectionController {
       const now = new Date();
       // An expired attempt can be resumed only with its original, actor-bound evidence.
       if (body.resumeAttemptId !== undefined && (typeof body.resumeAttemptId !== 'string' || recover)) throw new BadRequestException('Invalid connection attempt');
+      if (body.autoResume === true && (typeof body.resumeAttemptId !== 'string' || body.importConsentVersion !== undefined || body.accepted !== undefined)) throw new BadRequestException('Invalid automatic connection');
       const resume = typeof body.resumeAttemptId === 'string' ? await tx.creatorChannelInstallAttempt.findFirst({
         where: { id: body.resumeAttemptId, gpointUserId: id, telegramUserId: user.telegramUserId, state: 'WAITING_FOR_TELEGRAM' },
       }) : null;
@@ -490,6 +505,7 @@ export class TelegramConnectionController {
       if (body.resumeAttemptId !== undefined && (!resumedChallenge || resumedChallenge.userId !== id || resumedChallenge.preparedButtonId || resumedChallenge.usedAt || !resumedChallenge.telegramChatId
         || (previous?.disconnectedAt && previous.disconnectedAt >= resumedChallenge.createdAt))) throw new BadRequestException('Connection attempt cannot be resumed');
       if (resumedChallenge) {
+        if (body.autoResume === true && !await hasAutomaticConnectionConsent(tx, id, resumedChallenge.id)) throw new BadRequestException('Connection consent unavailable');
         const proof = await tx.telegramChannelInstallEvidence.findFirst({ where: {
           actorTelegramUserId: user.telegramUserId, telegramChatId: resumedChallenge.telegramChatId!, chatType: 'channel',
           newBotStatus: 'administrator', attemptId: resumedChallenge.id, attempt: { gpointUserId: id },

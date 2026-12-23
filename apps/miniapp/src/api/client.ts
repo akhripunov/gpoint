@@ -54,7 +54,8 @@ export const creatorChannelSelectionStatus=(challengeId:string)=>request<any>(`/
 export const completeCreatorChannelSelection=(challengeId:string)=>request<any>('/creator/channel/selection/complete',{method:'POST',body:JSON.stringify({challengeId})});
 export const creatorAgreement=()=>request<{agreement:{version:string;url:string}|null}>('/creator/channel/agreement');
 export const startTelegramChannelConnection=(agreementVersion?:string,recoverPrevious=false,resumeAttemptId?:string)=>request<any>('/creator/channel/start',{method:'POST',body:JSON.stringify({importConsentVersion:'channel-rights-v4',...(agreementVersion ? {agreementVersion,accepted:true} : {}),...(recoverPrevious ? {recoverPrevious:true} : {}),...(resumeAttemptId ? {resumeAttemptId} : {})})});
-export const pendingTelegramChannelConnection=()=>request<{status:'NONE'|'WAITING_FOR_CHANNEL'|'VERIFYING'|'RECOVERABLE';challengeId?:string}>('/creator/channel/pending');
+export const pendingTelegramChannelConnection=()=>request<{status:'NONE'|'WAITING_FOR_CHANNEL'|'VERIFYING'|'RECOVERABLE';challengeId?:string;canAutoResume?:boolean}>('/creator/channel/pending');
+export const resumeSavedTelegramChannelConnection=(challengeId:string)=>request<{status:string;challengeId?:string}>('/creator/channel/start',{method:'POST',body:JSON.stringify({resumeAttemptId:challengeId,autoResume:true})});
 export const telegramChannelConnectionStatus=(challengeId:string)=>request<any>(`/creator/channel/start/${encodeURIComponent(challengeId)}`);
 export const openTelegramStartChannel=()=>{const url='https://t.me/gpointappbot?startchannel&admin=post_messages';const webApp=telegramWebApp();if(typeof webApp?.openTelegramLink!=='function')throw new ApiError(426,'Update Telegram to connect a channel.');webApp.openTelegramLink(url);};
 export function requestCreatorTelegramChannel(requestId: string) {

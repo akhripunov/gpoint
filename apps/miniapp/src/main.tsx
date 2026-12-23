@@ -3,6 +3,7 @@ import { ReelCard } from "./reel-card";
 import { ModelProfileHeader } from "../../../packages/contracts/src/model-profile-header.js";
 import { PostCard } from "./post-card";
 import { ChannelConnection } from "./channel-connection";
+import { SavedChannelRecovery } from "./saved-channel-recovery";
 import { translateFor, tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
 import { updateAppLanguage } from "./api/client";
 import "./boot-diagnostics";
@@ -80,7 +81,7 @@ import {
   AdminPanel,
   CreatorWorkspaceDashboard,
 } from "./platform-ui";
-import { AvatarImage, BackButton, BottomNav, GPointMenu, GPointToastProvider, ProfileModeSwitch } from "./ui";
+import { AvatarImage, BackButton, BottomNav, GPointMenu, GPointToastProvider, ProfileModeSwitch, useGPointToast } from "./ui";
 import { creatorChannelAvatarSource } from "./avatar-display.js";
 import { MessagesInbox, ModelChat } from "./messages-ui";
 import { GiftSheet } from "./gifts-ui";
@@ -1091,6 +1092,7 @@ function Feed({
 }
 function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (user: any) => void }) {
   const qc = useQueryClient();
+  const toast = useGPointToast();
   const [linkedPostId, setLinkedPostId] = useState(() => {
     const path = window.location.pathname.match(/^\/post\/([a-zA-Z0-9_-]{1,128})\/?$/)?.[1];
     const start = (new URLSearchParams(location.search).get("gpointLaunch") || telegramModelStartParam())?.match(/^post_([a-zA-Z0-9_-]{1,128})$/)?.[1];
@@ -1136,7 +1138,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     catch (error) { setLanguagePreference(previousPreference); setLanguage(previous); setUiLanguage(previous); void qc.invalidateQueries({ predicate: q => ["feed", "posts", "creator", "reels", "creator-imported-content", "linked-post"].includes(String(q.queryKey[0])) }); throw error; }
   };
   const unread = useMessagesUnread();
-  const creatorAccessQuery = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe, enabled: screen === "account", retry: false });
+  const creatorAccessQuery = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe, retry: false });
   const creatorModeAvailable = hasCreatorModeAccess(creatorAccessQuery.data);
   const [accountView, setAccountView] = useState<"profile" | "creator">(
     creatorRoute ? "creator" : "profile",
@@ -1191,6 +1193,22 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     const path = next === "admin" ? "/admin" : next === "account" ? "/creator" : next === "messages" ? "/messages" : "/";
     if (next !== "stars" && window.location.pathname !== path) window.history.pushState({ gpoint: true }, "", path);
     setScreen(next);
+  };
+  const finishSavedChannelRecovery = () => {
+    void qc.invalidateQueries({ queryKey: ["creator-me"] });
+    void qc.invalidateQueries({ queryKey: ["telegram-channel"] });
+    void qc.invalidateQueries({ queryKey: ["creator-channel-pending"] });
+    if (!linkedPostId && (screen === "for-you" || screen === "account")) {
+      navigate("account");
+      setAccountView("creator");
+    }
+  };
+  const showSavedChannelRecovery = () => {
+    toast.error(tr("Couldn't verify the connection yet."));
+    if (!linkedPostId && (screen === "for-you" || screen === "account")) {
+      navigate("account");
+      setAccountView("creator");
+    }
   };
   const openProfilePost = (id: string) => {
     window.history.pushState({ gpoint: true, fromModelProfile: true }, "", `/post/${encodeURIComponent(id)}`);
@@ -1274,6 +1292,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const activeNavigation = screen === "profile" || screen === "stars" || screen === "invite-friends" ? "account" : screen === "following" ? "for-you" : screen;
   return (
     <div className={`app-shell${screen === "reels" ? " reels-screen" : ""}${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" || screen === "following" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}${screen === "invite-friends" ? " invite-friends-screen" : ""}`}>
+      {creatorAccessQuery.isSuccess && !creatorAccessQuery.data?.creatorRegistered && <SavedChannelRecovery onConnected={finishSavedChannelRecovery} onAttention={showSavedChannelRecovery} />}
       {screen !== "chat" && screen !== "stars" && screen !== "invite-friends" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
         onHome={creatorWorkspace ? undefined : screen === "profile" ? backToFeed : () => navigate("for-you")}

@@ -1,6 +1,31 @@
 import { test, expect } from './test';
 import { creatorPage } from './helpers';
 
+test('a returning creator resumes a verified saved installation from the home screen', async ({ page }) => {
+  let connected = false;
+  let payload: unknown;
+  await page.route('**/creator/me', route => route.fulfill({ json: { creator: connected ? { id: 'creator', status: 'APPROVED' } : null, creatorRegistered: connected } }));
+  await page.route('**/creator/channel/pending', route => route.fulfill({ json: connected ? { status: 'NONE' } : { status: 'RECOVERABLE', challengeId: 'saved-attempt', canAutoResume: true } }));
+  await page.route('**/creator/channel/start', route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { status: 'VERIFYING', challengeId: 'saved-attempt' } }); });
+  await page.route('**/creator/channel/start/saved-attempt', route => { connected = true; return route.fulfill({ json: { status: 'CONNECTED' } }); });
+  await page.goto('/?e2eUserId=290000001');
+  await expect(page.getByRole('region', { name: 'Creator Dashboard' })).toBeVisible();
+  expect(payload).toEqual({ resumeAttemptId: 'saved-attempt', autoResume: true });
+});
+
+test('a saved attempt without consent never resumes automatically', async ({ page }) => {
+  let starts = 0;
+  await page.route('**/creator/me', route => route.fulfill({ json: { creator: null, creatorRegistered: false } }));
+  await page.route('**/creator/channel/pending', route => route.fulfill({ json: { status: 'RECOVERABLE', challengeId: 'saved-attempt', canAutoResume: false } }));
+  await page.route('**/creator/channel/start', route => { starts++; return route.fulfill({ json: {} }); });
+  await page.goto('/?e2eUserId=290000002');
+  await expect(page.getByRole('button', { name: 'Profile', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
+  await page.getByRole('button', { name: 'Become a creator' }).click();
+  await expect(page.getByRole('button', { name: 'Resume connection' })).toBeVisible();
+  expect(starts).toBe(0);
+});
+
 test('reopening onboarding restores verification and offers explicit recovery after expiry', async ({ page }) => {
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({ contentType: 'application/javascript',
     body: `window.Telegram = { WebApp: { initData: '', initDataUnsafe: { user: { language_code: 'en' } }, ready() {}, openTelegramLink() { window.openedAgain = true; } } };` }));
