@@ -7,9 +7,11 @@ test('prepared channel button has required text, channel filter and complete rig
   assert.equal(button.text, 'Select Telegram channel');
   assert.equal(button.request_chat.chat_is_channel, true);
   assert.equal(button.request_chat.request_id, 2_147_483_647);
-  assert.equal('bot_administrator_rights' in button.request_chat, false);
+  assert.equal(button.request_chat.bot_administrator_rights.can_post_messages, true);
+  assert.equal('can_edit_messages' in button.request_chat.bot_administrator_rights, false);
+  assert.equal(button.request_chat.bot_administrator_rights.can_promote_members, false);
   assert.equal(button.request_chat.user_administrator_rights.can_manage_chat, true);
-  assert.equal(button.request_chat.user_administrator_rights.can_promote_members, false);
+  assert.equal(button.request_chat.user_administrator_rights.can_promote_members, true);
   for (const key of ['is_anonymous', 'can_manage_chat', 'can_delete_messages', 'can_manage_video_chats', 'can_restrict_members', 'can_promote_members', 'can_change_info', 'can_invite_users', 'can_post_stories', 'can_edit_stories', 'can_delete_stories', 'can_send_welcome_messages', 'can_post_messages']) {
     const userValue = button.request_chat.user_administrator_rights[key as keyof typeof button.request_chat.user_administrator_rights];
     assert.equal(typeof userValue, 'boolean');

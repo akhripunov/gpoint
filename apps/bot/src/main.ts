@@ -104,12 +104,13 @@ if (!token) {
   bot.on('edited_channel_post', ctx => forward(ctx.update));
   bot.on('message:chat_shared', async ctx => {
     if (!webhookSecret) return;
-    await fetch(telegramInternalUrl('chat-shared', { baseUrl: process.env.GPOINT_INGEST_URL, production })!, {
+    const response = await fetch(telegramInternalUrl('chat-shared', { baseUrl: process.env.GPOINT_INGEST_URL, production })!, {
       method: 'POST',
       redirect: 'error',
       headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': webhookSecret },
       body: JSON.stringify({ from: ctx.from, chat_shared: ctx.msg.chat_shared }),
-    }).catch(() => undefined);
+    }).catch(() => null);
+    if (!response?.ok && (!response || response.status >= 500)) throw new Error('TELEGRAM_INGEST_FAILED');
   });
   const productionPayments = production && process.env.GPOINT_MONETIZATION_ENV === 'production' && Boolean(webhookSecret);
   if (starsTestMode || productionPayments) {

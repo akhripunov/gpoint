@@ -1,9 +1,10 @@
+import { ChannelSelectionOwner, clearChannelSelectionHint, readChannelSelectionHint } from "./channel-selection-resume";
 import { ModelProfileContentHeading, ModelProfileGrid, ModelProfileTile, ModelProfileSwitcher, ModelProfileAbout } from "../../../packages/contracts/src/model-profile-content.js";
 import { ReelCard } from "./reel-card";
 import { ModelProfileHeader } from "../../../packages/contracts/src/model-profile-header.js";
 import { PostCard } from "./post-card";
 import { ChannelConnection } from "./channel-connection";
-import { SavedChannelRecovery } from "./saved-channel-recovery";
+import { NativeChannelRecovery, SavedChannelRecovery } from "./saved-channel-recovery";
 import { translateFor, tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
 import { updateAppLanguage } from "./api/client";
 import "./boot-diagnostics";
@@ -45,11 +46,8 @@ import {
   removePreference,
   resetPreferences,
   setPreference,
-  startTelegramChannelConnection,
   selfAttest18Plus,
-  telegramChannelConnectionStatus,
   telegramChannel,
-  openTelegramStartChannel,
   updateUserProfile,
   myStarsTransactions,
 } from "./api/client";
@@ -1108,12 +1106,13 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     modelRouteFromLocation(window.location.pathname, launchStartParam),
   );
   const creatorRoute = initialRoute.screen === "creator";
+  const [resumeChannelSelection] = useState(() => !!readChannelSelectionHint(initialUser?.id ?? "") && ["/", "/creator", "/creator/dashboard"].includes(window.location.pathname));
   const [screen, setScreen] = useState<Screen>(
     initialRoute.screen === "profile"
       ? "profile"
       : initialRoute.screen === "admin"
         ? "admin"
-        : creatorRoute
+        : creatorRoute || resumeChannelSelection
           ? "account"
           : initialMessagesRoute?.screen ?? "for-you",
   );
@@ -1140,8 +1139,14 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const unread = useMessagesUnread();
   const creatorAccessQuery = useQuery({ queryKey: ["creator-me"], queryFn: creatorMe, retry: false });
   const creatorModeAvailable = hasCreatorModeAccess(creatorAccessQuery.data);
+  useEffect(() => {
+    if (resumeChannelSelection && window.location.pathname === "/") {
+      window.history.replaceState(window.history.state, "", "/creator");
+    }
+    if (creatorAccessQuery.data?.creatorRegistered && resumeChannelSelection) clearChannelSelectionHint();
+  }, [resumeChannelSelection, creatorAccessQuery.data?.creatorRegistered]);
   const [accountView, setAccountView] = useState<"profile" | "creator">(
-    creatorRoute ? "creator" : "profile",
+    creatorRoute || resumeChannelSelection ? "creator" : "profile",
   );
   const [referralReturn, setReferralReturn] = useState<{ screen: Screen; accountView: "profile" | "creator" }>({ screen: "account", accountView: "profile" });
   const pageRef = useRef<HTMLElement>(null);
@@ -1292,6 +1297,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const activeNavigation = screen === "profile" || screen === "stars" || screen === "invite-friends" ? "account" : screen === "following" ? "for-you" : screen;
   return (
     <div className={`app-shell${screen === "reels" ? " reels-screen" : ""}${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" || screen === "following" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}${screen === "invite-friends" ? " invite-friends-screen" : ""}`}>
+      {creatorAccessQuery.isSuccess && !linkedPostId && (screen === "for-you" || (screen === "account" && accountView === "creator")) && <NativeChannelRecovery onConnected={finishSavedChannelRecovery} />}
       {creatorAccessQuery.isSuccess && !creatorAccessQuery.data?.creatorRegistered && <SavedChannelRecovery onConnected={finishSavedChannelRecovery} onAttention={showSavedChannelRecovery} />}
       {screen !== "chat" && screen !== "stars" && screen !== "invite-friends" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
@@ -1556,7 +1562,7 @@ function AuthenticatedApp() {
     );
   if (ageState !== "ready") return null;
   markBootStage("MAIN_VIEW_RENDER_STARTED");
-  const view = <MessagesUnreadProvider key={user?.id ?? ""} userId={user?.id ?? ""}><App initialUser={user} onUserUpdate={setUser} /></MessagesUnreadProvider>;
+  const view = <MessagesUnreadProvider key={user?.id ?? ""} userId={user?.id ?? ""}><ChannelSelectionOwner.Provider value={user?.id ?? ""}><App initialUser={user} onUserUpdate={setUser} /></ChannelSelectionOwner.Provider></MessagesUnreadProvider>;
   markBootStage("MAIN_VIEW_RENDER_FINISHED");
   return view;
 }

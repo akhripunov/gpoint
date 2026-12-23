@@ -1,34 +1,65 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { creatorAgreement, openTelegramStartChannel, pendingTelegramChannelConnection, startTelegramChannelConnection, telegramChannelConnectionStatus } from './api/client';
+import {
+  acknowledgeCreatorChannelSelection, creatorAgreement, creatorChannelSelectionStatus, pendingCreatorChannelSelection,
+  prepareCreatorChannelSelection, requestCreatorTelegramChannel, pendingTelegramChannelConnection,
+  startTelegramChannelConnection, telegramChannelConnectionStatus,
+} from './api/client';
 import { tr } from './i18n';
 import { Button } from './ui/components';
+import { ChannelSelectionOwner, clearChannelSelectionHint, readChannelSelectionHint, saveChannelSelectionHint } from './channel-selection-resume';
 
 export function ChannelConnection({ onConnected, previousChannelTitle }: { onConnected: () => void; previousChannelTitle?: string }) {
   const client = useQueryClient();
+  const ownerId = useContext(ChannelSelectionOwner);
   const agreement = useQuery({ queryKey: ['creator-agreement'], queryFn: creatorAgreement, retry: false });
-  const [challengeId, setChallengeId] = useState('');
+  const [challengeId, setChallengeId] = useState(() => readChannelSelectionHint(ownerId)?.challengeId ?? '');
+  const [recovery, setRecovery] = useState(false);
   const [opening, setOpening] = useState(false);
-  const [error, setError] = useState(false);
-  const [accessDenied, setAccessDenied] = useState(false);
-  const [selectionExpired, setSelectionExpired] = useState(false);
+  const [ignorePending, setIgnorePending] = useState(false);
   const [recoverable, setRecoverable] = useState('');
-  const [waiting, setWaiting] = useState(false);
-  const restored = useRef(false);
-  const pending = useQuery({ queryKey: ['creator-channel-pending'], queryFn: pendingTelegramChannelConnection, retry: 1 });
-  const status = useQuery({ queryKey: ['creator-channel-start-status', challengeId],
-    queryFn: () => telegramChannelConnectionStatus(challengeId), enabled: !!challengeId,
-    refetchInterval: 1500, retry: false });
+  const [error, setError] = useState<'connection' | 'telegram' | null>(null);
+  const openingRef = useRef(false);
+  const completed = useRef(false);
+  const callbackRef = useRef(onConnected);
+  callbackRef.current = onConnected;
+  const pending = useQuery({ queryKey: ['creator-channel-selection-pending'], queryFn: pendingCreatorChannelSelection,
+    enabled: !challengeId && !opening && !ignorePending, refetchInterval: 3000, retry: false });
+  const legacyPending = useQuery({ queryKey: ['creator-channel-pending'], queryFn: pendingTelegramChannelConnection, retry: 1 });
   useEffect(() => {
-    if (restored.current || opening || !pending.isFetchedAfterMount || !pending.isSuccess || !pending.data) return;
-    restored.current = true;
-    if (!pending.data.challengeId) return;
-    if (pending.data.status === 'VERIFYING' || pending.data.status === 'WAITING_FOR_CHANNEL') {
-      client.removeQueries({ queryKey: ['creator-channel-start-status', pending.data.challengeId], exact: true });
+    if (challengeId || opening || ignorePending || !legacyPending.isFetchedAfterMount || !legacyPending.data?.challengeId) return;
+    const saved = legacyPending.data;
+    if (saved.status === 'RECOVERABLE') setRecoverable(saved.challengeId!);
+    else if (saved.status === 'VERIFYING') { setRecovery(true); setChallengeId(saved.challengeId!); }
+  }, [challengeId, opening, ignorePending, legacyPending.data, legacyPending.isFetchedAfterMount]);
+  useEffect(() => {
+    if (!challengeId && !opening && !ignorePending && pending.data?.challengeId) {
+      setRecovery(false);
       setChallengeId(pending.data.challengeId);
     }
-    if (pending.data.status === 'RECOVERABLE') setRecoverable(pending.data.challengeId);
-  }, [pending.data, pending.isFetchedAfterMount, pending.isSuccess, opening, client]);
+  }, [challengeId, opening, ignorePending, pending.data?.challengeId]);
+  const status = useQuery({ queryKey: ['creator-channel-status', recovery, challengeId],
+    queryFn: () => recovery ? telegramChannelConnectionStatus(challengeId) : creatorChannelSelectionStatus(challengeId),
+    enabled: !!challengeId, refetchInterval: 1500, retry: false });
+  useEffect(() => {
+    if (!challengeId) return;
+    if (status.data?.status === 'CONNECTED' && !completed.current) {
+      completed.current = true;
+      clearChannelSelectionHint();
+      if (!recovery) void acknowledgeCreatorChannelSelection(challengeId).catch(() => undefined);
+      void Promise.all([
+        client.invalidateQueries({ queryKey: ['creator-me'] }),
+        client.invalidateQueries({ queryKey: ['telegram-channel'] }),
+        client.invalidateQueries({ queryKey: ['creator-channel-selection-pending'] }),
+      ]).then(() => callbackRef.current());
+    } else if (status.data?.status === 'RECOVERABLE') {
+      setRecoverable(challengeId); setIgnorePending(true); setChallengeId('');
+    } else if (status.data?.status === 'FAILED') {
+      clearChannelSelectionHint();
+      setIgnorePending(true); setChallengeId(''); setError('connection');
+    }
+  }, [challengeId, recovery, status.data?.status, client]);
+
   useEffect(() => {
     if (!challengeId) return;
     const resume = () => { if (document.visibilityState === 'visible') void status.refetch(); };
@@ -36,48 +67,49 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
     document.addEventListener('visibilitychange', resume);
     return () => { window.removeEventListener('focus', resume); document.removeEventListener('visibilitychange', resume); };
   }, [challengeId, status.refetch]);
-  useEffect(() => {
-    if (!challengeId) return;
-    if (status.data?.status === 'CONNECTED') {
-      setChallengeId('');
-      void client.invalidateQueries({ queryKey: ['creator-me'] });
-      void client.invalidateQueries({ queryKey: ['telegram-channel'] });
-      onConnected();
-    } else if (status.data?.status === 'RECOVERABLE') {
-      setRecoverable(challengeId); setChallengeId(''); setWaiting(false);
-    } else if (status.data?.status === 'FAILED') {
-      setAccessDenied(status.data.reason === 'ACCESS_DENIED' || status.data.reason === 'CHANNEL_UNAVAILABLE');
-      setSelectionExpired(status.data.reason === 'SELECTION_EXPIRED');
-      setError(true);
-      setChallengeId(''); setWaiting(false);
-    } else if (status.data?.status === 'WAITING_FOR_CHANNEL') setWaiting(true);
-    else if (status.data?.status === 'VERIFYING') setWaiting(false);
-  }, [challengeId, status.data?.status, client, onConnected]);
+
   const connect = async (recoverPrevious = false, resumeAttemptId?: string) => {
-    if (opening || agreement.isLoading) return;
-    restored.current = true;
-    setOpening(true); setError(false); setAccessDenied(false); setSelectionExpired(false); setChallengeId(''); setRecoverable(''); setWaiting(false);
+    if (openingRef.current || agreement.isLoading || agreement.isError) return;
+    openingRef.current = true;
+    setOpening(true); setIgnorePending(true); setError(null); setChallengeId(''); setRecovery(recoverPrevious || !!resumeAttemptId); setRecoverable('');
     try {
-      const result = await startTelegramChannelConnection(agreement.data?.agreement?.version, recoverPrevious, resumeAttemptId);
-      if (result.status === 'CONNECTED') { await client.invalidateQueries({ queryKey: ['creator-me'] }); await client.invalidateQueries({ queryKey: ['telegram-channel'] }); onConnected(); return; }
-      client.removeQueries({ queryKey: ['creator-channel-start-status', result.challengeId], exact: true });
-      setChallengeId(result.challengeId);
-      if (!recoverPrevious && !resumeAttemptId && result.status !== 'VERIFYING') openTelegramStartChannel();
-    } catch { setChallengeId(''); setError(true); }
-    finally { setOpening(false); }
+      if (recoverPrevious || resumeAttemptId) {
+        const result = await startTelegramChannelConnection(agreement.data?.agreement?.version, recoverPrevious, resumeAttemptId);
+        if (result.status === 'CONNECTED') {
+          await Promise.all([client.invalidateQueries({ queryKey: ['creator-me'] }), client.invalidateQueries({ queryKey: ['telegram-channel'] })]);
+          callbackRef.current();
+        } else setChallengeId(result.challengeId);
+        return;
+      }
+      const prepared = await prepareCreatorChannelSelection(agreement.data?.agreement?.version);
+      saveChannelSelectionHint({ ...prepared, ownerId });
+      setChallengeId(prepared.challengeId);
+      const result = await requestCreatorTelegramChannel(prepared.requestId);
+      if (result !== 'sent') {
+        clearChannelSelectionHint();
+        setChallengeId('');
+        if (result !== 'cancelled') setError('telegram');
+      }
+    } catch { clearChannelSelectionHint(); setChallengeId(''); setError('connection'); }
+    finally { openingRef.current = false; setOpening(false); }
   };
   return <section className="account channel-connection" aria-label={tr('Connect Telegram channel')}>
     <h1>{tr('Connect your Telegram channel')}</h1>
     <p className="profile-bio">{tr('Choose your channel and grant the GPoint bot administrator rights to automatically import posts.')}</p>
     <p className="profile-bio">{tr('By connecting a channel, you confirm you have rights to its content.')} {tr("GPoint automatically imports and analyzes eligible posts with AI (DeepSeek).")}{agreement.data?.agreement && <> {tr('You also accept the')} <a href={agreement.data.agreement.url} target="_blank" rel="noopener noreferrer">{tr('Creator Agreement terms')}</a>.</>}</p>
-    <Button onClick={() => void connect()} disabled={opening || agreement.isLoading || pending.isLoading}>{tr(challengeId || recoverable ? 'Connect another channel' : 'Connect channel')}</Button>
-    {recoverable && <><p role="status">{tr('Your channel selection was saved. Resume to verify access.')}</p><Button variant="secondary" onClick={() => void connect(false, recoverable)} disabled={opening || agreement.isLoading}>{tr('Resume connection')}</Button></>}
-    {previousChannelTitle && <Button variant="secondary" onClick={() => void connect(true)} disabled={opening || agreement.isLoading}>{tr('Verify previous channel')}: {previousChannelTitle}</Button>}
-    {challengeId && <p role="status">{tr(waiting ? 'Return to GPoint after adding the bot to your channel.' : 'Verifying connection…')}</p>}
+    <Button onClick={() => void connect()} disabled={opening || !!challengeId || agreement.isLoading || agreement.isError}>{tr('Connect channel')}</Button>
+    {recoverable && !challengeId && <><p role="status">{tr('Your channel selection was saved. Resume to verify access.')}</p><Button variant="secondary" onClick={() => void connect(false, recoverable)} disabled={opening || agreement.isLoading || agreement.isError}>{tr('Resume connection')}</Button></>}
+    {previousChannelTitle && <Button variant="secondary" onClick={() => void connect(true)} disabled={opening || !!challengeId || agreement.isLoading || agreement.isError}>{tr('Verify previous channel')}: {previousChannelTitle}</Button>}
+    {challengeId && <p role="status">{tr('Verifying connection…')}</p>}
+    {challengeId && !recovery && status.data?.status === 'READY' && <Button variant="secondary" onClick={() => {
+      clearChannelSelectionHint(); setIgnorePending(true); setChallengeId('');
+    }}>{tr('Choose channel again')}</Button>}
+    {challengeId && ['WAITING_FOR_BOT', 'WAITING_FOR_BOT_RIGHTS'].includes(status.data?.status) &&
+      <p role="status">{tr('Waiting for GPoint to receive channel administrator permissions.')}</p>}
     {challengeId && status.data?.reason === 'BOT_RIGHTS' && <p role="status">{tr('Grant GPoint permission to post in the channel.')}</p>}
-    {challengeId && status.data?.reason === 'TELEGRAM_UNAVAILABLE' && <p role="status">{tr("Couldn't verify the connection yet.")} <Button variant="secondary" onClick={() => void status.refetch()}>{tr('Retry')}</Button></p>}
-    {status.isError && challengeId && <p role="alert">{tr("Couldn't verify the connection yet.")} <Button variant="secondary" onClick={() => void status.refetch()}>{tr('Retry')}</Button></p>}
-    {pending.isError && !challengeId && <p role="alert">{tr("Couldn't verify the connection yet.")} <Button variant="secondary" onClick={() => void pending.refetch()}>{tr('Retry')}</Button></p>}
-    {error && <p role="alert">{tr(accessDenied ? 'Channel access could not be verified. Check your administrator rights.' : selectionExpired ? 'Channel selection expired. Connect again to continue.' : 'Could not open Telegram channel connection.')}</p>}
+    {challengeId && status.data?.reason === 'ACCESS_DENIED' && <p role="alert">{tr('Channel access could not be verified. Check your administrator rights.')}</p>}
+    {status.isError && challengeId && <p role="alert">{tr('Could not verify the connection yet. Retrying…')}</p>}
+    {agreement.isError && <p role="alert">{tr('Could not open Telegram channel connection.')} <button onClick={() => void agreement.refetch()}>{tr('Retry')}</button></p>}
+    {error && <p role="alert">{tr(error === 'telegram' ? 'Update Telegram to connect a channel.' : 'Could not open Telegram channel connection.')}</p>}
   </section>;
 }

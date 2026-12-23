@@ -463,30 +463,53 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     if (method === 'getMe') return new Response(JSON.stringify({ ok: true, result: { id: 999 } }), { status: 200 });
     if (method === 'getChat' && failNextChatLookup) { failNextChatLookup = false; return new Response(JSON.stringify({ ok: false, description: 'temporary Telegram error' }), { status: 503 }); }
     if (method === 'getChat') return new Response(JSON.stringify({ ok: true, result: { id: selectedChatId, type: 'channel', title: 'Test Channel' } }), { status: 200 });
-    if (method === 'getChatMember') return new Response(JSON.stringify({ ok: true, result: { status: 'administrator', can_post_messages: String(JSON.parse(String(init?.body)).user_id) !== '999' || botCanPublish } }), { status: 200 });
+    if (method === 'getChatMember') return new Response(JSON.stringify({ ok: true, result: { status: 'administrator', can_manage_chat: true, can_promote_members: true, can_post_messages: String(JSON.parse(String(init?.body)).user_id) !== '999' || botCanPublish } }), { status: 200 });
     return new Response(JSON.stringify({ ok: false, description: 'unexpected mock method' }), { status: 400 });
   };
   const created: string[] = [];
   try {
-    const prepared = await call('/creator/channel/selection/prepare', creatorToken, 'POST');
+    selectedChatId = -1001234567890;
+    const prepared = await call('/creator/channel/selection/prepare', creatorToken, 'POST', { accepted: true, agreementVersion: 'test-v1', importConsentVersion: 'channel-rights-v4' });
     assert.equal(prepared.response.status, 201); assert.equal(prepared.data.requestId, 'prepared-native-1');
+    assert.equal(typeof preparedRequestBody.user_id, 'number');
     const requestChat = preparedRequestBody.button.request_chat;
     assert.equal(requestChat.chat_is_channel, true);
     assert.equal(requestChat.user_administrator_rights.can_manage_chat, true);
-    assert.equal(requestChat.user_administrator_rights.can_promote_members, false);
-    assert.equal(requestChat.bot_administrator_rights, undefined);
+    assert.equal(requestChat.user_administrator_rights.can_promote_members, true);
+    assert.equal(requestChat.bot_administrator_rights.can_post_messages, true);
     assert.equal(requestChat.bot_is_member, undefined);
+    const sendShared = (sender: string, requestId: number) => fetch(`${base}/internal/telegram/chat-shared`, { method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'test-webhook-secret' },
+      body: JSON.stringify({ from: { id: sender }, chat_shared: { request_id: requestId, chat_id: selectedChatId } }) });
+    const nativeChallenge = await prisma.telegramConnectionChallenge.findUniqueOrThrow({ where: { id: prepared.data.challengeId } });
+    const nativeActor = (await prisma.user.findUniqueOrThrow({ where: { id: nativeChallenge.userId } })).telegramUserId.toString();
+    assert.equal((await sendShared('999999999', nativeChallenge.requestId)).status, 401);
+    assert.equal((await call('/creator/channel/selection/pending', otherToken)).data.challengeId, null);
+    failNextChatLookup = true;
+    const shared = await sendShared(nativeActor, nativeChallenge.requestId);
+    assert.equal((await shared.json() as { status: string }).status, 'VERIFYING');
+    assert.equal((await call('/creator/channel/selection/pending', creatorToken)).data.challengeId, nativeChallenge.id);
+    assert.equal((await call(`/creator/channel/selection/${nativeChallenge.id}`, otherToken)).response.status, 401);
+    assert.equal((await call(`/creator/channel/selection/${nativeChallenge.id}`, creatorToken)).data.status, 'CONNECTED');
+    assert.equal((await sendShared(nativeActor, nativeChallenge.requestId)).status, 201);
+    assert.equal((await call('/creator/channel/selection/pending', creatorToken)).data.challengeId, nativeChallenge.id);
+    assert.equal((await call('/creator/channel/selection/acknowledge', otherToken, 'POST', { challengeId: nativeChallenge.id })).response.status, 401);
+    assert.equal((await call('/creator/channel/selection/acknowledge', creatorToken, 'POST', { challengeId: nativeChallenge.id })).data.status, 'ACKNOWLEDGED');
+    assert.equal((await call('/creator/channel/selection/pending', creatorToken)).data.challengeId, null);
+    assert.equal((await call('/creator/me', creatorToken)).data.creatorRegistered, true);
     created.push(prepared.data.challengeId); const preparedChallenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: prepared.data.challengeId } });
     assert.equal(preparedChallenge?.preparedButtonId, 'prepared-native-1');
+    await call('/creator/me/telegram-channel', creatorToken, 'DELETE');
+    selectedChatId = 123;
     delete process.env.GPOINT_CREATOR_AGREEMENT_URL; delete process.env.GPOINT_CREATOR_AGREEMENT_VERSION;
     const unpublished = await call('/creator/channel/start', creatorToken, 'POST', {});
     assert.equal(unpublished.response.status, 201); created.push(unpublished.data.challengeId);
     const ownerUserId = (await prisma.creatorOwner.findFirstOrThrow({ where: { creatorId } })).userId;
-    assert.equal(await prisma.creatorAgreementAcceptance.count({ where: { userId: ownerUserId } }), 0);
+    const acceptedBefore = await prisma.creatorAgreementAcceptance.count({ where: { userId: ownerUserId } });
     process.env.GPOINT_CREATOR_AGREEMENT_URL = 'https://gpoint.example/creator-agreement'; process.env.GPOINT_CREATOR_AGREEMENT_VERSION = 'test-v1';
     const optionalAgreement = await call('/creator/channel/start', creatorToken, 'POST', {});
     assert.equal(optionalAgreement.response.status, 201);
-    assert.equal(await prisma.creatorAgreementAcceptance.count({ where: { userId: ownerUserId } }), 0);
+    assert.equal(await prisma.creatorAgreementAcceptance.count({ where: { userId: ownerUserId } }), acceptedBefore);
     created.push(optionalAgreement.data.challengeId);
     const startChannel = await call('/creator/channel/start', creatorToken, 'POST', { accepted: true, agreementVersion: 'test-v1' });
     assert.equal(startChannel.response.status, 201); assert.equal(startChannel.data.status, 'WAITING_FOR_CHANNEL'); created.push(startChannel.data.challengeId);
@@ -567,6 +590,82 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
     await prisma.telegramChannel.deleteMany({ where: { creatorId: { in: [creatorId, otherId] } } });
     await prisma.productEvent.deleteMany({ where: { creatorId: { in: [creatorId, otherId] } } });
     globalThis.fetch = previousFetch; delete process.env.TELEGRAM_BOT_TOKEN; delete process.env.TELEGRAM_WEBHOOK_SECRET; delete process.env.GPOINT_CREATOR_AGREEMENT_URL; delete process.env.GPOINT_CREATOR_AGREEMENT_VERSION;
+  }
+});
+
+test('new creator completes a native selection after the WebView closes', async () => {
+  const user = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 701n } });
+  const stranger = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) * 1_000n + 702n } });
+  const token = createSession(user.id);
+  const otherToken = createSession(stranger.id);
+  const previousFetch = globalThis.fetch;
+  const previousToken = process.env.TELEGRAM_BOT_TOKEN;
+  const previousSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const previousAgreement = process.env.GPOINT_CREATOR_AGREEMENT_URL;
+  const previousVersion = process.env.GPOINT_CREATOR_AGREEMENT_VERSION;
+  process.env.TELEGRAM_BOT_TOKEN = 'local-test-token';
+  process.env.TELEGRAM_WEBHOOK_SECRET = 'local-test-secret';
+  delete process.env.GPOINT_CREATOR_AGREEMENT_URL;
+  delete process.env.GPOINT_CREATOR_AGREEMENT_VERSION;
+  let botCanPublish = false;
+  let userCanPromote = true;
+  const chatId = '-1009876543210';
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (!url.startsWith('https://api.telegram.org/')) return previousFetch(input, init);
+    const method = url.split('/').pop();
+    const body = JSON.parse(String(init?.body));
+    const result = method === 'savePreparedKeyboardButton' ? { id: 'native-test-button' }
+      : method === 'getChat' ? { id: chatId, type: 'channel', title: 'Native test channel' }
+      : method === 'getMe' ? { id: 999 }
+      : method === 'getChatMember' ? String(body.user_id) === '999'
+        ? { status: 'administrator', can_post_messages: botCanPublish }
+        : { status: 'administrator', can_post_messages: true, can_promote_members: userCanPromote }
+      : null;
+    return Response.json({ ok: result !== null, result }, { status: result === null ? 400 : 200 });
+  };
+  try {
+    assert.equal((await call('/creator/channel/selection/prepare', token, 'POST', {})).response.status, 400);
+    const prepared = await call('/creator/channel/selection/prepare', token, 'POST', { importConsentVersion: 'channel-rights-v4' });
+    assert.equal(prepared.response.status, 201);
+    const challenge = await prisma.telegramConnectionChallenge.findUniqueOrThrow({ where: { id: prepared.data.challengeId } });
+    const deliver = (actor: string) => fetch(`${base}/internal/telegram/chat-shared`, { method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'local-test-secret' },
+      body: JSON.stringify({ from: { id: actor }, chat_shared: { request_id: challenge.requestId, chat_id: chatId } }) });
+    assert.equal((await deliver(stranger.telegramUserId.toString())).status, 401);
+    assert.equal((await (await deliver(user.telegramUserId.toString())).json() as { status: string }).status, 'VERIFYING');
+    assert.equal((await call('/creator/channel/selection/pending', otherToken)).data.challengeId, null);
+    assert.equal((await call('/creator/channel/selection/pending', token)).data.challengeId, challenge.id);
+    assert.equal((await call(`/creator/channel/selection/${challenge.id}`, token)).data.reason, 'BOT_RIGHTS');
+    assert.equal(await prisma.creatorOwner.count({ where: { userId: user.id } }), 0);
+    botCanPublish = true;
+    userCanPromote = false;
+    assert.equal((await call(`/creator/channel/selection/${challenge.id}`, token)).data.reason, 'ACCESS_DENIED');
+    userCanPromote = true;
+    assert.equal((await call(`/creator/channel/selection/${challenge.id}`, otherToken)).response.status, 401);
+    assert.equal((await call(`/creator/channel/selection/${challenge.id}`, token)).data.status, 'CONNECTED');
+    assert.equal((await call('/creator/me', token)).data.creatorRegistered, true);
+    assert.equal((await call('/creator/channel/selection/pending', token)).data.challengeId, challenge.id);
+    assert.equal((await call('/creator/channel/selection/acknowledge', token, 'POST', { challengeId: challenge.id })).data.status, 'ACKNOWLEDGED');
+    assert.equal((await call('/creator/channel/selection/pending', token)).data.challengeId, null);
+    assert.equal(await prisma.creatorOwner.count({ where: { userId: user.id } }), 1);
+    assert.equal(await prisma.creatorOwner.count({ where: { userId: stranger.id } }), 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [key, value] of Object.entries({ TELEGRAM_BOT_TOKEN: previousToken, TELEGRAM_WEBHOOK_SECRET: previousSecret,
+      GPOINT_CREATOR_AGREEMENT_URL: previousAgreement, GPOINT_CREATOR_AGREEMENT_VERSION: previousVersion })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+    const owners = await prisma.creatorOwner.findMany({ where: { userId: user.id }, select: { creatorId: true } });
+    const ids = owners.map(owner => owner.creatorId);
+    await prisma.productEvent.deleteMany({ where: { userId: { in: [user.id, stranger.id] } } });
+    await prisma.telegramConnectionChallenge.deleteMany({ where: { userId: { in: [user.id, stranger.id] } } });
+    await prisma.erosGenomeProvisioningJob.deleteMany({ where: { creatorId: { in: ids } } });
+    await prisma.telegramChannel.deleteMany({ where: { creatorId: { in: ids } } });
+    await prisma.creatorProfile.deleteMany({ where: { creatorId: { in: ids } } });
+    await prisma.creatorOwner.deleteMany({ where: { userId: user.id } });
+    await prisma.creator.deleteMany({ where: { id: { in: ids } } });
+    await prisma.user.deleteMany({ where: { id: { in: [user.id, stranger.id] } } });
   }
 });
 

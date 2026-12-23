@@ -44,12 +44,9 @@ export const telegramWebAppInfo=()=>{const webApp=telegramWebApp();return {versi
 const MIN_TELEGRAM_WEBAPP_VERSION='9.6';
 function supportsNativeChannelSelection(){const version=telegramWebApp()?.version??'';const parts=version.split('.').map(Number);return parts.length>=2&&Number.isFinite(parts[0])&&Number.isFinite(parts[1])&&(parts[0]>9||(parts[0]===9&&parts[1]>=6));}
 type PreparedChannelSelection={requestId:string;challengeId:string;expiresAt:string;supported:boolean};
-let prepareInFlight:Promise<PreparedChannelSelection>|null=null;
-let preparedChannelSelection:PreparedChannelSelection|null=null;
-let prepareAttemptCount=0;
-const prepareLifecycleId=typeof crypto!=='undefined'&&'randomUUID' in crypto?crypto.randomUUID():'local-selection-lifecycle';
-export function resetPreparedChannelSelection(){preparedChannelSelection=null;}
-export async function prepareCreatorChannelSelection(){if(preparedChannelSelection&&Date.parse(preparedChannelSelection.expiresAt)>Date.now())return preparedChannelSelection;if(prepareInFlight)return prepareInFlight;const started=Date.now();const attempt=++prepareAttemptCount;const controller=new AbortController();console.info('[GPoint] creator channel prepare started',{...telegramWebAppInfo(),onboardingLifecycleId:prepareLifecycleId,prepareAttemptCount:attempt,startedAt:new Date(started).toISOString()});const operation=(async()=>{try{const result=await request<PreparedChannelSelection>('/creator/channel/selection/prepare',{method:'POST',signal:controller.signal},12000);preparedChannelSelection=result;console.info('[GPoint] creator channel prepared',{onboardingLifecycleId:prepareLifecycleId,prepareAttemptCount:attempt,status:201,latencyMs:Date.now()-started,preparedRequestCreated:true,preparedRequestIdPresent:!!result.requestId});return result}catch(error){console.info('[GPoint] creator channel prepare failed',{onboardingLifecycleId:prepareLifecycleId,prepareAttemptCount:attempt,status:error instanceof ApiError?error.status:'unknown',latencyMs:Date.now()-started,preparedRequestCreated:false,preparedRequestIdPresent:false});throw error}})();const watchdog=new Promise<PreparedChannelSelection>((_,reject)=>setTimeout(()=>{controller.abort();reject(new ApiError(408,'Could not prepare channel selector'))},12000));prepareInFlight=Promise.race([operation,watchdog]).finally(()=>{prepareInFlight=null});return prepareInFlight;}
+export const prepareCreatorChannelSelection=(agreementVersion?:string)=>request<PreparedChannelSelection>('/creator/channel/selection/prepare',{method:'POST',body:JSON.stringify({importConsentVersion:'channel-rights-v4',...(agreementVersion?{agreementVersion,accepted:true}:{})})},15000);
+export const acknowledgeCreatorChannelSelection=(challengeId:string)=>request<{status:string}>('/creator/channel/selection/acknowledge',{method:'POST',body:JSON.stringify({challengeId})});
+export const pendingCreatorChannelSelection=()=>request<{challengeId:string|null}>('/creator/channel/selection/pending');
 export const creatorChannelSelectionStatus=(challengeId:string)=>request<any>(`/creator/channel/selection/${encodeURIComponent(challengeId)}`);
 export const completeCreatorChannelSelection=(challengeId:string)=>request<any>('/creator/channel/selection/complete',{method:'POST',body:JSON.stringify({challengeId})});
 export const creatorAgreement=()=>request<{agreement:{version:string;url:string}|null}>('/creator/channel/agreement');
@@ -57,9 +54,8 @@ export const startTelegramChannelConnection=(agreementVersion?:string,recoverPre
 export const pendingTelegramChannelConnection=()=>request<{status:'NONE'|'WAITING_FOR_CHANNEL'|'VERIFYING'|'RECOVERABLE';challengeId?:string;canAutoResume?:boolean}>('/creator/channel/pending');
 export const resumeSavedTelegramChannelConnection=(challengeId:string)=>request<{status:string;challengeId?:string}>('/creator/channel/start',{method:'POST',body:JSON.stringify({resumeAttemptId:challengeId,autoResume:true})});
 export const telegramChannelConnectionStatus=(challengeId:string)=>request<any>(`/creator/channel/start/${encodeURIComponent(challengeId)}`);
-export const openTelegramStartChannel=()=>{const url='https://t.me/gpointappbot?startchannel&admin=post_messages';const webApp=telegramWebApp();if(typeof webApp?.openTelegramLink!=='function')throw new ApiError(426,'Update Telegram to connect a channel.');webApp.openTelegramLink(url);};
 export function requestCreatorTelegramChannel(requestId: string) {
-  if (!supportsNativeChannelSelection()) return Promise.resolve("unavailable" as const);
+  if (!supportsNativeChannelSelection() || typeof telegramWebApp()?.requestChat !== "function") return Promise.resolve("unavailable" as const);
   return requestTelegramChat(telegramWebApp(), requestId);
 }
 export const connectTelegramChannel=(body:any)=>request<any>('/creator/me/telegram-channel',{method:'POST',body:JSON.stringify(body)});
