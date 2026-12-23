@@ -61,6 +61,15 @@ function decodeCursor(value: string | undefined): Cursor | null {
 const reasons: Record<string, string> = {
   'budget-paused': 'Daily import budget reached.',
   'processing-unavailable': 'Processing is temporarily unavailable.',
+  'analysis-provider-network': 'The content check could not reach the provider.',
+  'analysis-provider-incomplete': 'The content check returned an incomplete response.',
+  'analysis-cost-unknown': 'The content check cost could not be confirmed.',
+  'analysis-cost-exceeded': 'The content check exceeded its reserved cost.',
+  'analysis-invalid-json': 'The content check returned invalid JSON.',
+  'analysis-invalid-fields': 'The content check returned invalid fields.',
+  'analysis-invalid-media': 'The content check returned inconsistent media identifiers.',
+  'analysis-invalid-text': 'The content check returned text outside the original caption.',
+  'analysis-invalid-decision': 'The content check returned an invalid import decision.',
   'safety-unavailable': 'Safety checks are temporarily unavailable.',
   'analysis-uncertain': 'The content check could not reach a safe decision.',
   'ordinary-analysis-not-safe': 'The content check could not reach a safe decision.',
@@ -93,7 +102,10 @@ export function importedJobStatus(state: string, reason: string | null, nextAtte
   if (state === 'REVIEW' || state === 'DONE') return 'REVIEW';
   return 'REVIEW';
 }
-export function importedReason(reason: string | null) { return reason && reasons[reason] || 'Unable to determine the reason.'; }
+export function importedReason(reason: string | null) {
+  const http = reason?.match(/^analysis-provider-http-([1-5]\d\d)$/);
+  return http ? `The content check provider returned HTTP ${http[1]}.` : reason && reasons[reason] || 'Unable to determine the reason.';
+}
 
 // A single SQL snapshot supplies identity, latest revision, counts and keyset page.
 // Source identity includes the channel and chat; albums share one identity.

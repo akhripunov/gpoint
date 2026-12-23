@@ -21,6 +21,47 @@ const channel = { status: 'CONNECTED', importPaused: false };
 const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
 const result = { decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
   reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [], safetyAssessment: 'SAFE' };
+test('non-import decisions discard accompanying captions without changing moderation', async () => {
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
+    GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
+  for (const decision of ['REVIEW', 'SKIP', 'BLOCK'] as const) {
+    let calls = 0;
+    const fetcher: typeof fetch = async () => { calls++; return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop',
+      message: { content: JSON.stringify({ ...result, decision, cleanedText: 'Invented', englishText: 'Translation',
+        safetyAssessment: decision === 'BLOCK' ? 'BLOCKED' : 'UNCERTAIN', safetyFlags: ['OTHER_UNCERTAINTY'] }) } }] }); };
+    const answer = await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false);
+    assert.equal(answer.analysis.decision, decision);
+    assert.equal(answer.analysis.safetyAssessment, decision === 'BLOCK' ? 'BLOCKED' : 'UNCERTAIN');
+    assert.deepEqual(answer.analysis.safetyFlags, ['OTHER_UNCERTAINTY']);
+    assert.equal(answer.analysis.cleanedText, '');
+    assert.equal(answer.analysis.englishText, '');
+    assert.equal(answer.costUsd, .001);
+    assert.equal(calls, 1);
+  }
+  assert.throws(() => validateThematicAnalysis({ ...result, cleanedText: 'Invented' }, { mediaIds: ['1'], sourceText: 'Hello' }));
+});
+
+test('provider failures expose safe specific reasons and never retry', async () => {
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
+    GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
+  const cases: { code: string; respond: () => Promise<Response> }[] = [
+    { code: 'analysis-provider-network', respond: async () => { throw Error('private network detail'); } },
+    { code: 'analysis-provider-http-503', respond: async () => new Response('private response', { status: 503 }) },
+    { code: 'analysis-provider-incomplete', respond: async () => Response.json({ choices: [] }) },
+    { code: 'analysis-cost-unknown', respond: async () => Response.json({ choices: [{ finish_reason: 'stop', message: { content: '{}' } }] }) },
+    { code: 'analysis-invalid-json', respond: async () => Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: 'private invalid' } }] }) },
+    { code: 'analysis-invalid-fields', respond: async () => Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: '{}' } }] }) },
+    { code: 'analysis-invalid-media', respond: async () => Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ ...result, acceptedMediaIds: ['other'] }) } }] }) },
+    { code: 'analysis-invalid-text', respond: async () => Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ ...result, cleanedText: 'Invented' }) } }] }) },
+  ];
+  for (const { code, respond } of cases) {
+    let calls = 0;
+    const fetcher: typeof fetch = async () => { calls++; return respond(); };
+    await assert.rejects(new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false),
+      (error: any) => error.code === code && !/private|Invented/.test(error.message));
+    assert.equal(calls, 1);
+  }
+});
 test('global routing is enabled independently of pilot lists', () => {
   assert.equal(smartImportScope({ GPOINT_SMART_IMPORT_ENABLED: 'true', GPOINT_IMPORT_SCOPE: 'consented-channels-v1' }), true);
   assert.equal(smartImportScope({ GPOINT_SMART_IMPORT_ENABLED: 'true' }), false);

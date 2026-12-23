@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { randomUUID, createHash } from 'node:crypto';
-import { SmartImportAnalyzer, smartImportEnabled } from './smart-import-ai.js';
+import { SmartImportAnalysisError, SmartImportAnalyzer, smartImportEnabled } from './smart-import-ai.js';
 import { downloadImportMedia, imagePreview, videoFullFrames, UnsupportedVideoError } from './smart-import-media.js';
 import { containsPrivateText, eligibleMessage, privateAnalysisText } from './smart-import-queue.js';
 import { automaticImportEnabled, automaticPublicationDecision } from './smart-import-publication.js';
@@ -64,13 +64,14 @@ export async function processSmartImport(id: string, deps: {
   const { pending, members } = group;
   const ids = pending.map(r => r.id);
   const attempt = pending[0].attempts + 1;
-  const finish = async (state: string, reason: string) => {
+  const finish = async (state: string, reason: string, settledJobId?: string) => {
     await db.$transaction(async tx => {
       for (const id of ids) {
         const job = await tx.smartImportJob.findFirst({ where: { id, state: 'PROCESSING', attempts: attempt } });
         if (!job) continue;
         await tx.smartImportJob.updateMany({ where: { id, state: 'PROCESSING', attempts: attempt },
           data: { state, reason, leaseUntil: null, result: { ...(job.result as object ?? {}), analysisCheckpoint: null },
+            ...(id === settledJobId ? { usage: { ledger: true, attempted: false } } : {}),
             ...(!['RETRY','REVIEW'].includes(state) ? { payload: {} } : {}) } });
       }
     });
@@ -150,8 +151,20 @@ export async function processSmartImport(id: string, deps: {
       if (!reservation) { const midnight = new Date(); midnight.setUTCHours(24, 0, 0, 0); return pause('budget-paused', Math.max(60000, midnight.getTime()-Date.now())); }
       const start = offset * 12;
       const batchText = offset === 0 ? sourceForAnalysis : '';
-      const { analysis: part, costUsd } = await analyzer(frames.slice(start, start+12), batchText,
-        frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights);
+      let response: { analysis: ContentAnalysis; costUsd: number };
+      try {
+        response = await analyzer(frames.slice(start, start+12), batchText,
+          frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights);
+      } catch (error) {
+        if (!(error instanceof SmartImportAnalysisError)) throw error;
+        if (error.costUsd !== undefined) {
+          const withinLimit = await db.$transaction(tx => settleImportCall(tx, reservation, error.costUsd!));
+          if (!withinLimit) return finish('REVIEW','analysis-cost-exceeded', ids[0]);
+        }
+        // Unknown costs keep the reservation. Neither outcome triggers another AI call.
+        return finish('REVIEW', error.code, error.costUsd !== undefined ? ids[0] : undefined);
+      }
+      const { analysis: part, costUsd } = response;
       const withinLimit = await db.$transaction(tx => settleImportCall(tx, reservation, costUsd));
       if (!withinLimit) throw Error('import AI cost exceeded reservation');
       // A single unsafe or uncertain batch prevents publication of the entire original.

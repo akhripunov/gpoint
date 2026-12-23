@@ -2,7 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { createSession } from '../src/session.js';
-import { creatorImportedContentForSession, hideImportedContentForSession, IMPORTED_CONTENT_PAGE_SIZE } from '../src/creator-imported-content.js';
+import { creatorImportedContentForSession, hideImportedContentForSession, importedReason, IMPORTED_CONTENT_PAGE_SIZE } from '../src/creator-imported-content.js';
+
+test('import diagnostics expose safe, specific reasons and hide unknown values', () => {
+  assert.equal(importedReason('analysis-invalid-json'), 'The content check returned invalid JSON.');
+  assert.equal(importedReason('analysis-provider-http-503'), 'The content check provider returned HTTP 503.');
+  assert.equal(importedReason('analysis-invalid-media'), 'The content check returned inconsistent media identifiers.');
+  assert.equal(importedReason('analysis-cost-unknown'), 'The content check cost could not be confirmed.');
+  assert.equal(importedReason('analysis-provider-http-secret'), 'Unable to determine the reason.');
+});
 
 function makeDb({ owner = { creatorId: 'creator-a' }, rows = [], records = [], updateCount = 1 }: { owner?: { creatorId: string } | null; rows?: any[]; records?: any[]; updateCount?: number } = {}) {
   const calls: any[] = [];

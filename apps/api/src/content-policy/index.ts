@@ -58,10 +58,11 @@ export function validateThematicAnalysis(value: unknown, context: Pick<AnalysisC
   if (context.mediaIds.some(id => typeof id !== 'string' || !id) || new Set(context.mediaIds).size !== context.mediaIds.length
     || ids.some(id => typeof id !== 'string' || !context.mediaIds.includes(id))
     || ids.length !== context.mediaIds.length || new Set(ids).size !== ids.length) throw Error('invalid media partition');
-  const result = v as ContentAnalysis;
+  // Non-import decisions never publish captions. Ignore text returned with them
+  // while retaining every other validation and the original decision.
+  const result = { ...v, ...(v.decision !== 'IMPORT' ? { cleanedText: '', englishText: '' } : {}) } as ContentAnalysis;
   // Cleaned text must consist of ordered, verbatim source fragments.
   if (!isOrderedSourceText(result.cleanedText, context.sourceText)) throw Error('invented author text');
-  if (result.decision !== 'IMPORT' && (result.cleanedText || result.englishText)) throw Error('non-import must not translate');
   if (result.decision === 'IMPORT' && ((!context.mediaIds.length || !result.acceptedMediaIds.length
     || !['PERSON_PHOTO','PERSON_VIDEO','ALBUM'].includes(result.mediaCategory))
     || result.confidence < contentPolicyV2.minConfidence || result.safetyFlags.length

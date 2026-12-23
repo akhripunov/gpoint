@@ -22,6 +22,7 @@ test('global smart import authorizes independent channels and fails closed', { s
   const db = new PrismaClient();
   const { enqueueSmartImport } = await import('../src/smart-import-queue.js');
   const { processSmartImport } = await import('../src/smart-import-processor.js');
+  const { SmartImportAnalyzer } = await import('../src/smart-import-ai.js');
   const fixtures: { user: string; creator: string; channel: string }[] = [];
   const image = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#555555' } }).jpeg().toBuffer();
   let calls = 0;
@@ -62,6 +63,39 @@ test('global smart import authorizes independent channels and fails closed', { s
       assert.equal((await processSmartImport(unsafe.id, { ...deps, analyze: async (...args) => {
         const r = await deps.analyze(args[0], args[1], args[2]); return { ...r, analysis: { ...r.analysis, safetyAssessment: 'UNCERTAIN' as const } };
       } })).status, 'REVIEW');
+      // Invalid provider output retains the known cost and stops without another call.
+      const invalid = await enqueue(14); let invalidCalls = 0;
+      const analyzer = new SmartImportAnalyzer({ GPOINT_IMPORT_OPENROUTER_KEY: 'test',
+        GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider',
+        GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' }, async () => {
+        invalidCalls++; return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: '{' } }] });
+      });
+      assert.equal((await processSmartImport(invalid.id, { ...deps, analyze: analyzer.analyze.bind(analyzer) })).status, 'REVIEW');
+      const invalidJob = await db.smartImportJob.findUniqueOrThrow({ where: { id: invalid.id } });
+      assert.equal(invalidJob.reason, 'analysis-invalid-json');
+      assert.equal((invalidJob.usage as any).attempted, false);
+      const invalidEvents = await db.productEvent.findMany({ where: { entityId: invalid.id, eventType: 'SMART_IMPORT_AI_COST' } });
+      assert.equal(invalidEvents.length, 1);
+      assert.equal((invalidEvents[0].metadataJson as any).state, 'SETTLED');
+      assert.equal((invalidEvents[0].metadataJson as any).actual, .001);
+      assert.equal(invalidCalls, 1);
+      assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: 14 } }), 0);
+      for (const [messageId, decision, status] of [[15, 'REVIEW', 'REVIEW'], [16, 'SKIP', 'SKIPPED'], [17, 'BLOCK', 'SKIPPED']] as const) {
+        const job = await enqueue(messageId); let requests = 0;
+        const provider = new SmartImportAnalyzer({ GPOINT_IMPORT_OPENROUTER_KEY: 'test',
+          GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider',
+          GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' }, async () => {
+          requests++;
+          return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({
+            decision, mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: [], rejectedMediaIds: [messageId + ':0'],
+            reasonCode: 'TEST_DECISION', confidence: .95, sourceLanguage: 'en', cleanedText: 'Invented', englishText: 'Translation',
+            safetyFlags: [], safetyAssessment: decision === 'BLOCK' ? 'BLOCKED' : 'UNCERTAIN',
+          }) } }] });
+        });
+        assert.equal((await processSmartImport(job.id, { ...deps, analyze: provider.analyze.bind(provider) })).status, status);
+        assert.equal(requests, 1);
+        assert.equal(await db.post.count({ where: { telegramChannelId: channel.id, telegramMessageId: messageId } }), 0);
+      }
       const failed = await enqueue(4); let attempts = 0;
       const failing = { ...deps, analyze: async () => { attempts++; throw Error('unknown provider outcome'); } };
       assert.equal((await processSmartImport(failed.id, failing)).status, 'REVIEW');
