@@ -10,7 +10,10 @@ export async function smartImportAuthorEvidence(tx: any, creatorId: string, env:
   const acceptances = agreement ? await tx.creatorAgreementAcceptance.findMany({ where: {
     userId: { in: owners.map(o => o.userId) }, version: agreement.version, documentUrl: agreement.url
   }, select: { userId: true } }) : [];
-  return { adult, currentAgreementAccepted: !!agreement && owners.length > 0 && owners.every(o => acceptances.some((a: any) => a.userId === o.userId)) };
+  const ageEvidence = !adult ? 'UNKNOWN' as const
+    : states.every(s => s.status === 'verified' && s.method === 'document') ? 'VERIFIED' as const
+    : states.every(s => s.status === 'self_attested' && s.method === 'self_attested') ? 'SELF_ATTESTED' as const : 'UNKNOWN' as const;
+  return { adult, ageEvidence, currentAgreementAccepted: !!agreement && owners.length > 0 && owners.every(o => acceptances.some((a: any) => a.userId === o.userId)) };
 }
 
 /** Server-side authorization of an existing agreement's actual scope. The

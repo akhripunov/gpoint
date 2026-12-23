@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateThematicAnalysis } from '../src/content-policy/index.js';
+import { SmartImportAnalyzer } from '../src/smart-import-ai.js';
+import { automaticPublicationDecision } from '../src/smart-import-publication.js';
+
+const context = { mediaIds: ['1'], sourceText: 'Hello' };
+const safe = { decision: 'IMPORT', mediaCategory: 'NON_PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
+  reasonCode: 'ORDINARY_CONTENT', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello',
+  safetyFlags: [], safetyAssessment: 'SAFE' };
+const publish = (analysis: ReturnType<typeof validateThematicAnalysis>) => automaticPublicationDecision({
+  enabled: true, authorized: true, safetyPolicyApproved: true, hasVideo: false, allMediaAccepted: true, analysis
+});
+test('ordinary non-person photos and videos can be published with the same safety gates', () => {
+  for (const mediaCategory of ['NON_PERSON_PHOTO', 'NON_PERSON_VIDEO']) {
+    const analysis = validateThematicAnalysis({ ...safe, mediaCategory }, context);
+    assert.equal(publish(analysis), 'PUBLISH');
+    if (mediaCategory === 'NON_PERSON_VIDEO') {
+      assert.equal(automaticPublicationDecision({ enabled: true, authorized: true, safetyPolicyApproved: true, hasVideo: true, allMediaAccepted: true, analysis }), 'REVIEW');
+      assert.equal(automaticPublicationDecision({ enabled: true, authorized: true, safetyPolicyApproved: true, hasVideo: true, fullVideoSafetyVerified: true, allMediaAccepted: true, analysis }), 'PUBLISH');
+    }
+    assert.equal(publish({ ...analysis, safetyAssessment: 'UNCERTAIN', safetyFlags: ['AGE_UNCONFIRMED'] }), 'REVIEW');
+    assert.equal(publish({ ...analysis, decision: 'BLOCK', safetyAssessment: 'BLOCKED' }), 'BLOCK');
+  }
+  assert.throws(() => validateThematicAnalysis({ ...safe, safetyFlags: ['AGE_UNCONFIRMED'] }, context));
+  assert.throws(() => validateThematicAnalysis({ ...safe, mediaCategory: 'ADVERTISEMENT' }, context));
+  assert.throws(() => validateThematicAnalysis({ ...safe, reasonCode: 'UNKNOWN' }, context));
+  for (const reasonCode of ['AGE_UNCONFIRMED', 'CONSENT_UNCONFIRMED', 'RIGHTS_UNCONFIRMED', 'SAFETY_VIOLATION'])
+    assert.throws(() => validateThematicAnalysis({ ...safe, mediaCategory: 'PERSON_PHOTO', reasonCode }, context));
+});
+test('analysis receives ordinary-content guidance without asserting identity or verified age', async () => {
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
+    GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
+  const fetcher: typeof fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    const prompt = body.messages[0].content as string;
+    assert.match(prompt, /NON_PERSON_PHOTO/);
+    assert.match(prompt, /food, clothing, nature/i);
+    assert.match(prompt, /age is not relevant/i);
+    assert.match(prompt, /minor.*(concern|risk|indicator)/i);
+    assert.match(prompt, /self.attestation.*(does not|cannot)/i);
+    return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(safe) } }] });
+  };
+  const result = await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true, false, 'SELF_ATTESTED');
+  assert.equal(result.analysis.mediaCategory, 'NON_PERSON_PHOTO');
+});
+
+test('account age evidence preserves self-attestation, verified status and rejection', async () => {
+  const { smartImportAuthorEvidence } = await import('../src/smart-import-evidence.js');
+  const now = new Date();
+  let row: any = { sourceTenantId: 'gpoint-app-entry-age-v1', ageBand: 'adult', status: 'self_attested',
+    method: 'self_attested', assertedAt: now, version: 1 };
+  const db = { creatorOwner: { findMany: async () => [{ userId: 'owner' }] },
+    gpointAgeAssurance: { findMany: async () => [row] } };
+  assert.equal((await smartImportAuthorEvidence(db, 'creator', {})).ageEvidence, 'SELF_ATTESTED');
+  row = { ...row, status: 'verified', method: 'document', verifiedAt: now };
+  assert.equal((await smartImportAuthorEvidence(db, 'creator', {})).ageEvidence, 'VERIFIED');
+  row = { ...row, method: 'self_attested' };
+  assert.equal((await smartImportAuthorEvidence(db, 'creator', {})).ageEvidence, 'UNKNOWN');
+  row = { ...row, status: 'rejected' };
+  assert.equal((await smartImportAuthorEvidence(db, 'creator', {})).ageEvidence, 'UNKNOWN');
+  assert.equal((await smartImportAuthorEvidence(db, 'creator', {})).adult, false);
+});

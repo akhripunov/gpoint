@@ -9,7 +9,7 @@ import { smartImportAuthorEvidence } from './smart-import-evidence.js';
 import { mediaStorageFromEnv } from './media-storage.js';
 import { inspectImage } from './media-metadata.js';
 import { reserveImportCall, settleImportCall } from './smart-import-budget.js';
-import { contentPolicyV2, type ContentAnalysis } from './content-policy/index.js';
+import { contentPolicyV3, type ContentAnalysis } from './content-policy/index.js';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
 
 const db = new PrismaClient();
@@ -92,7 +92,8 @@ export async function processSmartImport(id: string, deps: {
     const broadChannelRights = await channelHasImportConsent(db, channel, true);
     // Channel connection declares the owner’s rights; publication safety remains independent.
     if (!channelAuthorized) return finish('REVIEW','channel-consent-required');
-    if (!(await smartImportAuthorEvidence(db, channel.creatorId)).adult) return finish('REVIEW','author-age-required');
+    const authorEvidence = await smartImportAuthorEvidence(db, channel.creatorId);
+    if (!authorEvidence.adult) return finish('REVIEW','author-age-required');
     if (!deepSeekImageSafetyConfigured()) return finish('REVIEW','safety-unavailable');
     if (members.length > 10) return finish('REVIEW','album-too-large');
     if (messages.some(m => containsPrivateText(m.caption ?? m.text ?? ''))) return finish('REVIEW','private-data-screen');
@@ -119,7 +120,7 @@ export async function processSmartImport(id: string, deps: {
     if (!(Number.isFinite(max) && max > 0 && Number.isFinite(daily) && daily >= max)) throw Error('budget unavailable');
     const hasVideo = media.some(m => m.mime === 'video/mp4');
     const plan = createHash('sha256').update(JSON.stringify([members.map(m => m.version), frameIds, sourceForAnalysis,
-      process.env.GPOINT_IMPORT_MODEL, process.env.GPOINT_IMPORT_PROVIDER, contentPolicyV2.promptVersion, fullScope, broadChannelRights, 'full-frames-v1']));
+      process.env.GPOINT_IMPORT_MODEL, process.env.GPOINT_IMPORT_PROVIDER, contentPolicyV3.promptVersion, authorEvidence.ageEvidence, fullScope, broadChannelRights, 'full-frames-v1']));
     for (const frame of frames) plan.update(createHash('sha256').update(frame).digest());
     const planHash = plan.digest('hex');
     const checkpoint = (pending[0].result as any)?.analysisCheckpoint;
@@ -138,9 +139,10 @@ export async function processSmartImport(id: string, deps: {
       const reservation = await db.$transaction(async tx => {
         await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
         const live = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
+        const liveEvidence = live ? await smartImportAuthorEvidence(tx, live.creatorId) : null;
         if (!live || live.connectedAt?.getTime() !== channel.connectedAt?.getTime() || live.creatorId !== channel.creatorId
           || live.telegramChatId !== initial.chatId || messages.some(m => !eligibleMessage(m, live))
-          || !await channelHasImportConsent(tx, live, extended || broadChannelRights, fullScope) || !(await smartImportAuthorEvidence(tx, live.creatorId)).adult
+          || !await channelHasImportConsent(tx, live, extended || broadChannelRights, fullScope) || !liveEvidence?.adult || liveEvidence.ageEvidence !== authorEvidence.ageEvidence
           || !deepSeekImageSafetyConfigured()) throw Error('authorization changed');
         const newer = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
           ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
@@ -154,7 +156,7 @@ export async function processSmartImport(id: string, deps: {
       let response: { analysis: ContentAnalysis; costUsd: number };
       try {
         response = await analyzer(frames.slice(start, start+12), batchText,
-          frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights);
+          frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights, authorEvidence.ageEvidence);
       } catch (error) {
         if (!(error instanceof SmartImportAnalysisError)) throw error;
         if (error.costUsd !== undefined) {
@@ -239,8 +241,10 @@ export async function processSmartImport(id: string, deps: {
         || messages.some(m => !eligibleMessage(m, current)) || held !== ids.length || newer) return null;
       // Recheck ownership and age after external work and before publication.
       const checkTime = new Date();
+      const currentEvidence = await smartImportAuthorEvidence(tx, current.creatorId);
       const publish = publication === 'PUBLISH' && automaticImportEnabled() && !current.importRequiresReview
-        && await channelHasImportConsent(tx, current, extended || broadChannelRights, fullScope) && (await smartImportAuthorEvidence(tx, current.creatorId)).adult && deepSeekImageSafetyConfigured();
+        && await channelHasImportConsent(tx, current, extended || broadChannelRights, fullScope) && currentEvidence.adult
+        && currentEvidence.ageEvidence === authorEvidence.ageEvidence && deepSeekImageSafetyConfigured();
       if (!publish) return null;
       const first = messages[0];
       const existing = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,
@@ -254,7 +258,7 @@ export async function processSmartImport(id: string, deps: {
         sourceLanguage: analysis.sourceLanguage, status: publish ? 'PUBLISHED' : 'PENDING_MODERATION', ingestStatus: publish ? 'PUBLISHED' : 'PENDING_MODERATION',
         safetyClassification: publish ? 'SAFE' : 'UNCERTAIN',
         safetyReason: analysis.decision === 'REVIEW' ? 'smart-import-review' : 'smart-import-v1',
-        moderationEvidence: publish ? { action: 'AUTO_APPROVE', policy: contentPolicyV2.version, safetyPolicy: 'deepseek-policy-v1',
+        moderationEvidence: publish ? { action: 'AUTO_APPROVE', policy: contentPolicyV3.version, safetyPolicy: 'deepseek-policy-v1',
           revision: members.map(j => j.version), at: checkTime.toISOString() } : {}, publishedAt: publish ? checkTime : null };
       const post = existing ? await tx.post.update({ where: { id: existing.id }, data }) : await tx.post.create({ data });
       await tx.postMedia.deleteMany({ where: { postId: post.id } });

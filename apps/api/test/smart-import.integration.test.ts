@@ -1,4 +1,5 @@
 import { writeChannelRights } from '../src/smart-import-consent.js';
+import { webVisiblePost, telegramMediaPost } from '../src/telegram-publication-visibility.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -54,6 +55,25 @@ test('global smart import authorizes independent channels and fails closed', { s
       assert.equal((await processSmartImport(job.id, deps)).status, 'DONE');
       const post = await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMessageId: 1 } });
       assert.equal(post.status, 'PUBLISHED');
+      // Exercise the real prompt, validator and publication path for non-person media.
+      const ordinary = await enqueue(30);
+      const provider = new SmartImportAnalyzer({ GPOINT_IMPORT_OPENROUTER_KEY: 'test',
+        GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider',
+        GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' }, async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        assert.match(body.messages[0].content, /Account age evidence: SELF_ATTESTED/);
+        return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({
+          decision: 'IMPORT', mediaCategory: 'NON_PERSON_PHOTO', acceptedMediaIds: ['30:0'], rejectedMediaIds: [],
+          reasonCode: 'ORDINARY_CONTENT', confidence: .99, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello',
+          safetyFlags: [], safetyAssessment: 'SAFE'
+        }) } }] });
+      });
+      assert.equal((await processSmartImport(ordinary.id, { ...deps, analyze: provider.analyze.bind(provider) })).status, 'DONE');
+      const ordinaryPost = await db.post.findFirstOrThrow({ where: { telegramChannelId: channel.id, telegramMessageId: 30 } });
+      assert.equal(ordinaryPost.status, 'PUBLISHED');
+      assert.equal(ordinaryPost.telegramPublicationMode, i ? 'MINI_APP_ONLY' : 'MINI_APP_AND_WEB');
+      assert.equal(await db.post.count({ where: { id: ordinaryPost.id, ...telegramMediaPost } }), 1);
+      assert.equal(await db.post.count({ where: { id: ordinaryPost.id, ...webVisiblePost } }), i ? 0 : 1);
       const edit = await enqueue(1, true);
       assert.equal((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status, 'HIDDEN');
       assert.equal((await processSmartImport(edit.id, deps)).status, 'DONE');

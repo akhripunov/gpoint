@@ -1,5 +1,6 @@
 import test from 'node:test';
 import './smart-import-consent.test.js';
+import './smart-import-content-scope.test.js';
 import './smart-import-reconnect.test.js';
 import './app-age.test.js';
 import assert from 'node:assert/strict';
@@ -96,7 +97,7 @@ test('channel grants are scoped, current and cover future posts and participants
 test('author evidence reuses current verified age and exact agreement without asserting other participants', async () => {
   const now = new Date('2026-01-02T00:00:00Z');
   const env = { GPOINT_CREATOR_AGREEMENT_URL: 'https://example.test/terms', GPOINT_CREATOR_AGREEMENT_VERSION: 'v1' };
-  let age: any = { userId: 'owner', ageBand: 'adult', status: 'verified', verifiedAt: new Date('2026-01-01'), expiresAt: null };
+  let age: any = { userId: 'owner', ageBand: 'adult', status: 'verified', method: 'document', verifiedAt: new Date('2026-01-01'), expiresAt: null };
   let accepted = true;
   const tx = { creatorOwner: { findMany: async () => [{ userId: 'owner' }] },
     gpointAgeAssurance: { findMany: async () => [{ ...age, sourceTenantId: 'gpoint-app-entry-age-v1' }] },
@@ -104,10 +105,10 @@ test('author evidence reuses current verified age and exact agreement without as
       assert.equal(where.version, 'v1'); assert.equal(where.documentUrl, 'https://example.test/terms');
       return accepted ? [{ userId: 'owner' }] : [];
     } } };
-  assert.deepEqual(await smartImportAuthorEvidence(tx, 'creator', env, now), { adult: true, currentAgreementAccepted: true });
+  assert.deepEqual(await smartImportAuthorEvidence(tx, 'creator', env, now), { adult: true, ageEvidence: 'VERIFIED', currentAgreementAccepted: true });
   accepted = false;
   age = { ...age, expiresAt: now };
-  assert.deepEqual(await smartImportAuthorEvidence(tx, 'creator', env, now), { adult: false, currentAgreementAccepted: false });
+  assert.deepEqual(await smartImportAuthorEvidence(tx, 'creator', env, now), { adult: false, ageEvidence: 'UNKNOWN', currentAgreementAccepted: false });
   assert.equal((await smartImportAuthorEvidence(tx, 'creator', {}, now)).currentAgreementAccepted, false);
 });
 test('automatic publication requires scoped authorization and approved image safety policy', () => {
