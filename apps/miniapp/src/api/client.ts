@@ -46,6 +46,7 @@ function supportsNativeChannelSelection(){const version=telegramWebApp()?.versio
 type PreparedChannelSelection={requestId:string;challengeId:string;expiresAt:string;supported:boolean};
 export const prepareCreatorChannelSelection=(agreementVersion?:string)=>request<PreparedChannelSelection>('/creator/channel/selection/prepare',{method:'POST',body:JSON.stringify({importConsentVersion:'channel-rights-v4',...(agreementVersion?{agreementVersion,accepted:true}:{})})},15000);
 export const acknowledgeCreatorChannelSelection=(challengeId:string)=>request<{status:string}>('/creator/channel/selection/acknowledge',{method:'POST',body:JSON.stringify({challengeId})});
+export const cancelCreatorChannelSelection=(challengeId:string)=>request<{status:'CANCELLED'|'SELECTED'}>('/creator/channel/selection/cancel',{method:'POST',body:JSON.stringify({challengeId})});
 export const pendingCreatorChannelSelection=()=>request<{challengeId:string|null}>('/creator/channel/selection/pending');
 export const creatorChannelSelectionStatus=(challengeId:string)=>request<any>(`/creator/channel/selection/${encodeURIComponent(challengeId)}`);
 export const completeCreatorChannelSelection=(challengeId:string)=>request<any>('/creator/channel/selection/complete',{method:'POST',body:JSON.stringify({challengeId})});
@@ -54,9 +55,9 @@ export const startTelegramChannelConnection=(agreementVersion?:string,recoverPre
 export const pendingTelegramChannelConnection=()=>request<{status:'NONE'|'WAITING_FOR_CHANNEL'|'VERIFYING'|'RECOVERABLE';challengeId?:string;canAutoResume?:boolean}>('/creator/channel/pending');
 export const resumeSavedTelegramChannelConnection=(challengeId:string)=>request<{status:string;challengeId?:string}>('/creator/channel/start',{method:'POST',body:JSON.stringify({resumeAttemptId:challengeId,autoResume:true})});
 export const telegramChannelConnectionStatus=(challengeId:string)=>request<any>(`/creator/channel/start/${encodeURIComponent(challengeId)}`);
-export function requestCreatorTelegramChannel(requestId: string) {
+export function requestCreatorTelegramChannel(requestId: string, signal?: AbortSignal) {
   if (!supportsNativeChannelSelection() || typeof telegramWebApp()?.requestChat !== "function") return Promise.resolve("unavailable" as const);
-  return requestTelegramChat(telegramWebApp(), requestId);
+  return requestTelegramChat(telegramWebApp(), requestId, signal);
 }
 export const connectTelegramChannel=(body:any)=>request<any>('/creator/me/telegram-channel',{method:'POST',body:JSON.stringify(body)});
 export const updateTelegramChannel=(body:{publicationMode?:'MINI_APP_AND_WEB'|'MINI_APP_ONLY';importPaused?:boolean})=>request<any>('/creator/me/telegram-channel',{method:'PATCH',body:JSON.stringify(body)});

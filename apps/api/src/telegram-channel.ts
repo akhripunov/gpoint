@@ -591,6 +591,19 @@ export class TelegramConnectionController {
     return { challengeId: challenge.id };
   }
 
+  @Post('selection/cancel')
+  async cancelSelection(@Headers() h: Record<string, string | undefined>, @Body() body: { challengeId?: string }) {
+    const { userId } = await authenticated(h);
+    if (!body.challengeId) throw new BadRequestException('challengeId required');
+    const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: body.challengeId } });
+    if (!challenge || challenge.userId !== userId || !challenge.preparedButtonId) throw new UnauthorizedException();
+    // A Telegram selection that already arrived must remain available for verification.
+    const cancelled = await prisma.telegramConnectionChallenge.updateMany({
+      where: { id: challenge.id, userId, usedAt: null, telegramChatId: null }, data: { expiresAt: new Date() },
+    });
+    return { status: cancelled.count ? 'CANCELLED' : 'SELECTED' };
+  }
+
   @Post('selection/acknowledge')
   async acknowledgeSelection(@Headers() h: Record<string, string | undefined>, @Body() body: { challengeId?: string }) {
     const { userId: id } = await authenticated(h);

@@ -626,6 +626,15 @@ test('new creator completes a native selection after the WebView closes', async 
   };
   try {
     assert.equal((await call('/creator/channel/selection/prepare', token, 'POST', {})).response.status, 400);
+    const abandoned = await call('/creator/channel/selection/prepare', token, 'POST', { importConsentVersion: 'channel-rights-v4' });
+    assert.equal((await call('/creator/channel/selection/cancel', otherToken, 'POST', { challengeId: abandoned.data.challengeId })).response.status, 401);
+    assert.equal((await call('/creator/channel/selection/cancel', token, 'POST', { challengeId: abandoned.data.challengeId })).data.status, 'CANCELLED');
+    assert.equal((await call(`/creator/channel/selection/${abandoned.data.challengeId}`, token)).data.reason, 'SELECTION_EXPIRED');
+    const abandonedChallenge = await prisma.telegramConnectionChallenge.findUniqueOrThrow({ where: { id: abandoned.data.challengeId } });
+    const lateDelivery = await fetch(`${base}/internal/telegram/chat-shared`, { method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'local-test-secret' },
+      body: JSON.stringify({ from: { id: user.telegramUserId.toString() }, chat_shared: { request_id: abandonedChallenge.requestId, chat_id: chatId } }) });
+    assert.equal(lateDelivery.status, 401);
     const prepared = await call('/creator/channel/selection/prepare', token, 'POST', { importConsentVersion: 'channel-rights-v4' });
     assert.equal(prepared.response.status, 201);
     const challenge = await prisma.telegramConnectionChallenge.findUniqueOrThrow({ where: { id: prepared.data.challengeId } });
@@ -634,6 +643,7 @@ test('new creator completes a native selection after the WebView closes', async 
       body: JSON.stringify({ from: { id: actor }, chat_shared: { request_id: challenge.requestId, chat_id: chatId } }) });
     assert.equal((await deliver(stranger.telegramUserId.toString())).status, 401);
     assert.equal((await (await deliver(user.telegramUserId.toString())).json() as { status: string }).status, 'VERIFYING');
+    assert.equal((await call('/creator/channel/selection/cancel', token, 'POST', { challengeId: challenge.id })).data.status, 'SELECTED');
     assert.equal((await call('/creator/channel/selection/pending', otherToken)).data.challengeId, null);
     assert.equal((await call('/creator/channel/selection/pending', token)).data.challengeId, challenge.id);
     assert.equal((await call(`/creator/channel/selection/${challenge.id}`, token)).data.reason, 'BOT_RIGHTS');

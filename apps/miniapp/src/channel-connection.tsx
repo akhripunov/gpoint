@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  acknowledgeCreatorChannelSelection, creatorAgreement, creatorChannelSelectionStatus, pendingCreatorChannelSelection,
+  acknowledgeCreatorChannelSelection, cancelCreatorChannelSelection, creatorAgreement, creatorChannelSelectionStatus, pendingCreatorChannelSelection,
   prepareCreatorChannelSelection, requestCreatorTelegramChannel, pendingTelegramChannelConnection,
   startTelegramChannelConnection, telegramChannelConnectionStatus,
 } from './api/client';
@@ -18,11 +18,16 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
   const [opening, setOpening] = useState(false);
   const [ignorePending, setIgnorePending] = useState(false);
   const [recoverable, setRecoverable] = useState('');
-  const [error, setError] = useState<'connection' | 'telegram' | null>(null);
+  const [error, setError] = useState<'connection' | 'telegram' | 'busy' | null>(null);
+  const [selectionStopped, setSelectionStopped] = useState(false);
+  const [selectionSent, setSelectionSent] = useState(false);
+  const selectionAbort = useRef<AbortController | null>(null);
+  const cancelling = useRef(false);
   const openingRef = useRef(false);
   const completed = useRef(false);
   const callbackRef = useRef(onConnected);
   callbackRef.current = onConnected;
+  useEffect(() => () => selectionAbort.current?.abort(), []);
   const pending = useQuery({ queryKey: ['creator-channel-selection-pending'], queryFn: pendingCreatorChannelSelection,
     enabled: !challengeId && !opening && !ignorePending, refetchInterval: 3000, retry: false });
   const legacyPending = useQuery({ queryKey: ['creator-channel-pending'], queryFn: pendingTelegramChannelConnection, retry: 1 });
@@ -54,7 +59,7 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
       ]).then(() => callbackRef.current());
     } else if (status.data?.status === 'RECOVERABLE') {
       setRecoverable(challengeId); setIgnorePending(true); setChallengeId('');
-    } else if (status.data?.status === 'FAILED') {
+    } else if (status.data?.status === 'FAILED' && !cancelling.current) {
       clearChannelSelectionHint();
       setIgnorePending(true); setChallengeId(''); setError('connection');
     }
@@ -68,10 +73,27 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
     return () => { window.removeEventListener('focus', resume); document.removeEventListener('visibilitychange', resume); };
   }, [challengeId, status.refetch]);
 
+  const stopSelection = async (id: string) => {
+    if (cancelling.current) return;
+    cancelling.current = true;
+    selectionAbort.current?.abort();
+    try {
+      const result = await cancelCreatorChannelSelection(id);
+      if (result.status === 'SELECTED') {
+        setSelectionSent(true);
+        void client.invalidateQueries({ queryKey: ['creator-channel-status'] });
+        return;
+      }
+      clearChannelSelectionHint();
+      setIgnorePending(true); setChallengeId(''); setError(null); setSelectionStopped(true);
+    } catch { setError('connection'); }
+    finally { cancelling.current = false; }
+  };
+
   const connect = async (recoverPrevious = false, resumeAttemptId?: string) => {
     if (openingRef.current || agreement.isLoading || agreement.isError) return;
     openingRef.current = true;
-    setOpening(true); setIgnorePending(true); setError(null); setChallengeId(''); setRecovery(recoverPrevious || !!resumeAttemptId); setRecoverable('');
+    setOpening(true); setIgnorePending(true); setError(null); setSelectionStopped(false); setSelectionSent(false); setChallengeId(''); setRecovery(recoverPrevious || !!resumeAttemptId); setRecoverable('');
     try {
       if (recoverPrevious || resumeAttemptId) {
         const result = await startTelegramChannelConnection(agreement.data?.agreement?.version, recoverPrevious, resumeAttemptId);
@@ -81,15 +103,24 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
         } else setChallengeId(result.challengeId);
         return;
       }
+      const controller = new AbortController();
+      selectionAbort.current = controller;
       const prepared = await prepareCreatorChannelSelection(agreement.data?.agreement?.version);
+      if (controller.signal.aborted) return;
       saveChannelSelectionHint({ ...prepared, ownerId });
       setChallengeId(prepared.challengeId);
-      const result = await requestCreatorTelegramChannel(prepared.requestId);
+      const result = await requestCreatorTelegramChannel(prepared.requestId, controller.signal);
+      if (controller.signal.aborted) return;
+      if (result === 'cancelled' || result === 'timed-out') {
+        await stopSelection(prepared.challengeId);
+        return;
+      }
       if (result !== 'sent') {
         clearChannelSelectionHint();
         setChallengeId('');
-        if (result !== 'cancelled') setError('telegram');
-      }
+        void cancelCreatorChannelSelection(prepared.challengeId).catch(() => undefined);
+        setError(result === 'busy' ? 'busy' : 'telegram');
+      } else setSelectionSent(true);
     } catch { clearChannelSelectionHint(); setChallengeId(''); setError('connection'); }
     finally { openingRef.current = false; setOpening(false); }
   };
@@ -100,16 +131,15 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
     <Button onClick={() => void connect()} disabled={opening || !!challengeId || agreement.isLoading || agreement.isError}>{tr('Connect channel')}</Button>
     {recoverable && !challengeId && <><p role="status">{tr('Your channel selection was saved. Resume to verify access.')}</p><Button variant="secondary" onClick={() => void connect(false, recoverable)} disabled={opening || agreement.isLoading || agreement.isError}>{tr('Resume connection')}</Button></>}
     {previousChannelTitle && <Button variant="secondary" onClick={() => void connect(true)} disabled={opening || !!challengeId || agreement.isLoading || agreement.isError}>{tr('Verify previous channel')}: {previousChannelTitle}</Button>}
-    {challengeId && <p role="status">{tr('Verifying connection…')}</p>}
-    {challengeId && !recovery && status.data?.status === 'READY' && <Button variant="secondary" onClick={() => {
-      clearChannelSelectionHint(); setIgnorePending(true); setChallengeId('');
-    }}>{tr('Choose channel again')}</Button>}
+    {challengeId && <p role="status">{tr(status.data?.status === 'READY' && !recovery && !selectionSent ? 'Waiting for channel selection…' : 'Verifying connection…')}</p>}
+    {challengeId && !recovery && !selectionSent && (status.data?.status === 'READY' || (!status.data && (opening || status.isError))) && <Button variant="secondary" onClick={() => void stopSelection(challengeId)}>{tr('Cancel channel selection')}</Button>}
+    {selectionStopped && <p role="status">{tr('Channel selection stopped. You can try again.')}</p>}
     {challengeId && ['WAITING_FOR_BOT', 'WAITING_FOR_BOT_RIGHTS'].includes(status.data?.status) &&
       <p role="status">{tr('Waiting for GPoint to receive channel administrator permissions.')}</p>}
     {challengeId && status.data?.reason === 'BOT_RIGHTS' && <p role="status">{tr('Grant GPoint permission to post in the channel.')}</p>}
     {challengeId && status.data?.reason === 'ACCESS_DENIED' && <p role="alert">{tr('Channel access could not be verified. Check your administrator rights.')}</p>}
     {status.isError && challengeId && <p role="alert">{tr('Could not verify the connection yet. Retrying…')}</p>}
     {agreement.isError && <p role="alert">{tr('Could not open Telegram channel connection.')} <button onClick={() => void agreement.refetch()}>{tr('Retry')}</button></p>}
-    {error && <p role="alert">{tr(error === 'telegram' ? 'Update Telegram to connect a channel.' : 'Could not open Telegram channel connection.')}</p>}
+    {error && <p role="alert">{tr(error === 'busy' ? 'Telegram is still handling the previous selection. Close the Telegram dialog and try again.' : error === 'telegram' ? 'Update Telegram to connect a channel.' : 'Could not open Telegram channel connection.')}</p>}
   </section>;
 }
