@@ -29,7 +29,8 @@ test("chat opened from a model profile returns to that profile", async ({ page }
   const profileLink = header.getByRole("link", { name: "View profile: Kristina" });
   await profileLink.locator(".messages-avatar").click();
   await expect(page).toHaveURL(/\/model\/kristina$/);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
+  await page.goBack();
   await expect(page).toHaveURL(/\/messages\/kristina$/);
   await profileLink.getByText("Kristina").click();
   await expect(page).toHaveURL(/\/model\/kristina$/);

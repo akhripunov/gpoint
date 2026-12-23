@@ -1297,7 +1297,6 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         )}{" "}
         {screen === "profile" && (
           <>
-            {window.history.state?.profileOrigin === "chat" && <BackButton onClick={backFromProfile} />}
             <Profile slug={slug} back={backFromProfile} message={(handle) => openChat(handle, "profile")} openPost={openProfilePost} />
           </>
         )}{" "}

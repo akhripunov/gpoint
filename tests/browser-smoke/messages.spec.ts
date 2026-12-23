@@ -69,14 +69,19 @@ test("chat avatar and name open the model profile and return to the conversation
   await profileLink.locator(".messages-avatar").click();
   await expect(page).toHaveURL(/\/model\/models_hub$/);
   await expect(page.getByRole("heading", { name: "Models Hub" })).toBeVisible();
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
+  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await page.goBack();
   await expect(page).toHaveURL(/\/messages\/models_hub$/);
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
   await profileLink.getByText("Models Hub").click();
   await expect(page).toHaveURL(/\/model\/models_hub$/);
+  await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Message Models Hub" }).click();
   await expect(page).toHaveURL(/\/messages\/models_hub$/);
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+  await page.locator(".chat-header").getByRole("button", { name: "Back to messages" }).click();
+  await expect(page).toHaveURL(/\/messages$/);
 });
 
 test("Messages discloses AI and creator access without a per-chat permission prompt", async ({ page }) => {
