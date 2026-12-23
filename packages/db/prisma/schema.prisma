@@ -974,6 +974,8 @@ model SmartImportJob {
   attempts Int @default(0)
   nextAttemptAt DateTime @default(now())
   leaseUntil DateTime?
+  archivedAt DateTime?
+  archivedBy String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@unique([channelId, chatId, messageId, version])

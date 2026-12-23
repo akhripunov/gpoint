@@ -34,13 +34,13 @@ export async function processSmartImport(id: string, deps: {
 } = {}) {
   if (!smartImportEnabled()) return { status: 'DISABLED' };
   const initial = await db.smartImportJob.findUnique({ where: { id } });
-  if (!initial || !['QUEUED','RETRY'].includes(initial.state)) return { status: 'IGNORED' };
+  if (!initial || initial.archivedAt || !['QUEUED','RETRY'].includes(initial.state)) return { status: 'IGNORED' };
   const group = await db.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${initial.channelId + ':' + initial.chatId + ':' + (initial.groupId ?? initial.messageId)}))`;
     const rows = await tx.smartImportJob.findMany({ where: { channelId: initial.channelId, chatId: initial.chatId,
       ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId, groupId: null })
     }, orderBy: [{ messageId: 'asc' }, { createdAt: 'desc' }] });
-    if (!rows.length) return [];
+    if (!rows.length || rows.some(r => r.archivedAt)) return [];
     const latest = rows.filter((r,i) => rows.findIndex(x => x.messageId === r.messageId) === i);
     const pending = latest.filter(r => ['QUEUED','RETRY'].includes(r.state));
     if (!pending.length || latest.some(r => ['PROCESSING','REVIEW'].includes(r.state)) || pending.some(r => r.nextAttemptAt > new Date())) return [];
@@ -231,7 +231,7 @@ export async function processSmartImport(id: string, deps: {
       // Fence every job row against lease expiry and a replacement worker.
       for (const id of [...ids].sort()) await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${id} FOR UPDATE`;
       const current = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
-      const held = await tx.smartImportJob.count({ where: { id: { in: ids }, state: 'PROCESSING', attempts: attempt, leaseUntil: { gt: new Date() } } });
+      const held = await tx.smartImportJob.count({ where: { id: { in: ids }, state: 'PROCESSING', archivedAt: null, attempts: attempt, leaseUntil: { gt: new Date() } } });
       const newer = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: initial.chatId,
         ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId }),
         createdAt: { gt: new Date(Math.max(...members.map(m => m.createdAt.getTime()))) }, id: { notIn: members.map(m => m.id) } } });

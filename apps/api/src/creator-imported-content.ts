@@ -41,6 +41,55 @@ export async function hideImportedContentForSession(authorization: string | unde
   return { status: 'HIDDEN' as const };
 }
 
+/** Archive only terminal, unpublished source groups. The job and ledger remain intact. */
+export async function archiveImportedContentForSession(authorization: string | undefined, jobId: string, database: PrismaClient = prisma) {
+  const userId = resolveSession(authorization?.replace(/^Bearer\s+/i, ''));
+  if (!userId) throw new UnauthorizedException();
+  const owner = await database.creatorOwner.findFirst({
+    where: { userId, role: 'OWNER', creator: { profile: { isTestPersona: false } } }, select: { creatorId: true },
+  });
+  if (!owner) throw new NotFoundException('creator not found');
+  return database.$transaction(async tx => {
+    const initial = await tx.smartImportJob.findUnique({ where: { id: jobId } });
+    if (!initial) throw new NotFoundException('import not found');
+    // Match the processor's source lock, then serialize with channel ingestion.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${initial.channelId + ':' + initial.chatId + ':' + (initial.groupId ?? initial.messageId)}))`;
+    await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${initial.channelId} FOR UPDATE`;
+    const channel = await tx.telegramChannel.findFirst({ where: { id: initial.channelId, creatorId: owner.creatorId } });
+    if (!channel) throw new NotFoundException('import not found');
+    const source = { channelId: initial.channelId, chatId: initial.chatId,
+      ...(initial.groupId ? { groupId: initial.groupId } : { messageId: initial.messageId, groupId: null }) };
+    await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "channelId" = ${initial.channelId}
+      AND "chatId" = ${initial.chatId} AND ((${initial.groupId}::text IS NOT NULL AND "groupId" = ${initial.groupId})
+        OR (${initial.groupId}::text IS NULL AND "groupId" IS NULL AND "messageId" = ${initial.messageId}))
+      ORDER BY "id" FOR UPDATE`;
+    const jobs = await tx.smartImportJob.findMany({ where: source });
+    if (!jobs.some(j => j.id === jobId)) throw new NotFoundException('import not found');
+    // A previous connection may now belong to a different owner. Require the
+    // same ownership evidence used by the dashboard for historical channels.
+    for (const job of jobs) {
+      const connectedAt = (job.result as any)?.connectedAt;
+      if (channel.telegramChatId === job.chatId && typeof connectedAt === 'string'
+        && connectedAt === channel.connectedAt?.toISOString()) continue;
+      if (typeof connectedAt !== 'string' || !await tx.productEvent.findFirst({ where: {
+        creatorId: owner.creatorId, eventType: 'SMART_IMPORT_CHANNEL_CONSENT', entityType: 'TELEGRAM_CHANNEL',
+        entityId: channel.id, AND: [
+          { metadataJson: { path: ['chatId'], equals: job.chatId } },
+          { metadataJson: { path: ['connectedAt'], equals: connectedAt } },
+        ],
+      }, select: { id: true } })) throw new NotFoundException('import not found');
+    }
+    const ids = jobs.map(j => j.messageId);
+    const post = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,
+      OR: [{ telegramMessageId: { in: ids } }, ...(initial.groupId ? [{ telegramMediaGroupId: initial.groupId }] : [])] }, select: { id: true } });
+    if (post || jobs.some(j => !['REVIEW','SKIPPED'].includes(j.state) || (j.result as any)?.postId))
+      throw new BadRequestException('only failed unpublished imports can be removed');
+    await tx.smartImportJob.updateMany({ where: { ...source, archivedAt: null },
+      data: { archivedAt: new Date(), archivedBy: userId } });
+    return { status: 'ARCHIVED' as const };
+  });
+}
+
 function encodeCursor(cursor: Cursor): string {
   return Buffer.from(JSON.stringify({ at: cursor.at.toISOString(), id: cursor.id })).toString('base64url');
 }
@@ -127,7 +176,7 @@ export async function creatorImportedContentForSession(
     : filter === 'HIDDEN' ? Prisma.sql`AND "displayStatus" = 'HIDDEN'`
     : filter === 'PROCESSING' ? Prisma.sql`AND "displayStatus" IN ('QUEUED','PROCESSING','RETRY')`
     : Prisma.sql`AND "displayStatus" IN ('REVIEW','NOT_PUBLISHED')`;
-  type Row = { key: string; postId: string | null; jobId: string | null; sortAt: Date; displayStatus: string; reason: string | null; nextAttemptAt: Date | null; reel: boolean; messageId: number | null; username: string | null; channelStatus: string };
+  type Row = { key: string; postId: string | null; jobId: string | null; sortAt: Date; displayStatus: string; reason: string | null; nextAttemptAt: Date | null; reel: boolean; jobState: string | null; messageId: number | null; username: string | null; channelStatus: string };
   type Totals = { posts: number; reels: number; attention: number; processing: number };
   const rows = await database.$queryRaw<{ totals: Totals; page: Row[] }[]>(Prisma.sql`
     WITH channels AS (
@@ -155,6 +204,13 @@ export async function creatorImportedContentForSession(
       ORDER BY j."channelId", j."chatId", COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text), j."createdAt" DESC, j.id DESC
     ), linked AS (
       SELECT j.*, p.id AS "postId", p.status AS "postStatus", p."isReel" AS "postReel",
+        ((c."telegramChatId" = j."chatId" AND
+          j.result->>'connectedAt' = to_char(c."connectedAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) OR EXISTS (
+          SELECT 1 FROM "ProductEvent" e WHERE e."creatorId" = ${owner.creatorId}
+            AND e."eventType" = 'SMART_IMPORT_CHANNEL_CONSENT' AND e."entityType" = 'TELEGRAM_CHANNEL'
+            AND e."entityId" = j."channelId" AND e."metadataJson"->>'chatId' = j."chatId"
+            AND e."metadataJson"->>'connectedAt' = j.result->>'connectedAt'
+        )) AS "archiveOwned",
         COALESCE(p."telegramSourceUsername", CASE WHEN c."telegramChatId" = j."chatId" THEN c.username END) AS username,
         CASE WHEN c."telegramChatId" IS DISTINCT FROM j."chatId" THEN 'PREVIOUS'
           WHEN c.status = 'CONNECTED' THEN 'CONNECTED' ELSE 'DISCONNECTED' END AS "channelStatus",
@@ -166,7 +222,16 @@ export async function creatorImportedContentForSession(
           OR (j."groupId" IS NULL AND p."telegramMessageId" = j."messageId"))
     ), unified AS (
       SELECT 'j:' || j."channelId" || ':' || j."chatId" || ':' || COALESCE('g:' || j."groupId", 'm:' || j."messageId"::text) AS key,
-        j."postId" AS "postId", j.id AS "jobId", j."createdAt" AS "sortAt",
+        j."postId" AS "postId", j.id AS "jobId",
+        CASE WHEN j."archiveOwned" AND NOT EXISTS (
+          SELECT 1 FROM "SmartImportJob" s WHERE s."channelId" = j."channelId" AND s."chatId" = j."chatId"
+            AND ((j."groupId" IS NOT NULL AND s."groupId" = j."groupId") OR
+              (j."groupId" IS NULL AND s."groupId" IS NULL AND s."messageId" = j."messageId"))
+            AND (s.state NOT IN ('REVIEW','SKIPPED') OR s.result->>'postId' IS NOT NULL)
+        ) AND NOT EXISTS (
+          SELECT 1 FROM "Post" p WHERE p."telegramChannelId" = j."channelId" AND p."telegramSourceChatId" = j."chatId"
+            AND (p."telegramMessageId" = j."messageId" OR (j."groupId" IS NOT NULL AND p."telegramMediaGroupId" = j."groupId"))
+        ) THEN j.state ELSE NULL END AS "jobState", j."createdAt" AS "sortAt",
         CASE WHEN j."postStatus" = 'PUBLISHED' THEN 'PUBLISHED'
           WHEN j."postStatus" = 'HIDDEN' THEN 'HIDDEN'
           WHEN j.state = 'QUEUED' THEN 'QUEUED' WHEN j.state = 'PROCESSING' THEN 'PROCESSING'
@@ -175,9 +240,9 @@ export async function creatorImportedContentForSession(
         j.reason, CASE WHEN j.state = 'RETRY' THEN j."nextAttemptAt" ELSE NULL END AS "nextAttemptAt",
         COALESCE(j."postReel", (j.payload ? 'video' AND j."groupId" IS NULL), false) AS reel,
         j."messageId", j.username, j."channelStatus"
-      FROM linked j WHERE rn = 1
+      FROM linked j WHERE rn = 1 AND j."archivedAt" IS NULL
       UNION ALL
-      SELECT 'p:' || p.id, p.id, NULL, COALESCE(p."telegramPublishedAt",p."publishedAt",p."createdAt"),
+      SELECT 'p:' || p.id, p.id, NULL, NULL, COALESCE(p."telegramPublishedAt",p."publishedAt",p."createdAt"),
         p.status, NULL, NULL, p."isReel", p."telegramMessageId", p."telegramSourceUsername",
         CASE WHEN c."telegramChatId" IS DISTINCT FROM p."telegramSourceChatId" OR c.id IS NULL THEN 'PREVIOUS'
           WHEN c.status = 'CONNECTED' THEN 'CONNECTED' ELSE 'DISCONNECTED' END
@@ -200,7 +265,8 @@ export async function creatorImportedContentForSession(
     const post: any = r.postId ? byId.get(r.postId) : null;
     const status = (r.displayStatus === 'PUBLISHED' || r.displayStatus === 'HIDDEN') && !post ? 'REVIEW' : r.displayStatus;
     const visible = !!post && (status === 'PUBLISHED' || status === 'HIDDEN');
-    return { id: r.key, postId: visible ? post.id : null, type: r.reel ? 'REEL' : 'POST',
+    return { id: r.key, postId: visible ? post.id : null,
+      dismissJobId: !r.postId && r.jobId && ['REVIEW','SKIPPED'].includes(r.jobState ?? '') ? r.jobId : null, type: r.reel ? 'REEL' : 'POST',
       channelStatus: r.channelStatus, caption: visible ? localizedPostCaption(post, contentLanguage(query.language)) : null, status,
       reason: ['PUBLISHED','HIDDEN','QUEUED','PROCESSING'].includes(status) ? null : importedReason(r.reason),
       nextAttemptAt: status === 'RETRY' && r.nextAttemptAt ? new Date(r.nextAttemptAt).toISOString() : null,
@@ -218,6 +284,11 @@ export class CreatorImportedContentController {
   @Get('me/imported-content')
   async list(@Headers() headers: Record<string, string | undefined>, @Query('filter') filter?: string, @Query('cursor') cursor?: string) {
     return creatorImportedContentForSession(headers.authorization, { filter, cursor, language: headers['accept-language'] });
+  }
+
+  @Patch('me/imported-content/jobs/:id/archive')
+  async archive(@Headers() headers: Record<string, string | undefined>, @Param('id') id: string) {
+    return archiveImportedContentForSession(headers.authorization, id);
   }
 
   @Patch('me/imported-content/:id/hide')

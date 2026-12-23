@@ -75,7 +75,7 @@ export async function resumeReconnectedImport(db: any, job: any) {
     await tx.$queryRaw`SELECT "id" FROM "SmartImportJob" WHERE "id" = ${job.id} FOR UPDATE`;
     const current = await tx.smartImportJob.findUnique({ where: { id: job.id } });
     if (!current || current.channelId !== channel.id || current.chatId !== channel.telegramChatId
-      || current.state !== 'REVIEW' || current.reason !== 'channel-consent-required') return false;
+      || current.archivedAt || current.state !== 'REVIEW' || current.reason !== 'channel-consent-required') return false;
     const result = current.result ?? {};
     const previousConnectedAt = typeof result.connectedAt === 'string' ? Date.parse(result.connectedAt) : NaN;
     if (!Number.isFinite(previousConnectedAt) || previousConnectedAt >= channel.connectedAt.getTime()
@@ -97,7 +97,7 @@ export async function resumeReconnectedImport(db: any, job: any) {
 export async function scheduleSmartImport(db: any) {
   await db.smartImportJob.updateMany({ where: { state: 'PROCESSING', leaseUntil: { lte: new Date() } }, data: { state: 'RETRY', leaseUntil: null, nextAttemptAt: new Date(), reason: 'lease-expired' } });
   // Resume waiting jobs once the connected owner has completed entry age confirmation.
-  const waiting = await db.smartImportJob.findMany({ where: { state: 'REVIEW', reason: { in: ['channel-consent-required', 'author-age-required'] } }, take: 100 });
+  const waiting = await db.smartImportJob.findMany({ where: { state: 'REVIEW', archivedAt: null, reason: { in: ['channel-consent-required', 'author-age-required'] } }, take: 100 });
   for (const job of waiting) {
     const channel = await db.telegramChannel.findUnique({ where: { id: job.channelId } });
     if (!channel) continue;
@@ -115,7 +115,7 @@ export async function scheduleSmartImport(db: any) {
       });
     }
     if (await channelHasImportConsent(db, channel) && (await smartImportAuthorEvidence(db, channel.creatorId)).adult)
-      await db.smartImportJob.updateMany({ where: { id: job.id, state: 'REVIEW', reason: job.reason },
+      await db.smartImportJob.updateMany({ where: { id: job.id, state: 'REVIEW', archivedAt: null, reason: job.reason },
         data: { state: 'QUEUED', nextAttemptAt: new Date(), reason: null } });
   }
   // Expire only new import staging payloads. Published posts are never deleted.
@@ -123,6 +123,6 @@ export async function scheduleSmartImport(db: any) {
     await db.smartImportJob.updateMany({ where: { state: { in: ['REVIEW','SKIPPED','DONE'] }, updatedAt: { lt: new Date(Date.now() - 7 * 86400_000) } }, data: { payload: {} } });
     lastCleanup = Date.now();
   }
-  const jobs = await db.smartImportJob.findMany({ where: { state: { in: ['QUEUED','RETRY'] }, nextAttemptAt: { lte: new Date() } }, take: 100, orderBy: { createdAt: 'asc' } });
+  const jobs = await db.smartImportJob.findMany({ where: { state: { in: ['QUEUED','RETRY'] }, archivedAt: null, nextAttemptAt: { lte: new Date() } }, take: 100, orderBy: { createdAt: 'asc' } });
   for (const job of jobs) await smartImportQueue().add('process', { id: job.id }, { jobId: job.id, attempts: 4, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: true, removeOnFail: true });
 }

@@ -113,6 +113,8 @@
   "Connected": "Подключён",
   "Connection verified.": "Подключение подтверждено.",
   "Content": "Контент",
+  "Remove from list": "Удалить из списка",
+  "Could not remove this import. Try again.": "Не удалось удалить запись из списка. Попробуйте снова.",
   "Content actions": "Действия с контентом",
   "Content is temporarily unavailable": "Контент временно недоступен",
   "Content sales": "Продажи контента",

@@ -27,6 +27,13 @@ test('Russian dictionary covers English UI keys', () => {
   for (const key of Object.keys(en)) assert.ok(ru[key], 'Missing Russian: ' + key);
 });
 
+test('import removal actions and errors follow the selected language', () => {
+  assert.equal(translateFor('ru', 'Remove from list'), 'Удалить из списка');
+  assert.equal(translateFor('en', 'Remove from list'), 'Remove from list');
+  assert.equal(translateFor('ru', 'Could not remove this import. Try again.'), 'Не удалось удалить запись из списка. Попробуйте снова.');
+  assert.equal(translateFor('en', 'Could not remove this import. Try again.'), 'Could not remove this import. Try again.');
+});
+
 test('age gate follows Telegram and preserves explicit language preference', () => {
   const key = 'Confirm that you are at least 18. This is self-attestation, not document verification.';
   assert.equal(translateFor(resolveLanguage(null, 'en'), key), key);

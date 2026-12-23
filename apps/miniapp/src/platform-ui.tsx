@@ -23,6 +23,7 @@ import {
   creatorDashboard,
   creatorImportedContent,
   creatorImportedContentHide,
+  creatorImportedContentArchive,
   creatorMedia,
   creatorMediaFinalize,
   creatorMediaIntent,
@@ -1034,6 +1035,7 @@ function ImportedContentThumbnail({ media, type }: { media?: { id: string; kind:
 }
 
 function CreatorContentManager({ onSettings }: { onSettings: () => void }) {
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<import("./api/client").CreatorImportedContentFilter>("ALL");
   const content = useInfiniteQuery({
     queryKey: ["creator-imported-content", filter, getLanguage()],
@@ -1044,6 +1046,20 @@ function CreatorContentManager({ onSettings }: { onSettings: () => void }) {
     retry: false,
   });
   const hide = useMutation({ mutationFn: creatorImportedContentHide, onSuccess: async () => { await content.refetch(); } });
+  const archive = useMutation({
+    mutationFn: creatorImportedContentArchive,
+    onSuccess: async (_result, jobId) => {
+      await queryClient.cancelQueries({ queryKey: ["creator-imported-content"] });
+      queryClient.setQueriesData<{ pages: import("./api/client").CreatorImportedContentPage[]; pageParams: unknown[] }>(
+        { queryKey: ["creator-imported-content"] }, data => data && ({
+          ...data, pages: data.pages.map(page => ({ ...page,
+            stats: { ...page.stats, attention: Math.max(0, page.stats.attention - 1) },
+            items: page.items.filter(item => item.dismissJobId !== jobId),
+          })),
+        }));
+      await queryClient.invalidateQueries({ queryKey: ["creator-imported-content"] });
+    },
+  });
   const items = content.data?.pages.flatMap((page) => page.items) ?? [];
   const stats = content.data?.pages[0]?.stats;
   const groups = items.reduce<Array<{ label: string; items: typeof items }>>((result, item) => {
@@ -1076,6 +1092,7 @@ function CreatorContentManager({ onSettings }: { onSettings: () => void }) {
         const timestamp = new Date(item.publishedAt);
         const actions = [
           ...(item.telegramUrl ? [{ label: "Open in Telegram", onSelect: () => { window.open(item.telegramUrl!, "_blank", "noopener,noreferrer"); } }] : []),
+          ...(item.dismissJobId && !item.postId && ["REVIEW", "NOT_PUBLISHED"].includes(item.status) ? [{ label: "Remove from list", destructive: true, disabled: archive.isPending, onSelect: () => archive.mutate(item.dismissJobId!) }] : []),
           ...(item.status === "PUBLISHED" && item.postId ? [{ label: hide.isPending ? "Hiding…" : "Hide from GPoint", destructive: true, disabled: hide.isPending, onSelect: () => hide.mutate(item.postId!) }] : []),
         ];
         return <article className="imported-content-card" key={item.id}>
@@ -1088,6 +1105,7 @@ function CreatorContentManager({ onSettings }: { onSettings: () => void }) {
           {actions.length > 0 && <GPointMenu trigger={<button type="button" className="imported-content-actions" aria-label={tr("Content actions")}><MoreHorizontal size={19} /></button>} items={actions} />}
         </article>;
       })}</section>)}
+      {archive.isError && <p className="dashboard-error" role="alert">{tr("Could not remove this import. Try again.")}</p>}
       {hide.isError && <p className="dashboard-error" role="alert">{tr("Could not hide this post from GPoint. Try again.")}</p>}
       {content.hasNextPage && <button className="imported-content-load-more" type="button" disabled={content.isFetchingNextPage} onClick={() => void content.fetchNextPage()}>{content.isFetchingNextPage ? "Loading more…" : "Load more"}</button>}
     </div>}

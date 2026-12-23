@@ -50,6 +50,9 @@ export async function enqueueSmartImport(db: any, m: TelegramChannelPost, edited
     if (existing) return { status: 'DUPLICATE' };
     const previous = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: String(m.chat.id), messageId: m.message_id },
       orderBy: { createdAt: 'desc' } });
+    const archived = await tx.smartImportJob.findFirst({ where: { channelId: channel.id, chatId: String(m.chat.id),
+      archivedAt: { not: null }, OR: [{ messageId: m.message_id }, ...(m.media_group_id ? [{ groupId: m.media_group_id }] : [])] } });
+    if (archived) return { status: 'IGNORED' };
     const editDate = m.edit_date ?? 0;
     const previousEditDate = Number((previous?.result as any)?.sourceEditDate ?? 0);
     if (previous && (!edited || editDate < previousEditDate)) return { status: 'STALE' };
