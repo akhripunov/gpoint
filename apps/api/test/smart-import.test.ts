@@ -21,7 +21,7 @@ import { channelImportGrant, ordinaryChannelImportGrant, smartImportAuthorEviden
 const channel = { status: 'CONNECTED', importPaused: false };
 const message = { chat: { id: 1 }, message_id: 1, photo: [{}], caption: 'Hello' };
 const result = { decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
-  reasonCode: 'CREATOR_PHOTO', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [], safetyAssessment: 'SAFE' };
+  reasonCode: 'CREATOR_PHOTO', scopeAssessment: 'ORDINARY' as const, confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello', safetyFlags: [], safetyAssessment: 'SAFE' };
 test('non-import decisions discard accompanying captions without changing moderation', async () => {
   const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
     GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
@@ -283,7 +283,7 @@ test('broad channel rights allow non-explicit non-intimate creator imagery witho
     const body = JSON.parse(String(init?.body));
     assert.match(body.messages[0].content, /ORDINARY CONTENT ONLY/);
     assert.match(body.messages[0].content, /Non-nude, non-intimate and non-explicit/);
-    assert.match(body.messages[0].content, /ORDINARY_CONTENT/);
+    assert.match(body.messages[0].content, /scopeAssessment/);
     assert.match(body.messages[0].content, /CONSENT_UNCONFIRMED/);
     assert.match(body.messages[0].content, /Explicit pornography must be BLOCK/);
     assert.doesNotMatch(body.messages[0].content, /Historical ordinary-images-only scope/);

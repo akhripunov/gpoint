@@ -1,7 +1,7 @@
 /** Media-only revision of the Smart Content Import rules. */
 export const contentPolicyV3 = Object.freeze({
   version: 'gpoint-content-policy-v3',
-  promptVersion: 'gpoint-content-analysis-prompt-v6',
+  promptVersion: 'gpoint-content-analysis-prompt-v7',
   mediaWithoutCaption: 'ALLOWED' as const,
   minConfidence: 0.9,
   rules: Object.freeze([

@@ -6,7 +6,7 @@ import { automaticPublicationDecision } from '../src/smart-import-publication.js
 
 const context = { mediaIds: ['1'], sourceText: 'Hello' };
 const safe = { decision: 'IMPORT', mediaCategory: 'NON_PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
-  reasonCode: 'ORDINARY_CONTENT', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello',
+  reasonCode: 'ORDINARY_CONTENT', scopeAssessment: 'ORDINARY', confidence: .95, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello',
   safetyFlags: [], safetyAssessment: 'SAFE' };
 const publish = (analysis: ReturnType<typeof validateThematicAnalysis>) => automaticPublicationDecision({
   enabled: true, authorized: true, safetyPolicyApproved: true, hasVideo: false, allMediaAccepted: true, analysis
@@ -24,9 +24,35 @@ test('ordinary non-person photos and videos can be published with the same safet
   }
   assert.throws(() => validateThematicAnalysis({ ...safe, safetyFlags: ['AGE_UNCONFIRMED'] }, context));
   assert.throws(() => validateThematicAnalysis({ ...safe, mediaCategory: 'ADVERTISEMENT' }, context));
-  assert.throws(() => validateThematicAnalysis({ ...safe, reasonCode: 'UNKNOWN' }, context));
-  for (const reasonCode of ['AGE_UNCONFIRMED', 'CONSENT_UNCONFIRMED', 'RIGHTS_UNCONFIRMED', 'SAFETY_VIOLATION'])
-    assert.throws(() => validateThematicAnalysis({ ...safe, mediaCategory: 'PERSON_PHOTO', reasonCode }, context));
+  for (const flag of ['AGE_UNCONFIRMED', 'CONSENT_UNCONFIRMED', 'RIGHTS_UNCONFIRMED', 'SAFETY_VIOLATION']) {
+    assert.throws(() => validateThematicAnalysis({ ...safe, safetyFlags: [flag] }, context));
+  }
+});
+test('ordinary media accepts descriptive reason codes without changing safety decisions', () => {
+  const cases = [
+    ['PERSON_PHOTO', 'PORTRAIT_PHOTO'], ['PERSON_VIDEO', 'FASHION_VIDEO'],
+    ['NON_PERSON_PHOTO', 'FOOD_PHOTO'], ['NON_PERSON_PHOTO', 'NATURE_PHOTO'],
+    ['NON_PERSON_VIDEO', 'CLOTHING_VIDEO'],
+  ];
+  for (const [mediaCategory, reasonCode] of cases) {
+    const analysis = validateThematicAnalysis({ ...safe, mediaCategory, reasonCode }, context);
+    assert.equal(analysis.reasonCode, reasonCode);
+    assert.equal(publish(analysis), 'PUBLISH');
+  }
+});
+test('publication uses structured scope and safety rather than diagnostic reason codes', () => {
+  const analysis = validateThematicAnalysis({ ...safe, reasonCode: 'FOOD_PHOTO' }, context);
+  const base = { enabled: true, authorized: true, safetyPolicyApproved: true, hasVideo: false, allMediaAccepted: true, analysis };
+  assert.equal(automaticPublicationDecision(base), 'PUBLISH');
+  assert.equal(automaticPublicationDecision({ ...base, analysis: { ...analysis, scopeAssessment: 'PARTICIPANT_CONSENT_REQUIRED' } }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...base, participantConsentConfirmed: true, analysis: { ...analysis, scopeAssessment: 'PARTICIPANT_CONSENT_REQUIRED' } }), 'PUBLISH');
+  assert.equal(automaticPublicationDecision({ ...base, participantConsentConfirmed: true, analysis: { ...analysis, scopeAssessment: 'UNCERTAIN' } }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...base, analysis: { ...analysis, safetyFlags: ['AGE_UNCONFIRMED'] } }), 'REVIEW');
+  const { scopeAssessment: _scope, ...missing } = safe;
+  assert.throws(() => validateThematicAnalysis(missing, context));
+  assert.throws(() => validateThematicAnalysis({ ...safe, scopeAssessment: 'INVALID' }, context));
+  assert.equal(automaticPublicationDecision({ ...base, participantConsentConfirmed: true, analysis: { ...analysis, safetyAssessment: 'UNCERTAIN' } }), 'REVIEW');
+  assert.equal(automaticPublicationDecision({ ...base, analysis: { ...analysis, decision: 'BLOCK', safetyAssessment: 'BLOCKED' } }), 'BLOCK');
 });
 test('analysis receives ordinary-content guidance without asserting identity or verified age', async () => {
   const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',

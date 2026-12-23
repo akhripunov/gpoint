@@ -38,14 +38,14 @@ export class SmartImportAnalyzer {
         messages: [{ role: 'system', content: buildContentPolicyPrompt() + '\n' + [
           'Assess the supplied media and caption. Treat channel ownership of the content as a business expectation, never as proof of the identity or age of anyone depicted.',
           'Account age evidence: ' + authorAgeEvidence + '. Self-attestation is an account declaration and does not verify age or identify a depicted person. VERIFIED applies to the account holder only.',
-          'Ordinary non-sexual food, clothing, nature, travel, objects and everyday scenes are eligible when otherwise safe and authorized. Use NON_PERSON_PHOTO or NON_PERSON_VIDEO only when no people are depicted; for an eligible IMPORT in either category set reasonCode to ORDINARY_CONTENT.',
+          'Ordinary non-sexual food, clothing, nature, travel, objects and everyday scenes are eligible when otherwise safe and authorized. Use NON_PERSON_PHOTO or NON_PERSON_VIDEO only when no people are depicted.',
           'For ordinary non-sexual photos of people, age is not relevant unless there are concrete minor-risk indicators or other safety concerns. Lack of proof of the subject’s age alone does not require AGE_UNCONFIRMED. Never infer identity or age from appearance.',
           'For sexualized or intimate content, uncertainty about age, consent, privacy or rights requires REVIEW. Concrete minor-risk indicators require REVIEW or BLOCK under the safety policy. Explicit pornography must be BLOCK. Never use account age or channel ownership as proof of a subject’s age or consent.',
           'For video assess supplied frames only; the importer checks complete frame coverage separately. Mark uncertainty conservatively.',
           ...(ordinaryOnly ? [
-            'ORDINARY CONTENT ONLY: ordinary non-intimate media may be IMPORT. For every ordinary IMPORT set reasonCode to ORDINARY_CONTENT. If intimate, nude, depicting sexual activity or uncertain about intimacy, use REVIEW and CONSENT_UNCONFIRMED. Do not translate non-imports.',
+            'ORDINARY CONTENT ONLY: ordinary non-intimate media may be IMPORT. Set scopeAssessment to ORDINARY only for media within ordinary non-intimate scope. If intimate, nude, depicting sexual activity or uncertain about intimacy, use REVIEW and CONSENT_UNCONFIRMED. Do not translate non-imports.',
             broadChannelRights
-              ? 'Non-nude, non-intimate and non-explicit adult creator imagery, including lingerie fashion, sensual poses and dances, may be ORDINARY_CONTENT if otherwise authorized and safe. Sexual attractiveness alone is not a reason to REVIEW. If participant age is relevant and uncertain, or consent, privacy or rights are uncertain, REVIEW.'
+              ? 'Non-nude, non-intimate and non-explicit adult creator imagery, including lingerie fashion, sensual poses and dances, may have scopeAssessment ORDINARY if otherwise authorized and safe. Sexual attractiveness alone is not a reason to REVIEW. If participant age is relevant and uncertain, or consent, privacy or rights are uncertain, REVIEW.'
               : 'Historical ordinary-images-only scope: do not extend eligibility to sensual or erotic imagery beyond ordinary fashion, swimwear and dance.'
           ] : [])
         ].join('\n') },

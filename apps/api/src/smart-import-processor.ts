@@ -170,15 +170,17 @@ export async function processSmartImport(id: string, deps: {
       const withinLimit = await db.$transaction(tx => settleImportCall(tx, reservation, costUsd));
       if (!withinLimit) throw Error('import AI cost exceeded reservation');
       // A single unsafe or uncertain batch prevents publication of the entire original.
-      if (!fullScope && part.decision === 'IMPORT' && part.reasonCode !== 'ORDINARY_CONTENT') return finish('REVIEW','participant-consent-unconfirmed');
       if (part.decision === 'BLOCK' || part.safetyAssessment === 'BLOCKED' || part.safetyFlags.includes('SAFETY_VIOLATION'))
         return finish('SKIPPED','semantic-block');
       if (part.decision === 'SKIP') return finish('SKIPPED','semantic-skip');
+      if (part.decision === 'IMPORT' && (part.scopeAssessment === 'UNCERTAIN'
+        || (!fullScope && part.scopeAssessment !== 'ORDINARY'))) return finish('REVIEW','participant-consent-unconfirmed');
       if (part.decision !== 'IMPORT' || part.safetyAssessment !== 'SAFE' || part.safetyFlags.length
         || part.rejectedMediaIds.length) return finish('REVIEW','analysis-uncertain');
       if (combined) {
         if (part.cleanedText || part.englishText) return finish('REVIEW','unexpected-caption');
-        combined = { ...combined, confidence: Math.min(combined.confidence, part.confidence),
+        combined = { ...combined, scopeAssessment: combined.scopeAssessment === 'ORDINARY' ? part.scopeAssessment : combined.scopeAssessment,
+          confidence: Math.min(combined.confidence, part.confidence),
           acceptedMediaIds: [...combined.acceptedMediaIds, ...part.acceptedMediaIds] };
       } else combined = part;
       offset++;
@@ -211,7 +213,7 @@ export async function processSmartImport(id: string, deps: {
     // Require a SAFE result for every decoded frame, plus scoped authorization.
     const autoEnabled = automaticImportEnabled() && !channel.importRequiresReview;
     const safetyPolicyApproved = deepSeekImageSafetyConfigured();
-    const publication = automaticPublicationDecision({ enabled: autoEnabled, analysis, authorized: channelAuthorized,
+    const publication = automaticPublicationDecision({ enabled: autoEnabled, analysis, authorized: channelAuthorized, participantConsentConfirmed: fullScope,
       safetyPolicyApproved, hasVideo, fullVideoSafetyVerified: hasVideo && frameIds.length > 0 && analysis.acceptedMediaIds.length === frameIds.length, allMediaAccepted: selected.length === media.length });
     if (publication === 'BLOCK') return finish('SKIPPED','independent-safety-blocked');
     if (publication !== 'PUBLISH') return finish('REVIEW','ordinary-publication-unavailable');
