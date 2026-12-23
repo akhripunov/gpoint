@@ -1,6 +1,29 @@
 import { test, expect } from './test';
 import { creatorPage } from './helpers';
 
+test('reopening onboarding restores verification and offers explicit recovery after expiry', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({ contentType: 'application/javascript',
+    body: `window.Telegram = { WebApp: { initData: '', initDataUnsafe: { user: { language_code: 'en' } }, ready() {}, openTelegramLink() { window.openedAgain = true; } } };` }));
+  let connected = false;
+  let resumed = false;
+  await page.route('**/creator/me', route => route.fulfill({ json: { creator: connected ? { id: 'creator', status: 'APPROVED' } : null, creatorRegistered: connected } }));
+  await page.route('**/creator/channel/agreement', route => route.fulfill({ json: { agreement: null } }));
+  await page.route('**/creator/channel/pending', route => route.fulfill({ json: { status: 'RECOVERABLE', challengeId: 'old-attempt' } }));
+  await page.route('**/creator/channel/start', route => {
+    resumed = route.request().postDataJSON().resumeAttemptId === 'old-attempt';
+    return route.fulfill({ json: { status: 'VERIFYING', challengeId: 'new-attempt' } });
+  });
+  await page.route('**/creator/channel/start/new-attempt', route => {
+    connected = true;
+    return route.fulfill({ json: { status: 'CONNECTED' } });
+  });
+  await page.goto('/creator');
+  await page.getByRole('button', { name: 'Resume connection' }).click();
+  await expect(page.getByRole('region', { name: 'Creator Dashboard' })).toBeVisible();
+  expect(resumed).toBe(true);
+  expect(await page.evaluate(() => (window as any).openedAgain)).toBeUndefined();
+});
+
 for (const language of ['en', 'ru'] as const) {
   test(`channel connection uses the shared agreement screen (${language})`, async ({ page }) => {
     await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({ contentType: 'application/javascript',

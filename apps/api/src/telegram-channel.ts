@@ -264,6 +264,7 @@ export function startTelegramChannelMetadataSync() {
 export function userIsChannelAdmin(member: { status: string; can_manage_chat?: boolean; can_post_messages?: boolean; can_promote_members?: boolean }) { return member.status === 'creator' || (member.status === 'administrator' && (member.can_manage_chat === true || member.can_post_messages === true)); }
 export function botCanPost(member: { status: string; can_post_messages?: boolean } | null) { return !!member && (member.status === 'administrator' || member.status === 'creator') && member.can_post_messages === true; }
 type ChannelVerificationApi = <T>(method: string, body: Record<string, unknown>) => Promise<T>;
+class ChannelConnectionConflict extends BadRequestException {}
 export async function verifyExistingChannelAccess(chatId: string, userId: string, api: ChannelVerificationApi) {
   const chat = await api<{ id: number | string; type: string }>('getChat', { chat_id: chatId });
   if (chat.type !== 'channel' || chat.id.toString() !== chatId) throw new BadRequestException('Channel could not be verified');
@@ -278,7 +279,8 @@ async function optionalBotMember(chatId: string, botId: number) { try { return a
 async function ensurePendingChannel(_challenge: any, _chat: { title?: string }, _shared: { title?: string }, _state: 'WAITING_FOR_BOT' | 'WAITING_FOR_BOT_RIGHTS') {
   // Selection may arrive before Telegram finishes applying administrator rights.
   // Keep the existing connection untouched and let the existing challenge retry.
-  return { status: 'VERIFYING' as const, channel: null };
+  return { status: 'VERIFYING' as const, channel: null, reason: _state === 'WAITING_FOR_BOT_RIGHTS' ? 'BOT_RIGHTS' : 'BOT_MISSING', message: _state === 'WAITING_FOR_BOT_RIGHTS'
+    ? 'Grant GPoint permission to post in the channel.' : 'Waiting for Telegram to confirm bot membership.' };
 }
 
 async function completeChannelSelection(challenge: any, senderId: string, chatId: string, shared: { title?: string; username?: string }) {
@@ -288,7 +290,7 @@ async function completeChannelSelection(challenge: any, senderId: string, chatId
   if (!userIsChannelAdmin(member)) throw new UnauthorizedException('selected Telegram user is not a channel administrator');
   const currentOwner = await prisma.creatorOwner.findFirst({ where: { userId: challenge.userId }, select: { creatorId: true } });
   const existing = await prisma.telegramChannel.findUnique({ where: { telegramChatId: chatId } });
-  if (existing && (!currentOwner || existing.creatorId !== currentOwner.creatorId)) throw new BadRequestException('channel is already connected to another creator');
+  if (existing && (!currentOwner || existing.creatorId !== currentOwner.creatorId)) throw new ChannelConnectionConflict('Channel unavailable');
   const bot = await telegramApi<{ id: number }>('getMe', {});
   const botMember = await optionalBotMember(chatId, bot.id);
   challenge.telegramChatId = chatId;
@@ -330,7 +332,7 @@ async function reconcileCreatorChannelConnection(challenge: any, senderId: strin
   if (userMember.status !== 'creator' && userMember.status !== 'administrator') throw new UnauthorizedException('selected Telegram user is not a channel administrator');
   const currentOwner = await prisma.creatorOwner.findFirst({ where: { userId: challenge.userId }, select: { creatorId: true } });
   const existing = await prisma.telegramChannel.findUnique({ where: { telegramChatId: chatId } });
-  if (existing && (!currentOwner || existing.creatorId !== currentOwner.creatorId)) throw new BadRequestException('channel is already connected to another creator');
+  if (existing && (!currentOwner || existing.creatorId !== currentOwner.creatorId)) throw new ChannelConnectionConflict('Channel unavailable');
   const bot = await telegramApi<{ id: number }>('getMe', {});
   const botMember = await optionalBotMember(chatId, bot.id);
   // The trusted event or explicit recovery request already binds the challenge.
@@ -435,8 +437,32 @@ export class TelegramConnectionController {
     return { agreement: creatorAgreementConfig() };
   }
 
+  @Get('pending')
+  async pending(@Headers() h: Record<string, string | undefined>) {
+    const { userId: id, user } = await authenticated(h);
+    const attempt = await prisma.creatorChannelInstallAttempt.findFirst({
+      where: { gpointUserId: id, telegramUserId: user.telegramUserId, state: 'WAITING_FOR_TELEGRAM' },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!attempt) return { status: 'NONE' };
+    const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: attempt.id } });
+    if (!challenge || challenge.userId !== id || challenge.preparedButtonId || challenge.usedAt) return { status: 'NONE' };
+    if (!challenge.telegramChatId) return challenge.expiresAt > new Date()
+      ? { status: 'WAITING_FOR_CHANNEL', challengeId: challenge.id } : { status: 'NONE' };
+    const evidence = await prisma.telegramChannelInstallEvidence.findFirst({
+      where: { actorTelegramUserId: user.telegramUserId, telegramChatId: challenge.telegramChatId,
+        chatType: 'channel', newBotStatus: 'administrator', attemptId: attempt.id, attempt: { gpointUserId: id } },
+      orderBy: { receivedAt: 'desc' },
+    });
+    if (!evidence) return { status: 'NONE' };
+    const owner = await prisma.creatorOwner.findFirst({ where: { userId: id }, select: { creatorId: true } });
+    const channel = owner ? await prisma.telegramChannel.findUnique({ where: { creatorId: owner.creatorId } }) : null;
+    if (channel?.status === 'CONNECTED' || (channel?.disconnectedAt && channel.disconnectedAt >= challenge.createdAt)) return { status: 'NONE' };
+    return { status: challenge.expiresAt > new Date() ? 'VERIFYING' : 'RECOVERABLE', challengeId: challenge.id };
+  }
+
   @Post('start')
-  async startChannel(@Headers() h: Record<string, string | undefined>, @Body() body: { agreementVersion?: unknown; accepted?: unknown; importConsentVersion?: unknown; recoverPrevious?: unknown } = {}) {
+  async startChannel(@Headers() h: Record<string, string | undefined>, @Body() body: { agreementVersion?: unknown; accepted?: unknown; importConsentVersion?: unknown; recoverPrevious?: unknown; resumeAttemptId?: unknown } = {}) {
     const { userId: id, user } = await authenticated(h); if (user.telegramUserId <= 0n) throw new BadRequestException('A real Telegram account is required for channel selection');
     const agreement = creatorAgreementConfig();
     if (agreement && body.accepted === true && body.agreementVersion === agreement.version) {
@@ -455,21 +481,38 @@ export class TelegramConnectionController {
       const recover = body.recoverPrevious === true;
       if (recover && (!previous || previous.status !== 'DISCONNECTED' || !previous.telegramChatId)) throw new BadRequestException('Previous channel recovery unavailable');
       const now = new Date();
-      // Telegram may omit my_chat_member when the bot is already an admin.
-      // Resume a previously observed installation for this same actor. The
-      // status endpoint rechecks live channel and bot rights before connecting.
-      const evidence = !recover && !previous ? await tx.telegramChannelInstallEvidence.findFirst({
-        where: { actorTelegramUserId: user.telegramUserId, chatType: 'channel', attempt: { gpointUserId: id } },
-        orderBy: { receivedAt: 'desc' },
+      // An expired attempt can be resumed only with its original, actor-bound evidence.
+      if (body.resumeAttemptId !== undefined && (typeof body.resumeAttemptId !== 'string' || recover)) throw new BadRequestException('Invalid connection attempt');
+      const resume = typeof body.resumeAttemptId === 'string' ? await tx.creatorChannelInstallAttempt.findFirst({
+        where: { id: body.resumeAttemptId, gpointUserId: id, telegramUserId: user.telegramUserId, state: 'WAITING_FOR_TELEGRAM' },
       }) : null;
-      const snapshot = evidence?.botRightsSnapshot as { can_post_messages?: boolean } | null;
-      const chatId = recover ? previous!.telegramChatId : evidence?.newBotStatus === 'administrator' && snapshot?.can_post_messages === true ? evidence.telegramChatId : null;
+      const resumedChallenge = resume ? await tx.telegramConnectionChallenge.findUnique({ where: { id: resume.id } }) : null;
+      if (body.resumeAttemptId !== undefined && (!resumedChallenge || resumedChallenge.userId !== id || resumedChallenge.preparedButtonId || resumedChallenge.usedAt || !resumedChallenge.telegramChatId
+        || (previous?.disconnectedAt && previous.disconnectedAt >= resumedChallenge.createdAt))) throw new BadRequestException('Connection attempt cannot be resumed');
+      if (resumedChallenge) {
+        const proof = await tx.telegramChannelInstallEvidence.findFirst({ where: {
+          actorTelegramUserId: user.telegramUserId, telegramChatId: resumedChallenge.telegramChatId!, chatType: 'channel',
+          newBotStatus: 'administrator', attemptId: resumedChallenge.id, attempt: { gpointUserId: id },
+        }, orderBy: { receivedAt: 'desc' } });
+        if (!proof) throw new BadRequestException('Connection evidence unavailable');
+        const latest = await tx.creatorChannelInstallAttempt.findFirst({ where: { gpointUserId: id, state: 'WAITING_FOR_TELEGRAM' }, orderBy: { createdAt: 'desc' } });
+        if (latest?.id !== resume?.id) throw new BadRequestException('Connection attempt superseded');
+        if (previous?.status === 'CONNECTED' && previous.telegramChatId !== resumedChallenge.telegramChatId) throw new BadRequestException('Disconnect the current channel first');
+      }
+      const chatId = recover ? previous!.telegramChatId : resumedChallenge?.telegramChatId ?? null;
+      if (resumedChallenge && resumedChallenge.expiresAt <= now) {
+        // Renew the same actor-bound attempt so its Telegram evidence remains linked.
+        const expiresAt = new Date(now.getTime() + challengeLifetimeMs);
+        await tx.telegramConnectionChallenge.update({ where: { id: resumedChallenge.id }, data: { expiresAt } });
+        await tx.creatorChannelInstallAttempt.update({ where: { id: resumedChallenge.id }, data: { expiresAt } });
+      }
       const active = await tx.telegramConnectionChallenge.findFirst({
         where: { userId: id, preparedButtonId: null, usedAt: null, telegramChatId: chatId, expiresAt: { gt: now },
           ...(previous?.disconnectedAt ? { createdAt: { gte: previous.disconnectedAt } } : {}) },
         orderBy: { createdAt: 'desc' },
       });
-      const challenge = active ?? await tx.telegramConnectionChallenge.create({ data: { requestId: randomInt(1, 2_147_483_647), userId: id, telegramChatId: chatId, expiresAt: new Date(now.getTime() + challengeLifetimeMs) } });
+      const challenge = resumedChallenge ? await tx.telegramConnectionChallenge.findUniqueOrThrow({ where: { id: resumedChallenge.id } })
+        : active ?? await tx.telegramConnectionChallenge.create({ data: { requestId: randomInt(1, 2_147_483_647), userId: id, telegramChatId: chatId, expiresAt: new Date(now.getTime() + challengeLifetimeMs) } });
       if (body.importConsentVersion === CHANNEL_RIGHTS_VERSION) {
         const existing = await tx.productEvent.findFirst({ where: { userId: id, eventType: CONSENT_REQUEST, entityType: 'TELEGRAM_CHALLENGE', entityId: challenge.id } });
         if (!existing) await tx.productEvent.create({ data: { userId: id, eventType: CONSENT_REQUEST, entityType: 'TELEGRAM_CHALLENGE', entityId: challenge.id, metadataJson: { version: CHANNEL_RIGHTS_VERSION } } });
@@ -490,13 +533,24 @@ export class TelegramConnectionController {
   async startChannelStatus(@Headers() h: Record<string, string | undefined>, @Param('challengeId') challengeId: string) {
     const { userId: id, user } = await authenticated(h); const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: challengeId } });
     if (!challenge || challenge.userId !== id || challenge.preparedButtonId) throw new UnauthorizedException();
-    if (challenge.usedAt) return { status: 'CONNECTED' }; if (challenge.expiresAt.getTime() <= Date.now()) return { status: 'FAILED', message: 'Telegram channel connection expired.' }; if (!challenge.telegramChatId) return { status: 'WAITING_FOR_CHANNEL' };
+    if (challenge.usedAt) return { status: 'CONNECTED' };
+    if (challenge.expiresAt.getTime() <= Date.now()) {
+      const proof = challenge.telegramChatId ? await prisma.telegramChannelInstallEvidence.findFirst({ where: {
+        attemptId: challenge.id, actorTelegramUserId: user.telegramUserId, telegramChatId: challenge.telegramChatId,
+        chatType: 'channel', newBotStatus: 'administrator', attempt: { gpointUserId: id },
+      }, select: { id: true } }) : null;
+      return { status: proof ? 'RECOVERABLE' : 'FAILED', reason: 'SELECTION_EXPIRED' };
+    }
+    if (!challenge.telegramChatId) return { status: 'WAITING_FOR_CHANNEL' };
     try {
       const result = await reconcileCreatorChannelConnection(challenge, user.telegramUserId.toString(), challenge.telegramChatId, {});
-      return result.status === 'CONNECTED' ? result : { status: 'VERIFYING', channel: result.channel ?? null, message: 'Verifying Telegram channel access.' };
+      return result.status === 'CONNECTED' ? result : { status: 'VERIFYING', channel: result.channel ?? null,
+        reason: 'reason' in result ? result.reason : undefined, message: 'message' in result ? result.message : undefined };
     } catch (error) {
+      if (error instanceof UnauthorizedException) return { status: 'FAILED', reason: 'ACCESS_DENIED' };
+      if (error instanceof ChannelConnectionConflict) return { status: 'FAILED', reason: 'CHANNEL_UNAVAILABLE' };
       console.error('[GPoint] creator channel reconciliation failed', { reason: error instanceof Error ? error.message : 'UNKNOWN' });
-      return { status: 'VERIFYING', message: 'Could not verify the connection yet.' };
+      return { status: 'VERIFYING', reason: 'TELEGRAM_UNAVAILABLE', message: 'Could not verify the connection yet.' };
     }
   }
 
@@ -607,24 +661,30 @@ export class TelegramChannelController {
 @Controller('internal/telegram')
 export class TelegramChannelVerificationController {
   @Post('my-chat-member')
-  async myChatMember(@Headers() headers: Record<string, string | undefined>, @Body() body: { updateId?: number; from?: { id?: number | string }; chat?: { id?: number | string; type?: string; title?: string; username?: string }; old_chat_member?: { status?: string }; new_chat_member?: { status?: string; can_post_messages?: boolean; [key: string]: unknown } }) {
+  async myChatMember(@Headers() headers: Record<string, string | undefined>, @Body() body: { updateId?: number; date?: number; from?: { id?: number | string }; chat?: { id?: number | string; type?: string; title?: string; username?: string }; old_chat_member?: { status?: string }; new_chat_member?: { status?: string; can_post_messages?: boolean; [key: string]: unknown } }) {
     const expected = process.env.TELEGRAM_WEBHOOK_SECRET; if (!expected || headers['x-telegram-webhook-secret'] !== expected) throw new UnauthorizedException();
     const senderId = body.from?.id?.toString(); const chat = body.chat; const next = body.new_chat_member;
     console.info('[GPoint] my_chat_member handler started', { chatType: chat?.type ?? null, newStatus: next?.status ?? null, actorPresent: Boolean(senderId), chatPresent: Boolean(chat?.id) });
     if (!senderId || !chat?.id || chat.type !== 'channel' || !next?.status || body.updateId === undefined) throw new BadRequestException('channel membership evidence required');
     if (!/^\d+$/.test(senderId)) throw new UnauthorizedException('invalid Telegram actor');
     const chatId = chat.id.toString();
-    const attempt = await prisma.creatorChannelInstallAttempt.findFirst({ where: { telegramUserId: BigInt(senderId), state: 'WAITING_FOR_TELEGRAM', expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } });
-    const evidence = await prisma.telegramChannelInstallEvidence.upsert({ where: { telegramUpdateId: body.updateId }, create: { telegramUpdateId: body.updateId, attemptId: attempt?.id, telegramChatId: chatId, chatType: chat.type, chatTitle: chat.title, actorTelegramUserId: BigInt(senderId), oldBotStatus: body.old_chat_member?.status, newBotStatus: next.status, botRightsSnapshot: next as any, eventDate: null }, update: {} });
+    const eventDate = Number.isSafeInteger(body.date) && body.date! > 0 && body.date! < 4_102_444_800 ? new Date(body.date! * 1000) : null;
+    // Telegram timestamps have second precision. A delayed update must not bind to a newer attempt.
+    const attempt = await prisma.creatorChannelInstallAttempt.findFirst({ where: { telegramUserId: BigInt(senderId), state: 'WAITING_FOR_TELEGRAM', expiresAt: { gt: eventDate ?? new Date() },
+      ...(eventDate ? { createdAt: { lt: new Date(eventDate.getTime() + 1000) } } : {}) }, orderBy: { createdAt: 'desc' } });
+    const evidence = await prisma.telegramChannelInstallEvidence.upsert({ where: { telegramUpdateId: body.updateId }, create: { telegramUpdateId: body.updateId, attemptId: attempt?.id, telegramChatId: chatId, chatType: chat.type, chatTitle: chat.title, actorTelegramUserId: BigInt(senderId), oldBotStatus: body.old_chat_member?.status, newBotStatus: next.status, botRightsSnapshot: next as any, eventDate }, update: {} });
     console.info('[GPoint] my_chat_member evidence persisted', { duplicate: evidence.attemptId !== attempt?.id, state: attempt ? 'MATCHED' : 'UNCLAIMED' });
     // A redelivered update belongs to its original attempt, not a later reconnect.
-    if (!attempt || evidence.attemptId !== attempt.id || next.status !== 'administrator' || next.can_post_messages !== true) return { status: 'UNCLAIMED', evidenceId: evidence.id };
+    if (!attempt || evidence.attemptId !== attempt.id || next.status !== 'administrator') return { status: 'UNCLAIMED', evidenceId: evidence.id };
+    const latest = await prisma.creatorChannelInstallAttempt.findFirst({ where: { gpointUserId: attempt.gpointUserId, state: 'WAITING_FOR_TELEGRAM' }, orderBy: { createdAt: 'desc' } });
     const challenge = await prisma.telegramConnectionChallenge.findUnique({ where: { id: attempt.id } });
-    if (!challenge || challenge.preparedButtonId || challenge.usedAt || challenge.expiresAt.getTime() <= Date.now() || (challenge.telegramChatId && challenge.telegramChatId !== chatId)) return { status: 'UNCLAIMED', evidenceId: evidence.id };
+    if (latest?.id !== attempt.id || !challenge || challenge.preparedButtonId || challenge.usedAt ||
+      challenge.expiresAt <= (eventDate ?? new Date()) || (challenge.telegramChatId && challenge.telegramChatId !== chatId)) return { status: 'UNCLAIMED', evidenceId: evidence.id };
     // Persist the trusted channel identity before any fallible Bot API calls.
     // Subsequent status polling can complete the attempt even if a Telegram call fails.
-    const bound = await prisma.telegramConnectionChallenge.updateMany({ where: { id: challenge.id, userId: attempt.gpointUserId, usedAt: null, expiresAt: { gt: new Date() }, OR: [{ telegramChatId: null }, { telegramChatId: chatId }] }, data: { telegramChatId: chatId } });
+    const bound = await prisma.telegramConnectionChallenge.updateMany({ where: { id: challenge.id, userId: attempt.gpointUserId, usedAt: null, expiresAt: { gt: eventDate ?? new Date() }, OR: [{ telegramChatId: null }, { telegramChatId: chatId }] }, data: { telegramChatId: chatId } });
     if (bound.count !== 1) return { status: 'UNCLAIMED', evidenceId: evidence.id };
+    if (challenge.expiresAt <= new Date()) return { status: 'VERIFYING' };
     console.info('[GPoint] my_chat_member pending connection found', { state: challenge.telegramChatId ? 'BOUND' : 'WAITING_FOR_CHANNEL' });
     try {
       const result = await reconcileCreatorChannelConnection(challenge, senderId, chatId, chat);

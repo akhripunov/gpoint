@@ -160,6 +160,7 @@ if (!token) {
       newStatus: update?.new_chat_member?.status ?? null,
       actorPresent: Boolean(update?.from?.id),
     });
+    if (update?.chat.type !== 'channel') return;
     const response = await fetch(telegramInternalUrl('my-chat-member', { baseUrl: process.env.GPOINT_INGEST_URL, production })!, {
       method: 'POST',
       redirect: 'error',
@@ -167,6 +168,8 @@ if (!token) {
       body: JSON.stringify({ ...update, updateId: ctx.update.update_id }),
     }).catch(() => undefined);
     console.info('[GPoint] my_chat_member forwarded', { updateId: ctx.update.update_id, apiStatus: response?.status ?? 'NETWORK_ERROR' });
+    // Keep the polling offset unconfirmed until Core has persisted the evidence.
+    if (!response?.ok) throw new Error('TELEGRAM_CHANNEL_PROOF_DELIVERY_FAILED');
   });
   if (starsTestMode || productionPayments) {
     let reconcilingStars = false;
@@ -199,7 +202,7 @@ if (!token) {
   bot.catch(error => {
     // grammY's default handler calls stop(), which confirms the last attempted update.
     // Reject the polling loop instead; Telegram can redeliver the unconfirmed update.
-    if (error.error instanceof Error && ['STARS_PROOF_DELIVERY_FAILED', 'TELEGRAM_INGEST_FAILED'].includes(error.error.message)) throw error;
+    if (error.error instanceof Error && ['STARS_PROOF_DELIVERY_FAILED', 'TELEGRAM_INGEST_FAILED', 'TELEGRAM_CHANNEL_PROOF_DELIVERY_FAILED'].includes(error.error.message)) throw error;
     console.error('[GPoint] Telegram update handler failed', { updateId: error.ctx.update.update_id });
   });
   bot.start({

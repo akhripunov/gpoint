@@ -570,6 +570,110 @@ test('Telegram channel connection challenge is short-lived, single-use and cross
   }
 });
 
+test('first channel installation survives closing the app and retries verification safely', async () => {
+  const user = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) + 50001n } });
+  const stranger = await prisma.user.create({ data: { telegramUserId: BigInt(Date.now()) + 50002n } });
+  const token = createSession(user.id);
+  const otherToken = createSession(stranger.id);
+  const previousFetch = globalThis.fetch;
+  const previousToken = process.env.TELEGRAM_BOT_TOKEN;
+  const previousSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  process.env.TELEGRAM_BOT_TOKEN = 'local-test-token';
+  process.env.TELEGRAM_WEBHOOK_SECRET = 'local-test-secret';
+  let available = false;
+  let botCanPublish = true;
+  let strangerAdmin = false;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (!url.startsWith('https://api.telegram.org/')) return previousFetch(input, init);
+    const method = url.split('/').pop();
+    const body = JSON.parse(String(init?.body));
+    if (method === 'getChat' && !available) return Response.json({ ok: false, description: 'Forbidden: bot is not a member' }, { status: 403 });
+    const result = method === 'getChat' ? { id: -1001234567890, type: 'channel', title: 'Local test channel' }
+      : method === 'getMe' ? { id: 999 }
+      : method === 'getChatMember' ? String(body.user_id) === '999'
+        ? { status: 'administrator', can_post_messages: botCanPublish }
+        : { status: String(body.user_id) === user.telegramUserId.toString() || strangerAdmin ? 'creator' : 'member' }
+      : method === 'sendMessage' ? { message_id: 1 } : null;
+    return Response.json({ ok: result !== null, result }, { status: result === null ? 400 : 200 });
+  };
+  try {
+    const started = await call('/creator/channel/start', token, 'POST', { importConsentVersion: 'channel-rights-v4' });
+    assert.equal(started.data.status, 'WAITING_FOR_CHANNEL');
+    assert.equal((await call('/creator/channel/pending', token)).data.status, 'WAITING_FOR_CHANNEL');
+    const cancelled = await call('/creator/channel/start', otherToken, 'POST', {});
+    await prisma.telegramConnectionChallenge.update({ where: { id: cancelled.data.challengeId }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    assert.equal((await call('/creator/channel/pending', otherToken)).data.status, 'NONE');
+    assert.equal((await call('/creator/channel/start', otherToken, 'POST', { resumeAttemptId: cancelled.data.challengeId })).response.status, 400);
+    const restarted = await call('/creator/channel/start', otherToken, 'POST', {});
+    const delayed = await fetch(`${base}/internal/telegram/my-chat-member`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'local-test-secret' }, body: JSON.stringify({
+      updateId: 98765002, date: Math.floor(Date.now() / 1000) - 60, from: { id: stranger.telegramUserId.toString() }, chat: { id: -1001234567891, type: 'channel' }, new_chat_member: { status: 'administrator', can_post_messages: true },
+    }) });
+    assert.equal((await delayed.json() as { status: string }).status, 'UNCLAIMED');
+    assert.equal((await call(`/creator/channel/start/${restarted.data.challengeId}`, otherToken)).data.status, 'WAITING_FOR_CHANNEL');
+    const update = { updateId: 98765001, from: { id: user.telegramUserId.toString() }, chat: { id: -1001234567890, type: 'channel' }, new_chat_member: { status: 'administrator', can_post_messages: false } };
+    const deliver = () => fetch(`${base}/internal/telegram/my-chat-member`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'local-test-secret' }, body: JSON.stringify(update) });
+    assert.equal((await (await deliver()).json() as { status: string }).status, 'VERIFYING');
+    const pending = await call('/creator/channel/pending', token);
+    assert.equal(pending.response.status, 200);
+    assert.equal(pending.data.status, 'VERIFYING');
+    assert.equal(pending.data.challengeId, started.data.challengeId);
+    const otherPending = await call('/creator/channel/pending', otherToken);
+    assert.equal(otherPending.data.status, 'WAITING_FOR_CHANNEL');
+    assert.equal(otherPending.data.challengeId, restarted.data.challengeId);
+    assert.equal((await call(`/creator/channel/start/${started.data.challengeId}`, otherToken)).response.status, 401);
+    assert.equal((await call('/creator/channel/start', otherToken, 'POST', { resumeAttemptId: started.data.challengeId })).response.status, 400);
+    assert.equal((await call('/creator/me', token)).data.creatorRegistered, undefined);
+    await prisma.telegramConnectionChallenge.update({ where: { id: started.data.challengeId }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    assert.equal((await call('/creator/channel/pending', token)).data.status, 'RECOVERABLE');
+    available = true;
+    botCanPublish = false;
+    const resumed = await call('/creator/channel/start', token, 'POST', { importConsentVersion: 'channel-rights-v4', resumeAttemptId: started.data.challengeId });
+    assert.equal(resumed.data.status, 'VERIFYING');
+    const waitingForRights = await call(`/creator/channel/start/${resumed.data.challengeId}`, token);
+    assert.equal(waitingForRights.data.status, 'VERIFYING');
+    assert.equal(waitingForRights.data.reason, 'BOT_RIGHTS');
+    assert.equal(await prisma.creatorOwner.count({ where: { userId: user.id } }), 0);
+    botCanPublish = true;
+    assert.equal((await call(`/creator/channel/start/${resumed.data.challengeId}`, token)).data.status, 'CONNECTED');
+    assert.equal((await call('/creator/me', token)).data.creatorRegistered, true);
+    await deliver();
+    assert.equal(await prisma.creatorOwner.count({ where: { userId: user.id } }), 1);
+    assert.equal((await call('/creator/channel/pending', token)).data.status, 'NONE');
+    const foreignSelection = await fetch(`${base}/internal/telegram/my-chat-member`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': 'local-test-secret' }, body: JSON.stringify({
+      ...update, updateId: 98765003, from: { id: stranger.telegramUserId.toString() },
+    }) });
+    assert.equal(foreignSelection.status, 201);
+    const rejected = await call(`/creator/channel/start/${restarted.data.challengeId}`, otherToken);
+    assert.equal(rejected.data.status, 'FAILED');
+    assert.equal(rejected.data.reason, 'ACCESS_DENIED');
+    strangerAdmin = true;
+    const alreadyOwned = await call(`/creator/channel/start/${restarted.data.challengeId}`, otherToken);
+    assert.equal(alreadyOwned.data.status, 'FAILED');
+    assert.equal(alreadyOwned.data.reason, 'CHANNEL_UNAVAILABLE');
+    assert.equal(await prisma.creatorOwner.count({ where: { userId: stranger.id } }), 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousToken === undefined) delete process.env.TELEGRAM_BOT_TOKEN; else process.env.TELEGRAM_BOT_TOKEN = previousToken;
+    if (previousSecret === undefined) delete process.env.TELEGRAM_WEBHOOK_SECRET; else process.env.TELEGRAM_WEBHOOK_SECRET = previousSecret;
+    const owners = await prisma.creatorOwner.findMany({ where: { userId: user.id }, select: { creatorId: true } });
+    const ids = owners.map(o => o.creatorId);
+    await prisma.telegramChannelInstallEvidence.deleteMany({ where: { actorTelegramUserId: user.telegramUserId } });
+    await prisma.telegramChannelInstallEvidence.deleteMany({ where: { actorTelegramUserId: stranger.telegramUserId } });
+    await prisma.creatorChannelInstallAttempt.deleteMany({ where: { gpointUserId: stranger.id } });
+    await prisma.telegramConnectionChallenge.deleteMany({ where: { userId: stranger.id } });
+    await prisma.creatorChannelInstallAttempt.deleteMany({ where: { gpointUserId: user.id } });
+    await prisma.telegramConnectionChallenge.deleteMany({ where: { userId: user.id } });
+    await prisma.productEvent.deleteMany({ where: { userId: user.id } });
+    await prisma.erosGenomeProvisioningJob.deleteMany({ where: { creatorId: { in: ids } } });
+    await prisma.telegramChannel.deleteMany({ where: { creatorId: { in: ids } } });
+    await prisma.creatorProfile.deleteMany({ where: { creatorId: { in: ids } } });
+    await prisma.creatorOwner.deleteMany({ where: { userId: user.id } });
+    await prisma.creator.deleteMany({ where: { id: { in: ids } } });
+    await prisma.user.deleteMany({ where: { id: { in: [user.id, stranger.id] } } });
+  }
+});
+
 test('age assurance HTTP routes work without published Creator Messages Terms or Privacy', async () => {
   const tenantId = randomUUID();
   const profileId = randomUUID();
