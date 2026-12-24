@@ -1,7 +1,7 @@
 import test, { before, after } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { AuthController } from '../src/core-v2.js';
 import { CreatorReferralController, creatorReferralSummary, reconcileCreatorReferral } from '../src/creator-referrals.js';
@@ -161,4 +161,79 @@ test('signed user invitation grants one trial and one qualified access reward', 
     assert.equal((await db.userReferral.findUniqueOrThrow({ where: { id: referral.id } })).status, 'REWARDED');
     assert.equal(await db.accessRewardLedger.count({ where: { sourceEventId: 'reward:' + referral.id } }), 1);
   } finally { process.env = original; }
+});
+
+test('test gift reconciliation credits and reverses the creator referral without affecting production', async () => {
+  const original = { ...process.env }, originalFetch = globalThis.fetch;
+  const n = randomInt(1_000_000_000, 1_900_000_000);
+  Object.assign(process.env, {
+    NODE_ENV: 'test', TELEGRAM_BOT_TOKEN: '', GPOINT_MONETIZATION_ENV: 'disabled',
+    GPOINT_TELEGRAM_STARS_TEST_MODE: 'true', GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN: 'synthetic-bot',
+    GPOINT_TELEGRAM_STARS_TEST_USER_IDS: [n, n+1, n+2].join(','),
+    TELEGRAM_WEBHOOK_SECRET: 'synthetic-secret', TELEGRAM_BOT_USERNAME: 'gpoint_test_bot',
+    GPOINT_REFERRAL_TEST_MODE: 'true', GPOINT_REFERRAL_AVAILABLE: 'true', GPOINT_TRIAL_TRACKING: 'true',
+    GPOINT_REFERRAL_ATTRIBUTION: 'true', GPOINT_REFERRAL_REWARDS: 'true',
+    GPOINT_CREATOR_REFERRALS_ENABLED: 'true', GPOINT_CREATOR_REFERRAL_TEST_MODE: 'true'
+  });
+  globalThis.fetch = async input => {
+    assert.match(String(input), /^https:\/\/api\.telegram\.org\/botsynthetic-bot\/test\/createInvoiceLink$/);
+    return Response.json({ ok: true, result: 'https://t.me/$synthetic' });
+  };
+  try {
+    const auth = new AuthController();
+    await auth.auth({}, { initData: signed(n) });
+    const inviter = await db.user.findUniqueOrThrow({ where: { telegramUserId: BigInt(n) } });
+    const creator = await db.creator.create({ data: { displayName: 'Test inviter', slug: randomUUID(),
+      profile: { create: { status: 'APPROVED' } }, owners: { create: { userId: inviter.id } } } });
+    const link = (await creatorReferralSummary(db, creator.id, 'TEST')).link!;
+    await auth.auth({}, { initData: signed(n+1, new URL(link).searchParams.get('startapp')!) });
+    const referred = await db.user.findUniqueOrThrow({ where: { telegramUserId: BigInt(n+1) } });
+    const target = await db.creator.create({ data: { displayName: 'Test referred', slug: randomUUID(),
+      profile: { create: { status: 'APPROVED' } }, owners: { create: { userId: referred.id } } } });
+    const payer = await auth.auth({}, { initData: signed(n+2) });
+    const order = await new GiftsController().create({ authorization: 'Bearer ' + payer.accessToken },
+      { requestId: randomUUID(), recipientCreatorId: target.id, giftId: 'rose', source: 'profile' });
+    const payment = await db.telegramStarsPayment.findUniqueOrThrow({ where: { id: order.paymentId } });
+    const stars = new TelegramStarsController(), secret = { 'x-telegram-webhook-secret': 'synthetic-secret' };
+    const query = { id: 'q-' + randomUUID(), telegramUserId: String(n+2), currency: 'XTR', totalAmount: 100, invoicePayload: payment.invoicePayload };
+    assert.deepEqual(await stars.preCheckout(secret, { query }), { ok: true });
+    const charge = 'charge-' + randomUUID();
+    await stars.successfulPayment(secret, { updateId: 1, telegramUserId: String(n+2),
+      payment: { invoicePayload: payment.invoicePayload, currency: 'XTR', totalAmount: 100, telegramPaymentChargeId: charge } });
+    const transaction = { id: charge, date: Math.floor(Date.now()/1000), amount: 100,
+      source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: payment.invoicePayload, user: { id: n+2 } } };
+    assert.equal((await stars.reconcileTestTransaction(secret, { transaction })).matched, true);
+    await stars.reconcileTestTransaction(secret, { transaction });
+    assert.equal((await creatorReferralSummary(db, creator.id, 'TEST')).earnedNanoStars, '4000000000');
+    assert.equal((await creatorPayoutBalance(db, creator.id)).availableNanoStars, '0');
+    const refund = { id: charge, date: Math.floor(Date.now()/1000), amount: 100,
+      receiver: { type: 'user', transaction_type: 'invoice_payment', user: { id: n+2 } } };
+    assert.equal((await stars.reconcileTestTransaction(secret, { transaction: refund })).matched, true);
+    await stars.reconcileTestTransaction(secret, { transaction: refund });
+    const reversed = await creatorReferralSummary(db, creator.id, 'TEST');
+    assert.equal(reversed.earnedNanoStars, '0');
+    assert.equal(reversed.history.length, 2);
+    assert.equal((await creatorPayoutBalance(db, creator.id)).availableNanoStars, '0');
+    // Test-bot identities are deliberately excluded from revenue activity.
+    // Exercise the accounting path with an eligible synthetic identity in this isolated DB.
+    delete process.env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS;
+    Object.assign(process.env, { GPOINT_CREATOR_REVENUE_ACCOUNTING: 'true', GPOINT_CREATOR_REVENUE_START_AT: '2020-01-01T00:00:00.000Z' });
+    const payerUser = await db.user.findUniqueOrThrow({ where: { telegramUserId: BigInt(n+2) } });
+    const now = new Date(), end = new Date(now.getTime() + 60_000), key = randomUUID();
+    const subPayment = await db.telegramStarsPayment.create({ data: { invoicePayload: 'premium_' + key, userId: payerUser.id,
+      payerTelegramUserId: payerUser.telegramUserId, expectedAmountStars: 240, status: 'PAID' } });
+    const subscription = await db.premiumSubscription.create({ data: { userId: payerUser.id, invoicePayload: 'premium_' + key,
+      planVersion: 'premium-monthly-v1', priceStars: 240, authorizationEnvironment: 'test',
+      authorizationBotFingerprint: telegramIdentityFingerprint('synthetic-bot') } });
+    const period = await db.premiumSubscriptionPeriod.create({ data: { subscriptionId: subscription.id, paymentId: subPayment.id,
+      chargeId: key, startsAt: new Date(now.getTime() - 60_000), endsAt: end } });
+    await recordRevenueReceipt(db, period.id, 240, 0, 0n);
+    assert.equal(await stageRevenueExchange(db, payerUser.id, target.id, 'session', 'message', now), true);
+    await completeRevenueExchange(db, payerUser.id, target.id, 'session', 'message', 'response', now);
+    await closeRevenuePeriod(db, period.id, end);
+    assert.equal((await creatorReferralSummary(db, creator.id, 'TEST')).earnedNanoStars, '2400000000');
+    await refundPremiumPeriod(db, key, end);
+    assert.equal((await creatorReferralSummary(db, creator.id, 'TEST')).earnedNanoStars, '0');
+    assert.equal((await creatorPayoutBalance(db, creator.id)).availableNanoStars, '0');
+  } finally { globalThis.fetch = originalFetch; process.env = original; }
 });

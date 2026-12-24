@@ -116,7 +116,7 @@ test('default creator dashboard route renders live metrics and never exposes pre
   for (const name of ['Conversations', 'Paid content', 'Tips', 'Referrals']) await expect(earnings.getByText(name, { exact: true })).toBeVisible();
   await expect(earnings.getByText('Earn from creators you invite to GPoint', { exact: true })).toBeVisible();
   await expect(earnings.getByLabel('Total earnings unavailable')).toHaveText('—');
-  await expect(earnings.getByLabel('Available for withdrawal unavailable')).toHaveText('—');
+  await expect(earnings.getByLabel('Available for withdrawal', { exact: true })).toHaveText('—');
   await expect(earnings.locator('.creator-earnings-source-total')).toHaveText(['—', '—', '—', '—']);
   await expect(earnings.getByText('No transactions yet')).toBeVisible();
   await expect(earnings.getByRole('button', { name: 'Withdraw funds' })).toBeDisabled();
@@ -128,7 +128,7 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(referrals.getByText('Referral link unavailable', { exact: true })).toBeVisible();
   await expect(referrals.getByRole('button', { name: 'Copy link' })).toBeDisabled();
   await expect(referrals.getByRole('button', { name: 'Share' })).toBeDisabled();
-  await expect(referrals.getByLabel('Referral rewards unavailable')).toHaveText('— Stars');
+  await expect(referrals.getByLabel('Referral rewards', { exact: true })).toHaveText('— Stars');
   await expect(dashboard.getByRole('tab', { name: 'Earnings', exact: true })).toBeVisible();
   expect(page.url()).toBe(earningsUrl);
   await referrals.getByRole('button', { name: 'Back to revenue sources' }).click();

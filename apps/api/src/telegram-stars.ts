@@ -363,12 +363,12 @@ async function recordTelegramTransaction(transaction: unknown) {
     if (transaction.source.affiliate) { await reconciliationIssue('gift-affiliate:' + order.id, 'EXTERNAL_AFFILIATE_DEDUCTION', order.id); return { matched: false }; }
     const result = await recordSuccessfulPayment({ updateId: 0, telegramUserId: order.payerTelegramUserId.toString(),
       payment: { invoicePayload: order.payment.invoicePayload, currency: 'XTR', totalAmount: transaction.amount, telegramPaymentChargeId: transaction.id } });
-    if (order.environment === 'PRODUCTION') {
-      await prisma.$executeRaw`INSERT INTO "GiftReceipt" ("orderId", "chargeId", "amountStars", "createdAt")
-        VALUES (${order.id}, ${transaction.id}, ${transaction.amount}, ${new Date().toISOString()}::text::timestamp) ON CONFLICT ("orderId") DO NOTHING`;
-      const receipt = await prisma.$queryRaw<{ chargeId: string; amountStars: number }[]>`SELECT "chargeId", "amountStars" FROM "GiftReceipt" WHERE "orderId" = ${order.id}`;
-      if (receipt[0]?.chargeId !== transaction.id || receipt[0].amountStars !== transaction.amount) throw new ConflictException('Gift receipt mismatch');
-    }
+    // Both environments require the same verified receipt for referral accounting.
+    // The order and ledger retain their environment, and payouts only use PRODUCTION.
+    await prisma.$executeRaw`INSERT INTO "GiftReceipt" ("orderId", "chargeId", "amountStars", "createdAt")
+      VALUES (${order.id}, ${transaction.id}, ${transaction.amount}, ${new Date().toISOString()}::text::timestamp) ON CONFLICT ("orderId") DO NOTHING`;
+    const receipt = await prisma.$queryRaw<{ chargeId: string; amountStars: number }[]>`SELECT "chargeId", "amountStars" FROM "GiftReceipt" WHERE "orderId" = ${order.id}`;
+    if (receipt[0]?.chargeId !== transaction.id || receipt[0].amountStars !== transaction.amount) throw new ConflictException('Gift receipt mismatch');
     return { matched: true, ...result };
   }
   const receiver = transaction.receiver;
