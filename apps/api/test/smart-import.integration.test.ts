@@ -69,7 +69,8 @@ test('global smart import authorizes independent channels and fails closed', { s
           GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214', GPOINT_IMPORT_PROVIDER: 'test-provider',
           GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' }, async (_url, init) => {
           const body = JSON.parse(String(init?.body));
-          assert.match(body.messages[0].content, /Account age evidence: SELF_ATTESTED/);
+          assert.match(body.messages[0].content, /Channel grant: public ordinary media, including fashion, lingerie or swimwear/);
+          assert.doesNotMatch(body.messages[0].content, /Account age evidence/);
           return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({
             decision: 'IMPORT', mediaCategory, acceptedMediaIds: [messageId + ':0'], rejectedMediaIds: [],
             reasonCode, scopeAssessment: 'ORDINARY', confidence: .99, sourceLanguage: 'en', cleanedText: 'Hello', englishText: 'Hello',

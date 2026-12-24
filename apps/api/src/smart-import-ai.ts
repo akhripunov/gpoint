@@ -19,11 +19,9 @@ export function smartImportScope(env: NodeJS.ProcessEnv = process.env) {
 }
 
 /** One request per publication, including all album images or sampled video frames. */
-export type AuthorAgeEvidence = 'SELF_ATTESTED'|'VERIFIED'|'UNKNOWN';
-
 export class SmartImportAnalyzer {
   constructor(private env: NodeJS.ProcessEnv = process.env, private fetcher: typeof fetch = fetch) {}
-  async analyze(images: readonly Buffer[], sourceText: string, mediaIds: string[], video: boolean, ordinaryOnly = false, broadChannelRights = false, authorAgeEvidence: AuthorAgeEvidence = 'UNKNOWN'): Promise<{ analysis: ContentAnalysis; costUsd: number }> {
+  async analyze(images: readonly Buffer[], sourceText: string, mediaIds: string[], video: boolean, ordinaryOnly = false, broadChannelRights = false): Promise<{ analysis: ContentAnalysis; costUsd: number }> {
     const { GPOINT_IMPORT_MODEL: model, GPOINT_IMPORT_PROVIDER: provider } = this.env;
     const key = this.env.GPOINT_IMPORT_OPENROUTER_KEY || this.env.OPENROUTER_API_KEY;
     if (!key || this.env.GPOINT_IMPORT_STRICT_ZDR_CONFIRMED !== 'true' || model !== 'deepseek/deepseek-v4.1-flash-1214'
@@ -36,16 +34,12 @@ export class SmartImportAnalyzer {
       body: JSON.stringify({ model, temperature: 0, max_tokens: 3000, response_format: { type: 'json_object' },
         provider: { only: [provider], zdr: true, data_collection: 'deny', allow_fallbacks: false, require_parameters: true },
         messages: [{ role: 'system', content: buildContentPolicyPrompt() + '\n' + [
-          'Assess the supplied media and caption. Treat channel ownership of the content as a business expectation, never as proof of the identity or age of anyone depicted.',
-          'Account age evidence: ' + authorAgeEvidence + '. Self-attestation is an account declaration and does not verify age or identify a depicted person. VERIFIED applies to the account holder only.',
-          'Ordinary non-sexual food, clothing, nature, travel, objects and everyday scenes are eligible when otherwise safe and authorized. Use NON_PERSON_PHOTO or NON_PERSON_VIDEO only when no people are depicted.',
           'For video assess supplied frames only; the importer checks complete frame coverage separately. Mark uncertainty conservatively.',
           ...(ordinaryOnly ? [
-            'ORDINARY CONTENT ONLY: use ORDINARY for non-intimate media. For intimate or sexual activity outside ordinary rights, use PARTICIPANT_CONSENT_REQUIRED and REVIEW if consent is unconfirmed. Use UNCERTAIN and REVIEW when concrete context leaves scope unresolved. Do not translate non-imports.',
             broadChannelRights
-              ? 'Broad channel rights include non-intimate fashion, swimwear, lingerie fashion, poses and non-explicit dances when otherwise safe and authorized. These features alone do not require participant consent review.'
-              : 'Historical ordinary-images-only scope: do not extend eligibility to sensual or erotic imagery beyond ordinary fashion, swimwear and dance.'
-          ] : [])
+              ? 'Channel grant: public ordinary media, including fashion, lingerie or swimwear and non-explicit poses or dance. It contains no participant age or consent attestation.'
+              : 'Channel grant: ordinary images only. It contains no participant age or consent attestation.'
+          ] : ['Channel grant: existing participant age and consent attestations apply within this connected channel scope. Do not request new attestations or re-verify the channel owner.'])
         ].join('\n') },
           { role: 'user', content: [{ type: 'text', text: JSON.stringify({ sourceText, mediaIds, video }) },
             ...images.map(bytes => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + bytes.toString('base64') } }))] }] })

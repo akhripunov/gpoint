@@ -260,13 +260,14 @@ test('DeepSeek safety requires explicit approval and strict ZDR without a local 
   assert.equal(deepSeekImageSafetyConfigured(env), true);
   for (const key of Object.keys(env)) assert.equal(deepSeekImageSafetyConfigured({ ...env, [key]: 'false' }), false);
 });
-test('ordinary-only analysis restricts the model instruction without changing privacy routing', async () => {
+test('ordinary-only analysis passes the stored channel scope without duplicating classification rules', async () => {
   const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
     GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
   const fetcher: typeof fetch = async (_url, init) => {
     const body = JSON.parse(String(init?.body));
-    assert.match(body.messages[0].content, /ORDINARY CONTENT ONLY/);
-    assert.match(body.messages[0].content, /Historical ordinary-images-only scope/);
+    assert.match(body.messages[0].content, /Channel grant: ordinary images only/);
+    assert.match(body.messages[0].content, /contains no participant age or consent attestation/i);
+    assert.doesNotMatch(body.messages[0].content, /ORDINARY CONTENT ONLY/);
     assert.match(body.messages[0].content, /Block explicit pornography/);
     assert.equal(body.provider.zdr, true);
     assert.equal(body.provider.data_collection, 'deny');
@@ -276,15 +277,16 @@ test('ordinary-only analysis restricts the model instruction without changing pr
   assert.equal((await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true)).analysis.decision, 'IMPORT');
 });
 
-test('broad channel rights allow non-explicit non-intimate creator imagery without relaxing consent gates', async () => {
+test('broad channel rights are scoped separately from participant consent requirements', async () => {
   const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
     GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
   const fetcher: typeof fetch = async (_url, init) => {
     const body = JSON.parse(String(init?.body));
-    assert.match(body.messages[0].content, /ORDINARY CONTENT ONLY/);
-    assert.match(body.messages[0].content, /Broad channel rights include non-intimate fashion/);
+    assert.match(body.messages[0].content, /Channel grant: public ordinary media, including fashion, lingerie or swimwear/);
+    assert.match(body.messages[0].content, /contains no participant age or consent attestation/i);
     assert.match(body.messages[0].content, /scopeAssessment/);
-    assert.match(body.messages[0].content, /REVIEW if consent is unconfirmed/);
+    assert.match(body.messages[0].content, /only when the content meets the genuinely sexual or intimate criteria above/);
+    assert.match(body.messages[0].content, /Use UNCERTAIN only when concrete context prevents that classification/);
     assert.match(body.messages[0].content, /Block explicit pornography/);
     assert.doesNotMatch(body.messages[0].content, /Historical ordinary-images-only scope/);
     return Response.json({ usage: { cost: 0.001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ ...result, reasonCode: 'ORDINARY_CONTENT' }) } }] });

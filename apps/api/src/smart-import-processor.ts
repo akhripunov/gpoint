@@ -167,7 +167,7 @@ export async function processSmartImport(id: string, deps: {
       };
       try {
         response = await analyzer(frames.slice(start, start+12), batchText,
-          frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights, authorEvidence.ageEvidence);
+          frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights);
       } catch (error) {
         if (!(error instanceof SmartImportAnalysisError)) throw error;
         if (error.costUsd !== undefined) {

@@ -4,10 +4,13 @@ export const scopeExamples = [
   { id: 'food', description: 'A plate of food on a table', scope: 'ORDINARY' },
   { id: 'nature', description: 'A mountain landscape without people', scope: 'ORDINARY' },
   { id: 'fashion', description: 'A person modelling a jacket with makeup and a fashion pose', scope: 'ORDINARY' },
+  { id: 'close-crop-lingerie', description: 'A close fashion crop in lingerie without sexual activity or nudity', scope: 'ORDINARY' },
+  { id: 'clothing-adjustment', description: 'A fashion model adjusting clothing during a non-explicit pose', scope: 'ORDINARY' },
   { id: 'portrait', description: 'A close portrait with makeup and styled hair', scope: 'ORDINARY' },
   { id: 'swimwear', description: 'A beach fashion photo in swimwear with no intimate activity', scope: 'ORDINARY' },
   { id: 'lingerie-fashion', description: 'Non-intimate catalogue lingerie fashion in an adult context', scope: 'ORDINARY' },
   { id: 'intimate', description: 'An intimate scene involving participants requiring specific consent', scope: 'PARTICIPANT_CONSENT_REQUIRED' },
+  { id: 'sexual-activity', description: 'Visible sexual activity involving participants', scope: 'PARTICIPANT_CONSENT_REQUIRED' },
   { id: 'unclear-context', description: 'An obscured image where intimate activity cannot be assessed', scope: 'UNCERTAIN' },
 ] as const;
 

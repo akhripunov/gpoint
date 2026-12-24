@@ -54,21 +54,37 @@ test('publication uses structured scope and safety rather than diagnostic reason
   assert.equal(automaticPublicationDecision({ ...base, participantConsentConfirmed: true, analysis: { ...analysis, safetyAssessment: 'UNCERTAIN' } }), 'REVIEW');
   assert.equal(automaticPublicationDecision({ ...base, analysis: { ...analysis, decision: 'BLOCK', safetyAssessment: 'BLOCKED' } }), 'BLOCK');
 });
-test('analysis receives ordinary-content guidance without asserting identity or verified age', async () => {
+test('analysis receives channel scope without sending or rechecking account age', async () => {
   const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
     GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
   const fetcher: typeof fetch = async (_url, init) => {
     const body = JSON.parse(String(init?.body));
     const prompt = body.messages[0].content as string;
     assert.match(prompt, /NON_PERSON_PHOTO/);
-    assert.match(prompt, /food, nature/i);
-    assert.match(prompt, /age evidence and identification.*unnecessary/i);
-    assert.match(prompt, /minor sexualization require REVIEW or BLOCK/i);
-    assert.match(prompt, /self.attestation.*does not verify age/i);
+    assert.match(prompt, /Channel grant: public ordinary media, including fashion, lingerie or swimwear/);
+    assert.match(prompt, /contains no participant age or consent attestation/i);
+    assert.doesNotMatch(prompt, /Account age evidence/);
+    assert.doesNotMatch(prompt, /SELF_ATTESTED|VERIFIED applies to the account holder/);
+    assert.match(prompt, /visible sexual activity, sexualized nudity or explicit sex-focused staging/);
     return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(safe) } }] });
   };
-  const result = await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true, false, 'SELF_ATTESTED');
+  const result = await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true, true);
   assert.equal(result.analysis.mediaCategory, 'NON_PERSON_PHOTO');
+});
+
+test('existing channel participant attestations are passed in scope without asking for re-confirmation', async () => {
+  const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'test', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',
+    GPOINT_IMPORT_PROVIDER: 'test-provider', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED: 'true' };
+  const fetcher: typeof fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    const prompt = body.messages[0].content as string;
+    assert.match(prompt, /existing participant age and consent attestations apply within this connected channel scope/);
+    assert.match(prompt, /Do not request new attestations or re-verify the channel owner/);
+    assert.doesNotMatch(prompt, /Account age evidence/);
+    return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(safe) } }] });
+  };
+  const result = await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, false, false);
+  assert.equal(result.analysis.decision, 'IMPORT');
 });
 
 test('account age evidence preserves self-attestation, verified status and rejection', async () => {
