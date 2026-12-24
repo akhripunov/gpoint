@@ -10,6 +10,7 @@ import { mediaStorageFromEnv } from './media-storage.js';
 import { inspectImage } from './media-metadata.js';
 import { reserveImportCall, settleImportCall } from './smart-import-budget.js';
 import { contentPolicyV3, type ContentAnalysis } from './content-policy/index.js';
+import { smartImportAnalysisBranch, smartImportDecisionDiagnostic, smartImportValidationDiagnostic } from './smart-import-diagnostics.js';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
 
 const db = new PrismaClient();
@@ -154,6 +155,16 @@ export async function processSmartImport(id: string, deps: {
       const start = offset * 12;
       const batchText = offset === 0 ? sourceForAnalysis : '';
       let response: { analysis: ContentAnalysis; costUsd: number };
+      const saveDiagnostic = async (diagnostic: object) => {
+        await db.$transaction(async tx => {
+          const job = await tx.smartImportJob.findFirst({ where: { id: ids[0], state: 'PROCESSING', attempts: attempt } });
+          if (!job) throw Error('import lease lost');
+          const result = job.result as any ?? {};
+          const diagnostics = Array.isArray(result.analysisDiagnostics) ? result.analysisDiagnostics : [];
+          await tx.smartImportJob.updateMany({ where: { id: ids[0], state: 'PROCESSING', attempts: attempt },
+            data: { result: { ...result, analysisDiagnostics: [...diagnostics, diagnostic].slice(-300) } } });
+        });
+      };
       try {
         response = await analyzer(frames.slice(start, start+12), batchText,
           frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights, authorEvidence.ageEvidence);
@@ -163,20 +174,18 @@ export async function processSmartImport(id: string, deps: {
           const withinLimit = await db.$transaction(tx => settleImportCall(tx, reservation, error.costUsd!));
           if (!withinLimit) return finish('REVIEW','analysis-cost-exceeded', ids[0]);
         }
+        await saveDiagnostic(smartImportValidationDiagnostic(error.code, offset));
         // Unknown costs keep the reservation. Neither outcome triggers another AI call.
         return finish('REVIEW', error.code, error.costUsd !== undefined ? ids[0] : undefined);
       }
       const { analysis: part, costUsd } = response;
+      const branch = smartImportAnalysisBranch(part, fullScope);
       const withinLimit = await db.$transaction(tx => settleImportCall(tx, reservation, costUsd));
       if (!withinLimit) throw Error('import AI cost exceeded reservation');
+      await saveDiagnostic(smartImportDecisionDiagnostic(part, branch, offset));
       // A single unsafe or uncertain batch prevents publication of the entire original.
-      if (part.decision === 'BLOCK' || part.safetyAssessment === 'BLOCKED' || part.safetyFlags.includes('SAFETY_VIOLATION'))
-        return finish('SKIPPED','semantic-block');
-      if (part.decision === 'SKIP') return finish('SKIPPED','semantic-skip');
-      if (part.decision === 'IMPORT' && (part.scopeAssessment === 'UNCERTAIN'
-        || (!fullScope && part.scopeAssessment !== 'ORDINARY'))) return finish('REVIEW','participant-consent-unconfirmed');
-      if (part.decision !== 'IMPORT' || part.safetyAssessment !== 'SAFE' || part.safetyFlags.length
-        || part.rejectedMediaIds.length) return finish('REVIEW','analysis-uncertain');
+      if (branch === 'semantic-block' || branch === 'semantic-skip') return finish('SKIPPED', branch);
+      if (branch !== 'batch-accepted') return finish('REVIEW', branch);
       if (combined) {
         if (part.cleanedText || part.englishText) return finish('REVIEW','unexpected-caption');
         combined = { ...combined, scopeAssessment: combined.scopeAssessment === 'ORDINARY' ? part.scopeAssessment : combined.scopeAssessment,
@@ -185,8 +194,9 @@ export async function processSmartImport(id: string, deps: {
       } else combined = part;
       offset++;
       // Clear the in-flight marker only after a validated response is durably checkpointed.
+      const currentResult = await db.smartImportJob.findUniqueOrThrow({ where: { id: ids[0] }, select: { result: true } });
       const saved = await db.smartImportJob.updateMany({ where: { id: ids[0], state: 'PROCESSING', attempts: attempt, leaseUntil: { gt: new Date() } },
-        data: { usage: { ledger: true, attempted: false }, result: { ...(pending[0].result as object ?? {}),
+        data: { usage: { ledger: true, attempted: false }, result: { ...(currentResult.result as object ?? {}),
           analysisCheckpoint: { planHash, offset, analysis: combined } } } });
       if (!saved.count) throw Error('import lease lost');
     }
