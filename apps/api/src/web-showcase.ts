@@ -8,6 +8,7 @@ import { resolveSession } from './session.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
 import { localizedPostCaption } from './post-localization.js';
 import { imageUrl } from './media-delivery.js';
+import { videoThumbnailUrl } from './media-thumbnail.js';
 import { ShowcasePage, type ShowcaseData } from '@gpoint/contracts/showcase';
 
 const db = new PrismaClient();
@@ -37,7 +38,8 @@ async function dto(p: any, lang: string, uid?: string) {
     likesCount:p._count.likes, commentsCount:p._count.comments, likedByMe:liked,
     creator:{ id:p.creator.id, slug:p.creator.slug, displayName:p.creator.displayName, following, bio:p.creator.profile?.bio, avatarUrl:avatars.get(p.creatorId) ?? null },
     media:p.media.filter((m:any) => m.media.status === 'READY' && m.media.creatorId === p.creatorId).map((m:any) => ({
-      id:m.media.id, kind:m.media.kind, width:m.media.width, height:m.media.height, blurHash:m.media.blurHash, readUrl:imageUrl(m.media.id,'FEED')
+      id:m.media.id, kind:m.media.kind, width:m.media.width, height:m.media.height, blurHash:m.media.blurHash, readUrl:imageUrl(m.media.id,m.media.kind === 'VIDEO' ? 'ORIGINAL' : 'FEED'),
+      posterUrl:videoThumbnailUrl(m.media, imageUrl(m.media.id,'ORIGINAL'))
     })) };
 }
 function pathFor(kind:string, id:string) { return '/' + kind + '/' + encodeURIComponent(id); }

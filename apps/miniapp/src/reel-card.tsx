@@ -61,7 +61,7 @@ export function ReelCard({ reel: r, open, vip }: { reel: ReelDTO; open: (slug: s
   };
   const media = r.media?.find(m => m.kind === "VIDEO");
   return <div className="reel-observer">
-    <ReelFrame media={media ? <ReelVideo src={mediaUrl(media.readUrl)}
+    <ReelFrame media={media ? <ReelVideo src={mediaUrl(media.readUrl)} poster={media.posterUrl ? mediaUrl(media.posterUrl) : undefined}
       labels={{ play: tr("Play reel"), pause: tr("Pause reel"), mute: tr("Mute"), unmute: tr("Unmute") }}
       onVisible={() => { void engagement("REEL_IMPRESSION", "REEL", r.id, "REELS").catch(() => undefined); }}
       onPlay={() => { void engagement("REEL_START", "REEL", r.id, "REELS").catch(() => undefined); }}

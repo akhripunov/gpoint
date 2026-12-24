@@ -8,7 +8,7 @@ import { ReelVideo } from './reel-video.js';
 import { PostCardFrame, PostCommentPrompt, postMediaClassName } from './post-card-frame.js';
 
 export type ShowcaseModel = { id:string; slug:string; displayName:string; bio:string|null; avatarUrl:string|null; postsCount?:number; reelsCount?:number; followersCount?:number; verified?:boolean; following?:boolean };
-export type ShowcasePost = { id:string; isReel:boolean; caption:string|null; publishedAt:string|null; likesCount:number; commentsCount:number; likedByMe:boolean; creator:ShowcaseModel; media:Array<{id:string;kind:string;width:number|null;height:number|null;readUrl:string}> };
+export type ShowcasePost = { id:string; isReel:boolean; caption:string|null; publishedAt:string|null; likesCount:number; commentsCount:number; likedByMe:boolean; creator:ShowcaseModel; media:Array<{id:string;kind:string;width:number|null;height:number|null;readUrl:string;posterUrl?:string}> };
 export type ShowcaseData = { kind:'feed'|'reels'|'model'|'post'|'reel'; id:string|null; lang:string; profileTab?:'posts'|'media'|'reels'; loginEnabled:boolean; analyticsContainerId:string|null; model?:ShowcaseModel; items:ShowcasePost[]; nextCursor:string|null };
 const el = h;
 const path = (kind:string,id:string) => '/' + kind + '/' + encodeURIComponent(id);
@@ -20,7 +20,7 @@ export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
   const avatar=(c:ShowcaseModel)=>c.avatarUrl?el('img',{className:'avatar tiny',src:c.avatarUrl,alt:''}):el('span',{className:'avatar tiny'},c.displayName.slice(0,2).toUpperCase());
   const reel=(p:ShowcasePost)=>el(ReelFrame,{key:p.id,
     media:p.media.find(m=>m.kind==='VIDEO')
-      ? el(ReelVideo,{src:p.media.find(m=>m.kind==='VIDEO')!.readUrl})
+      ? el(ReelVideo,{src:p.media.find(m=>m.kind==='VIDEO')!.readUrl,poster:p.media.find(m=>m.kind==='VIDEO')!.posterUrl})
       : el('span',{className:'reel-player-error',role:'status'},'Video unavailable'),
     overlay:el(ReactFragment,null,el('a',{href:path('model',p.creator.slug)},avatar(p.creator),el('strong',null,p.creator.displayName)),p.caption&&el('p',null,p.caption)),
     actions:el(ReactFragment,null,
@@ -36,7 +36,7 @@ export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
         el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.share?.(p);}},el(Share2,{size:16}),w.share),
         el('button',{type:'button',onClick:(e:React.MouseEvent)=>{e.currentTarget.closest('details')?.removeAttribute('open');actions?.report?.(p);}},'Report')),),
     media:el('div',{className:postMediaClassName(p.media.length)},...p.media.map(m=>el('div',{key:m.id,className:'post-media'},m.kind==='VIDEO'
-      ?el('video',{...(p.isReel?{'data-src':m.readUrl,muted:true}:{src:m.readUrl}),controls:true,playsInline:true,preload:'none'})
+      ?el('video',{...(p.isReel?{'data-src':m.readUrl,muted:true}:{src:m.readUrl}),controls:true,playsInline:true,preload:'none',poster:m.posterUrl})
       :el('img',{src:m.readUrl,alt:p.creator.displayName,loading:'lazy',width:m.width??undefined,height:m.height??undefined})))),
     actions:el(ReactFragment,null,
       el('button',{type:'button','aria-label':w.like,'aria-pressed':p.likedByMe,onClick:()=>actions?.like(p)},el(Heart,{size:24,fill:p.likedByMe?'currentColor':'none'}),p.likesCount),

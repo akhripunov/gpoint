@@ -5,8 +5,9 @@ import { Play, Volume2, VolumeX } from 'lucide-react';
 let preferredMuted = true;
 
 /** Plays the visible reel inline and leaves the controls available for manual playback. */
-export function ReelVideo({ src, onVisible, onPlay, onComplete, labels }: {
+export function ReelVideo({ src, poster, onVisible, onPlay, onComplete, labels }: {
   src: string;
+  poster?: string;
   onVisible?: () => void;
   onPlay?: () => void;
   onComplete?: () => void;
@@ -30,6 +31,7 @@ export function ReelVideo({ src, onVisible, onPlay, onComplete, labels }: {
     let active = true;
     const play = () => {
       if (!active || !visibleRef.current || manualPause.current || document.hidden) return;
+      if (!video.getAttribute('src')) video.src = src;
       video.muted = preferredMuted;
       void video.play().catch(() => {
         if (!active || !visibleRef.current) return;
@@ -66,6 +68,8 @@ export function ReelVideo({ src, onVisible, onPlay, onComplete, labels }: {
       observer?.disconnect();
       document.removeEventListener('visibilitychange', visibility);
       video.pause();
+      video.removeAttribute('src');
+      video.load();
       visibleRef.current = false;
     };
   }, [src]);
@@ -73,6 +77,7 @@ export function ReelVideo({ src, onVisible, onPlay, onComplete, labels }: {
   const toggle = () => {
     const video = videoRef.current;
     if (!video) return;
+    if (!video.getAttribute('src')) video.src = src;
     if (video.paused) {
       manualPause.current = false;
       void video.play().catch(() => setPaused(true));
@@ -90,7 +95,7 @@ export function ReelVideo({ src, onVisible, onPlay, onComplete, labels }: {
   };
   return h('div', { className: 'reel-player' },
     h('video', {
-      ref: videoRef, src, muted: true, playsInline: true, preload: 'metadata',
+      ref: videoRef, poster, muted: true, playsInline: true, preload: 'metadata',
       onPlay: () => {
         setPaused(false);
         if (!started.current) { started.current = true; callbacks.current.onPlay?.(); }

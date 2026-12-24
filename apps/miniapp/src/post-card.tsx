@@ -10,27 +10,28 @@ import { addPostComment, deletePostComment, postComments, reportContent, likePos
 export function postLink(id: string) { return `https://t.me/gpointappbot?startapp=post_${encodeURIComponent(id)}`; }
 async function copyLink(id: string) { await navigator.clipboard.writeText(postLink(id)); }
 
-function FeedReelVideo({ src }: { src: string }) {
+function FeedReelVideo({ src, poster }: { src: string; poster?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
     const play = () => {
+      if (!video.getAttribute('src')) video.src = src;
       video.muted = true;
       void video.play().catch(() => undefined);
     };
     if (!('IntersectionObserver' in window)) {
       play();
-      return () => video.pause();
+      return () => { video.pause(); video.removeAttribute('src'); video.load(); };
     }
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting && entry.intersectionRatio >= 0.65) play();
       else video.pause();
     }, { threshold: [0, 0.65] });
     observer.observe(video);
-    return () => { observer.disconnect(); video.pause(); };
+    return () => { observer.disconnect(); video.pause(); video.removeAttribute('src'); video.load(); };
   }, [src]);
-  return <video ref={ref} muted playsInline controls preload="metadata" src={src}/>;
+  return <video ref={ref} muted playsInline controls preload="none" poster={poster}/>;
 }
 
 export function PostComments({ id, onCount }: { id: string; onCount: (delta: number) => void }) {
@@ -105,8 +106,8 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
     </>} media={<div className={postMediaClassName(post.media?.length ?? 0)}>
     {post.media?.map((m:any) => <div className="post-media" key={m.id}>{m.kind === "VIDEO"
       ? post.isReel && mode
-        ? <FeedReelVideo src={mediaUrl(m.readUrl)}/>
-        : <video controls playsInline preload="metadata" src={mediaUrl(m.readUrl)}/>
+        ? <FeedReelVideo src={mediaUrl(m.readUrl)} poster={m.posterUrl ? mediaUrl(m.posterUrl) : undefined}/>
+        : <video controls playsInline preload="none" src={mediaUrl(m.readUrl)} poster={m.posterUrl ? mediaUrl(m.posterUrl) : undefined}/>
       : <BlurHashImage hash={m.blurHash} alt={`${post.creator?.displayName ?? "Creator"} post`} width={m.width} height={m.height} prioritize={prioritizeMedia} src={mediaUrl(m.readUrl)}/>}</div>)}
     </div>} actions={<>
       <button type="button" className={liked ? "is-liked" : ""} aria-label={tr(liked ? "Unlike" : "Like")} aria-pressed={liked} disabled={like.isPending} onClick={() => like.mutate(!liked)}><Heart size={24} fill={liked ? "currentColor" : "none"}/><span>{likes}</span></button>

@@ -14,6 +14,12 @@ const db = {
   userPreference: { findMany: async () => preferences },
 };
 mock.module('@prisma/client', { namedExports: { PrismaClient: class { constructor() { return db; } } } });
+mock.module('../src/feed-page.js', { namedExports: { encodeFeedPosition: (row: any) => row.id, selectFeedPage: async (_db: unknown, _rank: string[], blocked: string[], hidden: string[], cursor?: string) => {
+  const eligible = rows.filter(p => p.status === 'PUBLISHED' && p.creator.profile.status === 'APPROVED' && !p.creator.profile.isTestPersona && !blocked.includes(p.creatorId) && !hidden.includes(p.id))
+    .sort((a,b) => b.publishedAt.getTime()-a.publishedAt.getTime() || b.id.localeCompare(a.id));
+  const start = cursor ? eligible.findIndex(p => p.id === cursor) + 1 : 0;
+  return eligible.slice(start,start+13).map(p => ({id:p.id,sort_time:p.publishedAt,rank_pos:999}));
+} } });
 mock.module('../src/explore.js', { namedExports: { queryForYou: async () => ({ items: [] }) } });
 mock.module('../src/telegram-channel-avatars.js', { namedExports: { connectedTelegramChannelAvatarUrls: async () => new Map() } });
 const { FeedController } = await import('../src/feed.js');

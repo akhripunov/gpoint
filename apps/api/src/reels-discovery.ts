@@ -5,6 +5,7 @@ import { PrismaClient } from '@prisma/client';
 import { resolveSession } from './session.js';
 import { diversifyCandidates } from './discovery-ranking.js';
 import { localizedPostCaption, contentLanguage } from './post-localization.js';
+import { videoThumbnailUrl } from './media-thumbnail.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
 
 const prisma = new PrismaClient();
@@ -62,6 +63,7 @@ export class PersonalizedReelsController {
         id: m.media.id, kind: m.media.kind, mimeType: m.media.mimeType, width: m.media.width ?? null, height: m.media.height ?? null,
         aspectRatio: m.media.aspectRatio ?? null, blurHash: m.media.blurHash ?? null, durationMs: m.media.durationMs ?? null,
         readUrl: miniAppMediaUrl(m.media.id, p.source, !!userId && !isWebSession(h.authorization?.replace(/^Bearer\s+/i, ''))),
+        posterUrl: videoThumbnailUrl(m.media, miniAppMediaUrl(m.media.id, p.source, !!userId && !isWebSession(h.authorization?.replace(/^Bearer\s+/i, '')))),
       })),
       creator: {
         id: p.creator.id, slug: p.creator.slug, displayName: p.creator.displayName, bio: p.creator.profile?.bio ?? null,

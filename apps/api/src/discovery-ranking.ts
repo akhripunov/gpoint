@@ -45,9 +45,9 @@ export function personalizedScore(globalScore: number, affinity: number, tagAffi
 }
 
 export type DiversityCandidate = { id: string; creatorId: string; tags: string[]; score: number };
-export function diversifyCandidates<T extends DiversityCandidate>(input: T[], window = 5): T[] {
+export function diversifyCandidates<T extends DiversityCandidate>(input: T[], window = 5, limit = Infinity): T[] {
   const remaining = [...input]; const output: T[] = []; let previousCreator = ''; let previousTag = '';
-  while (remaining.length) {
+  while (remaining.length && output.length < limit) {
     const index = remaining.findIndex((candidate, position) => position >= Math.min(window, remaining.length) || (candidate.creatorId !== previousCreator && !candidate.tags.includes(previousTag)));
     const selected = remaining.splice(index < 0 ? 0 : index, 1)[0]; output.push(selected); previousCreator = selected.creatorId; previousTag = selected.tags[0] ?? '';
   }

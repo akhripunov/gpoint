@@ -3,6 +3,7 @@ import { ModelProfileContentHeading, ModelProfileGrid, ModelProfileTile, ModelPr
 import { ReelCard } from "./reel-card";
 import { ModelProfileHeader } from "../../../packages/contracts/src/model-profile-header.js";
 import { PostCard } from "./post-card";
+import { shouldRetryFeed, feedRetryDelay } from "./feed-retry.js";
 import { ChannelConnection } from "./channel-connection";
 import { NativeChannelRecovery, SavedChannelRecovery } from "./saved-channel-recovery";
 import { translateFor, tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
@@ -1030,15 +1031,24 @@ function Feed({
     queryFn: ({ pageParam }) =>
       mode === "for-you" ? feedForYou(pageParam) : feedFollowing(pageParam),
     initialPageParam: undefined as string | undefined,
+    retry: shouldRetryFeed,
+    retryDelay: feedRetryDelay,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     refetchInterval: 5 * 60_000,
     refetchIntervalInBackground: false,
   });
   const items = q.data?.pages.flatMap((x) => x.items) ?? [];
+  const [showWait, setShowWait] = useState(false);
+  useEffect(() => {
+    if (!q.isLoading) { setShowWait(false); return; }
+    const timer = window.setTimeout(() => setShowWait(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [q.isLoading]);
   if (q.isLoading)
     return (
       <section className="feed">
         <FeedTabs mode={mode} go={go} />
+        {showWait && <p className="muted" role="status">{tr("Loading…")}</p>}
         <FeedSkeleton />
       </section>
     );

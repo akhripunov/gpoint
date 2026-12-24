@@ -4,6 +4,7 @@ import { Controller, Get, NotFoundException, Param, Req, Res, StreamableFile } f
 import { PrismaClient } from '@prisma/client';
 import { readFile } from 'node:fs/promises';
 import { join, normalize, relative } from 'node:path';
+import { validVideoThumbnail } from './media-thumbnail.js';
 import { mediaStorageForProvider } from './media-storage.js';
 import { connectedChannelAvatarFilter } from './telegram-channel-avatars.js';
 
@@ -37,14 +38,21 @@ export class MediaReadController {
     const isConnectedChannelAvatar = !pendingImport && !!await prisma.telegramChannel.findFirst({ where: connectedChannelAvatarFilter(id, asset.creatorId), select: { id: true } });
     const isAdmin = session ? !!await prisma.userRole.findUnique({ where: { userId_role: { userId: session, role: 'ADMIN' } } }) : false;
     if (asset.status !== 'READY' || (!isOwner && !isAdmin && !isPublicPost && !isPublicProfile && !isConnectedChannelAvatar)) throw new NotFoundException('media unavailable');
+    const variant = (req.query as { variant?: unknown } | undefined)?.variant;
+    if (variant !== undefined && variant !== 'thumbnail') throw new NotFoundException('media unavailable');
+    const storageKey = variant === 'thumbnail'
+      ? (asset.kind === 'VIDEO' ? validVideoThumbnail(asset.storageKey, asset.thumbnailStorageKey) : null)
+      : asset.storageKey;
+    if (!storageKey) throw new NotFoundException('media unavailable');
+    const thumbnailType = /\.webp$/i.test(storageKey) ? 'image/webp' : /\.png$/i.test(storageKey) ? 'image/png' : 'image/jpeg';
     res.header('Cache-Control', 'private, no-store');
     if (asset.storageProvider === 'local') {
-      const path = normalize(join(mediaRoot, asset.storageKey));
+      const path = normalize(join(mediaRoot, storageKey));
       if (relative(mediaRoot, path).startsWith('..') || !relative(mediaRoot, path)) throw new NotFoundException('media unavailable');
-      try { return new StreamableFile(await readFile(path), { type: asset.mimeType }); } catch { throw new NotFoundException('media unavailable'); }
+      try { return new StreamableFile(await readFile(path), { type: variant === 'thumbnail' ? thumbnailType : asset.mimeType }); } catch { throw new NotFoundException('media unavailable'); }
     }
     res.header('Cache-Control', 'private, no-store');
-    res.redirect(await mediaStorageForProvider(asset.storageProvider).getReadUrl(asset.storageKey), 302);
+    res.redirect(await mediaStorageForProvider(asset.storageProvider).getReadUrl(storageKey), 302);
     return;
   }
 }
