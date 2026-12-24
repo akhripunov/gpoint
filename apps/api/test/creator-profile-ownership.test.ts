@@ -31,11 +31,12 @@ test('gift orders exclude every creator owned by the sender at the server bounda
     creator = { findFirst: async (query: unknown) => { queries.push(query); return null; } };
   } } });
   mock.module('../src/telegram-stars.js', { namedExports: {
-    authenticatedTelegramStarsTestUser: async () => ({ id: 'sender' }),
+    authenticatedTelegramStarsTestUser: async () => ({ id: 'sender', telegramUserId: 42n }),
     telegramTestApi: async () => { throw new Error('Unexpected payment'); },
     TelegramStarsController: class {},
   } });
-  const previous = process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN;
+  const previous = { ...process.env };
+  Object.assign(process.env, { NODE_ENV: 'test', DATABASE_URL: 'postgresql://test@127.0.0.1:55476/mock_test', GPOINT_TELEGRAM_STARS_TEST_MODE: 'true', GPOINT_TELEGRAM_STARS_TEST_USER_IDS: '42' });
   process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN = 'local-test-only';
   try {
     const { GiftsController } = await import('../src/gifts.js');
@@ -49,8 +50,7 @@ test('gift orders exclude every creator owned by the sender at the server bounda
       select: { id: true, displayName: true },
     }]);
   } finally {
-    if (previous === undefined) delete process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN;
-    else process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN = previous;
+    process.env = previous;
     mock.restoreAll();
   }
 });

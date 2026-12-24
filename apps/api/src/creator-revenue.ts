@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { productionMonetizationConfigured } from './monetization-environment.js';
 import { completedReferralExchange } from './user-referral.js';
 import { createErosEngineClient, type ErosHistoryMessage } from './eros-adapter.js';
 
@@ -56,7 +57,7 @@ export async function stageRevenueExchange(db: PrismaClient, userId: string, cre
   const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUsername: true, telegramUserId: true, codexTestSubscribers: { select: { id: true }, take: 1 } } });
   if (!user || user.codexTestSubscribers.length > 0 || /^eros_test_/i.test(user.telegramUsername ?? '') ||
       [process.env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS, process.env.GPOINT_CREATOR_REVENUE_EXCLUDED_USER_IDS].filter(Boolean).join(',').split(',').map(s => s.trim()).includes(user.telegramUserId.toString())) return false;
-  const period = await db.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId }, refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { id: true } });
+  const period = await db.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId, ...(productionMonetizationConfigured() ? { authorizationEnvironment: 'production' } : {}) }, refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { id: true } });
   if (!period || !await db.premiumSubscriptionPeriod.findFirst({ where: { id: period.id, startsAt: { gte: revenueStart()! } }, select: { id: true } })) return false;
   await db.creatorRevenueIntent.upsert({ where: { userId_clientMessageId: { userId, clientMessageId } }, create: { userId, creatorId, sessionId, clientMessageId }, update: {} });
   return true;
@@ -65,7 +66,7 @@ export async function completeRevenueExchange(db: PrismaClient, userId: string, 
   return serial(db, async tx => {
     const intent = await tx.creatorRevenueIntent.findUnique({ where: { userId_clientMessageId: { userId, clientMessageId } } });
     if (!intent || intent.creatorId !== creatorId || intent.sessionId !== sessionId || !/^[A-Za-z0-9_-]{1,64}$/.test(responseId)) return;
-    const period = await tx.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId }, refundedAt: null, startsAt: { gte: revenueStart() ?? new Date(8640000000000000), lte: completedAt }, endsAt: { gt: completedAt } } });
+    const period = await tx.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId, ...(productionMonetizationConfigured() ? { authorizationEnvironment: 'production' } : {}) }, refundedAt: null, startsAt: { gte: revenueStart() ?? new Date(8640000000000000), lte: completedAt }, endsAt: { gt: completedAt } } });
     if (!period) { await tx.creatorRevenueIntent.delete({ where: { id: intent.id } }); return; }
     const closed = await tx.premiumFinancialEvent.findUnique({ where: { sourceKey: `${period.id}:close` } });
     if (closed) throw Error('REVENUE_PERIOD_CLOSED_REVIEW_REQUIRED');
@@ -132,10 +133,11 @@ export function formatNanoStars(value: string) {
 }
 export async function creatorRevenueSummary(db: PrismaClient, creatorId: string, now = new Date()) {
   const entries = await db.premiumFinancialEvent.findMany({ where: { recipientId: creatorId,
-    kind: { in: ['CREATOR_CREDIT','CREATOR_REVERSAL'] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+    kind: { in: ['CREATOR_CREDIT','CREATOR_REVERSAL'] }, ...(productionMonetizationConfigured() ? { period: { subscription: { authorizationEnvironment: 'production' } } } : {}) }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
   const confirmed = entries.filter(e => e.kind === 'CREATOR_CREDIT').reduce((n,e) => n+(e.amountNano ?? 0n),0n);
   const adjustments = entries.filter(e => e.kind === 'CREATOR_REVERSAL').reduce((n,e) => n+(e.amountNano ?? 0n),0n);
   const periods = await db.premiumSubscriptionPeriod.findMany({ where: { startsAt: { lte: now }, endsAt: { gt: now }, refundedAt: null,
+     ...(productionMonetizationConfigured() ? { subscription: { authorizationEnvironment: 'production' } } : {}),
     revenueActivity: { some: { creatorId } }, events: { none: { kind: 'CLOSE' } } },
     include: { events: { where: { kind: 'RECEIPT' } }, revenueActivity: { select: { creatorId: true } } } });
   let estimated = 0n, missingReceipt = false;

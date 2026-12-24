@@ -46,6 +46,8 @@ test('purchase, duplicate, renewal, cancellation, refund preserve free access', 
   await assert.rejects(recordPremiumPayment(db, '1', proof, now));
   assert.equal((await recordPremiumPayment(db, String(id), proof, now)).status, 'PAID');
   assert.equal((await recordPremiumPayment(db, String(id), proof, now)).status, 'DUPLICATE');
+  await assert.rejects(() => editPremiumRenewal(db, user.id, true, async () => false, now));
+  assert.equal((await db.premiumSubscription.findUniqueOrThrow({ where: { id: order.id } })).renewalStatus, 'ON');
   await editPremiumRenewal(db, user.id, true, async () => true, now);
   const access = await accessState(db, user.id, new Date(now.getTime()+3600000));
   assert.equal('remainingFreeSeconds' in access && access.remainingFreeSeconds, 259200);

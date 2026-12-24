@@ -19,6 +19,7 @@ import {
   apiBase,
   creatorAnalytics,
   creatorEarnings,
+  requestCreatorPayout,
   giftTips,
   creatorDashboard,
   creatorImportedContent,
@@ -1136,7 +1137,7 @@ function CreatorEarningsPanel() {
   if (!summary || summary.screenStatus !== 'ready') return <div className="creator-earnings-state" role="alert">{tr("Earnings are temporarily unavailable.")}</div>;
   if (earningsDetail === "conversations") return <CreatorConversationsEarningsDetails revenue={summary.conversationRevenue} onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "referrals") return <CreatorReferralsEarningsDetails onBack={() => setEarningsDetail(null)} />;
-  if (earningsDetail === "tips") return <CreatorTipsEarningsDetails testEnabled={Boolean(summary.testTips)} onBack={() => setEarningsDetail(null)} />;
+  if (earningsDetail === "tips") return <CreatorTipsEarningsDetails enabled={Boolean(summary.testTips || summary.productionTips)} onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "paid-content") return <CreatorPaidContentEarningsDetails onBack={() => setEarningsDetail(null)} />;
   const sources = [
     [MessageCircle, "Conversations", "Paid chats and AI interactions", summary.sources.conversations],
@@ -1148,17 +1149,17 @@ function CreatorEarningsPanel() {
     <section className="creator-earnings-hero" aria-label={tr("Earnings summary")}>
       <div className="creator-earnings-hero-content">
         <p className="creator-earnings-title">{tr("TOTAL EARNINGS")} <Info size={15} aria-label={tr("Earnings information")} /></p>
-        <strong className="creator-earnings-total" aria-label={tr(summary.conversationRevenue ? "Confirmed conversation earnings" : summary.testTips ? "Total test earnings" : "Total earnings unavailable")}>{summary.conversationRevenue ? displayRevenueStars(summary.conversationRevenue.balanceNanoStars) : summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
+        <strong className="creator-earnings-total" aria-label={tr(summary.conversationRevenue ? "Confirmed conversation earnings" : summary.testTips ? "Total test earnings" : "Total earnings unavailable")}>{summary.productionTips ? displayRevenueStars((BigInt(summary.productionTips.lifetimeNanoStars) + BigInt(summary.conversationRevenue?.balanceNanoStars ?? "0")).toString()) : summary.conversationRevenue ? displayRevenueStars(summary.conversationRevenue.balanceNanoStars) : summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
         {summary.testTips && <small role="status">{tr("Test earnings · not available for withdrawal")}</small>}
         <div className="creator-earnings-divider" />
-        <div className="creator-earnings-available"><span>{tr("Available for withdrawal")} <Info size={14} aria-hidden="true" /></span><strong aria-label={tr("Available for withdrawal unavailable")}>— <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
+        <div className="creator-earnings-available"><span>{tr("Available for withdrawal")} <Info size={14} aria-hidden="true" /></span><strong aria-label={tr("Available for withdrawal")}>{summary.payout?.requestsAvailable ? displayRevenueStars(summary.payout.availableNanoStars) : "—"} <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
       </div>
       <div className="creator-earnings-orb" aria-hidden="true"><span>★</span></div>
     </section>
     <section className="creator-earnings-section" aria-labelledby="creator-earnings-sources">
       <SectionEyebrow>{tr("REVENUE SOURCES")}</SectionEyebrow><h3 id="creator-earnings-sources" className="sr-only">{tr("Revenue sources")}</h3>
       <div className="creator-earnings-source-list">{sources.map(([Icon, label, description]) => {
-        const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{tr(label)}</strong><small>{tr(description)}</small></span><strong className="creator-earnings-source-total" aria-label={label === "Tips" && summary.testTips ? "Tips test amount" : `${label} amount unavailable`}>{label === "Tips" && summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
+        const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{tr(label)}</strong><small>{tr(description)}</small></span><strong className="creator-earnings-source-total" aria-label={label === "Tips" && summary.testTips ? "Tips test amount" : `${label} amount unavailable`}>{label === "Tips" && summary.productionTips ? displayRevenueStars(summary.productionTips.lifetimeNanoStars) : label === "Tips" && summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
         return <button className="creator-earnings-source creator-earnings-source-button" type="button" aria-label={`${label}, open earnings details`} onClick={() => setEarningsDetail(label === "Conversations" ? "conversations" : label === "Referrals" ? "referrals" : label === "Paid content" ? "paid-content" : "tips")} key={label}>{content}</button>;
       })}</div>
     </section>
@@ -1166,7 +1167,33 @@ function CreatorEarningsPanel() {
       <div className="creator-earnings-activity-heading"><SectionEyebrow>{tr("RECENT TRANSACTIONS")}</SectionEyebrow><h3 id="creator-earnings-activity" className="sr-only">{tr("Recent transactions")}</h3></div>
       {summary.testTips?.recent.length ? summary.testTips.recent.map(entry => <div className="creator-conversation-history-empty" key={entry.id}><span>{tr(entry.operation === "REVERSAL" ? "Gift refund" : "Gift")} · {new Date(entry.occurredAt).toLocaleDateString(getLanguage())}{tr("· Test")}</span><strong>{entry.amountStars} ★</strong></div>) : <div className="creator-earnings-empty"><ReceiptText size={31} aria-hidden="true" /><strong>{tr("No transactions yet")}</strong><p>{tr("Your earnings and transaction history will appear here")}<br className="creator-earnings-desktop-break" />{tr("once monetization is activated.")}</p></div>}
     </section>
-    <div className="creator-earnings-withdraw"><button type="button" disabled aria-disabled="true"><WalletCards size={22} aria-hidden="true" />{tr("Withdraw funds")}</button></div>
+    {summary.payout?.requestsAvailable
+      ? <CreatorPayoutForm payout={summary.payout} refresh={() => void query.refetch()} />
+      : <div className="creator-earnings-withdraw"><button type="button" disabled aria-disabled="true"><WalletCards size={22} aria-hidden="true" />{tr("Withdraw funds")}</button></div>}
+  </section>;
+}
+
+function CreatorPayoutForm({ payout, refresh }: { payout: NonNullable<import("../../../packages/contracts/src/index.js").CreatorEarningsSummaryDTO["payout"]>; refresh: () => void }) {
+  const [amount, setAmount] = useState("");
+  const [notice, setNotice] = useState("");
+  const key = useRef<string | null>(null);
+  const submit = useMutation({ mutationFn: async () => {
+    const match = /^(\d+)(?:\.(\d{1,9}))?$/.exec(amount.trim());
+    if (!match) throw new Error("Invalid amount");
+    const nano = BigInt(match[1]!) * 1000000000n + BigInt((match[2] ?? "").padEnd(9, "0"));
+    if (nano <= 0n || nano < BigInt(payout.minimumNanoStars ?? "1") || nano > BigInt(payout.availableNanoStars)) throw new Error("Invalid amount");
+    key.current ??= crypto.randomUUID();
+    return requestCreatorPayout(key.current, nano.toString());
+  }, onSuccess: () => { key.current = null; setAmount(""); setNotice("Payout requested."); refresh(); },
+    onError: () => setNotice("Could not request payout. Check the amount or retry.") });
+  return <section className="creator-earnings-withdraw">
+    <form onSubmit={e => { e.preventDefault(); setNotice(""); submit.mutate(); }}>
+      <label>{tr("Withdraw funds")} · {tr("Stars")} <input inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); key.current = null; }} /></label>
+      <button type="submit" disabled={submit.isPending || !amount}>{tr("Withdraw funds")}</button>
+    </form>
+    {notice && <p role="status">{tr(notice)}</p>}
+    {BigInt(payout.debtNanoStars) > 0n && <p role="status">Balance adjustment: {displayRevenueStars(payout.debtNanoStars)} Stars</p>}
+    {payout.history.map(p => <p key={p.id}>{displayRevenueStars(p.amountNanoStars)} Stars · {p.status}</p>)}
   </section>;
 }
 
@@ -1239,9 +1266,9 @@ function CreatorPaidContentEarningsDetails({ onBack }: { onBack: () => void }) {
   </section>;
 }
 
-function CreatorTipsEarningsDetails({ onBack, testEnabled }: { onBack: () => void; testEnabled: boolean }) {
+function CreatorTipsEarningsDetails({ onBack, enabled }: { onBack: () => void; enabled: boolean }) {
   const tips = useInfiniteQuery({ queryKey: ["gift-tips"], queryFn: ({ pageParam }) => giftTips(pageParam),
-    initialPageParam: undefined as string | undefined, getNextPageParam: page => page.nextCursor ?? undefined, retry: false, enabled: testEnabled });
+    initialPageParam: undefined as string | undefined, getNextPageParam: page => page.nextCursor ?? undefined, retry: false, enabled });
   const data = tips.data?.pages[0];
   const entries = tips.data?.pages.flatMap(page => page.items) ?? [];
   const metrics = [
@@ -1255,7 +1282,7 @@ function CreatorTipsEarningsDetails({ onBack, testEnabled }: { onBack: () => voi
       <button className="creator-conversation-earnings-back" type="button" onClick={onBack} aria-label={tr("Back to revenue sources")}><ArrowLeft size={20} aria-hidden="true" /></button>
       <h2>{tr("Tips")}</h2>
     </header>
-    {data && <p role="status">{tr("Test accounting · unavailable for withdrawal")}</p>}
+    {data?.environment === "TEST" && <p role="status">{tr("Test accounting · unavailable for withdrawal")}</p>}
     <section className="creator-conversation-how" aria-label={tr("How it works")}>
       <h3>{tr("How it works")}</h3>
       <p>{tr("Receive virtual gifts and Stars from your audience. You earn 80% of eligible gift payments, while GPoint retains a 20% platform fee.")}</p>

@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { resolveVerifiedTelegramTestSession } from './session.js';
+import { giftOrderAuthorized, giftPurchaseEnvironment } from './gift-policy.js';
 import { postGiftLedger } from './gift-ledger.js';
 
 const prisma = new PrismaClient();
@@ -154,9 +155,8 @@ function currentTestBotIdentity() {
 
 async function giftCheckoutAllowed(paymentId: string) {
   const gift = await prisma.giftOrder.findUnique({ where: { paymentId } });
-  if (!gift) return true;
-  if (gift.environment !== 'TEST' || gift.botIdentity !== currentTestBotIdentity() ||
-      !telegramStarsTestUserAllowed(gift.payerTelegramUserId.toString())) return false;
+  if (!gift) return !productionMonetizationConfigured();
+  if (!giftOrderAuthorized(gift) || giftPurchaseEnvironment(gift.payerTelegramUserId.toString()) !== gift.environment) return false;
   return Boolean(await prisma.creator.findFirst({ where: { id: gift.recipientCreatorId,
     profile: { status: 'APPROVED', isTestPersona: false }, NOT: { owners: { some: { userId: gift.senderId } } } }, select: { id: true } }));
 }
@@ -276,7 +276,7 @@ const authenticatedUser = authenticatedTelegramStarsTestUser;
 async function recordSuccessfulPayment(input: { updateId: number; telegramUserId: string; payment: Omit<Payment, 'telegramUserId'> }) {
   if (!Number.isSafeInteger(input.updateId) || !/^\d+$/.test(input.telegramUserId)) throw new BadRequestException('Invalid Telegram payment update');
   const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: input.payment.invoicePayload } });
-  if (!order || !telegramStarsTestUserAllowed(input.telegramUserId) || input.telegramUserId !== order.payerTelegramUserId.toString()) throw new BadRequestException('Telegram payer mismatch');
+  if (!order || (!productionMonetizationConfigured() && !telegramStarsTestUserAllowed(input.telegramUserId)) || input.telegramUserId !== order.payerTelegramUserId.toString()) throw new BadRequestException('Telegram payer mismatch');
   const payment: Payment = { ...input.payment, telegramUserId: input.telegramUserId };
   if (!validateTelegramStarsSuccessfulPayment(order, payment)) throw new BadRequestException('Payment does not match test order');
   if (['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(order.status)) {
@@ -301,7 +301,7 @@ async function recordSuccessfulPayment(input: { updateId: number; telegramUserId
   return { status: 'PAID', duplicate: false };
 }
 
-async function confirmRefund(paymentId: string) {
+export async function confirmRefund(paymentId: string) {
   const premium = await import('./premium-subscription.js');
   const period = await prisma.premiumSubscriptionPeriod.findUnique({ where: { paymentId } });
   if (period) return premium.refundPremiumPeriod(prisma, period.chargeId);
@@ -347,6 +347,29 @@ async function recordTelegramTransaction(transaction: unknown) {
       transaction.amount === premiumPeriod.subscription.priceStars) {
     const { refundPremiumPeriod } = await import('./premium-subscription.js');
     return { matched: true, ...await refundPremiumPeriod(prisma, transaction.id) };
+  }
+  const reconciledGift = await prisma.giftOrder.findFirst({ where: { payment: { telegramPaymentChargeId: transaction.id } }, include: { payment: true } });
+  if (reconciledGift && giftOrderAuthorized(reconciledGift) && transaction.receiver?.type === 'user' &&
+      transaction.receiver.transaction_type === 'invoice_payment' && String(transaction.receiver.user?.id) === reconciledGift.payerTelegramUserId.toString() &&
+      transaction.amount === reconciledGift.amountStars) {
+    await confirmRefund(reconciledGift.paymentId);
+    return { matched: true, status: 'REFUNDED' };
+  }
+  if (transaction.source?.type === 'user' && transaction.source.invoice_payload?.startsWith('gift_')) {
+    const order = await prisma.giftOrder.findFirst({ where: { payment: { invoicePayload: transaction.source.invoice_payload } }, include: { payment: true } });
+    if (!order || !giftOrderAuthorized(order) || !order.payment.telegramPreCheckoutQueryId ||
+        String(transaction.source.user?.id) !== order.payerTelegramUserId.toString() || transaction.amount !== order.amountStars ||
+        (order.payment.telegramPaymentChargeId && order.payment.telegramPaymentChargeId !== transaction.id)) return { matched: false };
+    if (transaction.source.affiliate) { await reconciliationIssue('gift-affiliate:' + order.id, 'EXTERNAL_AFFILIATE_DEDUCTION', order.id); return { matched: false }; }
+    const result = await recordSuccessfulPayment({ updateId: 0, telegramUserId: order.payerTelegramUserId.toString(),
+      payment: { invoicePayload: order.payment.invoicePayload, currency: 'XTR', totalAmount: transaction.amount, telegramPaymentChargeId: transaction.id } });
+    if (order.environment === 'PRODUCTION') {
+      await prisma.$executeRaw`INSERT INTO "GiftReceipt" ("orderId", "chargeId", "amountStars")
+        VALUES (${order.id}, ${transaction.id}, ${transaction.amount}) ON CONFLICT ("orderId") DO NOTHING`;
+      const receipt = await prisma.$queryRaw<{ chargeId: string; amountStars: number }[]>`SELECT "chargeId", "amountStars" FROM "GiftReceipt" WHERE "orderId" = ${order.id}`;
+      if (receipt[0]?.chargeId !== transaction.id || receipt[0].amountStars !== transaction.amount) throw new ConflictException('Gift receipt mismatch');
+    }
+    return { matched: true, ...result };
   }
   const receiver = transaction.receiver;
   if (receiver?.type === 'user' && receiver.transaction_type === 'invoice_payment') {
@@ -433,6 +456,9 @@ export class TelegramStarsController {
       const payer = String((tx.source ?? tx.receiver)?.user?.id ?? '');
       const known = await prisma.premiumSubscriptionPeriod.findUnique({ where: { chargeId: tx.id },
         include: { subscription: { include: { user: { select: { telegramUserId: true } } } } } });
+      const gift = await prisma.giftOrder.findFirst({ where: { OR: [{ payment: { telegramPaymentChargeId: tx.id } },
+        ...(tx.source?.invoice_payload ? [{ payment: { invoicePayload: tx.source.invoice_payload } }] : [])] } });
+      if (gift && giftOrderAuthorized(gift) && gift.payerTelegramUserId.toString() === payer) return recordTelegramTransaction(tx);
       const { authorizedOrder } = await import('./premium-subscription.js');
       if (!known || !authorizedOrder(known.subscription) || known.subscription.user.telegramUserId.toString() !== payer) return { matched: false };
     }
@@ -517,10 +543,10 @@ export class TelegramStarsController {
       const { premiumPreCheckout } = await import('./premium-subscription.js');
       return { ok: await premiumPreCheckout(prisma, checkout) };
     }
-    if (!telegramStarsTestMode()) return { ok: false };
     const order = await prisma.telegramStarsPayment.findUnique({ where: { invoicePayload: query.invoicePayload } });
     if (!validateTelegramStarsPreCheckout(order, checkout)) return { ok: false };
-    if (!order || !telegramStarsTestUserAllowed(checkout.telegramUserId) || !await giftCheckoutAllowed(order.id)) {
+    if (!order || (!telegramStarsTestMode() && !query.invoicePayload.startsWith('gift_')) ||
+        (!productionMonetizationConfigured() && !telegramStarsTestUserAllowed(checkout.telegramUserId)) || !await giftCheckoutAllowed(order.id)) {
       console.info('GIFT_PRECHECKOUT_REJECTED');
       return { ok: false };
     }
@@ -540,7 +566,11 @@ export class TelegramStarsController {
       const { recordPremiumPayment } = await import('./premium-subscription.js');
       return recordPremiumPayment(prisma, body.telegramUserId, body.payment);
     }
-    if (!telegramStarsTestMode()) throw new UnauthorizedException();
+    if (!telegramStarsTestMode()) {
+      if (!body.payment.invoicePayload?.startsWith('gift_') || !Number.isSafeInteger(body.updateId)) throw new UnauthorizedException();
+      const gift = await prisma.giftOrder.findFirst({ where: { payment: { invoicePayload: body.payment.invoicePayload } }, include: { payment: true } });
+      if (!gift || !giftOrderAuthorized(gift) || gift.payment.telegramPreCheckoutQueryId === null) throw new UnauthorizedException();
+    }
     return recordSuccessfulPayment({ updateId: body.updateId as number, telegramUserId: body.telegramUserId, payment: body.payment });
   }
 }

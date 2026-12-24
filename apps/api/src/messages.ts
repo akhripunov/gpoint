@@ -1,4 +1,6 @@
+import { giftPurchaseEnvironment } from './gift-policy.js';
 import { revenueEnabled, stageRevenueExchange, completeRevenueExchange } from './creator-revenue.js';
+import { PRO_PLAN } from './premium-plans.js';
 import { reserveAiBudget, type AiAccessTier } from './ai-cost-control.js';
 import { observeMonetizationAccess } from './monetization-readiness.js';
 import { assertChatAccess, beginReferralTracking, finishReferralTracking } from './user-referral.js';
@@ -335,6 +337,11 @@ export class MessagesController {
   async state(@Headers() headers: Record<string, string | undefined>) {
     const userId = authenticatedUser(headers);
     const state = await loadGpointChatState(prisma, userId);
+    if (productionMonetizationConfigured()) {
+      const verified = resolveVerifiedTelegramProductionSession(headers.authorization?.replace(/^Bearer\s+/i, ''), telegramIdentityFingerprint(process.env.TELEGRAM_BOT_TOKEN!));
+      const user = verified === userId ? await prisma.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } }) : null;
+      return user && giftPurchaseEnvironment(user.telegramUserId.toString()) === 'PRODUCTION' ? { ...state, giftTestEnabled: true } : state;
+    }
     if (!telegramStarsTestMode() || !process.env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN) return state;
     const testUser = await authenticatedTelegramStarsTestUser(headers).catch(() => null);
     return testUser ? { ...state, giftTestEnabled: true } : state;
@@ -441,11 +448,11 @@ export class MessagesController {
       }
       if (!testPersonaManagement && !creator.profile?.isTestPersona) await observeMonetizationAccess(prisma, userId);
       let tier: AiAccessTier = 'free';
-      if (process.env.GPOINT_AI_COST_CONTROL === 'true') {
+      if (process.env.GPOINT_AI_COST_CONTROL === 'true' || productionMonetizationConfigured()) {
         const now = new Date();
-        const paid = await prisma.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId }, refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { id: true } });
+        const paid = await prisma.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId }, refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { subscription: { select: { planVersion: true } } } });
         const referral = paid ? null : await prisma.userAccessEntitlement.findUnique({ where: { userId }, select: { referralSeconds: true } });
-        tier = paid ? 'plus' : referral && referral.referralSeconds > 0 ? 'referral' : 'free';
+        tier = paid ? (paid.subscription.planVersion === PRO_PLAN ? 'pro' : 'plus') : referral && referral.referralSeconds > 0 ? 'referral' : 'free';
       }
       const releaseBudget = await reserveAiBudget(userId, tier);
       if (!releaseBudget) throw new HttpException({ code: 'AI_BUDGET_LIMITED' }, 429);

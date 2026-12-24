@@ -1,0 +1,100 @@
+import test, { before, after } from 'node:test';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { PrismaClient } from '@prisma/client';
+import { GiftsController } from '../src/gifts.js';
+import { TelegramStarsController } from '../src/telegram-stars.js';
+import { createVerifiedTelegramProductionSession } from '../src/session.js';
+import { telegramIdentityFingerprint } from '../src/monetization-environment.js';
+import { createPremiumInvoice, premiumPreCheckout, recordPremiumPayment, PREMIUM_PERIOD } from '../src/premium-subscription.js';
+import { PRO_PLAN } from '../src/premium-plans.js';
+import { creatorPayoutBalance, reserveCreatorPayout, transitionCreatorPayout } from '../src/creator-payouts.js';
+
+const url = new URL(process.env.DATABASE_URL ?? 'invalid:');
+const ci = process.env.CI === 'true' && process.env.NODE_ENV === 'test' && url.hostname === '127.0.0.1' &&
+  url.pathname === '/gpoint' && url.username === 'gpoint' && url.password === 'gpoint_dev_only';
+if (!ci && (process.env.NODE_ENV !== 'test' || url.hostname !== '127.0.0.1' || !url.pathname.endsWith('_test')))
+  throw Error('Dedicated local ME-111 test database required');
+const admin = ci ? new PrismaClient({ datasourceUrl: url.toString() }) : null;
+const name = 'gpoint_me111_' + randomUUID().replaceAll('-', '') + '_test';
+if (ci) { const isolated = new URL(url); isolated.pathname = '/' + name; process.env.DATABASE_URL = isolated.toString(); }
+let created = false;
+before(() => {
+  if (!admin) return;
+  return (async () => {
+    await admin.$executeRawUnsafe('CREATE DATABASE "' + name + '"'); created = true;
+    execFileSync('pnpm', ['--filter','@gpoint/db','exec','prisma','migrate','deploy'], { env: process.env, stdio: 'pipe' });
+  })();
+});
+after(async () => {
+  if (admin) {
+    try { if (created) await admin.$executeRawUnsafe('DROP DATABASE "' + name + '" WITH (FORCE)'); }
+    finally { await admin.$disconnect(); }
+  }
+});
+
+test('simulated production: Pro, gift, reconciled payout, duplicate and refund', async () => {
+  const original = { ...process.env }, originalFetch = globalThis.fetch;
+  Object.assign(process.env, { NODE_ENV: 'production', GPOINT_PAYMENT_SUPPORT_URL: 'mailto:test@example.org', GPOINT_PAYMENT_TERMS_URL: 'https://example.org/terms', GPOINT_MONETIZATION_ENV: 'production', TELEGRAM_BOT_TOKEN: 'synthetic-bot',
+    TELEGRAM_WEBHOOK_SECRET: 'synthetic-secret', GPOINT_MONETIZATION_SCOPE: 'all', GPOINT_MONETIZATION_ALL_APPROVED: 'true',
+    GPOINT_CREATOR_REVENUE_ACCOUNTING: 'true', GPOINT_CREATOR_REVENUE_START_AT: '2020-01-01T00:00:00.000Z', GPOINT_MONETIZATION_PAYMENTS_APPROVED: 'true', GPOINT_PREMIUM_PURCHASE: 'true', GPOINT_PREMIUM_ENTITLEMENT: 'true',
+    GPOINT_PREMIUM_PRICE_STARS: '240', GPOINT_PRO_PRICE_STARS: '720', GPOINT_PRO_PURCHASE: 'true', GPOINT_AI_COST_CONTROL: 'true', REDIS_URL: 'redis://127.0.0.1:6379',
+    GPOINT_AI_DAILY_USER_BUDGET_MICROUSD: '100', GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD: '1000', GPOINT_AI_MAX_REQUEST_MICROUSD: '1', GPOINT_AI_USER_CONCURRENCY: '1',
+    GPOINT_AI_PLUS_DAILY_BUDGET_MICROUSD: '10', GPOINT_AI_PRO_DAILY_BUDGET_MICROUSD: '20', GPOINT_GIFTS_PURCHASE: 'true' });
+  globalThis.fetch = async (input) => {
+    assert.match(String(input), /^https:\/\/api\.telegram\.org\/botsynthetic-bot\/createInvoiceLink$/);
+    return Response.json({ ok: true, result: 'https://t.me/$synthetic' });
+  };
+  const db = new PrismaClient();
+  try {
+    const n = BigInt(Date.now()) * 10n;
+    const sender = await db.user.create({ data: { telegramUserId: n + 1n } });
+    const owner = await db.user.create({ data: { telegramUserId: n + 2n } });
+    const creator = await db.creator.create({ data: { displayName: 'Synthetic', slug: randomUUID(),
+      profile: { create: { status: 'APPROVED' } }, owners: { create: { userId: owner.id } } } });
+    const session = createVerifiedTelegramProductionSession(sender.id, telegramIdentityFingerprint('synthetic-bot'));
+    const headers = { authorization: 'Bearer ' + session };
+    const secret = { 'x-telegram-webhook-secret': 'synthetic-secret' };
+    const gifts = new GiftsController(), stars = new TelegramStarsController();
+    const gift = await gifts.create(headers, { requestId: randomUUID(), recipientCreatorId: creator.id, giftId: 'rose', source: 'profile' });
+    assert.equal(gift.environment, 'PRODUCTION');
+    const order = await db.giftOrder.findUniqueOrThrow({ where: { id: gift.id }, include: { payment: true } });
+    const q = { id: 'checkout-' + randomUUID(), telegramUserId: sender.telegramUserId.toString(), currency: 'XTR', totalAmount: 100, invoicePayload: order.payment.invoicePayload };
+    assert.deepEqual(await stars.preCheckout(secret, { query: { ...q, totalAmount: 99 } }), { ok: false });
+    assert.deepEqual(await stars.preCheckout(secret, { query: q }), { ok: true });
+    const charge = 'charge-' + randomUUID();
+    const proof = { invoicePayload: q.invoicePayload, currency: 'XTR', totalAmount: 100, telegramPaymentChargeId: charge };
+    await Promise.all([stars.successfulPayment(secret, { updateId: 1, telegramUserId: q.telegramUserId, payment: proof }),
+      stars.successfulPayment(secret, { updateId: 1, telegramUserId: q.telegramUserId, payment: proof })]);
+    assert.equal((await creatorPayoutBalance(db, creator.id)).availableNanoStars, '0');
+    const transaction = { id: charge, date: Math.floor(Date.now()/1000), amount: 100,
+      source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: q.invoicePayload, user: { id: Number(sender.telegramUserId) } } };
+    assert.equal((await stars.reconcileTestTransaction(secret, { transaction })).matched, true);
+    assert.equal((await stars.reconcileTestTransaction(secret, { transaction })).matched, true);
+    assert.equal((await creatorPayoutBalance(db, creator.id)).availableNanoStars, '80000000000');
+    const contract = { id: 'synthetic-contract', minimum: 1n };
+    const results = await Promise.allSettled([
+      reserveCreatorPayout(db, creator.id, owner.id, 'request-a', 60000000000n, contract),
+      reserveCreatorPayout(db, creator.id, owner.id, 'request-b', 60000000000n, contract)
+    ]);
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+    const payout = results.find(r => r.status === 'fulfilled')!;
+    if (payout.status !== 'fulfilled') throw Error('No payout');
+    await transitionCreatorPayout(db, payout.value.id, 'synthetic-admin', 'PROCESSING', undefined, false, contract.id);
+    await transitionCreatorPayout(db, payout.value.id, 'synthetic-admin', 'PAID', 'synthetic-ref-' + randomUUID());
+    await assert.rejects(() => transitionCreatorPayout(db, payout.value.id, 'synthetic-admin', 'CANCELLED'));
+    const refund = { id: charge, date: Math.floor(Date.now()/1000), amount: 100,
+      receiver: { type: 'user', transaction_type: 'invoice_payment', user: { id: Number(sender.telegramUserId) } } };
+    assert.equal((await stars.reconcileTestTransaction(secret, { transaction: refund })).matched, true);
+    assert.equal((await creatorPayoutBalance(db, creator.id)).debtNanoStars, '60000000000');
+    const invoice = await createPremiumInvoice(db, sender.id, sender.telegramUserId, new Date(), async () => 'https://t.me/$synthetic', PRO_PLAN);
+    const sub = await db.premiumSubscription.findUniqueOrThrow({ where: { id: invoice.subscriptionId } });
+    assert.equal(sub.priceStars, 720);
+    assert.equal(await premiumPreCheckout(db, { ...q, id: 'pro-' + randomUUID(), invoicePayload: sub.invoicePayload, totalAmount: 720 }), true);
+    const payment = { invoicePayload: sub.invoicePayload, currency: 'XTR', totalAmount: 720, telegramPaymentChargeId: 'pro-' + randomUUID(),
+      subscriptionExpirationDate: Math.floor(Date.now()/1000) + PREMIUM_PERIOD, isFirstRecurring: true, isRecurring: true };
+    assert.equal((await recordPremiumPayment(db, q.telegramUserId, payment)).status, 'PAID');
+    assert.equal((await recordPremiumPayment(db, q.telegramUserId, payment)).status, 'DUPLICATE');
+  } finally { await db.$disconnect(); globalThis.fetch = originalFetch; process.env = original; }
+});

@@ -38,10 +38,11 @@ import { ErosWorkerGatewayController } from './eros-worker-gateway.js';
 import { GpointWorkerGatewayController } from './gpoint-worker-gateway.js';
 import { startErosGenomeProvisioning } from './eros-genome-provisioning.js';
 import { TelegramStarsController } from './telegram-stars.js';
+import { CreatorPayoutController } from './creator-payouts.js';
 import { GiftsController } from './gifts.js';
 import { MyAiTestChatController } from './my-ai-test-chat.js';
-@Module({ controllers: [ShowcaseController, MonetizationMonitorController, PremiumController, UserReferralController, HealthController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, SmartImportController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, PostCommentsController, MessagesController, AgeAssuranceController, AppAgeController, TelegramAppAgeController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
-export async function bootstrap() {
+@Module({ controllers: [ShowcaseController, MonetizationMonitorController, PremiumController, UserReferralController, HealthController, CreatorPayoutController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, SmartImportController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, PostCommentsController, MessagesController, AgeAssuranceController, AppAgeController, TelegramAppAgeController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
+export async function bootstrap(options: { isolatedMonetizationTest?: boolean } = {}) {
   // Log only rollout switches. Never emit credentials, account IDs or prices.
   const switches = ['GPOINT_MONETIZATION_SHADOW', 'GPOINT_PREMIUM_PURCHASE', 'GPOINT_PREMIUM_ENTITLEMENT',
     'GPOINT_PREMIUM_ENFORCEMENT', 'GPOINT_REFERRAL_AVAILABLE', 'GPOINT_REFERRAL_ATTRIBUTION',
@@ -92,7 +93,7 @@ export async function bootstrap() {
     const recover = async () => {
       await recoverRevenueIntents(db);
       const { revenueStart } = await import('./creator-revenue.js');
-      const periods = await db.premiumSubscriptionPeriod.findMany({ where: { startsAt: { gte: revenueStart()! }, endsAt: { lte: new Date() }, refundedAt: null,
+      const periods = await db.premiumSubscriptionPeriod.findMany({ where: { ...(process.env.GPOINT_MONETIZATION_ENV === 'production' ? { subscription: { authorizationEnvironment: 'production' } } : {}), startsAt: { gte: revenueStart()! }, endsAt: { lte: new Date() }, refundedAt: null,
         events: { some: { kind: 'RECEIPT' }, none: { kind: 'CLOSE' } } }, take: 100 });
       for (const p of periods) await closeRevenuePeriod(db, p.id).catch(() => console.warn('CREATOR_REVENUE_CLOSE_PENDING'));
     };
@@ -108,7 +109,8 @@ export async function bootstrap() {
     timer.unref();
     app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
   }
-  await app.listen({ port: Number(process.env.API_PORT ?? 3000), host: process.env.API_HOST ?? '0.0.0.0' }); startErosGenomeProvisioning(); startTelegramChannelMetadataSync(); startSmartImportScheduler();
+  await app.listen({ port: Number(process.env.API_PORT ?? 3000), host: process.env.API_HOST ?? '0.0.0.0' });
+  if (!options.isolatedMonetizationTest) { startErosGenomeProvisioning(); startTelegramChannelMetadataSync(); startSmartImportScheduler(); }
   return app; }
 if (process.env.NODE_ENV !== 'test') bootstrap();
 

@@ -583,6 +583,7 @@ model GiftOrder {
   deliveredAt DateTime?
   payment TelegramStarsPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   entries GiftLedgerEntry[]
+  receipt GiftReceipt?
   issues GiftReconciliationIssue[]
   @@unique([senderId, requestId])
   @@index([recipientCreatorId, createdAt, id])
@@ -1005,4 +1006,36 @@ model ContentReport {
   createdAt DateTime @default(now())
   @@unique([reporterId, targetType, targetId])
   @@index([status, createdAt])
+}
+
+// Manual payout settlement. No bank details or external credentials are stored here.
+model CreatorPayout {
+  id String @id @default(cuid())
+  creatorId String
+  requestKey String
+  amountNano BigInt
+  contractId String
+  status String @default("RESERVED")
+  externalReferenceHash String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events CreatorPayoutEvent[]
+  @@unique([creatorId, requestKey])
+  @@index([creatorId, status])
+}
+model CreatorPayoutEvent {
+  id String @id @default(cuid())
+  payoutId String
+  kind String
+  actorId String
+  createdAt DateTime @default(now())
+  payout CreatorPayout @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  @@unique([payoutId, kind])
+}
+model GiftReceipt {
+  orderId String @id
+  order GiftOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  chargeId String @unique
+  amountStars Int
+  createdAt DateTime @default(now())
 }

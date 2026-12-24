@@ -114,7 +114,12 @@ if (!token) {
   });
   const productionPayments = production && process.env.GPOINT_MONETIZATION_ENV === 'production' && Boolean(webhookSecret);
   if (starsTestMode || productionPayments) {
-    if (productionPayments) bot.command('paysupport', ctx => ctx.reply('For payment assistance, please contact GPoint support.'));
+    if (productionPayments) bot.command('paysupport', ctx => {
+      const url = process.env.GPOINT_PAYMENT_SUPPORT_URL ?? '';
+      const valid = /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{4,31}$/.test(url) ||
+        /^mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(url);
+      return ctx.reply(valid ? 'For payment support and refund requests, contact ' + url : 'Payment support is temporarily unavailable.');
+    });
     if (starsTestMode) {
     bot.command('paysupport', ctx => ctx.reply('GPoint Telegram Stars is in closed test mode. No real payment was taken. For test assistance, contact the person who provided your test access.'));
     bot.command('starstest', async ctx => {

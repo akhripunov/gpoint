@@ -72,7 +72,7 @@ export function GiftSheet({ creatorName, creatorId, source, triggerLabel = "Send
   useEffect(() => {
     if (!order.data) return;
     if (order.data.status === "PAID" || order.data.status === "REFUNDED") {
-      setNotice(order.data.status === "PAID" ? "Gift confirmed · test payment" : "Gift refunded · test payment");
+      setNotice((order.data.status === "PAID" ? "Gift confirmed" : "Gift refunded") + (order.data.environment === "TEST" ? " · test payment" : ""));
       localStorage.removeItem(storageKey);
       requestId.current = null;
       void client.invalidateQueries({ queryKey: ["gift-events", creatorId] });
@@ -102,13 +102,13 @@ export function GiftSheet({ creatorName, creatorId, source, triggerLabel = "Send
     try {
       if (!openGiftInvoice(result.invoiceUrl, status => {
         setNotice(status === "cancelled" ? "Payment cancelled" : status === "failed" ? "Payment failed" : "Checking payment confirmation…");
-        if (status === "cancelled" || status === "failed") {
+        if ((status === "cancelled" || status === "failed") && catalog.data?.environment === "TEST") {
           void cancelGiftPayment(result.paymentId).then(() => client.invalidateQueries({ queryKey: ["gift-order", result.id] })).catch(() => undefined);
         }
         void client.invalidateQueries({ queryKey: ["gift-order", result.id] });
       })) setNotice("Telegram invoice is unavailable in this client.");
     } catch { setNotice("Could not open Telegram invoice."); }
-  }, onError: () => setNotice("Could not prepare the test payment. Try again.") });
+  }, onError: () => setNotice("Could not prepare the payment. Try again.") });
   const serverItems = catalog.data?.items.filter(g => g.id !== "custom" && g.available) ?? [];
   const options = fixture ? giftCatalog : serverItems.map(g => ({ id: g.id as GiftId, name: g.name, price: g.amountStars! }));
   const validCustom = !customAmount || (Number.isSafeInteger(Number(customAmount)) && Number(customAmount) >= 5 && Number(customAmount) <= (catalog.data?.maxStars ?? 10000) && Number(customAmount) % 5 === 0);
@@ -134,7 +134,9 @@ export function GiftSheet({ creatorName, creatorId, source, triggerLabel = "Send
       {!fixture && !validCustom && <small role="alert">{tr("Use multiples of 5 Stars, from 5 to 10,000.")}</small>}
     </> : !catalog.isFetching && <div className="gift-unavailable" role="status"><Gift size={25} aria-hidden="true" /><strong>{tr("Gift catalog unavailable")}</strong><span>{tr("Gift payments are not available yet.")}</span></div>}
     <button className="gift-payment-unavailable" type="button" disabled={fixture || !canPay || create.isPending} onClick={() => create.mutate()}>{create.isPending ? tr("Opening invoice…") : canPay || fixture ? tr("Send gift · {amount} Stars", { amount: amount.toLocaleString(getLanguage()) }) : tr("Payments unavailable")}</button>
-    <p className="gift-payment-note">{fixture || catalog.data ? tr("Test environment · no real earnings") : tr("Payments via Telegram Stars are not available yet.")}</p>
+    <p className="gift-payment-note">{fixture || catalog.data?.environment === "TEST" ? tr("Test environment · no real earnings") : catalog.data?.environment === "PRODUCTION" ? tr("Payment via Telegram Stars") : tr("Payments via Telegram Stars are not available yet.")}</p>
+    {catalog.data?.termsUrl && <p><a href={catalog.data.termsUrl} target="_blank" rel="noopener noreferrer">{tr("Purchase and refund terms")}</a></p>}
+    {catalog.data?.supportUrl && <p><a href={catalog.data.supportUrl}>{tr("Payment support")}</a></p>}
     {notice && <p role="status">{notice}</p>}
   </GPointDrawer>;
 }

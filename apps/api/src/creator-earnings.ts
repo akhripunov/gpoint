@@ -1,3 +1,6 @@
+import { creatorPayoutBalance, payoutContract } from './creator-payouts.js';
+import { productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
+import { resolveVerifiedTelegramProductionSession } from './session.js';
 import { creatorRevenueSummary, revenueEnabled } from './creator-revenue.js';
 import { Controller, Get, Headers, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -36,7 +39,22 @@ export class CreatorEarningsController {
   @Get('me/earnings')
   async summary(@Headers() headers: Record<string, string | undefined>) {
     const result = await creatorEarningsForSession(headers.authorization);
-    if (revenueEnabled()) {
+    if (productionMonetizationConfigured()) {
+      const user = resolveVerifiedTelegramProductionSession(headers.authorization?.replace(/^Bearer\s+/i, ''), telegramIdentityFingerprint(process.env.TELEGRAM_BOT_TOKEN!));
+      const owner = user ? await prisma.creatorOwner.findFirst({ where: { userId: user, role: 'OWNER', creatorId: result.creatorId }, select: { id: true } }) : null;
+      if (owner) {
+        const [tips, payout] = await Promise.all([
+          prisma.$queryRaw<{ amount: bigint }[]>`SELECT COALESCE(SUM(e."amountStars"::bigint * 1000000000), 0)::bigint AS amount
+            FROM "GiftLedgerEntry" e JOIN "GiftReceipt" r ON r."orderId" = e."orderId"
+            WHERE e."creatorId" = ${result.creatorId} AND e.environment = 'PRODUCTION' AND e."recipientKind" = 'CREATOR'`,
+          creatorPayoutBalance(prisma, result.creatorId),
+        ]);
+        const conversationRevenue = revenueEnabled() ? await creatorRevenueSummary(prisma, result.creatorId) : undefined;
+        return { ...result, conversationRevenue, productionTips: { lifetimeNanoStars: (tips[0]?.amount ?? 0n).toString() },
+          payout: { ...payout, requestsAvailable: Boolean(payoutContract()), minimumNanoStars: payoutContract()?.minimum.toString() ?? null } };
+      }
+    }
+    if (revenueEnabled() && !productionMonetizationConfigured()) {
       const conversationRevenue = await creatorRevenueSummary(prisma, result.creatorId);
       if (!telegramStarsTestMode()) return { ...result, conversationRevenue };
       // Test and live accounting must never be combined.

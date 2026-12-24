@@ -32,7 +32,7 @@ export async function postGiftLedger(tx: Prisma.TransactionClient, paymentId: st
       payment.userId !== order.senderId || payment.payerTelegramUserId !== order.payerTelegramUserId) throw new Error('GIFT_PAYMENT_MISMATCH');
   const credits = await tx.giftLedgerEntry.findMany({ where: { orderId: order.id, operation: 'CREDIT' } });
   const shares = giftShares(order.amountStars);
-  if (order.environment !== 'TEST' || order.contractVersion !== GIFT_CONTRACT ||
+  if (!['TEST','PRODUCTION'].includes(order.environment) || order.contractVersion !== GIFT_CONTRACT ||
       shares.creatorStars !== order.creatorStars || shares.platformStars !== order.platformStars) throw new Error('GIFT_CONTRACT_MISMATCH');
   if (refund) {
     if (credits.length !== 2 || !credits.some(e => e.recipientKind === 'CREATOR' && e.creatorId === order.recipientCreatorId && e.amountStars === order.creatorStars) ||
@@ -40,14 +40,14 @@ export async function postGiftLedger(tx: Prisma.TransactionClient, paymentId: st
     await tx.giftLedgerEntry.createMany({ data: credits.map(e => ({
       orderId: order.id, recipientKind: e.recipientKind, creatorId: e.creatorId, operation: 'REVERSAL',
       amountStars: -e.amountStars, currency: 'XTR', source: 'TIPS', contractVersion: order.contractVersion,
-      environment: 'TEST', reversesId: e.id, createdAt: at,
+      environment: order.environment, reversesId: e.id, createdAt: at,
     })) });
     await tx.giftOrder.update({ where: { id: order.id }, data: { deliveryStatus: 'REFUNDED' } });
     console.info('GIFT_LEDGER_REVERSED', { orderId: order.id });
   } else {
     if (credits.length) throw new Error('GIFT_CREDITS_ALREADY_EXIST');
     const common = { orderId: order.id, operation: 'CREDIT', currency: 'XTR', source: 'TIPS',
-      contractVersion: order.contractVersion, environment: 'TEST', createdAt: at };
+      contractVersion: order.contractVersion, environment: order.environment, createdAt: at };
     await tx.giftLedgerEntry.createMany({ data: [
       { ...common, recipientKind: 'CREATOR', creatorId: order.recipientCreatorId, amountStars: order.creatorStars },
       { ...common, recipientKind: 'PLATFORM', creatorId: null, amountStars: order.platformStars },

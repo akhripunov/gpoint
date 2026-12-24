@@ -108,10 +108,10 @@ export const creatorSubmit=()=>request<{status:string}>('/creator/me/submit',{me
 export const creatorAnalytics=()=>request<any>('/creator/me/analytics');
 export const creatorEarnings=()=>request<CreatorEarningsSummaryDTO>('/creator/me/earnings');
 export type GiftCatalogItem={id:string;iconId:string;name:string;amountStars:number|null;available:boolean;sortOrder:number;priceVersion:string};
-export type GiftOrderDTO={id:string;paymentId:string;giftId:string;giftName:string;amountStars:number;status:string;deliveryStatus:string;invoiceUrl:string|null;createdAt:string;environment:'TEST'};
+export type GiftOrderDTO={id:string;paymentId:string;giftId:string;giftName:string;amountStars:number;status:string;deliveryStatus:string;invoiceUrl:string|null;createdAt:string;environment:'TEST'|'PRODUCTION'};
 export type GiftEventDTO={id:string;giftId:string;giftName:string;amountStars:number;occurredAt:string;status:'confirmed'|'refunded'};
-export type GiftTipsDTO={environment:'TEST';thisMonthStars:number;lifetimeStars:number;withdrawableStars:null;giftsReceived:number;uniqueSupporters:number;averageGiftValue:number|null;received:{id:string;giftId:string;giftName:string;amountStars:number;creatorStars:number;occurredAt:string;status:string}[];items:{id:string;operation:string;amountStars:number;occurredAt:string}[];nextCursor:string|null};
-export const giftCatalog=()=>request<{environment:'TEST';maxStars:number;stepStars:number;items:GiftCatalogItem[]}>('/gifts/catalog');
+export type GiftTipsDTO={environment:'TEST'|'PRODUCTION';thisMonthStars:number;lifetimeStars:number;withdrawableStars:null;giftsReceived:number;uniqueSupporters:number;averageGiftValue:number|null;received:{id:string;giftId:string;giftName:string;amountStars:number;creatorStars:number;occurredAt:string;status:string}[];items:{id:string;operation:string;amountStars:number;occurredAt:string}[];nextCursor:string|null};
+export const giftCatalog=()=>request<{environment:'TEST'|'PRODUCTION';supportUrl?:string|null;termsUrl?:string|null;maxStars:number;stepStars:number;items:GiftCatalogItem[]}>('/gifts/catalog');
 export const createGiftOrder=(body:{requestId:string;recipientCreatorId:string;giftId:string;customAmount?:number;source:'chat'|'profile'})=>request<GiftOrderDTO>('/gifts/orders',{method:'POST',body:JSON.stringify(body)});
 export const giftOrder=(id:string)=>request<GiftOrderDTO>(`/gifts/orders/${encodeURIComponent(id)}`);
 export const cancelGiftPayment=(paymentId:string)=>request<{status:string}>('/telegram-stars/test-cancel',{method:'POST',body:JSON.stringify({paymentId})});
@@ -186,12 +186,12 @@ export const userReferralHistory = (cursor?: string) => request<UserReferralHist
 
 
 export type PremiumState = {
-  planVersion: string; priceStars: number | null; subscriptionPriceStars?: number | null; purchaseAvailable: boolean;
+  supportUrl?: string | null; termsUrl?: string | null; plans?: { id: string; name: string; priceStars: number | null; purchaseAvailable: boolean }[]; planVersion: string; priceStars: number | null; subscriptionPriceStars?: number | null; purchaseAvailable: boolean;
   status: 'NONE' | 'PENDING' | 'ACTIVE' | 'EXPIRED'; expiresAt: string | null;
   renewalStatus: 'UNKNOWN' | 'ON' | 'OFF';
 };
 export const premiumState = () => request<PremiumState>('/premium/state');
-export const createPremiumInvoice = () => request<{ invoiceUrl: string; subscriptionId: string }>('/premium/invoice', { method: 'POST' });
+export const createPremiumInvoice = (planVersion?: string) => request<{ invoiceUrl: string; subscriptionId: string }>('/premium/invoice', { method: 'POST', body: JSON.stringify({ planVersion }) });
 export const setPremiumRenewal = (canceled: boolean) => request<{ renewalStatus: 'ON' | 'OFF' }>('/premium/renewal', { method: 'POST', body: JSON.stringify({ canceled }) });
 
 export const updateAppLanguage = (language: AppLanguage | null) => request<{ appLanguage: AppLanguage | null }>('/me/language', { method: 'PATCH', body: JSON.stringify({ language }) });
@@ -204,3 +204,6 @@ export const reportContent = (id: string, reason: string, commentId?: string) =>
 export const getFeedPost = (id: string) => request<any>(`/feed/${encodeURIComponent(id)}`);
 
 export const markCreatorMessagesRead = (creatorId: string, messageIds: string[], signal?: AbortSignal) => request<{ acknowledgedMessageIds: string[] }>(`/messages/creator/${encodeURIComponent(creatorId)}/read`, { method: 'POST', body: JSON.stringify({ messageIds }), signal });
+
+export const requestCreatorPayout = (requestKey: string, amountNanoStars: string) =>
+  request<{ id: string; status: string }>('/creator/me/payouts', { method: 'POST', body: JSON.stringify({ requestKey, amountNanoStars }) });

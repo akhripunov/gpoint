@@ -8,7 +8,7 @@ import { createSession, createVerifiedTelegramProductionSession, resolveVerified
 import { approvedTransitionTime } from '../src/user-referral.js';
 import { aiCostPolicy } from '../src/ai-cost-control.js';
 
-const env = { NODE_ENV: 'production', GPOINT_MONETIZATION_ENV: 'production', TELEGRAM_BOT_TOKEN: 'test-token',
+const env = { GPOINT_PAYMENT_SUPPORT_URL: 'mailto:test@example.org', GPOINT_PAYMENT_TERMS_URL: 'https://example.org/terms', NODE_ENV: 'production', GPOINT_MONETIZATION_ENV: 'production', TELEGRAM_BOT_TOKEN: 'test-token',
   TELEGRAM_WEBHOOK_SECRET: 'test-secret', GPOINT_MONETIZATION_SCOPE: 'pilot', GPOINT_MONETIZATION_PILOT_IDS: '123,456',
   GPOINT_PREMIUM_PURCHASE: 'true', GPOINT_PREMIUM_ENTITLEMENT: 'true', GPOINT_TRIAL_TRACKING: 'true' };
 test('production requires isolated configuration, explicit pilot and price', () => {
@@ -19,7 +19,7 @@ test('production requires isolated configuration, explicit pilot and price', () 
   assert.equal(productionPilotAllowed('123', { ...env, GPOINT_MONETIZATION_SCOPE: 'all' }), false);
   assert.equal(premiumFlags(env).purchase, false);
   assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '100' }).purchase, false);
-  assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '100', GPOINT_MONETIZATION_PAYMENTS_APPROVED: 'true' }).purchase, true);
+  assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '100', GPOINT_MONETIZATION_PAYMENTS_APPROVED: 'true', GPOINT_CREATOR_REVENUE_ACCOUNTING: 'true', GPOINT_CREATOR_REVENUE_START_AT: '2020-01-01T00:00:00.000Z' }).purchase, true);
   assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_ENFORCEMENT: 'true' }).enforcement, false);
   assert.equal(referralFlags({ ...env, GPOINT_AI_ACCESS_ENFORCEMENT: 'true' }).enforcement, false);
   assert.equal(referralFlags({ ...env, GPOINT_AI_ACCESS_ENFORCEMENT: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true' }).enforcement, false);
@@ -49,10 +49,10 @@ test('AI budget requires all explicit limits and Redis', () => {
     GPOINT_AI_USER_CONCURRENCY: '1' }).valid, true);
 });
 
-test('Plus is the only purchasable plan and production price is capped at the approved reference', () => {
+test('Plus and Pro plans exist and production price is capped at the reference', () => {
   assert.equal(purchasablePlan(PLUS_PLAN), true);
-  assert.equal(purchasablePlan(PRO_PLAN), false);
-  assert.deepEqual(subscriptionPlans[PRO_PLAN].capabilities, []);
+  assert.equal(purchasablePlan(PRO_PLAN), true);
+  assert.deepEqual(subscriptionPlans[PRO_PLAN].capabilities, ['ai-conversations']);
   assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '240' }).price, 240);
   assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '241' }).price, null);
 });

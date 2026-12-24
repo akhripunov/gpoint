@@ -70,16 +70,24 @@ redis.call('EXPIRE', KEYS[1], 360)
 return 1
 `;
 let client: Redis | undefined;
-export type AiAccessTier = 'free' | 'referral' | 'plus';
+export type AiAccessTier = 'free' | 'referral' | 'plus' | 'pro';
 export function tierAiCostPolicy(tier: AiAccessTier, env: NodeJS.ProcessEnv = process.env) {
   const base = aiCostPolicy(env);
   const key = `GPOINT_AI_${tier.toUpperCase()}_DAILY_BUDGET_MICROUSD`;
   const raw = env[key];
   const value = Number(raw);
   const valid = !!raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(value) && value <= 1_000_000_000;
-  return { ...base, userMicros: valid ? value : base.userMicros, valid: base.valid && (!raw || valid) };
+  return { ...base, userMicros: valid ? value : base.userMicros, valid: base.valid && (tier === 'pro' ? valid : !raw || valid) };
+}
+// Pro is offered only with explicitly configured, larger admission limits.
+export function proAiPolicyReady(env: NodeJS.ProcessEnv = process.env) {
+  const plus = env.GPOINT_AI_PLUS_DAILY_BUDGET_MICROUSD;
+  const pro = env.GPOINT_AI_PRO_DAILY_BUDGET_MICROUSD;
+  const valid = (v: string | undefined) => !!v && /^[1-9]\d*$/.test(v) && Number.isSafeInteger(Number(v)) && Number(v) <= 1_000_000_000;
+  return aiCostPolicy(env).enabled && aiCostPolicy(env).valid && valid(plus) && valid(pro) && Number(pro) > Number(plus);
 }
 export async function reserveAiBudget(userId: string, tier: AiAccessTier = 'free'): Promise<((actualMicroUsd?: number) => Promise<void>) | null> {
+  if (tier === 'pro' && !proAiPolicyReady()) return null;
   const policy = tierAiCostPolicy(tier);
   if (!policy.enabled) return async () => {};
   if (!policy.valid) return null;

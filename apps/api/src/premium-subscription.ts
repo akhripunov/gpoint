@@ -1,4 +1,6 @@
-import { reverseRevenuePeriod } from './creator-revenue.js';
+import { paymentSupportUrl, paymentTermsUrl } from './payment-support.js';
+import { proAiPolicyReady } from './ai-cost-control.js';
+import { reverseRevenuePeriod, revenueEnabled, revenueStart } from './creator-revenue.js';
 import { productionMonetizationConfigured, productionPilotAllowed, productionEnforcementApproved, telegramIdentityFingerprint } from './monetization-environment.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Post, UnauthorizedException } from '@nestjs/common';
@@ -8,7 +10,7 @@ import { telegramStarsTestMode, telegramStarsTestUserAllowed, telegramPremiumApi
 import { settleAccess, referralFlags } from './user-referral-policy.js';
 import { ensureTrial } from './user-referral.js';
 
-import { PLUS_PLAN, PREMIUM_PERIOD, PLUS_REFERENCE_STARS, purchasablePlan } from './premium-plans.js';
+import { PLUS_PLAN, PRO_PLAN, PREMIUM_PERIOD, PLUS_REFERENCE_STARS, PRO_REFERENCE_STARS, purchasablePlan, planPrice, subscriptionPlans } from './premium-plans.js';
 export { PREMIUM_PERIOD } from './premium-plans.js';
 export const PREMIUM_PLAN = PLUS_PLAN;
 export function premiumFlags(env: NodeJS.ProcessEnv = process.env) {
@@ -17,11 +19,9 @@ export function premiumFlags(env: NodeJS.ProcessEnv = process.env) {
     env.GPOINT_PREMIUM_TEST_MODE === 'true';
   const production = productionMonetizationConfigured(env);
   const flag = (key: string) => (isolated || (production && ['pilot','all'].includes(env.GPOINT_MONETIZATION_SCOPE ?? ''))) && env[key] === 'true';
-  const raw = env.GPOINT_PREMIUM_PRICE_STARS ?? '';
-  const price = /^[1-9]\d{0,4}$/.test(raw) && Number(raw) <= 10000 &&
-    (!production || Number(raw) <= PLUS_REFERENCE_STARS) ? Number(raw) : null;
+  const price = planPrice(PLUS_PLAN, env);
   return { purchase: flag('GPOINT_PREMIUM_PURCHASE') && flag('GPOINT_PREMIUM_ENTITLEMENT') && price !== null &&
-      (isolated || env.GPOINT_MONETIZATION_PAYMENTS_APPROVED === 'true'),
+      (isolated || (env.GPOINT_MONETIZATION_PAYMENTS_APPROVED === 'true' && revenueEnabled(env) && revenueStart(env)! <= new Date() && Boolean(paymentSupportUrl(env) && paymentTermsUrl(env)))),
     entitlement: flag('GPOINT_PREMIUM_ENTITLEMENT'), enforcement: flag('GPOINT_PREMIUM_ENFORCEMENT') &&
       (isolated || productionEnforcementApproved(env)),
     revenue: flag('GPOINT_CONVERSATIONS_REVENUE_EVENTS'), price };
@@ -54,28 +54,30 @@ async function transaction<T>(db: PrismaClient, fn: (tx: Tx) => Promise<T>): Pro
   }
 }
 
-export function premiumInvoiceRequest(payload: string, price: number) {
-  if (!payload || Buffer.byteLength(payload) > 128 || !Number.isSafeInteger(price) || price < 1 || price > 10000) throw new Error('INVALID_PREMIUM_PLAN');
-  return { title: 'GPoint Plus', description: '30 days of GPoint Plus', payload,
-    currency: 'XTR', prices: [{ label: 'GPoint Plus monthly', amount: price }], subscription_period: PREMIUM_PERIOD };
+export function premiumInvoiceRequest(payload: string, price: number, plan: string = PLUS_PLAN) {
+  if (!purchasablePlan(plan) || !payload || Buffer.byteLength(payload) > 128 || !Number.isSafeInteger(price) || price < 1 || price > 10000) throw new Error('INVALID_PREMIUM_PLAN');
+  const name = subscriptionPlans[plan].name;
+  return { title: name, description: '30 days of ' + name, payload,
+    currency: 'XTR', prices: [{ label: name + ' monthly', amount: price }], subscription_period: PREMIUM_PERIOD };
 }
 
-export async function createPremiumInvoice(db: PrismaClient, userId: string, telegramId: bigint, now = new Date(), api = telegramPremiumApi) {
+export async function createPremiumInvoice(db: PrismaClient, userId: string, telegramId: bigint, now = new Date(), api = telegramPremiumApi, plan: string = PLUS_PLAN) {
   const flags = premiumFlags();
-  if (!flags.purchase || !flags.price || !purchasablePlan(PREMIUM_PLAN) || !premiumUserAllowed(telegramId.toString())) throw new NotFoundException();
+  const price = planPrice(plan);
+  if (!flags.purchase || !price || !purchasablePlan(plan) || (plan === PRO_PLAN && (process.env.GPOINT_PRO_PURCHASE !== 'true' || (productionMonetizationConfigured() && !proAiPolicyReady()))) || !premiumUserAllowed(telegramId.toString())) throw new NotFoundException();
   const order = await transaction(db, async tx => {
     await tx.premiumSubscription.updateMany({ where: { userId, status: { in: ['ACTIVE','CANCELLED'] },
       periods: { none: { refundedAt: null, endsAt: { gt: now } } } }, data: { status: 'EXPIRED' } });
     const current = await tx.premiumSubscription.findFirst({ where: { userId, status: { in: ['PENDING','CHECKOUT_PENDING','ACTIVE','CANCELLED'] } } });
     if (current?.status === 'PENDING') {
-      if (!purchasablePlan(current.planVersion) || current.priceStars !== flags.price) throw new ConflictException('Pending invoice terms differ');
+      if (current.planVersion !== plan || current.priceStars !== price) throw new ConflictException('Pending invoice terms differ');
       return current;
     }
     if (current) throw new ConflictException('Premium subscription already exists');
-    return tx.premiumSubscription.create({ data: { userId, invoicePayload: 'premium_' + randomUUID(), planVersion: PREMIUM_PLAN, priceStars: flags.price! } });
+    return tx.premiumSubscription.create({ data: { userId, invoicePayload: 'premium_' + randomUUID(), planVersion: plan, priceStars: price } });
   });
   // Keep the reservation on transport failure: Telegram may have created the invoice.
-  const invoiceUrl = await api('createInvoiceLink', premiumInvoiceRequest(order.invoicePayload, order.priceStars));
+  const invoiceUrl = await api('createInvoiceLink', premiumInvoiceRequest(order.invoicePayload, order.priceStars, order.planVersion));
   if (typeof invoiceUrl !== 'string' || !/^https:\/\/t\.me\//.test(invoiceUrl)) throw new Error('INVALID_INVOICE_URL');
   return { invoiceUrl, subscriptionId: order.id };
 }
@@ -86,10 +88,11 @@ export async function premiumPreCheckout(db: PrismaClient, q: Checkout) {
   return transaction(db, async tx => {
     const order = await tx.premiumSubscription.findUnique({ where: { invoicePayload: q.invoicePayload }, include: { user: { select: { telegramUserId: true } } } });
     if (!order || order.user.telegramUserId.toString() !== q.telegramUserId || order.priceStars !== q.totalAmount ||
-        !purchasablePlan(order.planVersion) || (productionMonetizationConfigured() && order.priceStars > PLUS_REFERENCE_STARS) ||
+        !purchasablePlan(order.planVersion) || (productionMonetizationConfigured() && order.priceStars > (order.planVersion === PRO_PLAN ? PRO_REFERENCE_STARS : PLUS_REFERENCE_STARS)) ||
         !['PENDING','CHECKOUT_PENDING'].includes(order.status)) return false;
     // The query ID is bound to the existing Stars journal reservation.
     const payment = await tx.telegramStarsPayment.findUnique({ where: { invoicePayload: q.invoicePayload } });
+    if (order.planVersion === PRO_PLAN && (process.env.GPOINT_PRO_PURCHASE !== 'true' || (productionMonetizationConfigured() && !proAiPolicyReady()))) return false;
     if (payment) return authorizedOrder(order) && payment.telegramPreCheckoutQueryId === q.id && payment.status === 'CHECKOUT_PENDING';
     await tx.telegramStarsPayment.create({ data: { invoicePayload: q.invoicePayload, userId: order.userId,
       payerTelegramUserId: order.user.telegramUserId, expectedAmountStars: order.priceStars, currency: 'XTR',
@@ -248,14 +251,14 @@ export async function requestPremiumRefund(db: PrismaClient, chargeId: string,
   return refundPremiumPeriod(db, chargeId);
 }
 
-// The Telegram operation is performed by the isolated test bot, then its result is persisted.
+// Persist renewal changes only after the bound Telegram bot confirms the operation.
 export async function editPremiumRenewal(db: PrismaClient, userId: string, cancel: boolean,
   edit: (userId: number, chargeId: string, canceled: boolean) => Promise<unknown>, now = new Date()) {
   const order = await db.premiumSubscription.findFirst({ where: { userId, status: { in: ['ACTIVE','CANCELLED'] }, periods: { some: { refundedAt: null, endsAt: { gt: now } } } }, include: { user: { select: { telegramUserId: true } } } });
   if (!order?.firstChargeId || !authorizedOrder(order)) throw new NotFoundException();
   const telegramId = Number(order.user.telegramUserId);
   if (!Number.isSafeInteger(telegramId)) throw new UnauthorizedException();
-  await edit(telegramId, order.firstChargeId, cancel);
+  if (await edit(telegramId, order.firstChargeId, cancel) !== true) throw new ConflictException('Renewal change not confirmed');
   await db.premiumSubscription.update({ where: { id: order.id }, data: { renewalStatus: cancel ? 'OFF' : 'ON', status: cancel ? 'CANCELLED' : 'ACTIVE' } });
   return { renewalStatus: cancel ? 'OFF' : 'ON' };
 }
@@ -284,13 +287,13 @@ export class PremiumController {
     const now = new Date();
     const period = order?.periods.find(p => p.startsAt <= now && p.endsAt > now);
     const end = period?.endsAt ?? order?.periods[0]?.endsAt;
-    return { planVersion: order?.planVersion ?? PREMIUM_PLAN, priceStars: premiumFlags().price, subscriptionPriceStars: order?.priceStars ?? null, purchaseAvailable: premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()),
+    return { supportUrl: paymentSupportUrl(), termsUrl: paymentTermsUrl(), plans: ([PLUS_PLAN, PRO_PLAN] as const).map(id => ({ id, name: subscriptionPlans[id].name, priceStars: planPrice(id), purchaseAvailable: premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()) && planPrice(id) !== null && (id !== PRO_PLAN || (process.env.GPOINT_PRO_PURCHASE === 'true' && (!productionMonetizationConfigured() || proAiPolicyReady()))) })), planVersion: order?.planVersion ?? PREMIUM_PLAN, priceStars: premiumFlags().price, subscriptionPriceStars: order?.priceStars ?? null, purchaseAvailable: premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()),
       status: period ? 'ACTIVE' : order?.status === 'PENDING' || order?.status === 'CHECKOUT_PENDING' ? 'PENDING' : order ? 'EXPIRED' : 'NONE',
       expiresAt: end?.toISOString() ?? null, renewalStatus: order?.renewalStatus ?? 'UNKNOWN' };
   }
-  @Post('invoice') async invoice(@Headers() headers: Record<string, string | undefined>) {
+  @Post('invoice') async invoice(@Headers() headers: Record<string, string | undefined>, @Body() body?: { planVersion?: string }) {
     const user = await this.user(headers);
-    return createPremiumInvoice(db, user.id, user.telegramUserId);
+    return createPremiumInvoice(db, user.id, user.telegramUserId, new Date(), telegramPremiumApi, body?.planVersion ?? PLUS_PLAN);
   }
   @Post('admin/refund') async refund(@Headers() headers: Record<string, string>, @Body() body: { chargeId?: string }) {
     if (!productionMonetizationConfigured() || process.env.GPOINT_PREMIUM_REFUNDS_APPROVED !== 'true')
