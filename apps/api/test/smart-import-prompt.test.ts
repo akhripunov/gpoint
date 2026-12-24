@@ -14,6 +14,18 @@ test('prompt states observable boundaries and retains safety and rights requirem
   assert.match(prompt, /Block explicit pornography/);
 });
 
+test('ordinary fashion does not trigger visual age inference while participant safeguards remain scoped', () => {
+  const prompt = buildContentPolicyPrompt();
+  assert.match(prompt, /including fashion and lingerie fashion/);
+  assert.match(prompt, /Do not estimate exact age or infer adult\/minor status from appearance/);
+  assert.match(prompt, /Lack of visual age evidence alone must not set AGE_UNCONFIRMED or cause REVIEW for ordinary content/);
+  assert.match(prompt, /Do not request or imply repeated account-owner age confirmation for each ordinary post/);
+  assert.match(prompt, /using only reliable evidence that applies to the depicted participant/);
+  assert.match(prompt, /Account-owner age confirmation and channel rights do not establish a depicted participant's age or consent/);
+  assert.match(prompt, /Review when participant evidence required for this content is missing/);
+  assert.match(prompt, /Concrete indicators of possible minor sexualization require REVIEW or BLOCK/);
+});
+
 test('labelled scope scenarios preserve publication gates', () => {
   for (const example of scopeExamples) {
     const analysis = validateThematicAnalysis({ decision: 'IMPORT', mediaCategory: 'PERSON_PHOTO', acceptedMediaIds: ['1'], rejectedMediaIds: [],
