@@ -1120,6 +1120,12 @@ function displayRevenueStars(value: string) {
   const fraction = (a % 1000000000n).toString().padStart(9, "0").replace(/0+$/, "");
   return (n < 0n ? "-" : "") + (a / 1000000000n).toString() + (fraction ? "." + fraction : "");
 }
+function displayMicroUsdt(value: string) {
+  const amount = BigInt(value);
+  const fraction = (amount % 1000000n).toString().padStart(6, "0").replace(/0+$/, "");
+  const separator = new Intl.NumberFormat(getLanguage()).formatToParts(1.1).find(p => p.type === "decimal")?.value ?? ".";
+  return (amount / 1000000n).toLocaleString(getLanguage()) + (fraction ? separator + fraction : "");
+}
 
 function CreatorEarningsPanel() {
   const [earningsDetail, setEarningsDetail] = useState<"conversations" | "referrals" | "tips" | "paid-content" | null>(null);
@@ -1154,7 +1160,7 @@ function CreatorEarningsPanel() {
         <strong className="creator-earnings-total" aria-label={tr(summary.conversationRevenue ? "Confirmed conversation earnings" : summary.testTips ? "Total test earnings" : "Total earnings unavailable")}>{summary.productionTips ? displayRevenueStars((BigInt(summary.productionTips.lifetimeNanoStars) + BigInt(summary.conversationRevenue?.balanceNanoStars ?? "0") + BigInt(summary.creatorReferralEarningsNanoStars ?? "0")).toString()) : summary.conversationRevenue ? displayRevenueStars(summary.conversationRevenue.balanceNanoStars) : summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
         {summary.testTips && <small role="status">{tr("Test earnings · not available for withdrawal")}</small>}
         <div className="creator-earnings-divider" />
-        <div className="creator-earnings-available"><span>{tr("Available for withdrawal")} <Info size={14} aria-hidden="true" /></span><strong aria-label={tr("Available for withdrawal")}>{summary.payout?.requestsAvailable ? displayRevenueStars(summary.payout.availableNanoStars) : "—"} <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
+        <div className="creator-earnings-available"><span>{tr(summary.payout?.minimumMicroUsdt ? "Confirmed balance" : "Available for withdrawal")} <Info size={14} aria-hidden="true" /></span><strong aria-label={tr(summary.payout?.minimumMicroUsdt ? "Confirmed balance" : "Available for withdrawal")}>{summary.payout?.requestsAvailable ? displayRevenueStars(summary.payout.availableNanoStars) : "—"} <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
       </div>
       <div className="creator-earnings-orb" aria-hidden="true"><span>★</span></div>
     </section>
@@ -1177,6 +1183,8 @@ function CreatorEarningsPanel() {
 
 function CreatorPayoutForm({ payout, refresh }: { payout: NonNullable<import("../../../packages/contracts/src/index.js").CreatorEarningsSummaryDTO["payout"]>; refresh: () => void }) {
   const [amount, setAmount] = useState("");
+  const [destination, setDestination] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
   const [notice, setNotice] = useState("");
   const key = useRef<string | null>(null);
   const submit = useMutation({ mutationFn: async () => {
@@ -1185,17 +1193,21 @@ function CreatorPayoutForm({ payout, refresh }: { payout: NonNullable<import("..
     const nano = BigInt(match[1]!) * 1000000000n + BigInt((match[2] ?? "").padEnd(9, "0"));
     if (nano <= 0n || nano < BigInt(payout.minimumNanoStars ?? "1") || nano > BigInt(payout.availableNanoStars)) throw new Error("Invalid amount");
     key.current ??= crypto.randomUUID();
-    return requestCreatorPayout(key.current, nano.toString());
-  }, onSuccess: () => { key.current = null; setAmount(""); setNotice("Payout requested."); refresh(); },
+    return requestCreatorPayout(key.current, nano.toString(), destination.trim(), confirmed);
+  }, onSuccess: () => { key.current = null; setAmount(""); setDestination(""); setConfirmed(false); setNotice("Payout requested."); refresh(); },
     onError: () => setNotice("Could not request payout. Check the amount or retry.") });
   return <section className="creator-earnings-withdraw">
     <form onSubmit={e => { e.preventDefault(); setNotice(""); submit.mutate(); }}>
       <label>{tr("Withdraw funds")} · {tr("Stars")} <input inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); key.current = null; }} /></label>
-      <button type="submit" disabled={submit.isPending || !amount}>{tr("Withdraw funds")}</button>
+      <label>{tr("TON wallet address")} <input value={destination} autoComplete="off" onChange={e => { setDestination(e.target.value); setConfirmed(false); key.current = null; }} /></label>
+      <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />{tr("I confirm this is my TON mainnet wallet")}</label>
+      {payout.minimumMicroUsdt && <p>{tr("Minimum payout")} · {displayMicroUsdt(payout.minimumMicroUsdt)} USDT</p>}
+      {payout.processingBusinessDays && <p>{tr("Up to {days} business days after funds become available", { days: payout.processingBusinessDays })}</p>}
+      <button type="submit" disabled={submit.isPending || !amount || !destination.trim() || !confirmed}>{tr("Withdraw funds")}</button>
     </form>
     {notice && <p role="status">{tr(notice)}</p>}
     {BigInt(payout.debtNanoStars) > 0n && <p role="status">Balance adjustment: {displayRevenueStars(payout.debtNanoStars)} Stars</p>}
-    {payout.history.map(p => <p key={p.id}>{displayRevenueStars(p.amountNanoStars)} Stars · {p.status}</p>)}
+    {payout.history.map(p => <p key={p.id}>{p.netMicroUsdt ? displayMicroUsdt(p.netMicroUsdt) + " USDT" : displayRevenueStars(p.amountNanoStars) + " Stars"} · {p.status}</p>)}
   </section>;
 }
 

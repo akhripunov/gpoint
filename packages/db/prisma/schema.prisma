@@ -1014,6 +1014,7 @@ model ContentReport {
 
 // Manual payout settlement. No bank details or external credentials are stored here.
 model CreatorPayout {
+  tonDestination CreatorPayoutTon?
   id String @id @default(cuid())
   creatorId String
   requestKey String
@@ -1026,6 +1027,51 @@ model CreatorPayout {
   events CreatorPayoutEvent[]
   @@unique([creatorId, requestKey])
   @@index([creatorId, status])
+}
+model CreatorPayoutTon {
+  payoutId String @id
+  destinationRaw String
+  minimumMicroUsdt BigInt
+  conversionPayer String
+  transferPayer String
+  payout CreatorPayout @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  quote CreatorPayoutTonQuote?
+  proof CreatorPayoutTonProof?
+  expenses CreatorPayoutTonExpense[]
+}
+model CreatorPayoutTonQuote {
+  payoutId String @id
+  grossMicroUsdt BigInt
+  conversionFeeMicroUsdt BigInt
+  transferFeeMicroUsdt BigInt
+  transferFeeNanoTon BigInt
+  netMicroUsdt BigInt
+  fragmentReferenceHash String @unique
+  exchangeReferenceHash String @unique
+  releasedNanoStars BigInt
+  exchangedNanoTon BigInt
+  exchangedAt DateTime
+  actorId String
+  createdAt DateTime @default(now())
+  ton CreatorPayoutTon @relation(fields: [payoutId], references: [payoutId], onDelete: Restrict)
+}
+model CreatorPayoutTonProof {
+  payoutId String @id
+  transactionHash String @unique
+  actorId String
+  createdAt DateTime @default(now())
+  ton CreatorPayoutTon @relation(fields: [payoutId], references: [payoutId], onDelete: Restrict)
+}
+model CreatorPayoutTonExpense {
+  payoutId String
+  kind String
+  currency String
+  amount BigInt
+  equivalentMicroUsdt BigInt
+  actorId String
+  createdAt DateTime @default(now())
+  ton CreatorPayoutTon @relation(fields: [payoutId], references: [payoutId], onDelete: Restrict)
+  @@id([payoutId, kind])
 }
 model CreatorPayoutEvent {
   id String @id @default(cuid())

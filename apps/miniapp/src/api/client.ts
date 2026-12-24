@@ -205,8 +205,8 @@ export const getFeedPost = (id: string) => request<any>(`/feed/${encodeURICompon
 
 export const markCreatorMessagesRead = (creatorId: string, messageIds: string[], signal?: AbortSignal) => request<{ acknowledgedMessageIds: string[] }>(`/messages/creator/${encodeURIComponent(creatorId)}/read`, { method: 'POST', body: JSON.stringify({ messageIds }), signal });
 
-export const requestCreatorPayout = (requestKey: string, amountNanoStars: string) =>
-  request<{ id: string; status: string }>('/creator/me/payouts', { method: 'POST', body: JSON.stringify({ requestKey, amountNanoStars }) });
+export const requestCreatorPayout = (requestKey: string, amountNanoStars: string, destination: string, confirmedTonMainnet: boolean) =>
+  request<{ id: string; status: string }>('/creator/me/payouts', { method: 'POST', body: JSON.stringify({ requestKey, amountNanoStars, destination, confirmedTonMainnet }) });
 
 export type CreatorReferralSummary = { available: boolean; link: string | null; invited: number; active: number; earnedNanoStars: string;
   history: { id: string; amountNanoStars: string; createdAt: string }[]; creators: { id: string; displayName: string }[] };

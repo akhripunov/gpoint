@@ -29,7 +29,8 @@ export interface CreatorEarningsSummaryDTO {
   creatorReferralsAvailable?: boolean;
   productionTips?: { lifetimeNanoStars: string };
   payout?: { requestsAvailable: boolean; minimumNanoStars: string | null; availableNanoStars: string; debtNanoStars: string;
-    history: { id: string; amountNanoStars: string; contractId: string; status: string }[] };
+    minimumMicroUsdt?: string | null; processingBusinessDays?: number | null;
+    history: { id: string; amountNanoStars: string; contractId: string; status: string; netMicroUsdt?: string | null }[] };
   conversationRevenue?: { estimatedNanoStars: string | null; confirmedNanoStars: string; adjustmentsNanoStars: string; balanceNanoStars: string; history: { periodId: string; kind: string; amountNanoStars: string; occurredAt: string }[] };
   testTips?: { thisMonthStars: number; lifetimeStars: number; recent: { id: string; operation: string; amountStars: number; occurredAt: string }[] };
   creatorId: string;

@@ -51,6 +51,8 @@ test('payout request uses exact nanostars and refreshes the creator balance', as
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const body = await route.request().postDataJSON();
     expect(body.amountNanoStars).toBe('2500000000');
+    expect(body.destination).toBe('0:' + '1'.repeat(64));
+    expect(body.confirmedTonMainnet).toBe(true);
     expect(body.requestKey).toMatch(/^[a-f0-9-]{36}$/);
     requested = true;
     return route.fulfill({ headers: cors, json: { id: 'fixture', status: 'RESERVED' } });
@@ -58,6 +60,8 @@ test('payout request uses exact nanostars and refreshes the creator balance', as
   await page.goto('/creator/dashboard');
   await page.getByRole('region', { name: 'Creator Dashboard' }).getByRole('tab', { name: 'Earnings', exact: true }).click();
   await page.getByLabel(/Withdraw funds/).fill('2.5');
+  await page.getByLabel('TON wallet address').fill('0:' + '1'.repeat(64));
+  await page.getByLabel('I confirm this is my TON mainnet wallet').check();
   await page.getByRole('button', { name: 'Withdraw funds' }).click();
   await expect(page.getByText('Payout requested.')).toBeVisible();
   await expect(page.getByText(/RESERVED/)).toBeVisible();

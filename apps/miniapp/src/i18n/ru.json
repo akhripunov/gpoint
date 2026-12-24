@@ -1,4 +1,11 @@
 {
+  "TON wallet address": "Адрес кошелька TON",
+  "I confirm this is my TON mainnet wallet": "Подтверждаю, что это мой кошелёк TON mainnet",
+  "Minimum payout": "Минимальная выплата",
+  "Up to {days} business days after funds become available": "До {days} рабочих дней после появления доступных средств",
+  "Manual processing after funds become available": "Ручная обработка после поступления доступных средств",
+  "business days": "рабочих дней",
+  "Confirmed balance": "Подтверждённый баланс",
   "New messages": "Новые сообщения",
   "Jump to latest message": "К последнему сообщению",
 
