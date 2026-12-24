@@ -4,7 +4,7 @@
 
 Feed and Reels remain free. Plus and Pro use Telegram Stars recurring invoices, with the existing 30-day period. Prices must be explicitly configured. The existing reference ceilings are 240 and 720 Stars respectively. Pro requires an explicit larger AI admission budget than Plus and a working configured distributed cost policy. These limits are operational configuration and require OWNER approval before activation.
 
-GPoint gifts are internal virtual gifts paid in Stars, not native Telegram Gifts. Gift credits use the existing 80% creator / 20% platform split. Subscription conversation revenue follows the existing 20% creator pool / 80% platform model, distributed by completed eligible exchanges. Unallocated amounts remain unallocated. Amounts are accounted in integer nanostars. No referral expansion is included.
+GPoint gifts are internal virtual gifts paid in Stars, not native Telegram Gifts. Gift credits use the existing 80% creator / 20% platform split. Subscription conversation revenue follows the existing 20% creator pool / 80% platform model, distributed by completed eligible exchanges. Unallocated amounts remain unallocated. Amounts are accounted in integer nanostars. Referral rules and launch gates are described below.
 
 Only verified Telegram sessions can purchase. Prices, payer, recipient and payload are resolved or checked server-side. Payment proofs are bound to the bot identity and reconciled with Telegram transactions. Duplicate delivery does not duplicate credits. Refunds reverse ledger entries. Paid periods survive cancellation until expiry. Turning off new purchases does not erase existing obligations.
 
@@ -40,3 +40,15 @@ Read [Stars payments](https://core.telegram.org/bots/payments-stars), [Bot API](
 Production stays disabled by default. After separate OWNER approval, use the existing release process and first enable a limited pilot with explicit payment, entitlement, support/terms, price, accounting start and scope configuration. Pro also requires the approved AI budgets and cost control. Enable gifts, refunds and payout requests only after their respective operational approvals. Public rollout requires separate approval and explicit all-user scope.
 
 Disable new purchases by turning off purchase flags and restricting rollout scope. Keep the bot, payment ingestion, reconciliation, refund handling, financial records and existing paid entitlements operational. Do not remove the migration or delete financial history. Verify support and terms URLs and Telegram platform eligibility before activation.
+
+## Referral launch criteria
+
+The two programs are independent. Feed and Reels remain free.
+
+- User invitations use signed Telegram start parameters and only newly registered users. The initial free access is 72 hours. A qualifying invitation adds 72 hours after six distinct completed exchanges spanning at least 24 hours. The free balance is capped at 30 days, with excess rewards deferred. Self-invitations and duplicate rewards are rejected. Existing accounts follow the separately approved transition policy.
+- Creator invitations use a separate link namespace. Only new accounts first registered through that link and subsequently approved as creators qualify. A creator earns 5% of the referred creator's confirmed net earnings for 12 UTC calendar months from the first confirmed earning. The reward is funded by GPoint and does not reduce the referred creator's share. Only confirmed gift and subscription creator credits qualify. Refunds reverse the corresponding commission. Referral earnings never generate further referral earnings.
+- Commission entries record equal and opposite platform amounts in nanostars. Source keys and immutable entries prevent duplicate credits. Production payout balances include confirmed referral credits and reversals. Refunds after settlement can create debt. Test and production records are separated.
+
+Before activation verify the bot username and optional Mini App short name, approved rollout scope and separate switches. Creator invitations require GPOINT_CREATOR_REFERRALS_ENABLED; user availability, trial, attribution and rewards use their existing individual switches. Production stays disabled until OWNER approves activation. Reconciliation continues for existing production creator obligations after new invitations are disabled.
+
+Local acceptance covers signed registration and tamper rejection, attribution, approval, duplicate delivery, gift and subscription credits and refunds, payout balance/debt, user qualification and duplicate events, and existing dashboard navigation. Real Telegram test-server link delivery and payment UI, operational payout settlement and production backup restoration remain separate launch gates. No live Stars were spent.

@@ -33,7 +33,7 @@ export function distributeRevenue(received: bigint, weights: { creatorId: string
   return { platform, pool, unallocated: 0n, creators: rows.map(({creatorId,amount}) => ({creatorId,amount})) };
 }
 const event = (periodId: string, key: string, kind: string, amountNano: bigint, recipientId?: string, reversesKey?: string) =>
-  ({ periodId, sourceKey: `${periodId}:${key}`, kind, amountStars: 0, amountNano, recipientId, reversesKey });
+  ({ periodId, sourceKey: `${periodId}:${key}`, kind, amountStars: 0, amountNano, recipientId, reversesKey, createdAt: new Date() });
 // Called only for a verified bot transaction after matching the bound order.
 export async function recordRevenueReceipt(db: PrismaClient, periodId: string, amountStars: number, nano: number, affiliateNano: bigint) {
   if (!Number.isSafeInteger(amountStars) || amountStars <= 0 || !Number.isSafeInteger(nano) || nano !== 0 || affiliateNano !== 0n) throw Error('INVALID_RECEIPT');

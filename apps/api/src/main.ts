@@ -1,3 +1,4 @@
+import { CreatorReferralController, recoverCreatorReferrals } from './creator-referrals.js';
 import { webVisiblePost } from './telegram-publication-visibility.js';
 import { isWebSession, resolveSession } from './session.js';
 import { appAgeState } from './app-age-store.js';
@@ -41,7 +42,7 @@ import { TelegramStarsController } from './telegram-stars.js';
 import { CreatorPayoutController } from './creator-payouts.js';
 import { GiftsController } from './gifts.js';
 import { MyAiTestChatController } from './my-ai-test-chat.js';
-@Module({ controllers: [ShowcaseController, MonetizationMonitorController, PremiumController, UserReferralController, HealthController, CreatorPayoutController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, SmartImportController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, PostCommentsController, MessagesController, AgeAssuranceController, AppAgeController, TelegramAppAgeController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
+@Module({ controllers: [CreatorReferralController, ShowcaseController, MonetizationMonitorController, PremiumController, UserReferralController, HealthController, CreatorPayoutController, GiftsController, TelegramStarsController, DiagnosticsController, SearchController, ExploreController, AuthController, MeController, CreatorController, PersonalizedReelsController, VipController, CreatorPlatformController, CreatorImportedContentController, CreatorEarningsController, CreatorMessagesController, MyAiTestChatController, AdminPlatformController, MediaReadController, EngagementController, FollowingController, DiscoveryHealthController, PreferencesController, SmartImportController, TelegramIngestionController, TelegramChannelController, TelegramChannelVerificationController, TelegramConnectionController, FeedController, PostCommentsController, MessagesController, AgeAssuranceController, AppAgeController, TelegramAppAgeController, GpointWorkerGatewayController, CodexChatController, ErosWorkerGatewayController] }) class AppModule {}
 export async function bootstrap(options: { isolatedMonetizationTest?: boolean } = {}) {
   // Log only rollout switches. Never emit credentials, account IDs or prices.
   const switches = ['GPOINT_MONETIZATION_SHADOW', 'GPOINT_PREMIUM_PURCHASE', 'GPOINT_PREMIUM_ENTITLEMENT',
@@ -79,6 +80,13 @@ export async function bootstrap(options: { isolatedMonetizationTest?: boolean } 
     }
   });
   app.getHttpAdapter().getInstance().addHook('onClose', async () => { await webDb.$disconnect(); });
+  {
+    const db = new PrismaClient();
+    const recover = () => void recoverCreatorReferrals(db).catch(() => console.warn('CREATOR_REFERRAL_RECOVERY_FAILED'));
+    recover();
+    const timer = setInterval(recover, 60_000); timer.unref();
+    app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
+  }
   if (referralFlags().rewards) {
     const db = new PrismaClient();
     const recover = () => void recoverReferralRewards(db).catch(() => console.warn(JSON.stringify({ event: 'REFERRAL_RECOVERY_FAILED' })));

@@ -1,3 +1,4 @@
+import { reconcileCreatorReferralsForOwner } from './creator-referrals.js';
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -28,6 +29,7 @@ async function serial<T>(db: PrismaClient, fn: (tx: Tx) => Promise<T>): Promise<
   }
 }
 async function balance(tx: Tx, creatorId: string) {
+  await reconcileCreatorReferralsForOwner(tx, creatorId);
   const rows = await tx.$queryRaw<{ earned: bigint; committed: bigint }[]>`
     SELECT
       COALESCE((SELECT SUM(e."amountNano") FROM "PremiumFinancialEvent" e
@@ -36,7 +38,10 @@ async function balance(tx: Tx, creatorId: string) {
         WHERE e."recipientId" = ${creatorId} AND e.kind IN ('CREATOR_CREDIT','CREATOR_REVERSAL')
           AND s."authorizationEnvironment" = 'production'), 0)::bigint +
       COALESCE((SELECT SUM(e."amountStars"::bigint * 1000000000) FROM "GiftLedgerEntry" e JOIN "GiftReceipt" r ON r."orderId" = e."orderId"
-        WHERE e."creatorId" = ${creatorId} AND e.environment = 'PRODUCTION' AND e."recipientKind" = 'CREATOR'), 0)::bigint AS earned,
+        WHERE e."creatorId" = ${creatorId} AND e.environment = 'PRODUCTION' AND e."recipientKind" = 'CREATOR'), 0)::bigint +
+      COALESCE((SELECT SUM(c."amountNano") FROM "CreatorReferralCommission" c
+        JOIN "CreatorReferralAttribution" a ON a.id = c."attributionId"
+        WHERE a."inviterCreatorId" = ${creatorId} AND a.environment = 'PRODUCTION'), 0)::bigint AS earned,
       COALESCE((SELECT SUM("amountNano") FROM "CreatorPayout"
         WHERE "creatorId" = ${creatorId} AND status IN ('RESERVED','PROCESSING','PAID')), 0)::bigint AS committed
   `;

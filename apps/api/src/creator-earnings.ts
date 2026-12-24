@@ -1,4 +1,5 @@
 import { creatorPayoutBalance, payoutContract } from './creator-payouts.js';
+import { creatorReferralEnvironment } from './creator-referrals.js';
 import { productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
 import { resolveVerifiedTelegramProductionSession } from './session.js';
 import { creatorRevenueSummary, revenueEnabled } from './creator-revenue.js';
@@ -49,8 +50,11 @@ export class CreatorEarningsController {
             WHERE e."creatorId" = ${result.creatorId} AND e.environment = 'PRODUCTION' AND e."recipientKind" = 'CREATOR'`,
           creatorPayoutBalance(prisma, result.creatorId),
         ]);
+        const referrals = await prisma.$queryRaw<{ amount: bigint }[]>`SELECT COALESCE(SUM(c."amountNano"), 0)::bigint AS amount
+          FROM "CreatorReferralCommission" c JOIN "CreatorReferralAttribution" a ON a.id = c."attributionId"
+          WHERE a."inviterCreatorId" = ${result.creatorId} AND a.environment = 'PRODUCTION'`;
         const conversationRevenue = revenueEnabled() ? await creatorRevenueSummary(prisma, result.creatorId) : undefined;
-        return { ...result, conversationRevenue, productionTips: { lifetimeNanoStars: (tips[0]?.amount ?? 0n).toString() },
+        return { ...result, conversationRevenue, creatorReferralsAvailable: creatorReferralEnvironment() === 'PRODUCTION', creatorReferralEarningsNanoStars: (referrals[0]?.amount ?? 0n).toString(), productionTips: { lifetimeNanoStars: (tips[0]?.amount ?? 0n).toString() },
           payout: { ...payout, requestsAvailable: Boolean(payoutContract()), minimumNanoStars: payoutContract()?.minimum.toString() ?? null } };
       }
     }
@@ -70,7 +74,7 @@ export class CreatorEarningsController {
       prisma.giftLedgerEntry.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 5,
         select: { id: true, operation: true, amountStars: true, createdAt: true } }),
     ]);
-    return { ...result, testTips: { thisMonthStars: month._sum.amountStars ?? 0, lifetimeStars: lifetime._sum.amountStars ?? 0,
+    return { ...result, creatorReferralsAvailable: creatorReferralEnvironment() === 'TEST', testTips: { thisMonthStars: month._sum.amountStars ?? 0, lifetimeStars: lifetime._sum.amountStars ?? 0,
       recent: recent.map(e => ({ id: e.id, operation: e.operation, amountStars: e.amountStars, occurredAt: e.createdAt.toISOString() })) } };
   }
 }

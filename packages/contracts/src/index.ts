@@ -25,6 +25,8 @@ export interface ExploreResponseDTO extends PaginatedResponse<CreatorSummaryDTO>
 
 export type CreatorEarningsSourceStatus = 'coming_soon';
 export interface CreatorEarningsSummaryDTO {
+  creatorReferralEarningsNanoStars?: string;
+  creatorReferralsAvailable?: boolean;
   productionTips?: { lifetimeNanoStars: string };
   payout?: { requestsAvailable: boolean; minimumNanoStars: string | null; availableNanoStars: string; debtNanoStars: string;
     history: { id: string; amountNanoStars: string; contractId: string; status: string }[] };

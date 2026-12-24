@@ -207,3 +207,7 @@ export const markCreatorMessagesRead = (creatorId: string, messageIds: string[],
 
 export const requestCreatorPayout = (requestKey: string, amountNanoStars: string) =>
   request<{ id: string; status: string }>('/creator/me/payouts', { method: 'POST', body: JSON.stringify({ requestKey, amountNanoStars }) });
+
+export type CreatorReferralSummary = { available: boolean; link: string | null; invited: number; active: number; earnedNanoStars: string;
+  history: { id: string; amountNanoStars: string; createdAt: string }[]; creators: { id: string; displayName: string }[] };
+export const creatorReferralSummary = () => request<CreatorReferralSummary>('/creator/me/referrals');

@@ -364,8 +364,8 @@ async function recordTelegramTransaction(transaction: unknown) {
     const result = await recordSuccessfulPayment({ updateId: 0, telegramUserId: order.payerTelegramUserId.toString(),
       payment: { invoicePayload: order.payment.invoicePayload, currency: 'XTR', totalAmount: transaction.amount, telegramPaymentChargeId: transaction.id } });
     if (order.environment === 'PRODUCTION') {
-      await prisma.$executeRaw`INSERT INTO "GiftReceipt" ("orderId", "chargeId", "amountStars")
-        VALUES (${order.id}, ${transaction.id}, ${transaction.amount}) ON CONFLICT ("orderId") DO NOTHING`;
+      await prisma.$executeRaw`INSERT INTO "GiftReceipt" ("orderId", "chargeId", "amountStars", "createdAt")
+        VALUES (${order.id}, ${transaction.id}, ${transaction.amount}, ${new Date().toISOString()}::text::timestamp) ON CONFLICT ("orderId") DO NOTHING`;
       const receipt = await prisma.$queryRaw<{ chargeId: string; amountStars: number }[]>`SELECT "chargeId", "amountStars" FROM "GiftReceipt" WHERE "orderId" = ${order.id}`;
       if (receipt[0]?.chargeId !== transaction.id || receipt[0].amountStars !== transaction.amount) throw new ConflictException('Gift receipt mismatch');
     }

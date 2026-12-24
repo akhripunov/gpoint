@@ -43,6 +43,7 @@ model User {
   chatConsents GpointChatConsent[]
   ageAssurances GpointAgeAssurance[]
   aiDisclosureReceipts GpointAiDisclosureReceipt[]
+  creatorReferralAttribution CreatorReferralAttribution?
   referralCode UserReferralCode?
   sentReferrals UserReferral[] @relation("Inviter")
   receivedReferral UserReferral? @relation("Referred")
@@ -68,6 +69,9 @@ model UserPreference {
   @@index([userId, preferenceType])
 }
 model Creator {
+  referralCode CreatorReferralCode?
+  invitedCreatorReferrals CreatorReferralAttribution[] @relation("CreatorReferrer")
+  receivedCreatorReferral CreatorReferralAttribution? @relation("ReferredCreator")
   id String @id @default(cuid())
   displayName String
   slug String @unique
@@ -1038,4 +1042,41 @@ model GiftReceipt {
   chargeId String @unique
   amountStars Int
   createdAt DateTime @default(now())
+}
+
+// Referral accounting is isolated from user access rewards and creator earnings.
+model CreatorReferralCode {
+  creatorId String @id
+  code String @unique
+  createdAt DateTime @default(now())
+  creator Creator @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+}
+model CreatorReferralAttribution {
+  id String @id
+  inviterCreatorId String
+  referredUserId String @unique
+  referredCreatorId String? @unique
+  attributedAt DateTime @default(now())
+  firstEarnedAt DateTime?
+  lastCheckedAt DateTime?
+  environment String
+  inviter Creator @relation("CreatorReferrer", fields: [inviterCreatorId], references: [id], onDelete: Restrict)
+  referredUser User @relation(fields: [referredUserId], references: [id], onDelete: Restrict)
+  referredCreator Creator? @relation("ReferredCreator", fields: [referredCreatorId], references: [id], onDelete: Restrict)
+  commissions CreatorReferralCommission[]
+  @@index([inviterCreatorId], map: "CreatorReferralAttribution_inviter_idx")
+  @@index([lastCheckedAt], map: "CreatorReferralAttribution_check_idx")
+}
+model CreatorReferralCommission {
+  id String @id
+  attributionId String
+  sourceKey String @unique
+  amountNano BigInt
+  platformAmountNano BigInt
+  reversesId String? @unique
+  createdAt DateTime @default(now())
+  attribution CreatorReferralAttribution @relation(fields: [attributionId], references: [id], onDelete: Restrict)
+  reverses CreatorReferralCommission? @relation("CreatorReferralReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversal CreatorReferralCommission? @relation("CreatorReferralReversal")
+  @@index([attributionId], map: "CreatorReferralCommission_attribution_idx")
 }

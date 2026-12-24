@@ -1,3 +1,4 @@
+import { attributeCreatorReferral } from './creator-referrals.js';
 import { productionMonetizationConfigured, productionPilotAllowed, telegramIdentityFingerprint } from './monetization-environment.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { Controller, Get, Headers, Query, UnauthorizedException } from '@nestjs/common';
@@ -90,6 +91,7 @@ export async function registerVerifiedTelegram(db: PrismaClient, raw: { id: numb
     const user = await tx.user.create({ data: { telegramUserId, telegramUsername: raw.username, firstName: raw.first_name,
       lastName: raw.last_name, languageCode: raw.language_code, isPremium: raw.is_premium, lastSeenAt: now } });
     await attributeNewUser(tx, user.id, start, now);
+    await attributeCreatorReferral(tx, user.id, start, now);
     return user;
   });
 }

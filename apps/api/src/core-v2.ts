@@ -1,3 +1,4 @@
+import { creatorReferralEnvironment } from './creator-referrals.js';
 import { isWebSession } from './session.js';
 import { miniAppMediaUrl, viewerPostVisibility } from './telegram-publication-visibility.js';
 import { viewerOwnsCreator as checkViewerOwnsCreator } from './creator-profile-ownership.js';
@@ -93,7 +94,7 @@ export class AuthController {
     if (testMode && (!Number.isSafeInteger(raw.id) || !telegramStarsTestUserAllowed(String(raw.id)))) throw new UnauthorizedException('Telegram test account unavailable');
     if (!Number.isSafeInteger(raw.id) || raw.id <= 0) throw new UnauthorizedException('Invalid Telegram identity');
     const flags = referralFlags();
-    const user = testMode || (!flags.trial && !flags.attribution) ? await prisma.user.upsert({
+    const user = !flags.trial && !flags.attribution && !creatorReferralEnvironment() ? await prisma.user.upsert({
       where: { telegramUserId: BigInt(raw.id) },
       update: { telegramUsername: raw.username, languageCode: raw.language_code, lastSeenAt: new Date() },
       create: { telegramUserId: BigInt(raw.id), telegramUsername: raw.username, firstName: raw.first_name, lastName: raw.last_name, languageCode: raw.language_code, isPremium: raw.is_premium, lastSeenAt: new Date() },

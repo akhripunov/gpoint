@@ -1,3 +1,4 @@
+import { shareReferral } from './user-referral-client';
 import { ChannelConnection } from "./channel-connection";
 import { getLanguage } from "./i18n";
 import { tr } from "./i18n";
@@ -19,6 +20,7 @@ import {
   apiBase,
   creatorAnalytics,
   creatorEarnings,
+  creatorReferralSummary,
   requestCreatorPayout,
   giftTips,
   creatorDashboard,
@@ -1136,7 +1138,7 @@ function CreatorEarningsPanel() {
   const summary = query.data;
   if (!summary || summary.screenStatus !== 'ready') return <div className="creator-earnings-state" role="alert">{tr("Earnings are temporarily unavailable.")}</div>;
   if (earningsDetail === "conversations") return <CreatorConversationsEarningsDetails revenue={summary.conversationRevenue} onBack={() => setEarningsDetail(null)} />;
-  if (earningsDetail === "referrals") return <CreatorReferralsEarningsDetails onBack={() => setEarningsDetail(null)} />;
+  if (earningsDetail === "referrals") return <CreatorReferralsEarningsDetails enabled={Boolean(summary.creatorReferralsAvailable)} onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "tips") return <CreatorTipsEarningsDetails enabled={Boolean(summary.testTips || summary.productionTips)} onBack={() => setEarningsDetail(null)} />;
   if (earningsDetail === "paid-content") return <CreatorPaidContentEarningsDetails onBack={() => setEarningsDetail(null)} />;
   const sources = [
@@ -1149,7 +1151,7 @@ function CreatorEarningsPanel() {
     <section className="creator-earnings-hero" aria-label={tr("Earnings summary")}>
       <div className="creator-earnings-hero-content">
         <p className="creator-earnings-title">{tr("TOTAL EARNINGS")} <Info size={15} aria-label={tr("Earnings information")} /></p>
-        <strong className="creator-earnings-total" aria-label={tr(summary.conversationRevenue ? "Confirmed conversation earnings" : summary.testTips ? "Total test earnings" : "Total earnings unavailable")}>{summary.productionTips ? displayRevenueStars((BigInt(summary.productionTips.lifetimeNanoStars) + BigInt(summary.conversationRevenue?.balanceNanoStars ?? "0")).toString()) : summary.conversationRevenue ? displayRevenueStars(summary.conversationRevenue.balanceNanoStars) : summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
+        <strong className="creator-earnings-total" aria-label={tr(summary.conversationRevenue ? "Confirmed conversation earnings" : summary.testTips ? "Total test earnings" : "Total earnings unavailable")}>{summary.productionTips ? displayRevenueStars((BigInt(summary.productionTips.lifetimeNanoStars) + BigInt(summary.conversationRevenue?.balanceNanoStars ?? "0") + BigInt(summary.creatorReferralEarningsNanoStars ?? "0")).toString()) : summary.conversationRevenue ? displayRevenueStars(summary.conversationRevenue.balanceNanoStars) : summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={21} fill="currentColor" aria-hidden="true" /></strong>
         {summary.testTips && <small role="status">{tr("Test earnings · not available for withdrawal")}</small>}
         <div className="creator-earnings-divider" />
         <div className="creator-earnings-available"><span>{tr("Available for withdrawal")} <Info size={14} aria-hidden="true" /></span><strong aria-label={tr("Available for withdrawal")}>{summary.payout?.requestsAvailable ? displayRevenueStars(summary.payout.availableNanoStars) : "—"} <Star size={16} fill="currentColor" aria-hidden="true" /></strong></div>
@@ -1159,7 +1161,7 @@ function CreatorEarningsPanel() {
     <section className="creator-earnings-section" aria-labelledby="creator-earnings-sources">
       <SectionEyebrow>{tr("REVENUE SOURCES")}</SectionEyebrow><h3 id="creator-earnings-sources" className="sr-only">{tr("Revenue sources")}</h3>
       <div className="creator-earnings-source-list">{sources.map(([Icon, label, description]) => {
-        const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{tr(label)}</strong><small>{tr(description)}</small></span><strong className="creator-earnings-source-total" aria-label={label === "Tips" && summary.testTips ? "Tips test amount" : `${label} amount unavailable`}>{label === "Tips" && summary.productionTips ? displayRevenueStars(summary.productionTips.lifetimeNanoStars) : label === "Tips" && summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : "—"} <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
+        const content = <><span className="creator-earnings-source-icon"><Icon size={20} aria-hidden="true" /></span><span className="creator-earnings-source-copy"><strong>{tr(label)}</strong><small>{tr(description)}</small></span><strong className="creator-earnings-source-total" aria-label={label === "Tips" && summary.testTips ? "Tips test amount" : `${label} amount unavailable`}>{label === "Tips" && summary.productionTips ? displayRevenueStars(summary.productionTips.lifetimeNanoStars) : label === "Tips" && summary.testTips ? summary.testTips.lifetimeStars.toLocaleString(getLanguage()) : label === "Referrals" && summary.creatorReferralEarningsNanoStars != null ? displayRevenueStars(summary.creatorReferralEarningsNanoStars) : "—"} <Star size={17} fill="currentColor" aria-hidden="true" /></strong><ChevronRight size={17} className="creator-earnings-chevron" aria-hidden="true" /></>;
         return <button className="creator-earnings-source creator-earnings-source-button" type="button" aria-label={`${label}, open earnings details`} onClick={() => setEarningsDetail(label === "Conversations" ? "conversations" : label === "Referrals" ? "referrals" : label === "Paid content" ? "paid-content" : "tips")} key={label}>{content}</button>;
       })}</div>
     </section>
@@ -1307,10 +1309,15 @@ function CreatorTipsEarningsDetails({ onBack, enabled }: { onBack: () => void; e
   </section>;
 }
 
-function CreatorReferralsEarningsDetails({ onBack }: { onBack: () => void }) {
+function CreatorReferralsEarningsDetails({ onBack, enabled }: { onBack: () => void; enabled: boolean }) {
+  const referral = useQuery({ queryKey: ['creator-referral-summary'], queryFn: creatorReferralSummary, retry: false, enabled });
+  const [notice, setNotice] = useState('');
+  const link = referral.data?.link;
+  const copy = async () => { if (!link) return; try { await navigator.clipboard.writeText(link); setNotice('Link copied'); } catch { setNotice('Could not copy link'); } };
+  const share = async () => { if (!link) return; try { await shareReferral(link); setNotice(''); } catch { setNotice('Sharing is unavailable'); } };
   const metrics = [
-    { label: "Invited creators", value: "—" },
-    { label: "Active creators", value: "—" },
+    { label: "Invited creators", value: referral.data?.invited.toString() ?? "—" },
+    { label: "Active creators", value: referral.data?.active.toString() ?? "—" },
     { label: "Referral link clicks", value: "—" },
     { label: "Commission rate", value: "5%", accent: true },
   ];
@@ -1325,27 +1332,28 @@ function CreatorReferralsEarningsDetails({ onBack }: { onBack: () => void }) {
     </section>
     <section className="creator-referral-link-card" aria-label={tr("Your referral link")}>
       <h3>{tr("Your referral link")}</h3>
-      <div className="creator-referral-link-status">{tr("Referral link unavailable")}</div>
+      <div className="creator-referral-link-status">{link ?? tr("Referral link unavailable")}</div>
+      {notice && <p role="status">{tr(notice)}</p>}
       <div className="creator-referral-link-actions">
-        <button type="button" disabled aria-disabled="true"><Copy size={16} aria-hidden="true" />{tr("Copy link")}</button>
-        <button type="button" disabled aria-disabled="true"><Share2 size={16} aria-hidden="true" />{tr("Share")}</button>
+        <button type="button" disabled={!link} onClick={() => void copy()}><Copy size={16} aria-hidden="true" />{tr("Copy link")}</button>
+        <button type="button" disabled={!link} onClick={() => void share()}><Share2 size={16} aria-hidden="true" />{tr("Share")}</button>
       </div>
     </section>
     <section className="creator-conversation-distribution" aria-label={tr("Referral statistics")}>
-      <div className="creator-conversation-section-heading"><h3>{tr("Referral statistics")}</h3><span>{tr("This month")}</span></div>
+      <div className="creator-conversation-section-heading"><h3>{tr("Referral statistics")}</h3>{!referral.data && <span>{tr("This month")}</span>}</div>
       <div className="creator-conversation-metrics">{metrics.map(({ label, value, accent }) => <article className="creator-conversation-metric" key={label}><span>{tr(label)}</span><strong className={accent ? "is-accent" : undefined}>{value}</strong></article>)}</div>
     </section>
-    <section className="creator-conversation-estimate" aria-label={tr("Your earnings this month")}>
-      <div><h3>{tr("Your earnings this month")}</h3><span>{tr("Referral rewards")}</span></div>
-      <strong aria-label={tr("Referral rewards unavailable")}>— <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>{tr("Stars")}</small></strong>
+    <section className="creator-conversation-estimate" aria-label={tr(referral.data ? "Referral rewards" : "Your earnings this month")}>
+      <div><h3>{tr(referral.data ? "Referral rewards" : "Your earnings this month")}</h3><span>{tr(referral.data ? "Total" : "Referral rewards")}</span></div>
+      <strong aria-label={tr("Referral rewards")}>{referral.data ? displayRevenueStars(referral.data.earnedNanoStars) : "—"} <Star className="creator-conversation-stars" size={22} fill="currentColor" aria-hidden="true" /><small>{tr("Stars")}</small></strong>
     </section>
     <section className="creator-conversation-history" aria-label={tr("Invited creators")}>
       <h3>{tr("Invited creators")}</h3>
-      <div className="creator-conversation-history-empty"><span>{tr("No invited creators yet")}</span></div>
+      {referral.data?.creators.length ? referral.data.creators.map(c => <div className="creator-conversation-history-empty" key={c.id}><span>{c.displayName}</span></div>) : <div className="creator-conversation-history-empty"><span>{tr("No invited creators yet")}</span></div>}
     </section>
     <section className="creator-conversation-history" aria-label={tr("Earnings history")}>
       <h3>{tr("Earnings history")}</h3>
-      <div className="creator-conversation-history-empty"><span>{tr("No earnings history yet")}</span></div>
+      {referral.data?.history.length ? referral.data.history.map(h => <div className="creator-conversation-history-empty" key={h.id}><span>{new Date(h.createdAt).toLocaleDateString(getLanguage())}</span><strong>{displayRevenueStars(h.amountNanoStars)} ★</strong></div>) : <div className="creator-conversation-history-empty"><span>{tr("No earnings history yet")}</span></div>}
     </section>
   </section>;
 }
