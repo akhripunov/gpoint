@@ -63,7 +63,7 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(page.getByRole('switch', { name: 'Telegram import' })).toBeChecked();
   await expect(page.locator('.creator-dashboard-ai-card')).toHaveCount(0);
   await expect(page.getByText('AI Assistant', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'View profile' })).toHaveAttribute('href', /\/model\/e2e-creator-/);
+  await expect(page.getByRole('link', { name: 'View profile' })).toHaveAttribute('href', /\/miniapp\?gpointLaunch=model_e2e-creator-/);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/creator-dashboard-v2-base-ui-overview-without-ai-assistant-390.png', scale: 'css' });
   await expect(dashboard.locator('.creator-dashboard-import-card')).toHaveCount(1);

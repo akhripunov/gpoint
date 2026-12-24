@@ -28,15 +28,15 @@ test("chat opened from a model profile returns to that profile", async ({ page }
   await expect(header.getByText(/creator may read/i)).toHaveCount(0);
   const profileLink = header.getByRole("link", { name: "View profile: Kristina" });
   await profileLink.locator(".messages-avatar").click();
-  await expect(page).toHaveURL(/\/model\/kristina$/);
+  await expect(page).toHaveURL(/\/miniapp\?gpointLaunch=model_kristina$/);
   await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/\/messages\/kristina$/);
   await profileLink.getByText("Kristina").click();
-  await expect(page).toHaveURL(/\/model\/kristina$/);
+  await expect(page).toHaveURL(/\/miniapp\?gpointLaunch=model_kristina$/);
   await page.getByRole("button", { name: "Message Kristina" }).click();
   await expect(page).toHaveURL(/\/messages\/kristina$/);
   await header.getByRole("button", { name: "Back to model profile" }).click();
-  await expect(page).toHaveURL(/\/model\/kristina$/);
+  await expect(page).toHaveURL(/\/miniapp\?gpointLaunch=model_kristina$/);
   await expect(page.getByRole("button", { name: "Message Kristina" })).toBeVisible();
 });
