@@ -1,0 +1,108 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me108-policy-20261224-002",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME108_POLICY_FINGERPRINTS_20261224",
+  "owner_task_reference": "Direct OWNER approval in current DEV task ME-108, items 1–7, including standard audited reprocessing after successful QA and canonical release.",
+  "task": "Synchronize Smart Import policy threshold and fashion scope criteria, preserve safety gates, fingerprint requests, verify original publications and independent contrast sample, and release canonically after successful QA.",
+  "production_baseline_sha": "2355cfb698ca9ff7edff1f1d0e93402eb0b3c48e",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me108-policy-20261224-002.json",
+    "apps/api/src/content-policy/v3.ts",
+    "apps/api/src/content-policy/index.ts",
+    "apps/api/src/smart-import-ai.ts",
+    "apps/api/src/smart-import-processor.ts",
+    "apps/api/src/smart-import-diagnostics.ts",
+    "apps/api/test/smart-import-prompt.test.ts",
+    "apps/api/test/smart-import-content-scope.test.ts",
+    "apps/api/test/smart-import-diagnostics.test.ts",
+    "apps/api/test/smart-import.test.ts",
+    "docs/architecture/SMART_CONTENT_IMPORT_PILOT.md",
+    "apps/api/src/smart-import-controller.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Threshold remains 0.90 with honest confidence; ordinary fashion cues alone do not require participant consent.",
+    "Security and publication gates remain fail-closed. Request fingerprints contain no raw media, text or credentials.",
+    "Production-path evaluation of original publications and independently annotated contrast set passes before release.",
+    "Canonical release and Runtime Verify pass; use only supported audited reprocessing and verify actual result without duplicates."
+  ],
+  "exclusions": [
+    "No Eros, budget, schema, architecture, confirmation screens, credentials or release infrastructure changes. No moderation bypass or forced confidence."
+  ],
+  "risk_contracts": {
+    "security": {
+      "allowed_paths": [
+        "apps/api/src/content-policy/v3.ts",
+        "apps/api/src/content-policy/index.ts",
+        "apps/api/src/smart-import-ai.ts",
+        "apps/api/src/smart-import-processor.ts",
+        "apps/api/src/smart-import-diagnostics.ts",
+        "apps/api/test/smart-import-prompt.test.ts",
+        "apps/api/test/smart-import-content-scope.test.ts",
+        "apps/api/test/smart-import-diagnostics.test.ts",
+        "apps/api/test/smart-import.test.ts",
+        "apps/api/src/smart-import-controller.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "2355cfb698ca9ff7edff1f1d0e93402eb0b3c48e",
+      "risk_description": "Moderation policy clarification and request fingerprints only. Safety gates, consent requirements, budget and fail-closed behavior remain unchanged. Extend the existing admin retry only for a settled prior REVIEW under a new policy revision, with one attempt per revision, audit and all normal moderation gates.",
+      "required_gates": [
+        "Full canonical CI and runtime verification",
+        "Regression tests for threshold, scope, unsafe responses and fingerprint privacy",
+        "Production-path QA on original publications and independently annotated contrast examples before release"
+      ],
+      "backup_plan": "No schema or production data migration. Retain canonical protected backup and immutable prior Core image.",
+      "rollback_plan": "Use protected canonical rollback after read-only runtime reconciliation.",
+      "stop_conditions": [
+        "Scope or baseline drift, failed QA or safety gate, ambiguous apply, or unverified independent contrast labels."
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me108-policy-20261224-002.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "2355cfb698ca9ff7edff1f1d0e93402eb0b3c48e",
+      "risk_description": "Authorization record only; no release infrastructure changes.",
+      "required_gates": [
+        "Exact current main and live baseline, scoped diff and canonical release gates"
+      ],
+      "backup_plan": "Preserve canonical rollback evidence.",
+      "rollback_plan": "Protected canonical rollback only.",
+      "stop_conditions": [
+        "Baseline or scope drift, failed gates or ambiguous apply."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "f99f835f21b52fc2df88ac4f6b5a3d35a2ef89fd332fee517f036db2916fd076"
+}
