@@ -1168,8 +1168,8 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
       window.history.replaceState(window.history.state, "", messagesPath(message));
       return;
     }
-    if (initialRoute.screen !== "profile" || !initialStartHandle) return;
-    const path = miniAppModelProfilePath(initialStartHandle);
+    if (initialRoute.screen !== "profile") return;
+    const path = miniAppModelProfilePath(initialStartHandle ?? initialRoute.handle);
     if (window.location.pathname + window.location.search + window.location.hash !== path) {
       window.history.replaceState(window.history.state, "", path);
     }

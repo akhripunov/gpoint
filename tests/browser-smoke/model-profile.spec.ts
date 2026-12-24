@@ -15,7 +15,7 @@ test("A — direct /model/:handle resolves the model", async ({ page }, testInfo
   console.log("DIRECT_ROUTE_START");
   await page.goto("/model/models_hub", { waitUntil: "domcontentloaded" });
   await expect(page.locator("h1")).toContainText("Models Hub");
-  await expect(page).toHaveURL(/\/model\/models_hub$/);
+  await expect(page).toHaveURL(/\/miniapp\?gpointLaunch=model_models_hub$/);
   const avatar = page.locator(".model-profile-avatar img");
   await expect(avatar).toHaveAttribute("src", /fixture-avatar/);
   await expect.poll(() => avatar.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
