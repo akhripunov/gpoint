@@ -23,7 +23,9 @@ Payout endpoints are `GET /creator/me/payouts/admin/queue`, `POST /creator/me/pa
 
 ### Telegram wallet requirements
 
-[Telegram Bot Developer Terms §7](https://telegram.org/tos/bot-developers#7-blockchain-integration) require TON for Mini App cryptocurrency functionality. [§7.2](https://telegram.org/tos/bot-developers#72-connecting-wallets) requires Mini Apps using wallet-related functionality to interface only with wallets connected through TON Connect, including sending and receiving cryptocurrency. The current payout screen accepts a manually entered TON address and records a request for an operator to settle outside the app. Manual settlement alone does not establish an exemption for this in-app wallet interaction. Keep payout requests disabled until this interpretation is resolved with Telegram or an approved implementation uses [TON Connect](https://docs.ton.org/applications/ton-connect/overview). This review does not certify external manual transfers as a Mini App wallet connection. Stars purchases of digital goods remain subject to [§6.2](https://telegram.org/tos/bot-developers#62-telegram-stars).
+[Telegram Bot Developer Terms §7](https://telegram.org/tos/bot-developers#7-blockchain-integration) require TON for Mini App cryptocurrency functionality. [§7.2](https://telegram.org/tos/bot-developers#72-connecting-wallets) covers direct and indirect wallet interactions. The current payout screen accepts a manually entered TON address for manual settlement. Compliance of this workflow remains unconfirmed.
+
+OWNER decision supersedes the proposed TON Connect implementation. Retain the manual address and OWNER-operated USDT settlement. Keep `GPOINT_PAYOUT_REQUESTS=false` until Telegram compliance is confirmed and OWNER separately approves activation. No TON Connect integration is planned in this scope. The 20 USDT minimum, GPoint-paid fees, ledger and both referral programs remain unchanged. Stars purchases of digital goods remain subject to [§6.2](https://telegram.org/tos/bot-developers#62-telegram-stars).
 
 ## Official Telegram test environment
 
