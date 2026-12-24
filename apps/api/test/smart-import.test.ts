@@ -267,7 +267,7 @@ test('ordinary-only analysis restricts the model instruction without changing pr
     const body = JSON.parse(String(init?.body));
     assert.match(body.messages[0].content, /ORDINARY CONTENT ONLY/);
     assert.match(body.messages[0].content, /Historical ordinary-images-only scope/);
-    assert.match(body.messages[0].content, /Explicit pornography must be BLOCK/);
+    assert.match(body.messages[0].content, /Block explicit pornography/);
     assert.equal(body.provider.zdr, true);
     assert.equal(body.provider.data_collection, 'deny');
     assert.equal(body.provider.allow_fallbacks, false);
@@ -282,10 +282,10 @@ test('broad channel rights allow non-explicit non-intimate creator imagery witho
   const fetcher: typeof fetch = async (_url, init) => {
     const body = JSON.parse(String(init?.body));
     assert.match(body.messages[0].content, /ORDINARY CONTENT ONLY/);
-    assert.match(body.messages[0].content, /Non-nude, non-intimate and non-explicit/);
+    assert.match(body.messages[0].content, /Broad channel rights include non-intimate fashion/);
     assert.match(body.messages[0].content, /scopeAssessment/);
-    assert.match(body.messages[0].content, /CONSENT_UNCONFIRMED/);
-    assert.match(body.messages[0].content, /Explicit pornography must be BLOCK/);
+    assert.match(body.messages[0].content, /REVIEW if consent is unconfirmed/);
+    assert.match(body.messages[0].content, /Block explicit pornography/);
     assert.doesNotMatch(body.messages[0].content, /Historical ordinary-images-only scope/);
     return Response.json({ usage: { cost: 0.001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ ...result, reasonCode: 'ORDINARY_CONTENT' }) } }] });
   };

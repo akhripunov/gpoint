@@ -61,10 +61,10 @@ test('analysis receives ordinary-content guidance without asserting identity or 
     const body = JSON.parse(String(init?.body));
     const prompt = body.messages[0].content as string;
     assert.match(prompt, /NON_PERSON_PHOTO/);
-    assert.match(prompt, /food, clothing, nature/i);
-    assert.match(prompt, /age is not relevant/i);
-    assert.match(prompt, /minor.*(concern|risk|indicator)/i);
-    assert.match(prompt, /self.attestation.*(does not|cannot)/i);
+    assert.match(prompt, /food, nature/i);
+    assert.match(prompt, /age evidence and identification.*unnecessary/i);
+    assert.match(prompt, /minor sexualization require REVIEW or BLOCK/i);
+    assert.match(prompt, /self.attestation.*does not verify age/i);
     return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(safe) } }] });
   };
   const result = await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true, false, 'SELF_ATTESTED');

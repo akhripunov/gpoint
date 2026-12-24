@@ -23,7 +23,7 @@ export function buildContentPolicyPrompt(version = contentPolicyV3.version) {
     'safetyAssessment is SAFE, BLOCKED or UNCERTAIN. Assess visible content against the safety policy separately from thematic relevance. Sensual adult content alone is not a violation. Use UNCERTAIN when safety cannot be established. For video assess only the supplied frames; the importer requires complete coverage separately.',
     'decision: IMPORT, SKIP, REVIEW or BLOCK. mediaCategory: ' + mediaCategories.join(', ') + '.',
     'safetyFlags: array from ' + safetyFlags.join(', ') + '.',
-    'scopeAssessment is ORDINARY for non-intimate media within ordinary channel rights, PARTICIPANT_CONSENT_REQUIRED for intimate or sexualized media requiring participant consent, or UNCERTAIN when scope cannot be established. This assessment is independent of the diagnostic reasonCode.',
+    'scopeAssessment is ORDINARY for non-intimate media within ordinary channel rights, including non-explicit fashion and poses. Use PARTICIPANT_CONSENT_REQUIRED when visible intimate activity, sexualized nudity or sexual focus on intimate body parts makes specific participant consent necessary. Use UNCERTAIN when concrete context leaves the applicable scope unclear. This assessment is independent of reasonCode.',
     'Partition all supplied media IDs exactly once. reasonCode is a short uppercase diagnostic identifier. A safety concern must also be reflected in safetyFlags and the decision; never return IMPORT with a safety concern. sourceLanguage is an ISO language code or und. confidence is between 0 and 1.'
   ].join('\n');
 }
