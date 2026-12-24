@@ -9,7 +9,7 @@ import { translateFor, tr, resolveLanguage, setLanguage, getLanguage, type AppLa
 import { updateAppLanguage } from "./api/client";
 import "./boot-diagnostics";
 import { installTelegramViewport } from "./telegram-viewport.js";
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   QueryClient,
@@ -75,13 +75,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { PostDTO, StarsActivityItemDTO } from "../../../packages/contracts/src/index.js";
-import {
-  AdminPanel,
-  CreatorWorkspaceDashboard,
-} from "./platform-ui";
 import { AvatarImage, BackButton, BottomNav, GPointMenu, GPointToastProvider, ProfileModeSwitch, useGPointToast } from "./ui";
 import { creatorChannelAvatarSource } from "./avatar-display.js";
-import { MessagesInbox, ModelChat } from "./messages-ui";
 import { GiftSheet } from "./gifts-ui";
 import { MessagesUnreadProvider, useMessagesUnread } from "./messages-unread";
 import { GPointAppHeader, GPointLogo } from "./ui/brand";
@@ -104,6 +99,11 @@ import "./style.css";
 import "./ui/tokens.css";
 import "./ui/telegram-viewport.css";
 import { BootErrorBoundary, markBootStage } from "./boot-diagnostics";
+const AdminPanel = lazy(() => import("./platform-ui").then(m => ({ default: m.AdminPanel })));
+const CreatorWorkspaceDashboard = lazy(() => import("./platform-ui").then(m => ({ default: m.CreatorWorkspaceDashboard })));
+const MessagesInbox = lazy(() => import("./messages-ui").then(m => ({ default: m.MessagesInbox })));
+const ModelChat = lazy(() => import("./messages-ui").then(m => ({ default: m.ModelChat })));
+
 const disposeTelegramViewport = installTelegramViewport();
 if (import.meta.hot) import.meta.hot.dispose(disposeTelegramViewport);
 markBootStage("TELEGRAM_GLOBAL_READY", { telegramGlobalPresent: Boolean((window as any).Telegram?.WebApp) });
@@ -725,7 +725,7 @@ function CreatorDashboard({ openProfile }: { openProfile: (slug: string) => void
       />
     );
   if (!q.data?.creatorRegistered) return <CreatorChannelOnboarding />;
-  return <CreatorWorkspaceDashboard openProfile={openProfile} />;
+  return <Suspense fallback={<div className="empty" role="status">{tr("Preparing creator workspace…")}</div>}><CreatorWorkspaceDashboard openProfile={openProfile} /></Suspense>;
 }
 function ProfileSettingsRow({
   icon: Icon,
@@ -1338,8 +1338,8 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
             <Profile slug={slug} back={backFromProfile} message={(handle) => openChat(handle, "profile")} openPost={openProfilePost} />
           </>
         )}{" "}
-        {screen === "messages" && <MessagesInbox openChat={openChat} explore={() => navigate("explore")} />}{" "}
-        {(screen === "chat" || (screen === "profile" && window.history.state?.profileOrigin === "chat") || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><ModelChat slug={chatSlug} back={backFromChat} openProfile={openChatProfile} active={screen === "chat"} fromProfile={window.history.state?.chatOrigin === "profile"} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></div>}{" "}
+        {screen === "messages" && <Suspense fallback={<div className="empty" role="status">{tr("Loading messages…")}</div>}><MessagesInbox openChat={openChat} explore={() => navigate("explore")} /></Suspense>}{" "}
+        {(screen === "chat" || (screen === "profile" && window.history.state?.profileOrigin === "chat") || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><Suspense fallback={<div className="empty" role="status">{tr("Loading messages…")}</div>}><ModelChat slug={chatSlug} back={backFromChat} openProfile={openChatProfile} active={screen === "chat"} fromProfile={window.history.state?.chatOrigin === "profile"} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></Suspense></div>}{" "}
         {screen === "reels" && <RealReels open={clickReel} />}{" "}
         {screen === "account" &&
           (accountView === "creator" ? (
@@ -1360,7 +1360,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
           ))}{" "}
         {screen === "stars" && <TelegramStarsActivity back={() => navigate("account")} />} {" "}
         {screen === "invite-friends" && <UserReferralScreen onBack={closeReferralScreen} historyPreview={premiumPreview.referralHistory} />} {" "}
-        {screen === "admin" && <AdminPanel />}{" "}
+        {screen === "admin" && <Suspense fallback={<div className="empty" role="status">{tr("Loading…")}</div>}><AdminPanel /></Suspense>}{" "}
         {screen === "vip" && (
           <div className="empty">
             <h3>{tr("Your VIP space is quiet")}</h3>

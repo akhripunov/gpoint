@@ -1,3 +1,4 @@
+import { waitForTelegramInitData } from "../telegram-bootstrap.js";
 import { getLanguage } from "../i18n";
 import { requestTelegramChat } from "../telegram-chat-request";
 import type { AppLanguage } from '../../../../packages/contracts/src/index.js';
@@ -23,7 +24,30 @@ function browserDevAuthEnabled(){return import.meta.env.VITE_DEV_BROWSER_AUTH===
 function telegramInitDataFromLaunchUrl(){for(const raw of [window.location.hash.replace(/^#/,'').replace(/^\?/,'') ,window.location.search.replace(/^\?/,'')]){if(!raw)continue;const value=new URLSearchParams(raw).get('tgWebAppData')?.trim();if(value)return value}return null}
 function telegramBootstrapState(){const webApp=telegramWebApp();return `web_app=${Boolean(webApp)};sdk_init_data=${Boolean(webApp?.initData?.trim())};launch_init_data=${Boolean(telegramInitDataFromLaunchUrl())}`}
 function reportTelegramBootstrapFailure(){void fetch(`${apiBase}/auth/telegram`,{method:'POST',headers:{'content-type':'application/json','x-gpoint-telegram-bootstrap':telegramBootstrapState()},body:'{}',cache:'no-store',credentials:'same-origin'}).catch(()=>undefined)}
-async function telegramInitData(){const dev=import.meta.env.VITE_DEV_AUTH_MODE==='true';for(let attempt=0;attempt<100;attempt+=1){const webApp=telegramWebApp();notifyTelegramReady(webApp);const initData=webApp?.initData?.trim()||telegramInitDataFromLaunchUrl();if(initData){console.info('[GPoint] telegram bootstrap',{telegram_init_data_present:true,telegram_init_data_length:initData.length,telegram_user_present:!!webApp?.initDataUnsafe?.user});return initData}if(!dev)await new Promise(resolve=>setTimeout(resolve,100));}console.info('[GPoint] telegram bootstrap',{telegram_init_data_present:false,telegram_init_data_length:0,telegram_user_present:false,telegram_webapp_present:!!telegramWebApp()});return dev?'dev':null}
+function hasTelegramLaunch(){
+  const bridge=window as Window&{TelegramWebviewProxy?:unknown;external?:External;webkit?:{messageHandlers?:{performAction?:unknown}}};
+  const platform=telegramWebApp()?.platform;
+  const hasLaunchParams=[window.location.hash.replace(/^#/,'').replace(/^\?/,'') ,window.location.search.replace(/^\?/,'')].some(raw=>{
+    const params=new URLSearchParams(raw);
+    return params.has('tgWebAppPlatform')||params.has('tgWebAppVersion');
+  });
+  return hasLaunchParams||Boolean(platform&&platform!=='unknown')||Boolean(bridge.TelegramWebviewProxy)||typeof (bridge.external as External&{notify?:unknown})?.notify==='function'||Boolean(bridge.webkit?.messageHandlers?.performAction);
+}
+async function telegramInitData(){
+  const dev=import.meta.env.VITE_DEV_AUTH_MODE==='true';
+  const initData=await waitForTelegramInitData(()=>{
+    const webApp=telegramWebApp();
+    notifyTelegramReady(webApp);
+    return webApp?.initData?.trim()||telegramInitDataFromLaunchUrl()||(dev?'dev':null);
+  },hasTelegramLaunch);
+  if(initData){
+    const webApp=telegramWebApp();
+    console.info('[GPoint] telegram bootstrap',{telegram_init_data_present:true,telegram_init_data_length:initData.length,telegram_user_present:!!webApp?.initDataUnsafe?.user});
+    return initData;
+  }
+  console.info('[GPoint] telegram bootstrap',{telegram_init_data_present:false,telegram_init_data_length:0,telegram_user_present:false,telegram_webapp_present:!!telegramWebApp()});
+  return null;
+}
 export async function auth(){if(browserDevAuthEnabled()){token=null;localStorage.removeItem('gpoint.session');console.info('[GPoint] local browser dev auth');const e2eUserId=new URLSearchParams(window.location.search).get('e2eUserId')??undefined;const data=await request<{accessToken:string}>('/auth/browser',{method:'POST',body:JSON.stringify(e2eUserId?{testKey:e2eUserId}:undefined)});token=data.accessToken;localStorage.setItem('gpoint.session',token);return me()}const initData=await telegramInitData();const dev=import.meta.env.VITE_DEV_AUTH_MODE==='true';const devTelegramUserId=new URLSearchParams(window.location.search).get('e2eUserId')??undefined;if(!initData&&!dev){reportTelegramBootstrapFailure();throw new ApiError(401,'Telegram authorization unavailable')}if(!initData)return null;token=null;localStorage.removeItem('gpoint.session');console.info('[GPoint] auth request',{endpoint:'/auth/telegram',telegram_init_data_present:initData!=='dev'});const data=await request<{accessToken:string}>('/auth/telegram',{method:'POST',headers:{'x-gpoint-telegram-bootstrap':telegramBootstrapState()},body:JSON.stringify({initData,devTelegramUserId})});token=data.accessToken;localStorage.setItem('gpoint.session',token);console.info('[GPoint] auth response',{status:200,token_issued:true});return me()}
 export const me=()=>request<CurrentUserDTO>('/me');
 export const updateUserProfile=(body:{displayName?:string;username?:string})=>request<CurrentUserDTO>('/me/profile',{method:'PATCH',body:JSON.stringify(body)});
