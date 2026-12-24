@@ -165,9 +165,20 @@ export async function processSmartImport(id: string, deps: {
             data: { result: { ...result, analysisDiagnostics: [...diagnostics, diagnostic].slice(-300) } } });
         });
       };
+      const saveFingerprint: NonNullable<Parameters<SmartImportAnalyzer['analyze']>[6]> = async fingerprint => {
+        await db.$transaction(async tx => {
+          const job = await tx.smartImportJob.findFirst({ where: { id: ids[0], state: 'PROCESSING', attempts: attempt } });
+          if (!job) throw Error('import lease lost');
+          const result = job.result as any ?? {};
+          const fingerprints = Array.isArray(result.requestFingerprints) ? result.requestFingerprints : [];
+          const updated = await tx.smartImportJob.updateMany({ where: { id: ids[0], state: 'PROCESSING', attempts: attempt },
+            data: { result: { ...result, requestFingerprints: [...fingerprints, { ...fingerprint, batch: offset, attempt }].slice(-300) } } });
+          if (!updated.count) throw Error('import lease lost');
+        });
+      };
       try {
         response = await analyzer(frames.slice(start, start+12), batchText,
-          frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights);
+          frameIds.slice(start, start+12), hasVideo, !fullScope, broadChannelRights, saveFingerprint);
       } catch (error) {
         if (!(error instanceof SmartImportAnalysisError)) throw error;
         if (error.costUsd !== undefined) {

@@ -20,6 +20,20 @@ with a recorded rights and AI-processing grant and an affirmative ordinary-conte
 or uncertain material requires applicable participant evidence or stays in REVIEW.
 Uncertain privacy, rights or safety results remain unpublished.
 
+The policy's `minConfidence` is shared by the prompt and server validator.
+Confidence must be reported honestly. An IMPORT below the threshold is
+rejected, and a model may return REVIEW at any confidence. Fashion framing,
+clothing, clothing adjustment and poses alone, including in combination, do
+not establish intimate scope. Concrete safety concerns and applicable
+participant evidence requirements remain enforced.
+
+Before each provider call the job records the prompt version and SHA-256
+fingerprints of the exact system message and serialized request body in
+`result.requestFingerprints`, with batch and attempt. These records contain
+no raw caption, image, provider response or credential. The same analyzer
+builds diagnostic and production requests. A fingerprint is evidence of
+request identity and does not establish a correct classification.
+
 When enabled, the Bot routes authorized connected-channel posts to the durable
 queue. Text, photos, videos and albums use the same policy and publication gate.
 Waiting jobs resume when the owner completes the entry age confirmation.

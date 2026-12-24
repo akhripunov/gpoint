@@ -1,4 +1,12 @@
-import { buildContentPolicyPrompt, validateThematicAnalysis, type ContentAnalysis } from './content-policy/index.js';
+import { createHash } from 'node:crypto';
+import { buildContentPolicyPrompt, contentPolicyV3, validateThematicAnalysis, type ContentAnalysis } from './content-policy/index.js';
+
+export type SmartImportRequestFingerprint = {
+  promptVersion: string;
+  systemSha256: string;
+  requestSha256: string;
+};
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 /** Safe diagnostic codes only. Provider bodies and credentials must never be stored. */
 export class SmartImportAnalysisError extends Error {
@@ -21,28 +29,32 @@ export function smartImportScope(env: NodeJS.ProcessEnv = process.env) {
 /** One request per publication, including all album images or sampled video frames. */
 export class SmartImportAnalyzer {
   constructor(private env: NodeJS.ProcessEnv = process.env, private fetcher: typeof fetch = fetch) {}
-  async analyze(images: readonly Buffer[], sourceText: string, mediaIds: string[], video: boolean, ordinaryOnly = false, broadChannelRights = false): Promise<{ analysis: ContentAnalysis; costUsd: number }> {
+  async analyze(images: readonly Buffer[], sourceText: string, mediaIds: string[], video: boolean, ordinaryOnly = false, broadChannelRights = false,
+    onFingerprint?: (fingerprint: SmartImportRequestFingerprint) => void | Promise<void>): Promise<{ analysis: ContentAnalysis; costUsd: number }> {
     const { GPOINT_IMPORT_MODEL: model, GPOINT_IMPORT_PROVIDER: provider } = this.env;
     const key = this.env.GPOINT_IMPORT_OPENROUTER_KEY || this.env.OPENROUTER_API_KEY;
     if (!key || this.env.GPOINT_IMPORT_STRICT_ZDR_CONFIRMED !== 'true' || model !== 'deepseek/deepseek-v4.1-flash-1214'
       || !provider || !/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,99}$/.test(provider)
       || !images.length || images.length > 12 || mediaIds.length !== images.length) throw Error('import AI unavailable');
-    let response: Response;
-    try { response = await this.fetcher('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
-      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-      body: JSON.stringify({ model, temperature: 0, max_tokens: 3000, response_format: { type: 'json_object' },
-        provider: { only: [provider], zdr: true, data_collection: 'deny', allow_fallbacks: false, require_parameters: true },
-        messages: [{ role: 'system', content: buildContentPolicyPrompt() + '\n' + [
+    const system = buildContentPolicyPrompt() + '\n' + [
           'For video assess supplied frames only; the importer checks complete frame coverage separately. Mark uncertainty conservatively.',
           ...(ordinaryOnly ? [
             broadChannelRights
               ? 'Channel grant: public ordinary media, including fashion, lingerie or swimwear and non-explicit poses or dance. It contains no participant age or consent attestation.'
               : 'Channel grant: ordinary images only. It contains no participant age or consent attestation.'
           ] : ['Channel grant: existing participant age and consent attestations apply within this connected channel scope. Do not request new attestations or re-verify the channel owner.'])
-        ].join('\n') },
+        ].join('\n');
+    const requestBody = JSON.stringify({ model, temperature: 0, max_tokens: 3000, response_format: { type: 'json_object' },
+        provider: { only: [provider], zdr: true, data_collection: 'deny', allow_fallbacks: false, require_parameters: true },
+        messages: [{ role: 'system', content: system },
           { role: 'user', content: [{ type: 'text', text: JSON.stringify({ sourceText, mediaIds, video }) },
-            ...images.map(bytes => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + bytes.toString('base64') } }))] }] })
+            ...images.map(bytes => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + bytes.toString('base64') } }))] }] });
+    await onFingerprint?.({ promptVersion: contentPolicyV3.promptVersion, systemSha256: sha256(system), requestSha256: sha256(requestBody) });
+    let response: Response;
+    try { response = await this.fetcher('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
+      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+      body: requestBody
     }); } catch { throw new SmartImportAnalysisError('analysis-provider-network'); }
     if (!response.ok) throw new SmartImportAnalysisError(`analysis-provider-http-${response.status}`);
     let body: any;

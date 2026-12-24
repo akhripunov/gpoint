@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateThematicAnalysis } from '../src/content-policy/index.js';
+import { contentPolicyV3, validateThematicAnalysis } from '../src/content-policy/index.js';
 import { SmartImportAnalyzer } from '../src/smart-import-ai.js';
 import { automaticPublicationDecision } from '../src/smart-import-publication.js';
 
@@ -10,6 +10,12 @@ const safe = { decision: 'IMPORT', mediaCategory: 'NON_PERSON_PHOTO', acceptedMe
   safetyFlags: [], safetyAssessment: 'SAFE' };
 const publish = (analysis: ReturnType<typeof validateThematicAnalysis>) => automaticPublicationDecision({
   enabled: true, authorized: true, safetyPolicyApproved: true, hasVideo: false, allMediaAccepted: true, analysis
+});
+test('confidence threshold remains fail-closed at the policy boundary', () => {
+  assert.equal(contentPolicyV3.minConfidence, .90);
+  assert.throws(() => validateThematicAnalysis({ ...safe, confidence: .89 }, context), /unsafe import decision/);
+  assert.equal(validateThematicAnalysis({ ...safe, confidence: .90 }, context).confidence, .90);
+  assert.equal(validateThematicAnalysis({ ...safe, decision: 'REVIEW', confidence: .89 }, context).decision, 'REVIEW');
 });
 test('ordinary non-person photos and videos can be published with the same safety gates', () => {
   for (const mediaCategory of ['NON_PERSON_PHOTO', 'NON_PERSON_VIDEO']) {
@@ -65,7 +71,7 @@ test('analysis receives channel scope without sending or rechecking account age'
     assert.match(prompt, /contains no participant age or consent attestation/i);
     assert.doesNotMatch(prompt, /Account age evidence/);
     assert.doesNotMatch(prompt, /SELF_ATTESTED|VERIFIED applies to the account holder/);
-    assert.match(prompt, /visible sexual activity, sexualized nudity or explicit sex-focused staging/);
+    assert.match(prompt, /concrete visible evidence of sexual activity or sexualized nudity or explicit sex-focused staging/);
     return Response.json({ usage: { cost: .001 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(safe) } }] });
   };
   const result = await new SmartImportAnalyzer(env, fetcher).analyze([Buffer.from('fixture')], 'Hello', ['1'], false, true, true);
