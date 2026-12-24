@@ -1,6 +1,43 @@
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { SmartImportAnalyzer } from '../src/smart-import-ai.js';
+import { canRetrySmartImportForPolicy, matchesStoredSmartImportVersion } from '../src/smart-import-diagnostics.js';
+import { importVersion } from '../src/smart-import-queue.js';
+
+test('stored photo revisions verify after JSONB reorders Telegram object fields', () => {
+  const original = { message_id: 7, chat: { id: 1 }, caption: 'caption',
+    photo: [{ file_id: 'a', file_unique_id: 'b', file_size: 20, width: 10, height: 12 }],
+    caption_entities: [{ offset: 0, length: 7, type: 'text_link', url: 'https://example.test' }] } as any;
+  const stored = { ...original, photo: [{ width: 10, height: 12, file_id: 'a', file_size: 20, file_unique_id: 'b' }],
+    caption_entities: [{ type: 'text_link', length: 7, offset: 0, url: 'https://example.test' }] };
+  const version = importVersion(original);
+  assert.notEqual(importVersion(stored), version);
+  assert.equal(matchesStoredSmartImportVersion(stored, version), true);
+  assert.equal(matchesStoredSmartImportVersion({ ...stored, caption: 'changed' }, version), false);
+  assert.equal(matchesStoredSmartImportVersion({ ...stored, photo: [{ ...stored.photo[0], file_id: 'changed' }] }, version), false);
+});
+
+test('policy retry requires a settled participant-scope review and a fresh revision', () => {
+  const input = {
+    jobId: 'job', state: 'REVIEW', reason: 'analysis-uncertain', archived: false, grouped: false,
+    sourceCurrent: true, latest: true, postExists: false, policyVersion: 'v9',
+    usage: { ledger: true, attempted: true, eventId: 'event' },
+    event: { id: 'event', entityId: 'job', entityType: 'SMART_IMPORT_JOB', eventType: 'SMART_IMPORT_AI_COST',
+      metadataJson: { state: 'SETTLED', actual: .001 } },
+    result: { analysisDiagnostics: [{ validation: 'VALID', branch: 'analysis-uncertain', decision: 'REVIEW',
+      reasonCode: 'PARTICIPANT_EVIDENCE_MISSING', scopeAssessment: 'PARTICIPANT_CONSENT_REQUIRED' }] }
+  };
+  assert.equal(canRetrySmartImportForPolicy(input), true);
+  for (const change of [
+    { archived: true }, { grouped: true }, { sourceCurrent: false }, { latest: false }, { postExists: true },
+    { event: { ...input.event, entityId: 'other' } },
+    { event: { ...input.event, metadataJson: { state: 'RESERVED' } } },
+    { result: { ...input.result, policyRetries: [{ policyVersion: 'v9' }] } },
+    { result: { ...input.result, requestFingerprints: [{ promptVersion: 'v9' }] } },
+    { reason: 'analysis-provider-network' },
+    { result: { analysisDiagnostics: [{ ...input.result.analysisDiagnostics[0], decision: 'BLOCK' }] } }
+  ]) assert.equal(canRetrySmartImportForPolicy({ ...input, ...change }), false);
+});
 
 test('records only fingerprints of the exact request before the provider call', async () => {
   const env = { GPOINT_IMPORT_OPENROUTER_KEY: 'secret-fixture', GPOINT_IMPORT_MODEL: 'deepseek/deepseek-v4.1-flash-1214',

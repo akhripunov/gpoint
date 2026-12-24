@@ -6,7 +6,9 @@ import { processSmartImport } from './smart-import-processor.js';
 import { resolveSession } from './session.js';
 import { isAdmin } from './security.js';
 import { downloadImportMedia } from './smart-import-media.js';
-import { importVersion } from './smart-import-queue.js';
+import { eligibleMessage, importVersion } from './smart-import-queue.js';
+import { contentPolicyV3 } from './content-policy/index.js';
+import { canRetrySmartImportForPolicy, matchesStoredSmartImportVersion } from './smart-import-diagnostics.js';
 import { cleanupTelegramStaging } from './telegram-media-cleanup.js';
 const db = new PrismaClient();
 export function startSmartImportScheduler() {
@@ -35,14 +37,47 @@ export class SmartImportController {
   @Post('issues/:id/retry') async retry(@Headers() headers: Record<string, string | undefined>, @Param('id') id: string) {
     const reviewer = await this.admin(headers);
     return db.$transaction(async tx => {
+      const initial = await tx.smartImportJob.findUnique({ where: { id } });
+      if (!initial) throw new BadRequestException('retry unavailable');
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${initial.channelId + ':' + initial.chatId + ':' + (initial.groupId ?? initial.messageId)}))`;
       const job = await tx.smartImportJob.findUnique({ where: { id } });
-      if (!job || job.archivedAt || job.state !== 'REVIEW' || !['pilot-authorization-required','verified-adult-creator-required','processing-unavailable'].includes(job.reason ?? '')
-        || (job.usage as any)?.attempted || !(job.payload as any)?.message_id)
+      if (!job || job.archivedAt || job.state !== 'REVIEW' || !(job.payload as any)?.message_id)
         throw new BadRequestException('retry unavailable');
+      let policyRetry = false;
+      if (job.reason === 'analysis-uncertain') {
+        const message = job.payload as any, usage = job.usage as any, result = job.result as any;
+        const channel = await tx.telegramChannel.findUnique({ where: { id: job.channelId } });
+        const latest = await tx.smartImportJob.findFirst({ where: { channelId: job.channelId, chatId: job.chatId, messageId: job.messageId },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { id: true } });
+        const post = await tx.post.findFirst({ where: { telegramChannelId: job.channelId, telegramSourceChatId: job.chatId,
+          telegramMessageId: job.messageId }, select: { id: true } });
+        const event = typeof usage?.eventId === 'string'
+          ? await tx.productEvent.findUnique({ where: { id: usage.eventId } }) : null;
+        let sourceCurrent = false;
+        try {
+          sourceCurrent = Boolean(channel?.connectedAt && channel.telegramChatId === job.chatId
+            && String(message.chat?.id) === job.chatId && message.message_id === job.messageId
+            && result?.connectedAt === channel.connectedAt.toISOString()
+            && matchesStoredSmartImportVersion(message, job.version) && eligibleMessage(message, channel));
+        } catch { sourceCurrent = false; }
+        policyRetry = canRetrySmartImportForPolicy({ jobId: id, state: job.state, reason: job.reason,
+          archived: Boolean(job.archivedAt), grouped: job.groupId !== null, sourceCurrent, latest: latest?.id === id,
+          postExists: Boolean(post), policyVersion: contentPolicyV3.promptVersion, usage, result, event });
+        if (!policyRetry) throw new BadRequestException('policy retry unavailable');
+      } else if (!['pilot-authorization-required','verified-adult-creator-required','processing-unavailable'].includes(job.reason ?? '')
+        || (job.usage as any)?.attempted) {
+        throw new BadRequestException('retry unavailable');
+      }
+      const result = job.result as any ?? {};
+      const retries = Array.isArray(result.policyRetries) ? result.policyRetries : [];
       const changed = await tx.smartImportJob.updateMany({ where: { id, state: 'REVIEW', archivedAt: null },
-        data: { state: 'QUEUED', reason: null, nextAttemptAt: new Date() } });
+        data: { state: 'QUEUED', reason: null, nextAttemptAt: new Date(),
+          ...(policyRetry ? { usage: { ...(job.usage as object), attempted: false },
+            result: { ...result, policyRetries: [...retries, { policyVersion: contentPolicyV3.promptVersion,
+              previousEventId: (job.usage as any).eventId, at: new Date().toISOString() }] } } : {}) } });
       if (!changed.count) throw new BadRequestException('retry unavailable');
-      await tx.moderationAction.create({ data: { adminUserId: reviewer, targetType: 'SMART_IMPORT', targetId: id, action: 'RETRY' } });
+      await tx.moderationAction.create({ data: { adminUserId: reviewer, targetType: 'SMART_IMPORT', targetId: id, action: 'RETRY',
+        ...(policyRetry ? { reason: 'Policy revision ' + contentPolicyV3.promptVersion } : {}) } });
       return { status: 'QUEUED' };
     });
   }

@@ -34,6 +34,17 @@ no raw caption, image, provider response or credential. The same analyzer
 builds diagnostic and production requests. A fingerprint is evidence of
 request identity and does not establish a correct classification.
 
+The existing administrator retry endpoint also permits a single re-evaluation
+per policy revision for a current, ungrouped participant-scope REVIEW with
+a linked settled cost event and no existing post. It records the previous
+event and the policy revision and audits the administrator action. Unknown
+costs, stale sources, other decisions and repeat attempts remain blocked.
+The worker rechecks channel authorization and all normal budget, safety and
+publication gates before any publication.
+For stored photo jobs, the retry verifies the original revision SHA after
+restoring the legacy Telegram field order when JSONB reordered keys. A
+nonmatching SHA remains ineligible.
+
 When enabled, the Bot routes authorized connected-channel posts to the durable
 queue. Text, photos, videos and albums use the same policy and publication gate.
 Waiting jobs resume when the owner completes the entry age confirmation.
