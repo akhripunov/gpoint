@@ -3,6 +3,8 @@ export type ModelRoute =
   | { screen: "admin" | "creator" | "home" };
 
 export function modelProfilePath(handle: string): string;
+export function miniAppModelProfilePath(handle: string): string;
+export function miniAppModelRouteFromLocation(pathname: string, search?: string): ModelRoute;
 export function canonicalModelProfileUrl(handle: string): string;
 export function modelHandleFromStartParam(value?: string | null): string | null;
 export function telegramModelStartParam(): string | null;

@@ -4,6 +4,18 @@ export function modelProfilePath(handle) {
   return `/model/${encodeURIComponent(handle)}`;
 }
 
+// Keep the Mini App shell on reload. Public model URLs continue to serve the website.
+export function miniAppModelProfilePath(handle) {
+  return `/miniapp?gpointLaunch=${encodeURIComponent("model_" + handle)}`;
+}
+
+export function miniAppModelRouteFromLocation(pathname, search = "") {
+  const launch = pathname === "/miniapp" || pathname === "/miniapp/"
+    ? new URLSearchParams(search).get("gpointLaunch")
+    : null;
+  return modelRouteFromLocation(pathname, launch);
+}
+
 export function canonicalModelProfileUrl(handle) {
   return `https://gpoint.one${modelProfilePath(handle)}`;
 }

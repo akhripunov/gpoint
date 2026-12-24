@@ -95,6 +95,7 @@ export async function installMiniAppBrowserMocks(
     else if (apiPath === "/me") data = { id: "browser-smoke-user", telegramUsername: "smoke", firstName: "Smoke", appLanguage: options.appLanguage, isPremium: false };
     // Match the disabled Stage B production API; individual tests can override these routes.
     else if (apiPath === "/creator/me") data = { creator: null };
+    else if (apiPath === "/creator/channel/pending") data = { status: "NONE" };
     else if (apiPath === "/creator/channel/selection/pending") data = { challengeId: null };
     else if (apiPath === "/me/access") data = { status: "UNAVAILABLE", enforcementEnabled: false, serverNow: new Date().toISOString() };
     else if (apiPath === "/me/referrals") data = { available: false, contractVersion: "user-referral-v1", link: null };

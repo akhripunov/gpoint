@@ -67,7 +67,7 @@ test("chat avatar and name open the model profile and return to the conversation
   const profileLink = page.getByRole("link", { name: "View profile: Models Hub" });
   await expect(profileLink).toBeVisible();
   await profileLink.locator(".messages-avatar").click();
-  await expect(page).toHaveURL(/\/model\/models_hub$/);
+  await expect(page).toHaveURL(/\/miniapp\?gpointLaunch=model_models_hub$/);
   await expect(page.getByRole("heading", { name: "Models Hub" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
   await expect(page.locator(".bottom-nav")).toBeVisible();
@@ -75,7 +75,7 @@ test("chat avatar and name open the model profile and return to the conversation
   await expect(page).toHaveURL(/\/messages\/models_hub$/);
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
   await profileLink.getByText("Models Hub").click();
-  await expect(page).toHaveURL(/\/model\/models_hub$/);
+  await expect(page).toHaveURL(/\/miniapp\?gpointLaunch=model_models_hub$/);
   await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Message Models Hub" }).click();
   await expect(page).toHaveURL(/\/messages\/models_hub$/);

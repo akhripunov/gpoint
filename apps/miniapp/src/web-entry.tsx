@@ -156,5 +156,6 @@ if (new URLSearchParams(location.hash.slice(1)).has('tgWebAppData') || new URLSe
   const params=new URLSearchParams(location.search);
   const target=location.pathname.match(/^\/(model|post|reel)\/([a-zA-Z0-9_-]+)\/?$/);
   if(target) params.set('gpointLaunch', (target[1]==='model'?'model_':'post_')+target[2]);
+  if(location.pathname === '/reels' || location.pathname === '/reels/') params.set('gpointView', 'reels');
   location.replace('/miniapp?'+params.toString()+location.hash);
 } else hydrateRoot(document.getElementById('showcase')!,<WebApp/>);

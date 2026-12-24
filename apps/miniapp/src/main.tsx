@@ -88,12 +88,14 @@ import { GPointAppHeader, GPointLogo } from "./ui/brand";
 import { userProfileCounts } from "./user-profile-data.js";
 import { hasCreatorModeAccess } from "./profile-mode.js";
 import { messagesPath, messagesRouteFromLocation } from "./messages-routing";
+import { miniAppPostPath, miniAppPostIdFromLocation, miniAppViewPath, miniAppViewFromLocation, miniAppLaunchFromLocation, miniAppTelegramReopenUrl } from "./miniapp-location";
 import { readPremiumReferralPreview } from "./premium-referral-fixtures.js";
 import { PremiumCard, UserReferralScreen } from "./premium-referral-ui";
 import {
   canonicalModelProfileUrl,
   modelHandleFromStartParam,
-  modelProfilePath,
+  miniAppModelProfilePath,
+  miniAppModelRouteFromLocation,
   modelRouteFromLocation,
   shouldRetryModelProfileQuery,
   telegramModelStartParam,
@@ -690,7 +692,7 @@ function CreatorChannelOnboarding() {
   return <ChannelConnection onConnected={() => { void client.invalidateQueries({ queryKey: ["creator-me"] }); }} />;
 }
 
-function CreatorDashboard() {
+function CreatorDashboard({ openProfile }: { openProfile: (slug: string) => void }) {
   const q = useQuery({
     queryKey: ["creator-me"],
     queryFn: creatorMe,
@@ -723,7 +725,7 @@ function CreatorDashboard() {
       />
     );
   if (!q.data?.creatorRegistered) return <CreatorChannelOnboarding />;
-  return <CreatorWorkspaceDashboard />;
+  return <CreatorWorkspaceDashboard openProfile={openProfile} />;
 }
 function ProfileSettingsRow({
   icon: Icon,
@@ -1091,15 +1093,14 @@ function Feed({
 function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (user: any) => void }) {
   const qc = useQueryClient();
   const toast = useGPointToast();
-  const [linkedPostId, setLinkedPostId] = useState(() => {
-    const path = window.location.pathname.match(/^\/post\/([a-zA-Z0-9_-]{1,128})\/?$/)?.[1];
-    const start = (new URLSearchParams(location.search).get("gpointLaunch") || telegramModelStartParam())?.match(/^post_([a-zA-Z0-9_-]{1,128})$/)?.[1];
-    return path ?? start ?? null;
-  });
-  const [launchStartParam] = useState(() => new URLSearchParams(location.search).get("gpointLaunch") || telegramModelStartParam());
+  const [launchStartParam] = useState(() => miniAppLaunchFromLocation(location.search, telegramModelStartParam()));
+  const [linkedPostId, setLinkedPostId] = useState(() =>
+    miniAppPostIdFromLocation(window.location.pathname, window.location.search)
+      ?? launchStartParam?.match(/^post_([a-zA-Z0-9_-]{1,128})$/)?.[1] ?? null
+  );
   const [premiumPreview] = useState(() => readPremiumReferralPreview(window.location.search, import.meta.env.DEV));
   const [initialMessagesRoute] = useState(() => {
-    const message = (new URLSearchParams(location.search).get("gpointLaunch") || telegramModelStartParam())?.match(/^message_([a-z0-9][a-z0-9_-]{1,48}[a-z0-9])$/)?.[1];
+    const message = launchStartParam?.match(/^message_([a-z0-9][a-z0-9_-]{1,48}[a-z0-9])$/)?.[1];
     return message ? { screen: "chat" as const, slug: message } : messagesRouteFromLocation(window.location.pathname);
   });
   const [initialRoute] = useState(() =>
@@ -1114,7 +1115,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         ? "admin"
         : creatorRoute || resumeChannelSelection
           ? "account"
-          : initialMessagesRoute?.screen ?? "for-you",
+          : initialMessagesRoute?.screen ?? miniAppViewFromLocation(window.location.pathname, window.location.search) ?? "for-you",
   );
   const [tab, setTab] = useState("Trending");
   const [slug, setSlug] = useState(initialRoute.screen === "profile" ? initialRoute.handle : "");
@@ -1157,23 +1158,29 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   }, [screen, slug, accountView, linkedPostId]);
   const initialStartHandle = modelHandleFromStartParam(launchStartParam);
   useEffect(() => {
+    const post = launchStartParam?.match(/^post_([a-zA-Z0-9_-]{1,128})$/)?.[1];
+    if (post) {
+      window.history.replaceState(window.history.state, "", miniAppPostPath(post));
+      return;
+    }
+    const message = launchStartParam?.match(/^message_([a-z0-9][a-z0-9_-]{1,48}[a-z0-9])$/)?.[1];
+    if (message) {
+      window.history.replaceState(window.history.state, "", messagesPath(message));
+      return;
+    }
     if (initialRoute.screen !== "profile" || !initialStartHandle) return;
-    const path = modelProfilePath(initialStartHandle);
-    if (window.location.pathname !== path) {
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${path}${window.location.search}${window.location.hash}`,
-      );
+    const path = miniAppModelProfilePath(initialStartHandle);
+    if (window.location.pathname + window.location.search + window.location.hash !== path) {
+      window.history.replaceState(window.history.state, "", path);
     }
   }, []);
   useEffect(() => {
     const onPopState = () => {
-      const postId = window.location.pathname.match(/^\/post\/([a-zA-Z0-9_-]{1,128})\/?$/)?.[1] ?? null;
+      const postId = miniAppPostIdFromLocation(window.location.pathname, window.location.search);
       setLinkedPostId(postId);
       if (postId) { setScreen("for-you"); return; }
       const messageRoute = messagesRouteFromLocation(window.location.pathname);
-      const route = modelRouteFromLocation(window.location.pathname);
+      const route = miniAppModelRouteFromLocation(window.location.pathname, window.location.search);
       if (messageRoute) {
         setScreen(messageRoute.screen as Screen);
         if (messageRoute.screen === "chat") setChatSlug(messageRoute.slug);
@@ -1187,7 +1194,9 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         setAccountView("creator");
         setScreen("account");
       } else {
-        setScreen("for-you");
+        const view = miniAppViewFromLocation(window.location.pathname, window.location.search) ?? "for-you";
+        if (view === "account") setAccountView("profile");
+        setScreen(view);
       }
     };
     window.addEventListener("popstate", onPopState);
@@ -1195,28 +1204,33 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   }, []);
   const navigate = (next: Screen) => {
     setLinkedPostId(null);
-    const path = next === "admin" ? "/admin" : next === "account" ? "/creator" : next === "messages" ? "/messages" : "/";
-    if (next !== "stars" && window.location.pathname !== path) window.history.pushState({ gpoint: true }, "", path);
+    const path = next === "admin" ? "/admin" : next === "messages" ? "/messages" : miniAppViewPath(next);
+    if (next === "account") setAccountView("profile");
+    if (window.location.pathname + window.location.search !== path) window.history.pushState({ gpoint: true }, "", path);
     setScreen(next);
+  };
+  const changeAccountMode = (mode: "profile" | "creator") => {
+    const path = mode === "creator" ? "/creator" : miniAppViewPath("account");
+    if (window.location.pathname + window.location.search !== path) window.history.pushState({ gpoint: true }, "", path);
+    setAccountView(mode);
+    setScreen("account");
   };
   const finishSavedChannelRecovery = () => {
     void qc.invalidateQueries({ queryKey: ["creator-me"] });
     void qc.invalidateQueries({ queryKey: ["telegram-channel"] });
     void qc.invalidateQueries({ queryKey: ["creator-channel-pending"] });
     if (!linkedPostId && (screen === "for-you" || screen === "account")) {
-      navigate("account");
-      setAccountView("creator");
+      changeAccountMode("creator");
     }
   };
   const showSavedChannelRecovery = () => {
     toast.error(tr("Couldn't verify the connection yet."));
     if (!linkedPostId && (screen === "for-you" || screen === "account")) {
-      navigate("account");
-      setAccountView("creator");
+      changeAccountMode("creator");
     }
   };
   const openProfilePost = (id: string) => {
-    window.history.pushState({ gpoint: true, fromModelProfile: true }, "", `/post/${encodeURIComponent(id)}`);
+    window.history.pushState({ gpoint: true, fromModelProfile: true }, "", miniAppPostPath(id));
     setLinkedPostId(id);
     setScreen("for-you");
   };
@@ -1247,15 +1261,17 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     setScreen("messages");
   };
   const backToFeed = () => {
-    if (window.location.pathname.startsWith("/model/")) {
-      window.history.replaceState(window.history.state, "", "/");
+    if (window.location.pathname === "/miniapp" || window.location.pathname === "/miniapp/") {
+      window.history.replaceState(window.history.state, "", miniAppViewPath("for-you"));
+    } else if (window.location.pathname.startsWith("/model/")) {
+      window.history.replaceState(window.history.state, "", miniAppViewPath("for-you"));
     }
     setLinkedPostId(null);
     setScreen("for-you");
   };
   const openChatProfile = (handle: string) => {
     setSlug(handle);
-    window.history.pushState({ gpoint: true, modelHandle: handle, profileOrigin: "chat" }, "", modelProfilePath(handle));
+    window.history.pushState({ gpoint: true, modelHandle: handle, profileOrigin: "chat" }, "", miniAppModelProfilePath(handle));
     setScreen("profile");
   };
   const backFromProfile = () => {
@@ -1268,22 +1284,19 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const open = (c: any) => {
     if (c.slug) {
       setSlug(c.slug);
-      window.history.pushState({ gpoint: true, modelHandle: c.slug }, "", modelProfilePath(c.slug));
+      window.history.pushState({ gpoint: true, modelHandle: c.slug }, "", miniAppModelProfilePath(c.slug));
       setScreen("profile");
     } else navigate("explore");
   };
   const clickReel = (s: string) => {
     setSlug(s);
-    window.history.pushState({ gpoint: true, modelHandle: s }, "", modelProfilePath(s));
+    window.history.pushState({ gpoint: true, modelHandle: s }, "", miniAppModelProfilePath(s));
     setScreen("profile");
   };
   const handleBottomNavigation = (id: string) => {
     if (id === "account") {
       if (screen === "account") {
-        setAccountView((current) => {
-          if (!creatorModeAvailable) return "profile";
-          return current === "creator" ? "profile" : "creator";
-        });
+        if (creatorModeAvailable) changeAccountMode(accountView === "creator" ? "profile" : "creator");
       } else {
         setAccountView("profile");
         navigate("account");
@@ -1305,7 +1318,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         logo={<GPointLogo variant="monogram" />}
         centered
       />}
-      {screen === "account" && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={(mode) => setAccountView(mode)} />}
+      {screen === "account" && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={changeAccountMode} />}
       <main ref={pageRef} className={`page${messagesView ? " messages-page" : ""}`}>
         {linkedPostId && screen === "for-you" ? <>
           {window.history.state?.fromModelProfile && <BackButton onClick={() => window.history.back()} />}
@@ -1330,13 +1343,13 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         {screen === "reels" && <RealReels open={clickReel} />}{" "}
         {screen === "account" &&
           (accountView === "creator" ? (
-            <CreatorDashboard />
+            <CreatorDashboard openProfile={(slug) => open({ slug })} />
           ) : (
             <MyProfile
               user={user}
               creatorModeAvailable={creatorModeAvailable}
               onUserUpdate={onUserUpdate}
-              onBecomeCreator={() => setAccountView("creator")}
+              onBecomeCreator={() => changeAccountMode("creator")}
               onOpenStars={() => navigate("stars")}
               onOpenReferrals={() => openReferralScreen("account")}
               premiumPreview={premiumPreview}
@@ -1556,6 +1569,10 @@ function AuthenticatedApp() {
           <div className="empty">
             <h3>{gateTr("Telegram authorization unavailable")}</h3>
             <p>{gateTr("Close and reopen GPoint from Telegram.")}</p>
+            {(() => {
+              const url = miniAppTelegramReopenUrl(window.location.search, window.location.pathname);
+              return url ? <a href={url}>{gateTr("Open in Telegram")}</a> : null;
+            })()}
           </div>
         </main>
       </div>

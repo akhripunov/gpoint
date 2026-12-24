@@ -17,7 +17,7 @@ import { ChatReading, firstUnreadInHistory, type ChatOpening } from "./messages-
 import { chatMessagePresentation } from "./messages-unread-policy.js";
 import { GiftEventCard, GiftSheet, isGiftEventVisualFixture } from "./gifts-ui";
 import { TrialEndedPanel } from "./premium-referral-ui";
-import { modelProfilePath } from "./model-routing.js";
+import { miniAppModelProfilePath } from "./model-routing.js";
 
 function Avatar({ src, name, className = "" }: { src: string | null; name: string; className?: string }) {
   return <span className={`messages-avatar ${className}`}><AvatarImage src={src} name={name} /></span>;
@@ -292,7 +292,7 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
   const displayById = new Map(displayItems.map((item) => [item.id, item]));
 
   return <section className="messages-chat gpoint-chat-layout" aria-label={tr("Chat")}>
-    <header className="chat-header"><button type="button" onClick={back} aria-label={tr(fromProfile ? "Back to model profile" : "Back to messages")}><ArrowLeft size={22} /></button>{model.data && <a className="chat-header-profile" href={modelProfilePath(model.data.slug)} aria-label={`${tr("View profile")}: ${model.data.displayName}`} onClick={(event) => {
+    <header className="chat-header"><button type="button" onClick={back} aria-label={tr(fromProfile ? "Back to model profile" : "Back to messages")}><ArrowLeft size={22} /></button>{model.data && <a className="chat-header-profile" href={miniAppModelProfilePath(model.data.slug)} aria-label={`${tr("View profile")}: ${model.data.displayName}`} onClick={(event) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       openProfile(model.data.slug);

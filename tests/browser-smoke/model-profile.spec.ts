@@ -45,7 +45,7 @@ test("C — Telegram start parameter resolves the same model", async ({ page }) 
     waitUntil: "domcontentloaded",
   });
   await expect(page.locator("h1")).toContainText("Models Hub");
-  await expect(page).toHaveURL(/\/model\/models_hub\?/);
+  await expect(page).toHaveURL(/\/miniapp\?gpointLaunch=model_models_hub$/);
   console.log("START_PARAM_PASS");
 });
 
@@ -55,7 +55,14 @@ test("D — feed creator action opens the model profile", async ({ page }) => {
   await expect(card).toBeVisible();
   await card.locator(".post-creator").click();
   await expect(page.locator("h1")).toContainText("Models Hub");
-  await expect(page).toHaveURL(/\/model\/models_hub$/);
+  await expect(page).toHaveURL(/\/miniapp\?gpointLaunch=model_models_hub$/);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("h1")).toContainText("Models Hub");
+  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await page.locator(".bottom-nav").getByText("Messages", { exact: true }).click();
+  await page.goBack();
+  await expect(page.locator("h1")).toContainText("Models Hub");
+  await expect(page.locator(".bottom-nav")).toBeVisible();
   console.log("FEED_CREATOR_CLICK_PASS");
 });
 
