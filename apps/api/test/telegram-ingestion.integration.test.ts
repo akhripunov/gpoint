@@ -209,8 +209,20 @@ test('publication modes control website pages, sitemap, search and media while p
     assert.equal((await request('/search?q=uniquepublicationfixture', web)).status, 403);
     const miniPost = await json('/feed/' + post.id, mini);
     assert.equal(miniPost.id, post.id);
-    assert.ok((await json('/feed/for-you', mini)).items.some((p: any) => p.id === post.id));
-    assert.ok((await json('/reels', mini)).items.some((p: any) => p.id === post.id));
+    // Other integration files can publish fixtures concurrently on the shared test DB.
+    const appearsInPages = async (path: string) => {
+      const seen = new Set<string>(); let cursor: string | null = null;
+      do {
+        const page = await json(path + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), mini);
+        if (page.items.some((p: any) => p.id === post.id)) return true;
+        cursor = page.nextCursor ?? null;
+        if (cursor && seen.has(cursor)) throw new Error('Repeated feed cursor');
+        if (cursor) seen.add(cursor);
+      } while (cursor && seen.size < 100);
+      return false;
+    };
+    assert.ok(await appearsInPages('/feed/for-you'));
+    assert.ok(await appearsInPages('/reels'));
     assert.ok((await json('/creators/' + creator.slug, mini)).posts.some((p: any) => p.id === post.id));
     assert.equal((await request('/media/assets/' + asset.id)).status, 404);
     assert.equal((await request(miniPost.media[0].readUrl)).status, 200);

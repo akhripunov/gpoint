@@ -3,7 +3,6 @@ import { localizedPostCaption, contentLanguage } from './post-localization.js';
 import { Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import type { PostDTO } from '../../../packages/contracts/src/index.js';
-import { queryForYou } from './explore.js';
 import { resolveSession } from './session.js';
 import { imageUrl } from './media-delivery.js';
 import { videoThumbnailUrl } from './media-thumbnail.js';
@@ -28,11 +27,11 @@ const include = (uid: string) => ({ translations: { where: { language: 'en' }, o
 export class FeedController {
   @Get('for-you') async forYou(@Headers() h: Record<string, string | undefined>, @Query('cursor') cursor?: string) {
     const uid = userId(h);
-    const ranked = await queryForYou(uid, 50);
     const prefs = await prisma.userPreference.findMany({ where: { userId: uid }, select: { preferenceType: true, entityType: true, entityId: true } });
     const blocked = prefs.filter(x => x.preferenceType === 'DO_NOT_RECOMMEND_CREATOR' && x.entityType === 'CREATOR').map(x => x.entityId);
     const hidden = prefs.filter(x => x.preferenceType === 'NOT_INTERESTED' && (x.entityType === 'POST' || x.entityType === 'REEL')).map(x => x.entityId);
-    const selected = await selectFeedPage(prisma, ranked.items.map(x => x.id), blocked, hidden, cursor);
+    // Publication time and ID define a stable order across viewers and pages.
+    const selected = await selectFeedPage(prisma, [], blocked, hidden, cursor);
     const ids = selected.slice(0, 12).map(x => x.id);
     // Recheck visibility while hydrating in case a post changed after ID selection.
     const rows = await prisma.post.findMany({
