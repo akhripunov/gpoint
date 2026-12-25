@@ -122,3 +122,13 @@ export async function answerTelegramStarsPreCheckout({ updateId, query, url, sec
     return approved;
   } catch { return false; }
 }
+export function paymentSupportReply(url = '') {
+  const valid = /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{4,31}$/.test(url) ||
+    /^mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(url);
+  return valid ? 'For payment support and refund requests, contact ' + url +
+    '. Include the transaction reference if available. Never send passwords or bot tokens.' :
+    'Payment support is temporarily unavailable.';
+}
+export function registerPaymentSupport(bot, enabled, getUrl) {
+  if (enabled) bot.command('paysupport', ctx => ctx.reply(paymentSupportReply(getUrl())));
+}

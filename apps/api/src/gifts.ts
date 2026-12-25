@@ -82,12 +82,16 @@ export class GiftsController {
     if (!order) {
       try {
         order = await prisma.$transaction(async tx => {
+          if (snapshot.contractVersion === 'tips-pilot-v1' &&
+              await tx.giftOrder.findFirst({ where: { senderId: user.id, contractVersion: 'tips-pilot-v1' }, select: { id: true } })) {
+            throw new ConflictException('Payment pilot gift already used');
+          }
           const payment = await tx.telegramStarsPayment.create({ data: { invoicePayload: 'gift_' + randomUUID(), userId: user.id,
             payerTelegramUserId: user.telegramUserId, expectedAmountStars: snapshot.amountStars, currency: 'XTR', status: 'PENDING' } });
           return tx.giftOrder.create({ data: { ...snapshot, requestId: body.requestId!, paymentId: payment.id, senderId: user.id,
             recipientCreatorId: creator.id, payerTelegramUserId: user.telegramUserId, source: body.source!, conversationRef,
             environment, botIdentity: createHash('sha256').update(token).digest('hex') }, include: includePayment });
-        });
+        }, { isolationLevel: 'Serializable' });
         console.info('GIFT_ORDER_CREATED', { orderId: order.id });
       } catch (error) {
         // A concurrent request may have won the unique sender/requestId constraint.

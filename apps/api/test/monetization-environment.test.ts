@@ -77,3 +77,41 @@ test('order authorization binds environment and bot identity', () => {
     Object.assign(process.env, saved);
   }
 });
+
+test('payment help provides purchase terms and a configured support route', async () => {
+  const { PaymentHelpController } = await import('../src/payment-help.js');
+  const controller = new PaymentHelpController();
+  const old = process.env.GPOINT_PAYMENT_SUPPORT_URL;
+  try {
+    delete process.env.GPOINT_PAYMENT_SUPPORT_URL;
+    assert.match(controller.support(), /not configured/);
+    process.env.GPOINT_PAYMENT_SUPPORT_URL = 'mailto:payments@example.org';
+    assert.match(controller.support(), /mailto:payments@example.org/);
+    assert.match(controller.terms(), /without automatic renewal/);
+    assert.match(controller.terms(), /\/paysupport/);
+  } finally {
+    if (old === undefined) delete process.env.GPOINT_PAYMENT_SUPPORT_URL;
+    else process.env.GPOINT_PAYMENT_SUPPORT_URL = old;
+  }
+});
+
+test('payment help is publicly served as non-cached HTML', async () => {
+  const { Module } = await import('@nestjs/common');
+  const { NestFactory } = await import('@nestjs/core');
+  const { FastifyAdapter } = await import('@nestjs/platform-fastify');
+  const { PaymentHelpController } = await import('../src/payment-help.js');
+  class HelpTestModule {}
+  Module({ controllers: [PaymentHelpController] })(HelpTestModule);
+  const adapter = new FastifyAdapter();
+  const app = await NestFactory.create(HelpTestModule, adapter, { logger: false });
+  try {
+    await app.init();
+    for (const path of ['terms', 'support']) {
+      const response = await adapter.getInstance().inject({ method: 'GET', url: '/payment-help/' + path });
+      assert.equal(response.statusCode, 200);
+      assert.match(String(response.headers['content-type']), /text\/html/);
+      assert.equal(response.headers['cache-control'], 'no-store');
+      assert.match(response.body, /\/paysupport/);
+    }
+  } finally { await app.close(); }
+});

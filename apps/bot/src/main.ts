@@ -2,7 +2,7 @@ import { Api, Bot, InlineKeyboard } from 'grammy';
 import { forwardCodexStart } from './codex-start.js';
 import { startBotReadinessServer } from './bot-readiness.js';
 import { telegramInternalUrl } from './telegram-api-url.js';
-import { allowedTelegramUpdates, answerTelegramStarsPreCheckout, createTelegramStarsTestInvoice, forwardTelegramStarsPayment, reconcileTelegramStarsTransactions, submitTelegramStarsTransaction } from './telegram-stars.js';
+import { allowedTelegramUpdates, answerTelegramStarsPreCheckout, createTelegramStarsTestInvoice, forwardTelegramStarsPayment, reconcileTelegramStarsTransactions, submitTelegramStarsTransaction, registerPaymentSupport } from './telegram-stars.js';
 
 const production = process.env.NODE_ENV === 'production';
 const starsTestMode = !production && process.env.GPOINT_TELEGRAM_STARS_TEST_MODE === 'true';
@@ -113,13 +113,9 @@ if (!token) {
     if (!response?.ok && (!response || response.status >= 500)) throw new Error('TELEGRAM_INGEST_FAILED');
   });
   const productionPayments = production && process.env.GPOINT_MONETIZATION_ENV === 'production' && Boolean(webhookSecret);
+  // Support must remain reachable even after new purchases are disabled.
+  registerPaymentSupport(bot, production && Boolean(webhookSecret), () => process.env.GPOINT_PAYMENT_SUPPORT_URL);
   if (starsTestMode || productionPayments) {
-    if (productionPayments) bot.command('paysupport', ctx => {
-      const url = process.env.GPOINT_PAYMENT_SUPPORT_URL ?? '';
-      const valid = /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{4,31}$/.test(url) ||
-        /^mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(url);
-      return ctx.reply(valid ? 'For payment support and refund requests, contact ' + url : 'Payment support is temporarily unavailable.');
-    });
     if (starsTestMode) {
     bot.command('paysupport', ctx => ctx.reply('GPoint Telegram Stars is in closed test mode. No real payment was taken. For test assistance, contact the person who provided your test access.'));
     bot.command('starstest', async ctx => {

@@ -64,11 +64,18 @@ async function transaction<T>(db: PrismaClient, fn: (tx: Tx) => Promise<T>): Pro
   }
 }
 
-export function premiumInvoiceRequest(payload: string, price: number, plan: string = PLUS_PLAN) {
+export function premiumInvoiceRequest(payload: string, price: number, plan: string = PLUS_PLAN, oneTime = false) {
   if (!purchasablePlan(plan) || !payload || Buffer.byteLength(payload) > 128 || !Number.isSafeInteger(price) || price < 1 || price > 10000) throw new Error('INVALID_PREMIUM_PLAN');
   const name = subscriptionPlans[plan].name;
   return { title: name, description: '30 days of ' + name, payload,
-    currency: 'XTR', prices: [{ label: name + ' monthly', amount: price }], subscription_period: PREMIUM_PERIOD };
+    currency: 'XTR', prices: [{ label: name + (oneTime ? ' · 30 days' : ' monthly'), amount: price }],
+    ...(oneTime ? {} : { subscription_period: PREMIUM_PERIOD }) };
+}
+
+// The prefix is assigned by the server only when reserving a one-time pilot order.
+// Historical recurring orders retain their original contract after pilot shutdown.
+function isOneTimePilot(order: { invoicePayload: string; planVersion: string; priceStars: number }) {
+  return order.invoicePayload.startsWith('premium_pilot_') && order.planVersion === PLUS_PLAN && order.priceStars === 1;
 }
 
 export async function createPremiumInvoice(db: PrismaClient, userId: string, telegramId: bigint, now = new Date(), api = telegramPremiumApi, plan: string = PLUS_PLAN) {
@@ -88,10 +95,11 @@ export async function createPremiumInvoice(db: PrismaClient, userId: string, tel
         await tx.premiumSubscription.findFirst({ where: { userId, planVersion: PLUS_PLAN, priceStars: 1 } })) {
       throw new ConflictException('Payment pilot subscription already used');
     }
-    return tx.premiumSubscription.create({ data: { userId, invoicePayload: 'premium_' + randomUUID(), planVersion: plan, priceStars: price } });
+    const pilot = productionMonetizationConfigured() && paymentPilotOwner(telegramId.toString());
+    return tx.premiumSubscription.create({ data: { userId, invoicePayload: (pilot ? 'premium_pilot_' : 'premium_') + randomUUID(), planVersion: plan, priceStars: price } });
   });
   // Keep the reservation on transport failure: Telegram may have created the invoice.
-  const invoiceUrl = await api('createInvoiceLink', premiumInvoiceRequest(order.invoicePayload, order.priceStars, order.planVersion));
+  const invoiceUrl = await api('createInvoiceLink', premiumInvoiceRequest(order.invoicePayload, order.priceStars, order.planVersion, isOneTimePilot(order)));
   if (typeof invoiceUrl !== 'string' || !/^https:\/\/t\.me\//.test(invoiceUrl)) throw new Error('INVALID_INVOICE_URL');
   return { invoiceUrl, subscriptionId: order.id };
 }
@@ -150,17 +158,20 @@ async function refreshPaidAccess(tx: Tx, userId: string, now: Date) {
     referralSeconds: settled.referralSeconds, accountedAt: now, subscriptionEndsAt: paidUntil },
     update: { freeSeconds: settled.freeSeconds, referralSeconds: settled.referralSeconds, accountedAt: now, subscriptionEndsAt: paidUntil } });
 }
-async function applyPremiumPayment(db: PrismaClient, telegramUserId: string, p: PaymentProof, now = new Date()) {
+async function applyPremiumPayment(db: PrismaClient, telegramUserId: string, p: PaymentProof, now = new Date(), receivedAt = now) {
   // Only previously bound orders can be processed after purchase or pilot shutdown.
   if (!/^\d+$/.test(telegramUserId) ||
-      p?.currency !== 'XTR' || !p.telegramPaymentChargeId || !Number.isSafeInteger(p.subscriptionExpirationDate)) throw new BadRequestException('Invalid subscription proof');
-  const end = new Date(p.subscriptionExpirationDate! * 1000);
-  const start = new Date(end.getTime() - PREMIUM_PERIOD * 1000);
-  if (!Number.isFinite(end.getTime()) || end.getTime() > now.getTime() + (PREMIUM_PERIOD + 300) * 1000) throw new BadRequestException('Invalid subscription period');
+      p?.currency !== 'XTR' || !p.telegramPaymentChargeId) throw new BadRequestException('Invalid subscription proof');
   return transaction(db, async tx => {
     const order = await tx.premiumSubscription.findUnique({ where: { invoicePayload: p.invoicePayload }, include: { user: { select: { telegramUserId: true } } } });
     if (!order || order.user.telegramUserId.toString() !== telegramUserId || order.priceStars !== p.totalAmount ||
         !authorizedOrder(order) || !purchasablePlan(order.planVersion) || !['CHECKOUT_PENDING','ACTIVE','CANCELLED','EXPIRED'].includes(order.status)) throw new BadRequestException('Subscription mismatch');
+    const oneTime = isOneTimePilot(order);
+    if (oneTime ? (p.isRecurring || p.isFirstRecurring || p.subscriptionExpirationDate !== undefined) :
+      !Number.isSafeInteger(p.subscriptionExpirationDate)) throw new BadRequestException('Invalid subscription proof');
+    const end = oneTime ? new Date(receivedAt.getTime() + PREMIUM_PERIOD * 1000) : new Date(p.subscriptionExpirationDate! * 1000);
+    const start = new Date(end.getTime() - PREMIUM_PERIOD * 1000);
+    if (!Number.isFinite(end.getTime()) || end.getTime() > now.getTime() + (PREMIUM_PERIOD + 300) * 1000) throw new BadRequestException('Invalid subscription period');
     const otherOpen = await tx.premiumSubscription.findFirst({ where: { userId: order.userId, id: { not: order.id },
       status: { in: ['PENDING','CHECKOUT_PENDING','ACTIVE','CANCELLED'] } }, select: { id: true } });
     if (otherOpen && order.status === 'EXPIRED') throw new ConflictException('Another subscription is open; reconciliation required');
@@ -169,8 +180,9 @@ async function applyPremiumPayment(db: PrismaClient, telegramUserId: string, p: 
       if (previous.subscriptionId !== order.id || previous.endsAt.getTime() !== end.getTime()) throw new ConflictException('Charge mismatch');
       return { status: 'DUPLICATE' };
     }
-    if (order.firstChargeId && !p.isRecurring) throw new BadRequestException('Recurring proof required');
-    if (!order.firstChargeId && !p.isFirstRecurring) throw new BadRequestException('Initial subscription proof required');
+    if (oneTime && order.firstChargeId) throw new ConflictException('Pilot payment already used');
+    if (!oneTime && order.firstChargeId && !p.isRecurring) throw new BadRequestException('Recurring proof required');
+    if (!oneTime && !order.firstChargeId && !p.isFirstRecurring) throw new BadRequestException('Initial subscription proof required');
     if (order.firstChargeId && p.isFirstRecurring) throw new ConflictException('Duplicate initial subscription');
     const overlap = await tx.premiumSubscriptionPeriod.findFirst({ where: { subscriptionId: order.id, startsAt: { lt: end }, endsAt: { gt: start } } });
     if (overlap) throw new ConflictException('Overlapping subscription period');
@@ -184,7 +196,7 @@ async function applyPremiumPayment(db: PrismaClient, telegramUserId: string, p: 
     const period = await tx.premiumSubscriptionPeriod.create({ data: { subscriptionId: order.id, paymentId: journal.id, chargeId: p.telegramPaymentChargeId, startsAt: start, endsAt: end } });
     await tx.premiumFinancialEvent.create({ data: { periodId: period.id, sourceKey: 'credit:' + digest(p.telegramPaymentChargeId), kind: 'PAYMENT', amountStars: order.priceStars } });
     await tx.premiumSubscription.update({ where: { id: order.id }, data: { ...(first ? { firstChargeId: p.telegramPaymentChargeId } : {}),
-      status: order.status === 'CANCELLED' ? 'CANCELLED' : 'ACTIVE', renewalStatus: order.renewalStatus === 'UNKNOWN' ? 'ON' : order.renewalStatus } });
+      status: order.status === 'CANCELLED' ? 'CANCELLED' : 'ACTIVE', renewalStatus: oneTime ? 'OFF' : order.renewalStatus === 'UNKNOWN' ? 'ON' : order.renewalStatus } });
     await refreshPaidAccess(tx, order.userId, now);
     return { status: 'PAID' };
   });
@@ -194,19 +206,20 @@ async function applyPremiumPayment(db: PrismaClient, telegramUserId: string, p: 
 // renewal leaves a durable inbox row for the next recovery pass.
 export async function recordPremiumPayment(db: PrismaClient, telegramUserId: string, proof: PaymentProof, now = new Date()) {
   if (!/^\d+$/.test(telegramUserId) || proof?.currency !== 'XTR' ||
-      !proof.telegramPaymentChargeId || !proof.invoicePayload?.startsWith('premium_') ||
-      !Number.isSafeInteger(proof.subscriptionExpirationDate)) throw new BadRequestException('Invalid subscription proof');
+      !proof.telegramPaymentChargeId || !proof.invoicePayload?.startsWith('premium_')) throw new BadRequestException('Invalid subscription proof');
   const order = await db.premiumSubscription.findUnique({ where: { invoicePayload: proof.invoicePayload }, include: { user: { select: { telegramUserId: true } } } });
   if (!order || !authorizedOrder(order) || !purchasablePlan(order.planVersion) || order.user.telegramUserId.toString() !== telegramUserId || order.priceStars !== proof.totalAmount ||
       !['CHECKOUT_PENDING','ACTIVE','CANCELLED','EXPIRED'].includes(order.status)) throw new BadRequestException('Subscription mismatch');
+  if (isOneTimePilot(order) ? (proof.isRecurring || proof.isFirstRecurring || proof.subscriptionExpirationDate !== undefined) :
+    !Number.isSafeInteger(proof.subscriptionExpirationDate)) throw new BadRequestException('Invalid subscription proof');
   const existing = await db.premiumPaymentInbox.upsert({ where: { chargeId: proof.telegramPaymentChargeId }, update: {},
     create: { chargeId: proof.telegramPaymentChargeId, invoicePayload: proof.invoicePayload, telegramUserId, proof: JSON.parse(JSON.stringify(proof)) } });
   if (existing.invoicePayload !== proof.invoicePayload || existing.telegramUserId !== telegramUserId) throw new ConflictException('Charge mismatch');
   const stored = existing.proof as unknown as PaymentProof;
   if (stored.totalAmount !== proof.totalAmount || stored.subscriptionExpirationDate !== proof.subscriptionExpirationDate ||
-      stored.isFirstRecurring !== proof.isFirstRecurring) throw new ConflictException('Charge mismatch');
+      stored.isFirstRecurring !== proof.isFirstRecurring || stored.isRecurring !== proof.isRecurring) throw new ConflictException('Charge mismatch');
   try {
-    const result = await applyPremiumPayment(db, telegramUserId, stored, now);
+    const result = await applyPremiumPayment(db, telegramUserId, stored, now, existing.receivedAt);
     await db.premiumPaymentInbox.update({ where: { chargeId: existing.chargeId }, data: { processedAt: now, lastAttemptAt: now } });
     return result;
   } catch (error) {
@@ -221,7 +234,7 @@ export async function recoverPremiumPayments(db: PrismaClient, now = new Date())
     orderBy: [{ lastAttemptAt: { sort: 'asc', nulls: 'first' } }, { receivedAt: 'asc' }], take: 100 });
   for (const row of pending) {
     try {
-      await applyPremiumPayment(db, row.telegramUserId, row.proof as unknown as PaymentProof, now);
+      await applyPremiumPayment(db, row.telegramUserId, row.proof as unknown as PaymentProof, now, row.receivedAt);
       await db.premiumPaymentInbox.update({ where: { chargeId: row.chargeId }, data: { processedAt: now, lastAttemptAt: now } });
     } catch {
       await db.premiumPaymentInbox.update({ where: { chargeId: row.chargeId }, data: { lastAttemptAt: now } });
@@ -271,6 +284,7 @@ export async function editPremiumRenewal(db: PrismaClient, userId: string, cance
   edit: (userId: number, chargeId: string, canceled: boolean) => Promise<unknown>, now = new Date()) {
   const order = await db.premiumSubscription.findFirst({ where: { userId, status: { in: ['ACTIVE','CANCELLED'] }, periods: { some: { refundedAt: null, endsAt: { gt: now } } } }, include: { user: { select: { telegramUserId: true } } } });
   if (!order?.firstChargeId || !authorizedOrder(order)) throw new NotFoundException();
+  if (isOneTimePilot(order)) throw new ConflictException('Pilot access does not renew');
   const telegramId = Number(order.user.telegramUserId);
   if (!Number.isSafeInteger(telegramId)) throw new UnauthorizedException();
   if (await edit(telegramId, order.firstChargeId, cancel) !== true) throw new ConflictException('Renewal change not confirmed');
@@ -305,7 +319,7 @@ export class PremiumController {
     const price = purchasePlanPrice(PLUS_PLAN, user.telegramUserId.toString());
     return { supportUrl: paymentSupportUrl(), termsUrl: paymentTermsUrl(), plans: ([PLUS_PLAN, PRO_PLAN] as const).filter(id => !productionMonetizationConfigured() || id === PLUS_PLAN).map(id => ({ id, name: subscriptionPlans[id].name, priceStars: purchasePlanPrice(id, user.telegramUserId.toString()), purchaseAvailable: premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()) && purchasePlanPrice(id, user.telegramUserId.toString()) !== null && (id !== PRO_PLAN || (process.env.GPOINT_PRO_PURCHASE === 'true' && (!productionMonetizationConfigured() || proAiPolicyReady()))) })), planVersion: order?.planVersion ?? PREMIUM_PLAN, priceStars: price, subscriptionPriceStars: order?.priceStars ?? null, purchaseAvailable: premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()),
       status: period ? 'ACTIVE' : order?.status === 'PENDING' || order?.status === 'CHECKOUT_PENDING' ? 'PENDING' : order ? 'EXPIRED' : 'NONE',
-      expiresAt: end?.toISOString() ?? null, renewalStatus: order?.renewalStatus ?? 'UNKNOWN' };
+      expiresAt: end?.toISOString() ?? null, renewalStatus: order && isOneTimePilot(order) ? 'UNKNOWN' : order?.renewalStatus ?? 'UNKNOWN' };
   }
   @Post('invoice') async invoice(@Headers() headers: Record<string, string | undefined>, @Body() body?: { planVersion?: string }) {
     const user = await this.user(headers);

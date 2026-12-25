@@ -7,7 +7,7 @@ import { GiftsController } from '../src/gifts.js';
 import { TelegramStarsController } from '../src/telegram-stars.js';
 import { createVerifiedTelegramProductionSession } from '../src/session.js';
 import { telegramIdentityFingerprint } from '../src/monetization-environment.js';
-import { createPremiumInvoice, premiumPreCheckout, recordPremiumPayment, refundPremiumPeriod, PREMIUM_PERIOD } from '../src/premium-subscription.js';
+import { createPremiumInvoice, premiumPreCheckout, recordPremiumPayment, refundPremiumPeriod, editPremiumRenewal, premiumInvoiceRequest } from '../src/premium-subscription.js';
 import { PRO_PLAN } from '../src/premium-plans.js';
 import { creatorPayoutBalance, reserveCreatorPayout, transitionCreatorPayout } from '../src/creator-payouts.js';
 
@@ -62,11 +62,17 @@ test('closed one-Star pilot is owner-only, idempotent and refundable after shutd
     const sub = await createPremiumInvoice(db, payer.id, n);
     const subscription = await db.premiumSubscription.findUniqueOrThrow({ where: { id: sub.subscriptionId } });
     assert.equal(subscription.priceStars, 1);
+    assert.equal(premiumInvoiceRequest(subscription.invoicePayload, 1, subscription.planVersion, true).subscription_period, undefined);
     const sq = { id: 'sub-' + randomUUID(), telegramUserId: n.toString(), currency: 'XTR', totalAmount: 1, invoicePayload: subscription.invoicePayload };
     assert.equal(await premiumPreCheckout(db, { ...sq, totalAmount: 240 }), false);
     assert.equal(await premiumPreCheckout(db, sq), true);
-    const body = { requestId: randomUUID(), recipientCreatorId: creator.id, giftId: 'pilot', source: 'profile' };
-    const gift = await gifts.create(headers, body);
+    const bodies = [0, 1].map(() => ({ requestId: randomUUID(), recipientCreatorId: creator.id, giftId: 'pilot', source: 'profile' }));
+    const attempts = await Promise.allSettled(bodies.map(body => gifts.create(headers, body)));
+    assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1);
+    const index = attempts.findIndex(result => result.status === 'fulfilled');
+    const accepted = attempts[index];
+    if (accepted.status !== 'fulfilled') throw Error('Pilot gift missing');
+    const body = bodies[index], gift = accepted.value;
     assert.equal((await gifts.create(headers, body)).id, gift.id);
     await assert.rejects(() => gifts.create(headers, { ...body, requestId: randomUUID() }));
     const order = await db.giftOrder.findUniqueOrThrow({ where: { id: gift.id }, include: { payment: true } });
@@ -75,8 +81,13 @@ test('closed one-Star pilot is owner-only, idempotent and refundable after shutd
     assert.deepEqual(await stars.preCheckout(secret, { query: gq }), { ok: true });
     process.env.GPOINT_PAYMENT_PILOT_PRICING = 'false';
     const subProof = { invoicePayload: sq.invoicePayload, currency: 'XTR', totalAmount: 1, telegramPaymentChargeId: 'sub-' + randomUUID(),
-      subscriptionExpirationDate: Math.floor(Date.now()/1000) + PREMIUM_PERIOD, isFirstRecurring: true, isRecurring: true };
+    };
+    await assert.rejects(recordPremiumPayment(db, n.toString(), { ...subProof, isRecurring: true }));
     assert.equal((await recordPremiumPayment(db, n.toString(), subProof)).status, 'PAID');
+    assert.equal((await recordPremiumPayment(db, n.toString(), subProof)).status, 'DUPLICATE');
+    await assert.rejects(recordPremiumPayment(db, n.toString(), { ...subProof, telegramPaymentChargeId: 'extra-' + randomUUID() }));
+    assert.equal((await db.premiumSubscription.findUniqueOrThrow({ where: { id: subscription.id } })).renewalStatus, 'OFF');
+    await assert.rejects(editPremiumRenewal(db, payer.id, false, async () => { throw Error('Must not call Telegram'); }));
     const charge = 'gift-' + randomUUID();
     const proof = { invoicePayload: gq.invoicePayload, currency: 'XTR', totalAmount: 1, telegramPaymentChargeId: charge };
     await stars.successfulPayment(secret, { updateId: 1, telegramUserId: n.toString(), payment: proof });
@@ -161,7 +172,7 @@ test('simulated production: Plus, gift, reconciled payout, duplicate and refund;
     assert.equal(sub.priceStars, 240);
     assert.equal(await premiumPreCheckout(db, { ...q, id: 'plus-' + randomUUID(), invoicePayload: sub.invoicePayload, totalAmount: 240 }), true);
     const payment = { invoicePayload: sub.invoicePayload, currency: 'XTR', totalAmount: 240, telegramPaymentChargeId: 'plus-' + randomUUID(),
-      subscriptionExpirationDate: Math.floor(Date.now()/1000) + PREMIUM_PERIOD, isFirstRecurring: true, isRecurring: true };
+      subscriptionExpirationDate: Math.floor(Date.now()/1000) + 2592000, isFirstRecurring: true, isRecurring: true };
     assert.equal((await recordPremiumPayment(db, q.telegramUserId, payment)).status, 'PAID');
     assert.equal((await recordPremiumPayment(db, q.telegramUserId, payment)).status, 'DUPLICATE');
   } finally { await db.$disconnect(); globalThis.fetch = originalFetch; process.env = original; }

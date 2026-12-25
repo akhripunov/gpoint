@@ -58,3 +58,36 @@ Keep authenticated payment intake and recovery running after rollback. Never del
 ## Required external evidence
 
 A separate Telegram test bot token, test accounts, isolated database and reachable authenticated test endpoint are needed for REAL Telegram E2E. Real Eros E2E requires an authorized isolated Eros/Worker environment and an explicit provider test budget. Do not use production credentials. Obtain target-region checkout quotes, provider model tariffs and usage receipts, and verify hosted security alert #83 (certifi). No production activation is authorized here.
+
+## ME-111 closed production pilot preparation
+
+The pilot is disabled until a separately approved release and configuration change.
+The OWNER identity was resolved through the existing singleton GPoint Codex OWNER
+allowlist and its User.telegramUserId mapping. Keep the identifier in protected
+runtime configuration only. Do not copy it into Git or Linear.
+
+For a separately authorized activation, set GPOINT_MONETIZATION_SCOPE=pilot,
+GPOINT_PAYMENT_PILOT_PRICING=true, and set both
+GPOINT_PAYMENT_PILOT_OWNER_ID and GPOINT_MONETIZATION_PILOT_IDS to the same
+verified single Telegram ID. Do not enable GPOINT_MONETIZATION_ALL_APPROVED,
+GPOINT_PRO_PURCHASE, GPOINT_PAYOUT_REQUESTS or enforcement. Preserve the
+approved normal Plus tariff, referral terms and revenue configuration.
+Enable purchase and accounting flags only after the release gates and support
+contact have been verified. This document does not authorize activation.
+
+The pilot creates a one-time 30-day Plus invoice without a Telegram
+subscription_period. It cannot renew for one Star. The server binds the payment
+to its reserved order, rejects recurring proof for this order, and records the
+paid interval once. A single pilot gift is reserved transactionally. Disable both purchase flags
+before removing pilot pricing or the allowlist. Preserve payment and refund recovery.
+
+The proposed public terms and support pages are /api/payment-help/terms and
+/api/payment-help/support on the deployed GPoint origin. Configure
+GPOINT_PAYMENT_TERMS_URL with the verified HTTPS terms URL. Configure
+GPOINT_PAYMENT_SUPPORT_URL with a staffed mailto: address or a public
+https://t.me/username contact. The bot's /paysupport command remains available
+when purchases are disabled. Verify the public pages and command after an
+approved deployment. No support contact has been approved or configured by this
+preparation. Telegram requires payment support and successful-payment proof
+before delivery. See https://core.telegram.org/bots/payments-stars and
+https://core.telegram.org/bots/api#edituserstarsubscription.

@@ -27,3 +27,11 @@ test('both plans retain the production monthly period in invoice requests', () =
     assert.equal(premiumInvoiceRequest('premium_test', 42, plan).subscription_period, 2592000);
   }
 });
+
+test('one-time pilot invoice has no Telegram subscription period', () => {
+  const invoice = premiumInvoiceRequest('premium_pilot_test', 1, PLUS_PLAN, true);
+  assert.equal(invoice.currency, 'XTR');
+  assert.equal(invoice.prices[0].amount, 1);
+  assert.equal('subscription_period' in invoice, false);
+  assert.equal(premiumInvoiceRequest('premium_normal', 240).subscription_period, PREMIUM_PERIOD);
+});
