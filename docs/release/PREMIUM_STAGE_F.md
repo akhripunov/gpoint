@@ -1,11 +1,32 @@
 # Stage F — Commercial validation
 
+## ME-111 — approved Free, Plus and Premium tariff grid
+
+Free provides the full Plus text-chat experience for 72 hours from the first
+entry after public launch, with 50 Points per UTC day. Qualified referral
+extensions use the Free allowance. Plus costs 499 Stars per 30 days and grants
+50 daily Points. Premium costs 999 Stars per 30 days and grants 100 daily Points.
+Both paid plans renew automatically until canceled. The only difference between
+Plus and Premium is the daily allowance. Approximate dollar prices vary by
+region and platform. Checkout always displays the exact Stars amount.
+
+To change paid plans, cancel renewal and wait until the paid period ends before
+purchasing the new plan. No prorating or additional charge applies. Existing
+access lasts through the paid period. Daily usage is shared across plans, so
+switching cannot replenish Points. Separately granted Points survive switches
+and daily resets. No new purchase is allowed while another contract is open or
+an expired recurring contract still needs confirmed cancellation.
+
+The existing 80/20 creator allocation, gifts and both referral programs remain
+unchanged. Feed, Reels and creator dashboards remain free. Pro, payouts and
+the payment pilot remain disabled. Public activation requires separate OWNER
+approval. This candidate makes no production changes.
+
 ## ME-111 — Points policy, local candidate
 
 The approved user-facing name is **Points**, abbreviated **pts** in compact
-displays. Free grants 50 daily Points during the 72-hour trial or a qualified
-referral extension. Plus grants 100 daily Points immediately on an active paid
-period. Plus costs 499 Stars for 30 days with optional automatic renewal.
+displays. The earlier candidate granted 50 Free and 100 Plus daily Points. The current
+OWNER-approved grid above supersedes that historical limit. Plus costs 499 Stars for 30 days with optional automatic renewal.
 Daily allowances reset at 00:00 UTC and do not carry over. A successful text
 reply consumes one Point across all models. Background calls do not consume
 additional Points. Feed, Reels and creator dashboards remain free.

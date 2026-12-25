@@ -52,10 +52,16 @@ test('daily and extra Points are atomic, idempotent, independent and tier-aware'
       chargeId: randomUUID(), startsAt: new Date('2026-12-25T00:00:00Z'), endsAt: new Date('2026-12-30T00:00:00Z') } });
     const upgraded = await pointsSnapshot(db, user.id, now);
     assert.equal(upgraded.tier, 'plus');
-    assert.equal(upgraded.dailyRemaining, 50);
+    assert.equal(upgraded.dailyRemaining, 0);
     assert.equal(upgraded.extraRemaining, 2);
     await db.premiumSubscriptionPeriod.update({ where: { id: period.id }, data: { refundedAt: now } });
     assert.equal((await pointsSnapshot(db, user.id, now)).dailyRemaining, 0);
+    await db.premiumSubscription.update({ where: { id: subscription.id }, data: { planVersion: 'gpoint-premium-monthly-v1', priceStars: 999 } });
+    await db.premiumSubscriptionPeriod.update({ where: { id: period.id }, data: { refundedAt: null } });
+    const premium = await pointsSnapshot(db, user.id, now);
+    assert.equal(premium.tier, 'premium');
+    assert.equal(premium.dailyRemaining, 50);
+    assert.equal(premium.extraRemaining, 2);
     await db.premiumSubscriptionPeriod.delete({ where: { id: period.id } });
     await db.premiumSubscription.delete({ where: { id: subscription.id } });
     await db.telegramStarsPayment.delete({ where: { id: payment.id } });

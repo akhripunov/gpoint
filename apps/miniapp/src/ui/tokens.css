@@ -1138,6 +1138,9 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .premium-explore-button:focus-visible,.premium-retry:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:3px}
 .premium-retry{justify-self:center;min-height:32px;border:0;background:transparent;color:var(--gpoint-text-secondary);font:500 12px/16px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:underline}
 .premium-information{display:grid;gap:10px;min-width:0}
+.premium-plan-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin:10px 0}
+.premium-plan-option{display:grid;align-content:start;gap:7px;min-width:0;padding:12px;border:1px solid rgba(232,178,166,.4);border-radius:var(--gpoint-radius-xl);background:rgba(232,178,166,.05)}
+.premium-plan-price{color:var(--gpoint-text-primary);font:700 24px/30px Inter,system-ui,sans-serif}
 .premium-card-skeleton{min-height:100px;display:grid;gap:12px;align-content:space-between}
 .premium-card-skeleton span{height:16px;border-radius:8px;background:rgba(232,178,166,.12)}
 .premium-card-skeleton span:first-child{width:65%;height:22px}

@@ -5,7 +5,7 @@ test('Points policy uses UTC days and configured text cost', async () => {
   const modulePath = '../src/points-policy.js';
   const policy = await import(modulePath).catch(() => null);
   assert.ok(policy, 'Points policy must exist');
-  assert.deepEqual(policy.POINTS_LIMITS, { free: 50, plus: 100 });
+  assert.deepEqual(policy.POINTS_LIMITS, { free: 50, plus: 50, premium: 100 });
   assert.equal(policy.POINTS_COSTS.text, 1);
   assert.deepEqual(policy.pointsWindow(new Date('2026-12-25T23:59:59.999Z')), {
     dayKey: '2026-12-25', resetsAt: '2026-12-26T00:00:00.000Z',
@@ -16,7 +16,7 @@ test('upgrading preserves usage and reserved points; downgrading cannot create p
   const modulePath = '../src/points-policy.js';
   const policy = await import(modulePath).catch(() => null);
   assert.ok(policy, 'Points policy must exist');
-  assert.equal(policy.pointsRemaining('plus', 45, 3), 52);
+  assert.equal(policy.pointsRemaining('plus', 45, 3), 2);
   assert.equal(policy.pointsRemaining('free', 70, 2), 0);
   assert.equal(policy.pointsRemaining('free', 0, 0), 50);
 });

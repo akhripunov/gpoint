@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-for (const tier of ['free', 'plus'] as const) {
+for (const tier of ['free', 'plus', 'premium'] as const) {
   test('Points balance and exhausted ' + tier + ' chat', async ({ page }) => {
     await page.route('https://telegram.org/js/telegram-web-app.js', route => route.abort());
     const apiOrigin = new URL(process.env.GPOINT_E2E_API_URL ?? 'http://127.0.0.1:3013').origin;
@@ -16,7 +16,7 @@ for (const tier of ['free', 'plus'] as const) {
         '/messages/unread': { items: [], totalUnread: 0 },
         '/me/access': { status: tier === 'plus' ? 'SUBSCRIPTION_ACTIVE' : 'FREE_TRIAL', enforcementEnabled: true,
           serverNow: '2026-12-25T12:00:00.000Z',
-          points: { tier, dailyLimit: tier === 'plus' ? 100 : 50, dailyRemaining: 0, extraRemaining: 0,
+          points: { tier, dailyLimit: tier === 'premium' ? 100 : 50, dailyRemaining: 0, extraRemaining: 0,
             remaining: 0, resetsAt: '2026-12-26T00:00:00.000Z' } },
       };
       await route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*',
@@ -24,7 +24,7 @@ for (const tier of ['free', 'plus'] as const) {
     });
     await page.goto('/model/kristina');
     await page.getByRole('button', { name: 'Message Kristina' }).click();
-    await expect(page.getByText('Points: 0 pts · ' + (tier === 'plus' ? 'Plus' : 'Free'))).toBeVisible();
+    await expect(page.getByText('Points: 0 pts · ' + (tier === 'premium' ? 'Premium' : tier === 'plus' ? 'Plus' : 'Free'))).toBeVisible();
     await expect(page.getByRole('region', { name: 'Points limit reached' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Invite a friend' })).toHaveCount(tier === 'free' ? 1 : 0);
     await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();

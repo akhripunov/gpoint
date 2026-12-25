@@ -1,7 +1,7 @@
 export { pointsPolicyApproved } from './monetization-environment.js';
 
 // One policy for API admission and the values returned to the existing UI.
-export const POINTS_LIMITS = { free: 50, plus: 100 } as const;
+export const POINTS_LIMITS = { free: 50, plus: 50, premium: 100 } as const;
 export const POINTS_COSTS = { text: 1 } as const;
 export type PointsTier = keyof typeof POINTS_LIMITS;
 

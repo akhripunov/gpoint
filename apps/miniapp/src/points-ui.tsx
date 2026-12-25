@@ -7,7 +7,7 @@ export function PointsStatus({ points, serverNow, elapsedMs }: { points: PointsD
   const hours = Math.floor(minutes / 60);
   const time = hours ? reset.format(hours, 'hour') : reset.format(minutes, 'minute');
   return <div className="points-status" role="status">
-    <p>{tr('Points')}: {points.remaining} pts · {points.tier === 'plus' ? 'Plus' : 'Free'}</p>
+    <p>{tr('Points')}: {points.remaining} pts · {points.tier === 'premium' ? 'Premium' : points.tier === 'plus' ? 'Plus' : 'Free'}</p>
     <p>{tr('Daily Points')}: {points.dailyRemaining}/{points.dailyLimit} pts</p>
     {points.extraRemaining > 0 && <p>{tr('Additional Points')}: {points.extraRemaining} pts</p>}
     <p>{tr('Daily limit resets')}: {time}</p>

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { allocatePoints, POINTS_COSTS, POINTS_LIMITS, pointsRemaining, pointsWindow, type CreditAllocation, type PointsCredit, type PointsTier } from './points-policy.js';
-import { PLUS_PLAN, PRO_PLAN } from './premium-plans.js';
+import { PLUS_PLAN, PREMIUM_TIER_PLAN, PRO_PLAN } from './premium-plans.js';
 
 type Tx = Prisma.TransactionClient;
 type Reservation = { dayKey: string; dailyAmount: number; allocations: CreditAllocation[]; status: string; creatorId: string; payloadHash: string; leaseToken: string | null; leaseUntil: Date | null; responseId: string | null };
@@ -12,10 +12,11 @@ async function lockUser(tx: Tx, userId: string) {
 }
 async function tierAt(tx: Tx, userId: string, now: Date): Promise<PointsTier> {
   const paid = await tx.premiumSubscriptionPeriod.findFirst({ where: {
-    subscription: { userId, authorizationEnvironment: 'production', planVersion: { in: [PLUS_PLAN, PRO_PLAN] } },
+    subscription: { userId, authorizationEnvironment: 'production', planVersion: { in: [PLUS_PLAN, PREMIUM_TIER_PLAN, PRO_PLAN] } },
     refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now },
-  }, select: { id: true } });
-  return paid ? 'plus' : 'free';
+  }, select: { subscription: { select: { planVersion: true } } } });
+  // Historical Pro obligations retain their previous 100-Point allowance.
+  return !paid ? 'free' : paid.subscription.planVersion === PLUS_PLAN ? 'plus' : 'premium';
 }
 async function reservation(tx: Tx, userId: string, id: string) {
   const rows = await tx.$queryRaw<Reservation[]>`SELECT "dayKey", "dailyAmount", allocations, status, "creatorId", "payloadHash", "leaseToken", "leaseUntil", "responseId"

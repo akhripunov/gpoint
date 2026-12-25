@@ -331,7 +331,7 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
         </ThreadPrimitive.Viewport>
         {(showTrialEndedPreview || accessExpired) && <TrialEndedPanel onInviteFriends={onInviteFriends} preview={showTrialEndedPreview} />}
         {points && access.data && !accessExpired && <PointsStatus points={points} serverNow={access.data.serverNow} elapsedMs={access.elapsedMs} />}
-        {pointsExhausted && !accessExpired && <PointsExhaustedPanel plus={points?.tier === 'plus'} onInviteFriends={onInviteFriends} />}
+        {pointsExhausted && !accessExpired && <PointsExhaustedPanel plus={points?.tier !== 'free'} onInviteFriends={onInviteFriends} />}
         <div style={{ display: accessExpired ? "none" : "contents" }}><SubscriberComposer creatorName={model.data.displayName} creatorId={model.data.id} allowGift={canSendGift} /></div>
         </ThreadPrimitive.Root>
         </AssistantRuntimeProvider>
