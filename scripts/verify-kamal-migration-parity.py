@@ -267,6 +267,18 @@ def migration_identifiers(path, *, prisma_directory, repo_root):
     for match in re.finditer(r"\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\w\".]+)", source, re.IGNORECASE):
         table = match.group(1).split(".")[-1].strip('"')
         identifiers.add(table)
+    # Constraint and index changes affect existing tables too. Include quoted
+    # identifiers from the statement so checks and partial-index predicates are
+    # covered by the same exact-checksum approval gate as column changes.
+    for pattern in (
+        r"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\w\".]+)[^;]*?\b(?:ADD|DROP)\s+CONSTRAINT\b[^;]*",
+        r"\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?[\w\".]+\s+ON\s+(?:ONLY\s+)?([\w\".]+)[^;]*",
+    ):
+        for match in re.finditer(pattern, source, re.IGNORECASE):
+            table = match.group(1).split(".")[-1].strip('"')
+            tables.add(table)
+            identifiers.add(table)
+            identifiers.update(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"', match.group(0)))
     # Prisma SQL data migrations can touch existing tables without defining or
     # altering schema. Track those references too, including statements inside
     # PostgreSQL DO blocks, so a pending migration has a known dependency set.

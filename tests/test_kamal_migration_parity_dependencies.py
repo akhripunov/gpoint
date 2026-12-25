@@ -173,6 +173,29 @@ def test_checksum_mismatch_blocks_even_when_listed(tmp_path):
         run_live(repo, baseline, candidate)
 
 
+@pytest.mark.parametrize("sql", [
+    'ALTER TABLE "GiftOrder" ADD CONSTRAINT "gift_check" CHECK ("amountStars" > 0);',
+    'ALTER TABLE "GiftOrder" DROP CONSTRAINT "gift_check";',
+    'CREATE UNIQUE INDEX "pilot_idx" ON "GiftOrder" ("senderId") WHERE "contractVersion" = \'pilot\';',
+])
+def test_existing_table_constraint_and_index_require_exact_approval(tmp_path, sql):
+    source = 'await db.giftOrder.findMany();\n'
+    repo, baseline, candidate = build_repo(tmp_path, source, migration_sql=sql)
+    for verify in (run_static, run_live):
+        with pytest.raises(ValueError, match="UNSAFE_SCHEMA_DEPENDENCY"):
+            verify(repo, baseline, candidate)
+
+
+def test_approved_constraint_and_index_are_recognized(tmp_path):
+    sql = '''ALTER TABLE "GiftOrder" DROP CONSTRAINT "gift_check";
+ALTER TABLE "GiftOrder" ADD CONSTRAINT "gift_check" CHECK ("amountStars" > 0);
+CREATE UNIQUE INDEX "pilot_idx" ON "GiftOrder" ("senderId") WHERE "contractVersion" = 'pilot';'''
+    repo, baseline, candidate = build_repo(
+        tmp_path, 'await db.giftOrder.findMany();\n', migration_sql=sql,
+        allowlist=lambda digest: digest)
+    both(repo, baseline, candidate)
+
+
 def test_unknown_baseline_is_rejected(tmp_path):
     repo, baseline, candidate = build_repo(
         tmp_path, REAL_DEPENDENCY, allowlist=lambda digest: digest)
