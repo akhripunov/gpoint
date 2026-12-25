@@ -1,14 +1,18 @@
-// Preview only. Financial posting requires an approved activity measure and period close.
-export function previewCreatorPool(stars: number, activity: Array<{ creatorId: string; weight: number }>, refunded = false) {
-  if (!Number.isSafeInteger(stars) || stars < 0 || activity.some(a => !a.creatorId || !Number.isSafeInteger(a.weight) || a.weight <= 0) ||
-      new Set(activity.map(a => a.creatorId)).size !== activity.length) throw new Error('INVALID_POOL_INPUT');
-  const pool = refunded ? 0 : Number(BigInt(stars) * 2000n / 10000n);
-  const total = activity.reduce((n, a) => n + BigInt(a.weight), 0n);
-  if (!total) return { pool, allocations: [], unallocated: pool };
-  const rows = activity.map(a => ({ creatorId: a.creatorId, amount: Number(BigInt(pool) * BigInt(a.weight) / total),
-    remainder: BigInt(pool) * BigInt(a.weight) % total }));
-  let left = pool - rows.reduce((n, a) => n + a.amount, 0);
-  rows.sort((a,b) => a.remainder === b.remainder ? (a.creatorId < b.creatorId ? -1 : 1) : a.remainder > b.remainder ? -1 : 1);
-  for (const row of rows) if (left > 0) { row.amount++; left--; }
-  return { pool, allocations: rows.map(({ creatorId, amount }) => ({ creatorId, amount })), unallocated: 0 };
+// Each distinct creator receives an equal share of this paid period's pool.
+export function distributeRevenue(received: bigint, creatorIds: readonly string[]) {
+  if (received < 0n || creatorIds.some(id => !id)) throw new Error('INVALID_REVENUE');
+  const ids = [...new Set(creatorIds)].sort();
+  if (!ids.length) return { platform: received, pool: 0n, unallocated: 0n, creators: [] as { creatorId: string; amount: bigint }[] };
+  const pool = received / 5n, count = BigInt(ids.length);
+  const share = pool / count, remainder = pool % count;
+  const creators = ids.map((creatorId, index) => ({ creatorId, amount: share + (BigInt(index) < remainder ? 1n : 0n) }));
+  return { platform: received - pool, pool, unallocated: 0n, creators };
+}
+
+// Whole-Star preview of the same policy. Posting uses nanostars.
+export function previewCreatorPool(stars: number, creatorIds: readonly string[], refunded = false) {
+  if (!Number.isSafeInteger(stars) || stars < 0) throw new Error('INVALID_POOL_INPUT');
+  const split = distributeRevenue(refunded ? 0n : BigInt(stars), creatorIds);
+  return { pool: Number(split.pool), allocations: split.creators.map(c => ({ creatorId: c.creatorId, amount: Number(c.amount) })),
+    unallocated: Number(split.unallocated) };
 }

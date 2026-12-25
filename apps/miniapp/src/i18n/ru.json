@@ -246,7 +246,7 @@
   "GPoint home": "Главная GPoint",
   "GPoint is connected and ready to import new posts automatically.": "GPoint подключён и готов автоматически импортировать публикации.",
   "GPoint member": "Участник GPoint",
-  "GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.": "GPoint делится 20% каждой подписки с авторами ИИ-персонажей, с которыми общается подписчик. Чем активнее общение с вашим ИИ, тем больше ваша доля подписки.",
+  "GPoint shares 20% of each paid subscription period equally among the distinct creators the subscriber chats with. Message count does not affect the share. If there are no chats, GPoint keeps 100%.": "GPoint поровну распределяет 20% каждого оплаченного периода подписки между уникальными авторами, с чьими ИИ-персонажами общался подписчик. Число сообщений не влияет на долю. Если диалогов не было, 100% получает GPoint.",
   "Get 3 extra free days per active referral.": "Получайте 3 бесплатных дня за каждого активного приглашённого.",
   "Get 3 free days": "Получить 3 бесплатных дня",
   "Gift": "Подарок",

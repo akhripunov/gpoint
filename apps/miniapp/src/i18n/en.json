@@ -239,7 +239,7 @@
   "GPoint home": "GPoint home",
   "GPoint is connected and ready to import new posts automatically.": "GPoint is connected and ready to import new posts automatically.",
   "GPoint member": "GPoint member",
-  "GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.": "GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.",
+  "GPoint shares 20% of each paid subscription period equally among the distinct creators the subscriber chats with. Message count does not affect the share. If there are no chats, GPoint keeps 100%.": "GPoint shares 20% of each paid subscription period equally among the distinct creators the subscriber chats with. Message count does not affect the share. If there are no chats, GPoint keeps 100%.",
   "Get 3 extra free days per active referral.": "Get 3 extra free days per active referral.",
   "Get 3 free days": "Get 3 free days",
   "Gift": "Gift",

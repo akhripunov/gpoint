@@ -1225,7 +1225,7 @@ function CreatorConversationsEarningsDetails({ onBack, revenue }: { onBack: () =
     </header>
     <section className="creator-conversation-how" aria-label={tr("How it works")}>
       <h3>{tr("How it works")}</h3>
-      <p>{tr("GPoint shares 20% of each subscription with the creators whose AI personas the subscriber chats with. The more a subscriber interacts with your AI, the larger your share of their subscription.")}</p>
+      <p>{tr("GPoint shares 20% of each paid subscription period equally among the distinct creators the subscriber chats with. Message count does not affect the share. If there are no chats, GPoint keeps 100%.")}</p>
     </section>
     <section className="creator-conversation-distribution" aria-label={tr("Revenue distribution")}>
       <div className="creator-conversation-section-heading"><h3>{tr("Revenue distribution")}</h3><span>{tr("This month")}</span></div>

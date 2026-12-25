@@ -2,6 +2,8 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { productionMonetizationConfigured } from './monetization-environment.js';
 import { completedReferralExchange } from './user-referral.js';
 import { createErosEngineClient, type ErosHistoryMessage } from './eros-adapter.js';
+import { distributeRevenue } from './creator-pool-policy.js';
+export { distributeRevenue } from './creator-pool-policy.js';
 
 const NANO = 1_000_000_000n;
 export function revenueStart(env: NodeJS.ProcessEnv = process.env): Date | null {
@@ -19,19 +21,6 @@ const serial = async <T>(db: PrismaClient, fn: (tx: Prisma.TransactionClient) =>
     }
   }
 };
-// Largest remainder, in nanostars, with stable creator-ID tie breaking.
-export function distributeRevenue(received: bigint, weights: { creatorId: string; count: number }[]) {
-  if (received < 0n || weights.some(w => !w.creatorId || !Number.isSafeInteger(w.count) || w.count <= 0) ||
-      new Set(weights.map(w => w.creatorId)).size !== weights.length) throw Error('INVALID_REVENUE');
-  const pool = received / 5n, platform = received - pool;
-  const total = weights.reduce((n,w) => n + BigInt(w.count), 0n);
-  if (!total) return { platform, pool, unallocated: pool, creators: [] as { creatorId: string; amount: bigint }[] };
-  const rows = weights.map(w => ({ creatorId: w.creatorId, amount: pool*BigInt(w.count)/total, remainder: pool*BigInt(w.count)%total }));
-  let left = pool - rows.reduce((n,r) => n+r.amount,0n);
-  rows.sort((a,b) => a.remainder === b.remainder ? (a.creatorId < b.creatorId ? -1 : 1) : a.remainder > b.remainder ? -1 : 1);
-  for (const row of rows) if (left > 0n) { row.amount++; left--; }
-  return { platform, pool, unallocated: 0n, creators: rows.map(({creatorId,amount}) => ({creatorId,amount})) };
-}
 const event = (periodId: string, key: string, kind: string, amountNano: bigint, recipientId?: string, reversesKey?: string) =>
   ({ periodId, sourceKey: `${periodId}:${key}`, kind, amountStars: 0, amountNano, recipientId, reversesKey, createdAt: new Date() });
 // Called only for a verified bot transaction after matching the bound order.
@@ -85,8 +74,8 @@ export async function closeRevenuePeriod(db: PrismaClient, periodId: string, now
     const receipt = await tx.premiumFinancialEvent.findUnique({ where: { sourceKey: `${periodId}:receipt` } });
     if (!receipt || receipt.amountNano === null || period.refundedAt) throw Error('RECEIPT_UNAVAILABLE_OR_REFUNDED');
     if (await tx.creatorRevenueIntent.count({ where: { userId: period.subscription.userId, createdAt: { gte: period.startsAt, lt: period.endsAt } } })) throw Error('PENDING_REVENUE_INTENTS');
-    const counts = await tx.creatorRevenueActivity.groupBy({ by: ['creatorId'], where: { periodId }, _count: { _all: true } });
-    const split = distributeRevenue(receipt.amountNano, counts.map(c => ({ creatorId: c.creatorId, count: c._count._all })));
+    const creators = await tx.creatorRevenueActivity.groupBy({ by: ['creatorId'], where: { periodId } });
+    const split = distributeRevenue(receipt.amountNano, creators.map(c => c.creatorId));
     await tx.premiumFinancialEvent.createMany({ data: [event(periodId,'platform','PLATFORM_CREDIT',split.platform),
       ...(split.unallocated ? [event(periodId,'unallocated','UNALLOCATED',split.unallocated)] : []),
       ...split.creators.filter(c => c.amount > 0n).map(c => event(periodId,'creator:'+c.creatorId,'CREATOR_CREDIT',c.amount,c.creatorId)),
@@ -142,11 +131,9 @@ export async function creatorRevenueSummary(db: PrismaClient, creatorId: string,
     include: { events: { where: { kind: 'RECEIPT' } }, revenueActivity: { select: { creatorId: true } } } });
   let estimated = 0n, missingReceipt = false;
   for (const p of periods) {
-    const counts = new Map<string,number>();
-    for (const a of p.revenueActivity) counts.set(a.creatorId,(counts.get(a.creatorId) ?? 0)+1);
     const receipt = p.events[0]?.amountNano;
     if (receipt == null) { missingReceipt = true; continue; }
-    const split = distributeRevenue(receipt,[...counts].map(([creatorId,count]) => ({creatorId,count})));
+    const split = distributeRevenue(receipt,p.revenueActivity.map(a => a.creatorId));
     estimated += split.creators.find(c => c.creatorId === creatorId)?.amount ?? 0n;
   }
   return { estimatedNanoStars: missingReceipt ? null : estimated.toString(), confirmedNanoStars: confirmed.toString(), adjustmentsNanoStars: adjustments.toString(),

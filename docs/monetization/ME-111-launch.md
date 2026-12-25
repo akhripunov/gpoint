@@ -14,7 +14,7 @@ The OWNER confirmed both production pilot payments and ledger entries. Pilot Plu
 
 Feed and Reels remain free. Plus uses Telegram Stars recurring invoices, with the existing 30-day period. Prices must be explicitly configured. The existing reference ceilings are 240 and 720 Stars respectively. Pro requires an explicit larger AI admission budget than Plus and a working configured distributed cost policy. These limits are operational configuration and require OWNER approval before activation.
 
-GPoint gifts are internal virtual gifts paid in Stars, not native Telegram Gifts. Gift credits use the existing 80% creator / 20% platform split. Subscription conversation revenue follows the existing 20% creator pool / 80% platform model, distributed by completed eligible exchanges. Unallocated amounts remain unallocated. Amounts are accounted in integer nanostars. Referral rules and launch gates are described below.
+GPoint gifts are internal virtual gifts paid in Stars, not native Telegram Gifts. Gift credits use the approved 80% creator / 20% platform split. For each subscriber and paid period, GPoint receives 80% and the remaining 20% is divided equally among the distinct creators the subscriber conversed with. Message counts do not affect shares. With no eligible conversations, GPoint receives 100%. Amounts are accounted in integer nanostars. Referral rules and launch gates are described below.
 
 Only verified Telegram sessions can purchase. Prices, payer, recipient and payload are resolved or checked server-side. Payment proofs are bound to the bot identity and reconciled with Telegram transactions. Duplicate delivery does not duplicate credits. Refunds reverse ledger entries. Paid periods survive cancellation until expiry. Turning off new purchases does not erase existing obligations.
 
@@ -80,7 +80,7 @@ Test-bot accounts are intentionally excluded from creator revenue activity. Exer
 
 ## Public launch gates — 25 December 2026
 
-Commercial gift catalog remains Heart 50, Rose 100, Teddy 500 and Diamond 1,000 Stars. Custom gifts must be multiples of 5 Stars, from 5 to 10,000. Gift credits split 80% to the creator and 20% to GPoint. The subscription creator pool is 20% and the platform share is 80%, with eligible exchanges determining allocation. Referral commission is an additional GPoint expense.
+Commercial gift catalog remains Heart 50, Rose 100, Teddy 500 and Diamond 1,000 Stars. Custom gifts must be multiples of 5 Stars, from 5 to 10,000. Gift credits split 80% to the creator and 20% to GPoint. Subscription shares are calculated independently for each user and paid period, using distinct eligible creators. Referral commission is an additional GPoint expense.
 
 The commercial price requires regional checkout verification. Public activation requires explicit approval of the all-user scope, price, entitlement enforcement and validated AI cost limits. Verify the production bot's actual Fragment eligibility and available rewards, and independently verify the TON USDT master before any manual settlement. Telegram terms §6.2.4 allow withholding for up to 21 days and possible debits. §7.2 also covers indirect wallet interaction. The manual-only payout workflow has no TON Connect integration, so its compliance remains unconfirmed. Keep payout requests disabled pending a compliant decision.
 
