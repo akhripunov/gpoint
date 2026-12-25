@@ -11,6 +11,8 @@ servers:
       clear:
         RELEASE_SHA: <%= ENV.fetch("GPOINT_APP_SOURCE_SHA") %>
         GPOINT_WEB_TELEGRAM_LOGIN_ENABLED: "true"
+        GPOINT_PAYMENT_SUPPORT_URL: "https://t.me/gpointhelpbot"
+        GPOINT_PAYMENT_TERMS_URL: "https://gpoint.one/api/payment-help/terms"
     options:
       network:
         - shared_internal
