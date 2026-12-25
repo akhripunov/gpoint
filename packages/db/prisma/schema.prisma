@@ -5,6 +5,38 @@ datasource db {
   provider = "postgresql"
   url = env("DATABASE_URL")
 }
+
+// Telegram forum topics are bound to one support ticket. Closed tickets keep
+// their history while openUserId enforces one open ticket per Telegram user.
+model TelegramSupportTicket {
+  id            String   @id @default(cuid())
+  openUserId    String?  @unique
+  telegramUserId String
+  groupId       String
+  topicId       Int?
+  topicState    String   @default("PENDING")
+  category      String
+  status        String   @default("OPEN")
+  createdAt     DateTime @default(now())
+  closedAt      DateTime?
+  messages      TelegramSupportMessage[]
+
+  @@unique([groupId, topicId])
+}
+
+model TelegramSupportMessage {
+  id            String   @id @default(cuid())
+  ticketId      String
+  ticket        TelegramSupportTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  sourceKey     String   @unique
+  senderId      String
+  senderRole    String
+  text          String
+  deliveryState String   @default("PENDING")
+  createdAt     DateTime @default(now())
+
+  @@index([ticketId, createdAt])
+}
 model User {
   id String @id @default(cuid())
   telegramUserId BigInt @unique

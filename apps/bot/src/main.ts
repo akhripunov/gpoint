@@ -1,4 +1,5 @@
 import { Api, Bot, InlineKeyboard } from 'grammy';
+import { startDedicatedSupportBot } from './support-tickets.js';
 import { forwardCodexStart } from './codex-start.js';
 import { startBotReadinessServer } from './bot-readiness.js';
 import { telegramInternalUrl } from './telegram-api-url.js';
@@ -32,7 +33,19 @@ if (!token) {
   const starsRecoveryApi = starsTestMode ? new Api(token, { environment: 'test', timeoutSeconds: 10 }) : null;
   const starsCheckoutApi = starsTestMode ? new Api(token, { environment: 'test', timeoutSeconds: 4 }) : null;
   let pollingStarted = false;
-  const readinessServer = startBotReadinessServer(() => pollingStarted && bot.isRunning());
+  let supportPollingStarted = false;
+  const supportRequired = production && process.env.GPOINT_SUPPORT_ENABLED === 'true';
+  const readinessServer = startBotReadinessServer(() => pollingStarted && bot.isRunning() && (!supportRequired || supportPollingStarted));
+  if (supportRequired) {
+    void startDedicatedSupportBot({
+      url: telegramInternalUrl('support', { baseUrl: process.env.GPOINT_INGEST_URL, production })?.toString(),
+      secret: webhookSecret,
+      onReady: ready => { supportPollingStarted = ready; },
+    }).catch(() => {
+      supportPollingStarted = false;
+      console.error('[GPoint] Dedicated support bot unavailable; check configuration and identity');
+    });
+  }
   const menuLaunchUrl = miniAppLaunchUrl(publicAppUrl);
   const openKeyboard = new InlineKeyboard().webApp('Open GPoint', menuLaunchUrl);
 
