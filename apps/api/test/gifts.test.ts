@@ -131,11 +131,15 @@ test('a ledger failure rolls back payment and reconciliation can recover the con
   const payment = await db.telegramStarsPayment.findUniqueOrThrow({ where: { id: created.paymentId } });
   const proof = { updateId: 2, telegramUserId: payment.payerTelegramUserId.toString(), payment: {
     invoicePayload: payment.invoicePayload, currency: 'XTR', totalAmount: 75, telegramPaymentChargeId: 'charge-' + randomUUID() } };
+  assert.deepEqual(await stars.preCheckout(secretHeaders, { query: {
+    id: 'checkout-' + randomUUID(), telegramUserId: payment.payerTelegramUserId.toString(),
+    invoicePayload: payment.invoicePayload, currency: 'XTR', totalAmount: 75,
+  } }), { ok: true });
   await db.$executeRawUnsafe(`CREATE FUNCTION "gift_test_fail"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test failure'; END; $$`);
   await db.$executeRawUnsafe(`CREATE TRIGGER "gift_test_fail" BEFORE INSERT ON "GiftLedgerEntry" FOR EACH ROW EXECUTE FUNCTION "gift_test_fail"()`);
   try {
     await assert.rejects(() => stars.successfulPayment(secretHeaders, proof));
-    assert.equal((await db.telegramStarsPayment.findUniqueOrThrow({ where: { id: payment.id } })).status, 'PENDING');
+    assert.equal((await db.telegramStarsPayment.findUniqueOrThrow({ where: { id: payment.id } })).status, 'CHECKOUT_PENDING');
     assert.equal(await db.giftLedgerEntry.count({ where: { orderId: created.id } }), 0);
   } finally {
     await db.$executeRawUnsafe(`DROP TRIGGER "gift_test_fail" ON "GiftLedgerEntry"`);

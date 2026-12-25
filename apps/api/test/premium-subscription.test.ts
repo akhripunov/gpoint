@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { premiumFlags, premiumInvoiceRequest, PREMIUM_PERIOD } from '../src/premium-subscription.js';
+import { PLUS_PLAN, PRO_PLAN } from '../src/premium-plans.js';
 
 test('Premium flags fail closed in production, on remote DB, and without price', () => {
   const env = { NODE_ENV: 'test', DATABASE_URL: 'postgresql://localhost/gpoint_test',
@@ -19,4 +20,10 @@ test('subscription invoice uses server plan and Telegram monthly period', () => 
   assert.equal(invoice.prices[0].amount, 42);
   assert.throws(() => premiumInvoiceRequest('premium_test', 0));
   assert.throws(() => premiumInvoiceRequest('premium_test', 10001));
+});
+
+test('both plans retain the production monthly period in invoice requests', () => {
+  for (const plan of [PLUS_PLAN, PRO_PLAN]) {
+    assert.equal(premiumInvoiceRequest('premium_test', 42, plan).subscription_period, 2592000);
+  }
 });
