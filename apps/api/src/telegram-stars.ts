@@ -1,10 +1,10 @@
-import { productionMonetizationConfigured } from './monetization-environment.js';
+import { paymentPilotOwner, productionMonetizationConfigured } from './monetization-environment.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Param, Post, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { resolveVerifiedTelegramTestSession } from './session.js';
 import { giftOrderAuthorized, giftPurchaseEnvironment } from './gift-policy.js';
-import { postGiftLedger } from './gift-ledger.js';
+import { GIFT_PILOT_CONTRACT, postGiftLedger } from './gift-ledger.js';
 
 const prisma = new PrismaClient();
 const TEST_AMOUNT_STARS = 1;
@@ -157,6 +157,7 @@ async function giftCheckoutAllowed(paymentId: string) {
   const gift = await prisma.giftOrder.findUnique({ where: { paymentId } });
   if (!gift) return !productionMonetizationConfigured();
   if (!giftOrderAuthorized(gift) || giftPurchaseEnvironment(gift.payerTelegramUserId.toString()) !== gift.environment) return false;
+  if (gift.contractVersion === GIFT_PILOT_CONTRACT && !paymentPilotOwner(gift.payerTelegramUserId.toString())) return false;
   return Boolean(await prisma.creator.findFirst({ where: { id: gift.recipientCreatorId,
     profile: { status: 'APPROVED', isTestPersona: false }, NOT: { owners: { some: { userId: gift.senderId } } } }, select: { id: true } }));
 }
@@ -424,7 +425,7 @@ async function recordTelegramTransaction(transaction: unknown) {
     invoicePayload: source.invoice_payload, currency: 'XTR', totalAmount: transaction.amount, telegramPaymentChargeId: transaction.id,
   } });
   const gift = await prisma.giftOrder.findUnique({ where: { paymentId: order.id }, include: { entries: true } });
-  if (gift && (gift.entries.filter(e => e.operation === 'CREDIT').length !== 2 ||
+  if (gift && (gift.entries.filter(e => e.operation === 'CREDIT').length !== (gift.platformStars > 0 ? 2 : 1) ||
       !['DELIVERED', 'REFUNDED'].includes(gift.deliveryStatus) ||
       gift.entries.filter(e => e.operation === 'CREDIT').reduce((sum, e) => sum + e.amountStars, 0) !== order.expectedAmountStars)) {
     await reconciliationIssue(`ledger-mismatch:${gift.id}`, 'PAYMENT_LEDGER_OR_DELIVERY_MISMATCH', gift.id);

@@ -4,7 +4,7 @@ import { installMiniAppBrowserMocks } from './miniapp-mocks';
 const cors = { 'access-control-allow-origin': 'http://127.0.0.1:5389', 'access-control-allow-credentials': 'true',
   'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
 
-test('Plus and Pro use separate server plans and wait for confirmation', async ({ page }) => {
+test('only Plus is offered and payment waits for confirmation', async ({ page }) => {
   await installMiniAppBrowserMocks(page);
   await page.route('http://127.0.0.1:5399/premium/**', async route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
@@ -12,9 +12,9 @@ test('Plus and Pro use separate server plans and wait for confirmation', async (
       status: 'NONE', planVersion: 'premium-monthly-v1', priceStars: 240, purchaseAvailable: true,
       renewalStatus: 'UNKNOWN', plans: [
         { id: 'premium-monthly-v1', name: 'GPoint Plus', priceStars: 240, purchaseAvailable: true },
-        { id: 'gpoint-pro-reserved-v1', name: 'GPoint Pro', priceStars: 720, purchaseAvailable: true }
+        { id: 'gpoint-pro-reserved-v1', name: 'GPoint Pro', priceStars: 720, purchaseAvailable: false }
       ] } });
-    expect((await route.request().postDataJSON()).planVersion).toBe('gpoint-pro-reserved-v1');
+    expect((await route.request().postDataJSON()).planVersion).toBe('premium-monthly-v1');
     return route.fulfill({ headers: cors, json: { invoiceUrl: 'https://t.me/$test', subscriptionId: 'fixture' } });
   });
   await page.goto('/');
@@ -23,7 +23,8 @@ test('Plus and Pro use separate server plans and wait for confirmation', async (
   const card = page.getByRole('region', { name: 'GPoint Premium' });
   await card.getByRole('button', { name: 'Explore Premium' }).click();
   await expect(card.getByRole('button', { name: 'Subscribe', exact: true })).toBeVisible();
-  await card.getByRole('button', { name: /GPoint Pro/ }).click();
+  await expect(card.getByText('GPoint Pro')).toHaveCount(0);
+  await card.getByRole('button', { name: 'Subscribe', exact: true }).click();
   await expect(card.getByText('Payment awaiting server confirmation.')).toBeVisible();
 });
 

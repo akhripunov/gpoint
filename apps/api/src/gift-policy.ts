@@ -1,9 +1,9 @@
 import { paymentSupportUrl, paymentTermsUrl } from './payment-support.js';
-import { productionMonetizationConfigured, productionPilotAllowed, telegramIdentityFingerprint } from './monetization-environment.js';
+import { productionMonetizationConfigured, paymentPurchaseAllowed, telegramIdentityFingerprint } from './monetization-environment.js';
 
 export function giftPurchaseEnvironment(userId: string, env: NodeJS.ProcessEnv = process.env): 'TEST' | 'PRODUCTION' | null {
   if (productionMonetizationConfigured(env) && env.GPOINT_MONETIZATION_PAYMENTS_APPROVED === 'true' &&
-      env.GPOINT_GIFTS_PURCHASE === 'true' && paymentSupportUrl(env) && paymentTermsUrl(env) && productionPilotAllowed(userId, env)) return 'PRODUCTION';
+      env.GPOINT_GIFTS_PURCHASE === 'true' && paymentSupportUrl(env) && paymentTermsUrl(env) && paymentPurchaseAllowed(userId, env)) return 'PRODUCTION';
   if (env.NODE_ENV !== 'test' || env.GPOINT_TELEGRAM_STARS_TEST_MODE !== 'true' || !env.GPOINT_TELEGRAM_STARS_TEST_BOT_TOKEN) return null;
   try {
     const db = new URL(env.DATABASE_URL ?? '');

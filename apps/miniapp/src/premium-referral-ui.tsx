@@ -100,7 +100,7 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
           {!previewState && premium.isPending && !premium.isError && <p role="status">{tr("Loading subscription details…")}</p>}
           {!previewState && premium.isError && <p role="status">{tr("Subscription details unavailable.")} <button className="premium-retry" type="button" onClick={() => void premium.refetch()}>{tr("Retry")}</button></p>}
           {!previewState && premium.data && <div>
-            <p>{premium.data.planVersion === 'gpoint-pro-reserved-v1' ? 'GPoint Pro · 30 days' : tr("GPoint Plus · 30 days")}{(premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars) != null ? ` · ${premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars} Stars` : ''}</p>
+            <p>{premium.data.planVersion === 'gpoint-pro-reserved-v1' ? tr('Paid subscription · 30 days') : tr("GPoint Plus · 30 days")}{(premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars) != null ? ` · ${premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars} Stars` : ''}</p>
             {premium.data.status === 'ACTIVE' && <>
               {premium.data.expiresAt && <p>{tr("Paid access until")} {new Date(premium.data.expiresAt).toLocaleDateString(getLanguage())}</p>}
               <p>{tr("Auto-renewal:")} {tr(premium.data.renewalStatus === 'UNKNOWN' ? 'Unknown' : premium.data.renewalStatus === 'ON' ? 'On' : 'Off')}</p>
@@ -108,8 +108,6 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
             </>}
             {premium.data.status === 'PENDING' && <p role="status">{tr("Payment pending")}</p>}
             {premium.data.status !== 'ACTIVE' && premium.data.purchaseAvailable && premium.data.priceStars !== null && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action} onClick={() => void subscribe('premium-monthly-v1')}>{tr("Subscribe")}</button>}
-            {premium.data.status !== 'ACTIVE' && premium.data.plans?.filter(p => p.id === 'gpoint-pro-reserved-v1' && p.purchaseAvailable && p.priceStars !== null).map(p =>
-              <button key={p.id} className="gpoint-button gpoint-button-secondary" type="button" disabled={action} onClick={() => void subscribe(p.id)}>{p.name} · 30 days · {p.priceStars} Stars</button>)}
             {!premium.data.purchaseAvailable && premium.data.status !== 'ACTIVE' && <p>{tr("Purchasing is unavailable.")}</p>}
           </div>}
           {!previewState && premium.data?.termsUrl && <p><a href={premium.data.termsUrl} target="_blank" rel="noopener noreferrer">{tr("Purchase and refund terms")}</a></p>}

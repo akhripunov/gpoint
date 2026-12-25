@@ -6,7 +6,7 @@ import { Flower2, Gem, Gift, Heart, Star } from "lucide-react";
 import { GPointDrawer } from "./ui/components";
 import { cancelGiftPayment, createGiftOrder, giftCatalog as loadGiftCatalog, giftOrder, openGiftInvoice } from "./api/client";
 
-type GiftId = "heart" | "rose" | "teddy" | "diamond" | "custom";
+type GiftId = "heart" | "rose" | "teddy" | "diamond" | "custom" | "pilot";
 type GiftOption = { id: GiftId; name: string; price: number };
 const giftIcons = { heart: Heart, rose: Flower2, diamond: Gem };
 const maxFixtureStars = 100_000;

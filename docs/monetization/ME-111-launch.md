@@ -1,5 +1,15 @@
 # ME-111 Monetization launch readiness
 
+## Current OWNER launch decision
+
+Only Plus is offered at launch. Pro code and historical obligations remain available for future work, with new production purchases disabled and the Pro offer hidden. Feed and Reels remain free. The Plus price is explicitly configured in Stars against the approved USD 5 reference. Telegram checkout prices vary by platform, region and package, so confirm the current customer price before activation. A single Stars price cannot guarantee exactly USD 5 for every customer.
+
+The closed payment pilot uses `GPOINT_MONETIZATION_SCOPE=pilot`, an explicit owner in `GPOINT_MONETIZATION_PILOT_IDS`, `GPOINT_PAYMENT_PILOT_OWNER_ID` and `GPOINT_PAYMENT_PILOT_PRICING=true`. These settings require separate release and payment approval. Only that verified owner can purchase during the pilot. Plus and the separate Test gift each cost one Star. The database permits one pilot gift and one pilot subscription per owner, including after refund. Other gift prices remain unchanged.
+
+The pilot gift rounds the existing 80/20 split to whole Stars as 1 creator and 0 platform. Its versioned ledger records only the nonzero credit and reverses it on refund. Normal gifts retain the existing exact 80/20 split. Referral commissions remain funded by GPoint using the existing nanostar accounting.
+
+After confirming the two charges and ledger entries, cancel Plus auto-renewal, verify cancellation, refund both charges and verify reversals. Disable new purchases and remove the temporary pricing flag and owner ID. Keep ingestion, reconciliation, refunds and paid entitlements available for existing obligations. Public rollout remains disabled until separately approved.
+
 ## Scope and accounting
 
 Feed and Reels remain free. Plus and Pro use Telegram Stars recurring invoices, with the existing 30-day period. Prices must be explicitly configured. The existing reference ceilings are 240 and 720 Stars respectively. Pro requires an explicit larger AI admission budget than Plus and a working configured distributed cost policy. These limits are operational configuration and require OWNER approval before activation.

@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
 
 export const GIFT_CONTRACT = 'tips-v1';
+export const GIFT_PILOT_CONTRACT = 'tips-pilot-v1';
+export const GIFT_PILOT_ITEM = { id: 'pilot', iconId: 'heart', name: 'Test gift', amountStars: 1, available: true, sortOrder: 6, priceVersion: 'pilot-v1' } as const;
 export const GIFT_MAX_STARS = 10_000;
 export const GIFT_CATALOG = [
   { id: 'heart', iconId: 'heart', name: 'Heart', amountStars: 50, available: true, sortOrder: 1, priceVersion: 'v1' },
@@ -15,7 +17,12 @@ export function giftShares(amount: number) {
   return { creatorStars: amount / 5 * 4, platformStars: amount / 5 };
 }
 
-export function giftSnapshot(giftId: string, customAmount?: number) {
+export function giftSnapshot(giftId: string, customAmount?: number, pilot = false) {
+  if (giftId === GIFT_PILOT_ITEM.id && pilot && customAmount === undefined) {
+    // Round the 80/20 split to whole Stars. The creator receives 1, the platform 0.
+    return { giftId, iconId: GIFT_PILOT_ITEM.iconId, giftName: GIFT_PILOT_ITEM.name, amountStars: 1,
+      creatorStars: 1, platformStars: 0, priceVersion: GIFT_PILOT_ITEM.priceVersion, contractVersion: GIFT_PILOT_CONTRACT };
+  }
   const gift = GIFT_CATALOG.find(item => item.id === giftId && item.available);
   if (!gift || (gift.id !== 'custom' && customAmount !== undefined)) throw new RangeError('Invalid gift');
   const amountStars = gift.id === 'custom' ? customAmount! : gift.amountStars!;
@@ -31,12 +38,14 @@ export async function postGiftLedger(tx: Prisma.TransactionClient, paymentId: st
   if (payment.currency !== 'XTR' || payment.expectedAmountStars !== order.amountStars ||
       payment.userId !== order.senderId || payment.payerTelegramUserId !== order.payerTelegramUserId) throw new Error('GIFT_PAYMENT_MISMATCH');
   const credits = await tx.giftLedgerEntry.findMany({ where: { orderId: order.id, operation: 'CREDIT' } });
-  const shares = giftShares(order.amountStars);
-  if (!['TEST','PRODUCTION'].includes(order.environment) || order.contractVersion !== GIFT_CONTRACT ||
+  const pilot = order.contractVersion === GIFT_PILOT_CONTRACT && order.giftId === GIFT_PILOT_ITEM.id &&
+    order.priceVersion === GIFT_PILOT_ITEM.priceVersion && order.amountStars === 1;
+  const shares = pilot ? { creatorStars: 1, platformStars: 0 } : giftShares(order.amountStars);
+  if (!['TEST','PRODUCTION'].includes(order.environment) || (!pilot && order.contractVersion !== GIFT_CONTRACT) ||
       shares.creatorStars !== order.creatorStars || shares.platformStars !== order.platformStars) throw new Error('GIFT_CONTRACT_MISMATCH');
   if (refund) {
-    if (credits.length !== 2 || !credits.some(e => e.recipientKind === 'CREATOR' && e.creatorId === order.recipientCreatorId && e.amountStars === order.creatorStars) ||
-        !credits.some(e => e.recipientKind === 'PLATFORM' && e.amountStars === order.platformStars)) throw new Error('GIFT_CREDITS_MISSING');
+    if (credits.length !== (pilot ? 1 : 2) || !credits.some(e => e.recipientKind === 'CREATOR' && e.creatorId === order.recipientCreatorId && e.amountStars === order.creatorStars) ||
+        (!pilot && !credits.some(e => e.recipientKind === 'PLATFORM' && e.amountStars === order.platformStars))) throw new Error('GIFT_CREDITS_MISSING');
     await tx.giftLedgerEntry.createMany({ data: credits.map(e => ({
       orderId: order.id, recipientKind: e.recipientKind, creatorId: e.creatorId, operation: 'REVERSAL',
       amountStars: -e.amountStars, currency: 'XTR', source: 'TIPS', contractVersion: order.contractVersion,
@@ -50,7 +59,7 @@ export async function postGiftLedger(tx: Prisma.TransactionClient, paymentId: st
       contractVersion: order.contractVersion, environment: order.environment, createdAt: at };
     await tx.giftLedgerEntry.createMany({ data: [
       { ...common, recipientKind: 'CREATOR', creatorId: order.recipientCreatorId, amountStars: order.creatorStars },
-      { ...common, recipientKind: 'PLATFORM', creatorId: null, amountStars: order.platformStars },
+      ...(order.platformStars > 0 ? [{ ...common, recipientKind: 'PLATFORM', creatorId: null, amountStars: order.platformStars }] : []),
     ] });
     await tx.giftOrder.update({ where: { id: order.id }, data: { deliveryStatus: 'DELIVERED', deliveredAt: at } });
     console.info('GIFT_LEDGER_POSTED', { orderId: order.id });

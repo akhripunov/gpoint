@@ -14,6 +14,17 @@ export function productionPilotAllowed(id: string, env: NodeJS.ProcessEnv = proc
   return scope === 'pilot' && (env.GPOINT_MONETIZATION_PILOT_IDS ?? '').split(',').map(s => s.trim()).includes(id);
 }
 
+// Temporary pricing is restricted to one explicitly configured, verified pilot owner.
+export function paymentPilotOwner(id: string, env: NodeJS.ProcessEnv = process.env) {
+  return env.GPOINT_PAYMENT_PILOT_PRICING === 'true' && env.GPOINT_MONETIZATION_SCOPE === 'pilot' &&
+    id === env.GPOINT_PAYMENT_PILOT_OWNER_ID && productionPilotAllowed(id, env);
+}
+
+export function paymentPurchaseAllowed(id: string, env: NodeJS.ProcessEnv = process.env) {
+  return productionPilotAllowed(id, env) &&
+    (env.GPOINT_PAYMENT_PILOT_PRICING !== 'true' || paymentPilotOwner(id, env));
+}
+
 export function telegramIdentityFingerprint(token: string) {
   return createHash('sha256').update(token).digest('hex');
 }

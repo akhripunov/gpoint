@@ -1,7 +1,7 @@
 import { paymentSupportUrl, paymentTermsUrl } from './payment-support.js';
 import { proAiPolicyReady } from './ai-cost-control.js';
 import { reverseRevenuePeriod, revenueEnabled, revenueStart } from './creator-revenue.js';
-import { productionMonetizationConfigured, productionPilotAllowed, productionEnforcementApproved, telegramIdentityFingerprint } from './monetization-environment.js';
+import { productionMonetizationConfigured, paymentPilotOwner, paymentPurchaseAllowed, productionEnforcementApproved, telegramIdentityFingerprint } from './monetization-environment.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Post, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -27,7 +27,17 @@ export function premiumFlags(env: NodeJS.ProcessEnv = process.env) {
     revenue: flag('GPOINT_CONVERSATIONS_REVENUE_EVENTS'), price };
 }
 export function premiumUserAllowed(id: string) {
-  return productionMonetizationConfigured() ? productionPilotAllowed(id) : telegramStarsTestUserAllowed(id);
+  return productionMonetizationConfigured() ? paymentPurchaseAllowed(id) : telegramStarsTestUserAllowed(id);
+}
+export function purchasePlanPrice(plan: string, userId: string, env: NodeJS.ProcessEnv = process.env) {
+  // Pro remains available to local tests and historical payment processing only.
+  if (productionMonetizationConfigured(env) && plan === PRO_PLAN) return null;
+  if (productionMonetizationConfigured(env) && env.GPOINT_PAYMENT_PILOT_PRICING === 'true') {
+    return plan === PLUS_PLAN && paymentPilotOwner(userId, env) ? 1 : null;
+  }
+  const price = planPrice(plan, env);
+  // A one-Star production price is reserved for the explicitly scoped pilot.
+  return productionMonetizationConfigured(env) && price === 1 ? null : price;
 }
 // A checkout reservation binds an order to the bot that authorized it.
 // Existing obligations survive purchase and pilot shutdown.
@@ -63,7 +73,7 @@ export function premiumInvoiceRequest(payload: string, price: number, plan: stri
 
 export async function createPremiumInvoice(db: PrismaClient, userId: string, telegramId: bigint, now = new Date(), api = telegramPremiumApi, plan: string = PLUS_PLAN) {
   const flags = premiumFlags();
-  const price = planPrice(plan);
+  const price = purchasePlanPrice(plan, telegramId.toString());
   if (!flags.purchase || !price || !purchasablePlan(plan) || (plan === PRO_PLAN && (process.env.GPOINT_PRO_PURCHASE !== 'true' || (productionMonetizationConfigured() && !proAiPolicyReady()))) || !premiumUserAllowed(telegramId.toString())) throw new NotFoundException();
   const order = await transaction(db, async tx => {
     await tx.premiumSubscription.updateMany({ where: { userId, status: { in: ['ACTIVE','CANCELLED'] },
@@ -74,6 +84,10 @@ export async function createPremiumInvoice(db: PrismaClient, userId: string, tel
       return current;
     }
     if (current) throw new ConflictException('Premium subscription already exists');
+    if (price === 1 && productionMonetizationConfigured() &&
+        await tx.premiumSubscription.findFirst({ where: { userId, planVersion: PLUS_PLAN, priceStars: 1 } })) {
+      throw new ConflictException('Payment pilot subscription already used');
+    }
     return tx.premiumSubscription.create({ data: { userId, invoicePayload: 'premium_' + randomUUID(), planVersion: plan, priceStars: price } });
   });
   // Keep the reservation on transport failure: Telegram may have created the invoice.
@@ -88,6 +102,7 @@ export async function premiumPreCheckout(db: PrismaClient, q: Checkout) {
   return transaction(db, async tx => {
     const order = await tx.premiumSubscription.findUnique({ where: { invoicePayload: q.invoicePayload }, include: { user: { select: { telegramUserId: true } } } });
     if (!order || order.user.telegramUserId.toString() !== q.telegramUserId || order.priceStars !== q.totalAmount ||
+        order.priceStars !== purchasePlanPrice(order.planVersion, q.telegramUserId) ||
         !purchasablePlan(order.planVersion) || (productionMonetizationConfigured() && order.priceStars > (order.planVersion === PRO_PLAN ? PRO_REFERENCE_STARS : PLUS_REFERENCE_STARS)) ||
         !['PENDING','CHECKOUT_PENDING'].includes(order.status)) return false;
     // The query ID is bound to the existing Stars journal reservation.
@@ -287,7 +302,8 @@ export class PremiumController {
     const now = new Date();
     const period = order?.periods.find(p => p.startsAt <= now && p.endsAt > now);
     const end = period?.endsAt ?? order?.periods[0]?.endsAt;
-    return { supportUrl: paymentSupportUrl(), termsUrl: paymentTermsUrl(), plans: ([PLUS_PLAN, PRO_PLAN] as const).map(id => ({ id, name: subscriptionPlans[id].name, priceStars: planPrice(id), purchaseAvailable: premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()) && planPrice(id) !== null && (id !== PRO_PLAN || (process.env.GPOINT_PRO_PURCHASE === 'true' && (!productionMonetizationConfigured() || proAiPolicyReady()))) })), planVersion: order?.planVersion ?? PREMIUM_PLAN, priceStars: premiumFlags().price, subscriptionPriceStars: order?.priceStars ?? null, purchaseAvailable: premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()),
+    const price = purchasePlanPrice(PLUS_PLAN, user.telegramUserId.toString());
+    return { supportUrl: paymentSupportUrl(), termsUrl: paymentTermsUrl(), plans: ([PLUS_PLAN, PRO_PLAN] as const).filter(id => !productionMonetizationConfigured() || id === PLUS_PLAN).map(id => ({ id, name: subscriptionPlans[id].name, priceStars: purchasePlanPrice(id, user.telegramUserId.toString()), purchaseAvailable: premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()) && purchasePlanPrice(id, user.telegramUserId.toString()) !== null && (id !== PRO_PLAN || (process.env.GPOINT_PRO_PURCHASE === 'true' && (!productionMonetizationConfigured() || proAiPolicyReady()))) })), planVersion: order?.planVersion ?? PREMIUM_PLAN, priceStars: price, subscriptionPriceStars: order?.priceStars ?? null, purchaseAvailable: premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()),
       status: period ? 'ACTIVE' : order?.status === 'PENDING' || order?.status === 'CHECKOUT_PENDING' ? 'PENDING' : order ? 'EXPIRED' : 'NONE',
       expiresAt: end?.toISOString() ?? null, renewalStatus: order?.renewalStatus ?? 'UNKNOWN' };
   }

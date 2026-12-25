@@ -3,9 +3,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { paymentSupportUrl, paymentTermsUrl } from './payment-support.js';
 import { giftPurchaseEnvironment, giftOrderAuthorized } from './gift-policy.js';
-import { productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
+import { paymentPilotOwner, productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
 import { resolveVerifiedTelegramProductionSession } from './session.js';
-import { GIFT_CATALOG, GIFT_MAX_STARS, giftSnapshot } from './gift-ledger.js';
+import { GIFT_CATALOG, GIFT_PILOT_ITEM, GIFT_MAX_STARS, giftSnapshot } from './gift-ledger.js';
 import { authenticatedTelegramStarsTestUser, telegramTestApi, TelegramStarsController } from './telegram-stars.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 
@@ -38,7 +38,9 @@ export class GiftsController {
     const user = await giftUser(headers);
     const environment = giftPurchaseEnvironment(user.telegramUserId.toString());
     if (!environment) throw new NotFoundException();
-    return { environment, supportUrl: paymentSupportUrl(), termsUrl: paymentTermsUrl(), maxStars: GIFT_MAX_STARS, stepStars: 5, items: GIFT_CATALOG.filter(g => g.available) };
+    const pilot = environment === 'PRODUCTION' && paymentPilotOwner(user.telegramUserId.toString());
+    return { environment, supportUrl: paymentSupportUrl(), termsUrl: paymentTermsUrl(), maxStars: GIFT_MAX_STARS, stepStars: 5,
+      items: [...GIFT_CATALOG.filter(g => g.available), ...(pilot ? [GIFT_PILOT_ITEM] : [])] };
   }
 
   @Post('orders')
@@ -53,7 +55,8 @@ export class GiftsController {
       throw new BadRequestException('Invalid gift order');
     }
     let snapshot: ReturnType<typeof giftSnapshot>;
-    try { snapshot = giftSnapshot(body.giftId, body.customAmount); } catch { throw new BadRequestException('Invalid gift or amount'); }
+    try { snapshot = giftSnapshot(body.giftId, body.customAmount, environment === 'PRODUCTION' &&
+      paymentPilotOwner(user.telegramUserId.toString())); } catch { throw new BadRequestException('Invalid gift or amount'); }
     if (!limiter.allow(user.id)) throw new HttpException('Too many gift orders', 429);
     const creator = await prisma.creator.findFirst({
       where: { id: body.recipientCreatorId, profile: { status: 'APPROVED', isTestPersona: false }, NOT: { owners: { some: { userId: user.id } } } },
@@ -68,6 +71,10 @@ export class GiftsController {
     }
     const match = (order: { recipientCreatorId: string; giftId: string; amountStars: number; source: string }) =>
       order.recipientCreatorId === creator.id && order.giftId === snapshot.giftId && order.amountStars === snapshot.amountStars && order.source === body.source;
+    if (snapshot.contractVersion === 'tips-pilot-v1') {
+      const previous = await prisma.giftOrder.findFirst({ where: { senderId: user.id, contractVersion: 'tips-pilot-v1' }, select: { requestId: true } });
+      if (previous && previous.requestId !== body.requestId) throw new ConflictException('Payment pilot gift already used');
+    }
     let order = await prisma.giftOrder.findUnique({ where: { senderId_requestId: { senderId: user.id, requestId: body.requestId } }, include: includePayment });
     if (!order) {
       try {
@@ -82,6 +89,10 @@ export class GiftsController {
       } catch (error) {
         // A concurrent request may have won the unique sender/requestId constraint.
         order = await prisma.giftOrder.findUnique({ where: { senderId_requestId: { senderId: user.id, requestId: body.requestId } }, include: includePayment });
+        if (!order && snapshot.contractVersion === 'tips-pilot-v1' &&
+            await prisma.giftOrder.findFirst({ where: { senderId: user.id, contractVersion: 'tips-pilot-v1' }, select: { id: true } })) {
+          throw new ConflictException('Payment pilot gift already used');
+        }
         if (!order) throw error;
       }
     }
