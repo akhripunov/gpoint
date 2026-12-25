@@ -13,6 +13,8 @@ servers:
         GPOINT_WEB_TELEGRAM_LOGIN_ENABLED: "true"
         GPOINT_PAYMENT_SUPPORT_URL: "https://t.me/gpointhelpbot"
         GPOINT_PAYMENT_TERMS_URL: "https://gpoint.one/api/payment-help/terms"
+        GPOINT_PREMIUM_PURCHASE: "false"
+        GPOINT_GIFTS_PURCHASE: "false"
     options:
       network:
         - shared_internal
