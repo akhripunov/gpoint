@@ -3,6 +3,31 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { installMiniAppBrowserMocks } from "./miniapp-mocks";
 
+test("closed pilot offers only the selected one-Star gift", async ({ page }) => {
+  await installMiniAppBrowserMocks(page);
+  const headers = { "access-control-allow-origin": "http://127.0.0.1:5389", "access-control-allow-credentials": "true", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,OPTIONS" };
+  await page.route("http://127.0.0.1:5399/messages/state", route => route.fulfill({ headers, json: { enabled: true, giftTestEnabled: true, chatHistory: true, onboardingCompleted: true, disclosureRequired: false, ageAssuranceRequired: false } }));
+  let order: unknown;
+  await page.route("http://127.0.0.1:5399/gifts/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path === "/gifts/catalog") return route.fulfill({ headers, json: { environment: "PRODUCTION", maxStars: 10000, stepStars: 5, items: [{ id: "pilot", iconId: "pilot", name: "Test gift", amountStars: 1, available: true, sortOrder: 1, priceVersion: "pilot-v1" }] } });
+    if (path === "/gifts/orders") {
+      order = route.request().postDataJSON();
+      return route.fulfill({ headers, json: { id: "pilot-order", paymentId: "pilot-payment", giftId: "pilot", giftName: "Test gift", amountStars: 1, status: "PENDING", deliveryStatus: "PENDING", invoiceUrl: "https://t.me/$test", createdAt: "2026-10-02T10:00:30.000Z", environment: "PRODUCTION" } });
+    }
+    return route.fallback();
+  });
+  await page.goto("/messages/models_hub");
+  await page.evaluate(() => { (window as any).Telegram.WebApp.openInvoice = () => {}; });
+  await page.getByRole("button", { name: "Send a gift" }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByRole("button", { name: /Test gift/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(drawer.getByRole("textbox", { name: "Custom amount in Stars" })).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Send gift · 1 Stars" }).click();
+  await expect.poll(() => (order as { giftId?: string } | undefined)?.giftId).toBe("pilot");
+});
+
 test("test-only gift flow preserves draft and restores confirmed and refunded events", async ({ page }) => {
   await installMiniAppBrowserMocks(page, { existingHistory: true });
   let status = "PENDING";

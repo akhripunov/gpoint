@@ -87,6 +87,10 @@ export function GiftSheet({ creatorName, creatorId, source, triggerLabel = "Send
   }, [order.data, storageKey, client, creatorId]);
   const [selectedId, setSelectedId] = useState<GiftOption["id"]>("rose");
   const [customAmount, setCustomAmount] = useState("");
+  const pilotCatalog = catalog.data?.items.length === 1 && catalog.data.items[0]?.id === "pilot";
+  useEffect(() => {
+    if (pilotCatalog) { setSelectedId("pilot"); setCustomAmount(""); }
+  }, [pilotCatalog]);
   const selected = giftCatalog.find((gift) => gift.id === selectedId);
   const amount = customAmount ? Number(customAmount) : (fixture ? selected?.price : catalog.data?.items.find(g => g.id === selectedId)?.amountStars) ?? 0;
   const create = useMutation({ mutationFn: async () => {
@@ -126,11 +130,11 @@ export function GiftSheet({ creatorName, creatorId, source, triggerLabel = "Send
       <div className="gift-catalog" aria-label={tr("Gift catalog")}>
         {options.map((gift) => {
           return <button type="button" className={`gift-catalog-item${!customAmount && selectedId === gift.id ? " selected" : ""}`} aria-pressed={!customAmount && selectedId === gift.id} key={gift.id} onClick={() => { setCustomAmount(""); setSelectedId(gift.id); }}>
-            <span className="gift-catalog-icon" aria-hidden="true"><GiftGlyph id={gift.id} size={28} /></span><strong>{gift.name}</strong><span>{gift.price.toLocaleString(getLanguage())} <Star size={13} fill="currentColor" aria-hidden="true" />{tr("Stars")}</span>
+            <span className="gift-catalog-icon" aria-hidden="true"><GiftGlyph id={gift.id} size={28} /></span><strong>{tr(gift.name)}</strong><span>{gift.price.toLocaleString(getLanguage())} <Star size={13} fill="currentColor" aria-hidden="true" />{tr("Stars")}</span>
           </button>;
         })}
       </div>
-      <label className="gift-custom-amount">{tr("Custom amount")} <span>{tr("Stars")}</span><input type="text" inputMode="numeric" pattern="[0-9]*" value={customAmount} onChange={(event) => { const value = event.target.value; if (value === "" || (/^[0-9]+$/.test(value) && Number(value) >= (fixture ? 1 : 0) && Number(value) <= (fixture ? maxFixtureStars : catalog.data?.maxStars ?? 10000))) setCustomAmount(value); }} placeholder={tr("Enter amount")} aria-label={tr("Custom amount in Stars")} /></label>
+      {!pilotCatalog && <label className="gift-custom-amount">{tr("Custom amount")} <span>{tr("Stars")}</span><input type="text" inputMode="numeric" pattern="[0-9]*" value={customAmount} onChange={(event) => { const value = event.target.value; if (value === "" || (/^[0-9]+$/.test(value) && Number(value) >= (fixture ? 1 : 0) && Number(value) <= (fixture ? maxFixtureStars : catalog.data?.maxStars ?? 10000))) setCustomAmount(value); }} placeholder={tr("Enter amount")} aria-label={tr("Custom amount in Stars")} /></label>}
       {!fixture && !validCustom && <small role="alert">{tr("Use multiples of 5 Stars, from 5 to 10,000.")}</small>}
     </> : !catalog.isFetching && <div className="gift-unavailable" role="status"><Gift size={25} aria-hidden="true" /><strong>{tr("Gift catalog unavailable")}</strong><span>{tr("Gift payments are not available yet.")}</span></div>}
     <button className="gift-payment-unavailable" type="button" disabled={fixture || !canPay || create.isPending} onClick={() => create.mutate()}>{create.isPending ? tr("Opening invoice…") : canPay || fixture ? tr("Send gift · {amount} Stars", { amount: amount.toLocaleString(getLanguage()) }) : tr("Payments unavailable")}</button>

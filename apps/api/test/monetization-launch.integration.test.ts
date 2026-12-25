@@ -54,8 +54,10 @@ test('closed one-Star pilot is owner-only, idempotent and refundable after shutd
     const otherHeaders = { authorization: 'Bearer ' + createVerifiedTelegramProductionSession(other.id, telegramIdentityFingerprint('synthetic-bot')) };
     const secret = { 'x-telegram-webhook-secret': 'synthetic-secret' };
     const gifts = new GiftsController(), stars = new TelegramStarsController();
-    assert.equal((await gifts.catalog(headers)).items.find(g => g.id === 'pilot')?.amountStars, 1);
+    const catalog = await gifts.catalog(headers);
+    assert.deepEqual(catalog.items.map(g => [g.id, g.amountStars]), [['pilot', 1]]);
     await assert.rejects(() => gifts.catalog(otherHeaders));
+    await assert.rejects(() => gifts.create(headers, { requestId: randomUUID(), recipientCreatorId: creator.id, giftId: 'rose', source: 'profile' }));
     await assert.rejects(() => createPremiumInvoice(db, other.id, other.telegramUserId, new Date(), async () => 'https://t.me/$synthetic'));
     const sub = await createPremiumInvoice(db, payer.id, n);
     const subscription = await db.premiumSubscription.findUniqueOrThrow({ where: { id: sub.subscriptionId } });

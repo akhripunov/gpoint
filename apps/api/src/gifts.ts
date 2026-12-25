@@ -40,7 +40,7 @@ export class GiftsController {
     if (!environment) throw new NotFoundException();
     const pilot = environment === 'PRODUCTION' && paymentPilotOwner(user.telegramUserId.toString());
     return { environment, supportUrl: paymentSupportUrl(), termsUrl: paymentTermsUrl(), maxStars: GIFT_MAX_STARS, stepStars: 5,
-      items: [...GIFT_CATALOG.filter(g => g.available), ...(pilot ? [GIFT_PILOT_ITEM] : [])] };
+      items: pilot ? [GIFT_PILOT_ITEM] : GIFT_CATALOG.filter(g => g.available) };
   }
 
   @Post('orders')
@@ -53,6 +53,9 @@ export class GiftsController {
         typeof body.recipientCreatorId !== 'string' || !['chat', 'profile'].includes(body.source ?? '') ||
         typeof body.giftId !== 'string' || Object.keys(body).some(k => !['requestId','recipientCreatorId','giftId','customAmount','source'].includes(k))) {
       throw new BadRequestException('Invalid gift order');
+    }
+    if (environment === 'PRODUCTION' && paymentPilotOwner(user.telegramUserId.toString()) && body.giftId !== GIFT_PILOT_ITEM.id) {
+      throw new NotFoundException();
     }
     let snapshot: ReturnType<typeof giftSnapshot>;
     try { snapshot = giftSnapshot(body.giftId, body.customAmount, environment === 'PRODUCTION' &&

@@ -157,6 +157,7 @@ async function giftCheckoutAllowed(paymentId: string) {
   const gift = await prisma.giftOrder.findUnique({ where: { paymentId } });
   if (!gift) return !productionMonetizationConfigured();
   if (!giftOrderAuthorized(gift) || giftPurchaseEnvironment(gift.payerTelegramUserId.toString()) !== gift.environment) return false;
+  if (paymentPilotOwner(gift.payerTelegramUserId.toString()) && gift.contractVersion !== GIFT_PILOT_CONTRACT) return false;
   if (gift.contractVersion === GIFT_PILOT_CONTRACT && !paymentPilotOwner(gift.payerTelegramUserId.toString())) return false;
   return Boolean(await prisma.creator.findFirst({ where: { id: gift.recipientCreatorId,
     profile: { status: 'APPROVED', isTestPersona: false }, NOT: { owners: { some: { userId: gift.senderId } } } }, select: { id: true } }));
