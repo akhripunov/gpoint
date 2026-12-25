@@ -1162,7 +1162,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const [referralReturn, setReferralReturn] = useState<{ screen: Screen; accountView: "profile" | "creator" }>({ screen: "account", accountView: "profile" });
   const pageRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    if (document.documentElement.matches(":is([data-telegram-fullscreen], [data-telegram-webview])")) {
+    if (screen === "account" || document.documentElement.matches(":is([data-telegram-fullscreen], [data-telegram-webview])")) {
       pageRef.current?.scrollTo({ top: 0, behavior: "instant" });
     }
   }, [screen, slug, accountView, linkedPostId]);
@@ -1328,8 +1328,9 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         logo={<GPointLogo variant="monogram" />}
         centered
       />}
-      {screen === "account" && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={changeAccountMode} />}
+      {creatorWorkspace && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={changeAccountMode} />}
       <main ref={pageRef} className={`page${messagesView ? " messages-page" : ""}`}>
+        {screen === "account" && accountView === "profile" && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={changeAccountMode} />}
         {linkedPostId && screen === "for-you" ? <>
           {window.history.state?.fromModelProfile && <BackButton onClick={() => window.history.back()} />}
           <LinkedPost id={linkedPostId} open={open} />

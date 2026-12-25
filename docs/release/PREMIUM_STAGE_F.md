@@ -184,3 +184,15 @@ approved deployment. No support contact has been approved or configured by this
 preparation. Telegram requires payment support and successful-payment proof
 before delivery. See https://core.telegram.org/bots/payments-stars and
 https://core.telegram.org/bots/api#edituserstarsubscription.
+
+### ME-111 — profile and inactive production configuration
+
+The Core Kamal configuration overrides the retired pilot scope, pilot IDs and
+one-Star pricing with disabled purchase flags and the approved 499-Star Plus
+reference price. Premium remains 999 Stars in the existing plan policy.
+Public activation, trial tracking, Points enforcement and a fixed launch
+boundary require a separate OWNER decision. The override does not start trials
+or authorize purchases. Existing paid periods and financial records are preserved.
+
+The profile mode switch scrolls with My Profile content. The Creator Dashboard
+retains its existing navigation and layout.

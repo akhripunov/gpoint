@@ -2,6 +2,21 @@ service: gpoint-core
 image: akhripunov/gpoint-runtime
 primary_role: api
 
+# Non-secret rollout defaults override stale pilot settings in production.env.
+# Public activation remains a separate OWNER decision.
+env:
+  clear:
+    GPOINT_PREMIUM_PRICE_STARS: "499"
+    GPOINT_PAYMENT_PILOT_PRICING: "false"
+    GPOINT_PAYMENT_PILOT_OWNER_ID: ""
+    GPOINT_MONETIZATION_PILOT_IDS: ""
+    GPOINT_MONETIZATION_SCOPE: ""
+    GPOINT_MONETIZATION_ALL_APPROVED: "false"
+    GPOINT_MONETIZATION_PAYMENTS_APPROVED: "false"
+    GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: "false"
+    GPOINT_POINTS_ENFORCEMENT: "false"
+    GPOINT_TRIAL_TRACKING: "false"
+
 servers:
   api:
     hosts:

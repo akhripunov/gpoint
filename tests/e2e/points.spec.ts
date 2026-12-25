@@ -41,8 +41,35 @@ test('Profile shows separate daily and additional Points', async ({ page }) => {
   } }));
   await page.goto('/?e2eUserId=991234567');
   await page.getByRole('button', { name: 'Profile', exact: true }).click();
-  const card = page.getByRole('region', { name: 'GPoint Premium' });
+  const card = page.getByRole('region', { name: 'Points' });
   await expect(card.getByText('Points: 7 pts · Free')).toBeVisible();
   await expect(card.getByText('Daily Points: 3/50 pts')).toBeVisible();
   await expect(card.getByText('Additional Points: 4 pts')).toBeVisible();
+});
+
+test('Profile mode switch scrolls with the account information', async ({ page }) => {
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.abort());
+  await page.route('**/creator/me', route => route.fulfill({ json: {
+    creatorRegistered: true, creator: { id: 'test-creator' }, vip: null
+  } }));
+  await page.route('**/app-age/state', route => route.fulfill({ json: { required: false, selfAttestationAllowed: false } }));
+  await page.route('**/me/access', route => route.fulfill({ json: {
+    status: 'FREE_TRIAL', serverNow: '2026-12-25T12:00:00.000Z',
+    expiresAt: '2026-12-28T12:00:00.000Z', enforcementEnabled: true,
+    points: { tier: 'free', dailyLimit: 50, dailyRemaining: 50, extraRemaining: 0,
+      remaining: 50, resetsAt: '2026-12-26T00:00:00.000Z' }
+  } }));
+  await page.goto('/?e2eUserId=991234570');
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
+  const switcher = page.getByRole('tab', { name: 'My Profile' });
+  await expect(switcher).toBeVisible();
+  const before = await switcher.boundingBox();
+  await page.locator('.profile-screen > .page').evaluate(element => { element.scrollTop = 40; });
+  const after = await switcher.boundingBox();
+  expect(before).not.toBeNull();
+  expect(after).not.toBeNull();
+  expect(after!.y).toBeLessThan(before!.y);
+  await page.getByRole('tab', { name: 'Creator Dashboard' }).click();
+  await switcher.click();
+  await expect(page.locator('.profile-screen > .page')).toHaveJSProperty('scrollTop', 0);
 });

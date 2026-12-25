@@ -82,12 +82,13 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
   const seconds = live && data.expiresAt ? Math.max(0, Math.ceil((Date.parse(data.expiresAt) - Date.parse(data.serverNow) - access.elapsedMs) / 1000)) : undefined;
   const remaining = previewState ? (longTimerPreview ? "30 days" : premiumDetails[previewState].remaining) : seconds !== undefined ? durationLabel(seconds) : undefined;
   const active = state === "subscription-active";
+  const hasPoints = !previewState && !!data?.points;
   return <div className="premium-card-frame">
-    <section className="profile-premium-card" aria-label={tr("GPoint Premium")} data-premium-state={loading ? "loading" : state ?? "unavailable"} aria-busy={loading}>
+    <section className="profile-premium-card" aria-label={tr(hasPoints ? "Points" : "GPoint Premium")} data-premium-state={loading ? "loading" : state ?? "unavailable"} aria-busy={loading}>
       {loading ? <div className="premium-card-skeleton" aria-label={tr("Loading Premium")} role="status"><span/><span/><span/></div> : <>
         <header className="premium-card-heading">
           <span className="profile-premium-icon" aria-hidden="true"><Crown size={22} strokeWidth={1.8} /></span>
-          <div className="premium-card-intro"><strong className="premium-card-title">{tr("GPoint Premium")}</strong><span>{tr("An exclusive experience.")}</span></div>
+          <div className="premium-card-intro"><strong className="premium-card-title">{tr(hasPoints ? "Points" : "GPoint Premium")}</strong>{!hasPoints && <span>{tr("An exclusive experience.")}</span>}</div>
           {active && <span className="premium-state-indicator gpoint-status-success">{tr("Active")}</span>}
         </header>
         <p className="premium-card-description">{state === "trial-ended" ? tr("Your free access has ended.") : active ? tr("Your subscription is active.") : remaining ? tr("{remaining} of free access remaining.", { remaining }) : tr("Explore access to AI conversations and referral rewards.")}</p>

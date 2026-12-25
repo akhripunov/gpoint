@@ -271,7 +271,7 @@ body:has(.creator-workspace) .gpoint-bottom-nav .gpoint-nav-item.active{backgrou
 .gpoint-profile-mode-switch-list [role="tab"].selected,.gpoint-profile-mode-switch-list [role="tab"][aria-selected="true"]{border-color:rgba(242,185,170,.82);background:radial-gradient(ellipse at 50% 100%,rgba(154,95,67,.3),transparent 72%),linear-gradient(120deg,rgba(117,73,55,.62),rgba(47,32,31,.9));color:#f5c2ad;box-shadow:inset 0 1px rgba(255,230,216,.11),0 0 16px rgba(216,139,112,.12)}
 .gpoint-profile-mode-switch-list [role="tab"].selected svg,.gpoint-profile-mode-switch-list [role="tab"][aria-selected="true"] svg{color:#f2b9aa}
 .gpoint-profile-mode-switch-list [role="tab"]:focus-visible{outline:2px solid #f2b9aa;outline-offset:2px}
-.app-shell.profile-screen>.gpoint-profile-mode-switch{margin-bottom:0}
+.profile-screen>.page>.gpoint-profile-mode-switch{width:100%;margin:0 auto}
 @media(max-width:380px){.gpoint-profile-mode-switch-list [role="tab"]{gap:6px;padding:0 5px;font-size:12px}}
 
 /* Keep the fixed destination bar outside the scrollable profile and Stars
