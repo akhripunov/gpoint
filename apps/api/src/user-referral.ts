@@ -10,11 +10,17 @@ import { canQualify, DAY_SECONDS, MAX_FREE_SECONDS, REFERRAL_CONTRACT, REWARD_SE
 
 type Tx = Prisma.TransactionClient;
 const log = (event: string, fields: Record<string, string | number> = {}) => console.info(JSON.stringify({ event, ...fields }));
+export function retryableReferralTransaction(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('code' in error)) return false;
+  if (error.code === 'P2034' || error.code === 'P2002') return true;
+  return error.code === 'P2010' && 'meta' in error && !!error.meta && typeof error.meta === 'object' &&
+    'code' in error.meta && ['40001', '40P01'].includes(String(error.meta.code));
+}
 const serializable = async <T>(db: PrismaClient, fn: (tx: Tx) => Promise<T>): Promise<T> => {
   for (let attempt = 0; ; attempt++) {
     try { return await db.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }); }
     catch (e) {
-      if (!e || typeof e !== 'object' || !('code' in e) || !['P2034', 'P2002'].includes(String(e.code)) || attempt >= 12) throw e;
+      if (!retryableReferralTransaction(e) || attempt >= 12) throw e;
       // Bounded exponential backoff with jitter prevents concurrent transactions
       // from repeatedly colliding in lockstep. Retry the entire aborted transaction.
       const ceiling = Math.min(250, 10 * 2 ** attempt);

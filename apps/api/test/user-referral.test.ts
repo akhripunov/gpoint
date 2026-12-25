@@ -4,6 +4,13 @@ import { canQualify, DAY_SECONDS, MAX_FREE_SECONDS, REWARD_SECONDS, TRIAL_SECOND
 
 const at = (hours: number) => new Date(Date.UTC(2026, 11, 1) + hours * 3600000);
 const initial = { freeSeconds: TRIAL_SECONDS, referralSeconds: 0, accountedAt: at(0), subscriptionEndsAt: null, intervalSeconds: TRIAL_SECONDS };
+test('retry only transient serialization and deadlock failures from raw referral queries', async () => {
+  const { retryableReferralTransaction } = await import('../src/user-referral.js');
+  for (const error of [{ code: 'P2034' }, { code: 'P2002' }, { code: 'P2010', meta: { code: '40001' } }, { code: 'P2010', meta: { code: '40P01' } }])
+    assert.equal(retryableReferralTransaction(error), true);
+  for (const error of [null, {}, { code: 'P2010' }, { code: 'P2010', meta: { code: '42601' } }])
+    assert.equal(retryableReferralTransaction(error), false);
+});
 test('contract durations and UTC month boundaries', () => {
   assert.equal(TRIAL_SECONDS, 72 * 3600); assert.equal(REWARD_SECONDS, 72 * 3600);
   assert.equal(MAX_FREE_SECONDS, 720 * 3600);
