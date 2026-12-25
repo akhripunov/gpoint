@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { GiftsController } from '../src/gifts.js';
+import { CreatorEarningsController } from '../src/creator-earnings.js';
 import { TelegramStarsController } from '../src/telegram-stars.js';
 import { createVerifiedTelegramProductionSession } from '../src/session.js';
 import { telegramIdentityFingerprint } from '../src/monetization-environment.js';
@@ -94,10 +95,22 @@ test('closed one-Star pilot is owner-only, idempotent and refundable after shutd
     await stars.successfulPayment(secret, { updateId: 1, telegramUserId: n.toString(), payment: proof });
     const entries = await db.giftLedgerEntry.findMany({ where: { orderId: gift.id } });
     assert.equal(entries.length, 1); assert.equal(entries[0].amountStars, 1); assert.equal(entries[0].recipientKind, 'CREATOR');
+    assert.equal((await stars.reconcileTestTransaction(secret, { transaction: {
+      id: charge, date: Math.floor(Date.now()/1000), amount: 1,
+      source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: gq.invoicePayload, user: { id: Number(n) } },
+    } })).matched, true);
+    const earnings = await new CreatorEarningsController().summary(otherHeaders);
+    assert.equal(earnings.productionTips?.lifetimeNanoStars, '1000000000');
+    assert.equal(earnings.productionTips?.recent?.[0]?.amountStars, 1);
+    assert.equal(earnings.productionTips?.recent?.[0]?.operation, 'CREDIT');
+    assert.equal(earnings.payout?.requestsAvailable, false);
     const refund = { id: charge, date: Math.floor(Date.now()/1000), amount: 1, receiver: { type: 'user', transaction_type: 'invoice_payment', user: { id: Number(n) } } };
     assert.equal((await stars.reconcileTestTransaction(secret, { transaction: refund })).matched, true);
     assert.equal((await stars.reconcileTestTransaction(secret, { transaction: refund })).matched, true);
     assert.equal((await db.giftLedgerEntry.findMany({ where: { orderId: gift.id } })).reduce((sum, e) => sum + e.amountStars, 0), 0);
+    const reversed = await new CreatorEarningsController().summary(otherHeaders);
+    assert.equal(reversed.productionTips?.lifetimeNanoStars, '0');
+    assert.ok(reversed.productionTips?.recent?.some(entry => entry.operation === 'REVERSAL'));
     assert.equal((await refundPremiumPeriod(db, subProof.telegramPaymentChargeId)).status, 'REFUNDED');
   } finally {
     await db.$disconnect(); globalThis.fetch = originalFetch;
@@ -119,6 +132,7 @@ test('simulated production: Plus, gift, reconciled payout, duplicate and refund;
     GPOINT_CREATOR_REVENUE_ACCOUNTING: 'true', GPOINT_CREATOR_REVENUE_START_AT: '2020-01-01T00:00:00.000Z', GPOINT_MONETIZATION_PAYMENTS_APPROVED: 'true', GPOINT_PREMIUM_PURCHASE: 'true', GPOINT_PREMIUM_ENTITLEMENT: 'true',
     GPOINT_PREMIUM_PRICE_STARS: '240', GPOINT_PRO_PRICE_STARS: '720', GPOINT_PRO_PURCHASE: 'true', GPOINT_AI_COST_CONTROL: 'true', REDIS_URL: 'redis://127.0.0.1:6379',
     GPOINT_AI_DAILY_USER_BUDGET_MICROUSD: '100', GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD: '1000', GPOINT_AI_MAX_REQUEST_MICROUSD: '1', GPOINT_AI_USER_CONCURRENCY: '1',
+    GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true',
     GPOINT_AI_PLUS_DAILY_BUDGET_MICROUSD: '10', GPOINT_AI_PRO_DAILY_BUDGET_MICROUSD: '20', GPOINT_GIFTS_PURCHASE: 'true' });
   globalThis.fetch = async (input) => {
     assert.match(String(input), /^https:\/\/api\.telegram\.org\/botsynthetic-bot\/createInvoiceLink$/);

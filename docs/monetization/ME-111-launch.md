@@ -2,17 +2,17 @@
 
 ## Current OWNER launch decision
 
-Only Plus is offered at launch. Pro code and historical obligations remain available for future work, with new production purchases disabled and the Pro offer hidden. Feed and Reels remain free. The Plus price is explicitly configured in Stars against the approved USD 5 reference. Telegram checkout prices vary by platform, region and package, so confirm the current customer price before activation. A single Stars price cannot guarantee exactly USD 5 for every customer.
+Only Plus is offered at launch. Pro code and historical obligations remain available for future work, with new production purchases disabled and the Pro offer hidden. Feed and Reels remain free. The existing Plus reference is 240 Stars for 30 days. It is the candidate price for the USD 5 customer reference, subject to explicit configuration and market verification. Telegram checkout prices vary by platform, region and package, so confirm the current customer price before activation. A single Stars price cannot guarantee exactly USD 5 for every customer. At 240 Stars the effective customer price must be at most USD 0.020833 per Star to meet the USD 5 ceiling. Telegram's separate reward reference of USD 0.013 per Star gives USD 3.12 before costs and can change.
 
 The closed payment pilot uses `GPOINT_MONETIZATION_SCOPE=pilot`, an explicit owner in `GPOINT_MONETIZATION_PILOT_IDS`, `GPOINT_PAYMENT_PILOT_OWNER_ID` and `GPOINT_PAYMENT_PILOT_PRICING=true`. These settings require separate release and payment approval. Only that verified owner can purchase during the pilot. Plus and the separate Test gift each cost one Star. The database permits one pilot gift and one pilot subscription per owner, including after refund. Only the Test gift is offered during the pilot. Other gift prices remain unchanged.
 
 The pilot gift rounds the existing 80/20 split to whole Stars as 1 creator and 0 platform. Its versioned ledger records only the nonzero credit and reverses it on refund. Normal gifts retain the existing exact 80/20 split. Referral commissions remain funded by GPoint using the existing nanostar accounting.
 
-After confirming the two charges and ledger entries, cancel Plus auto-renewal, verify cancellation, refund both charges and verify reversals. Disable new purchases and remove the temporary pricing flag and owner ID. Keep ingestion, reconciliation, refunds and paid entitlements available for existing obligations. Public rollout remains disabled until separately approved.
+The OWNER confirmed both production pilot payments and ledger entries. Pilot Plus was a one-time 30-day purchase without renewal. New purchases were disabled and the paid period and gift credit were preserved. Do not refund or repeat these purchases without separate OWNER approval. Keep ingestion, reconciliation, refunds and paid entitlements available for existing obligations. Public rollout remains disabled until separately approved.
 
 ## Scope and accounting
 
-Feed and Reels remain free. Plus and Pro use Telegram Stars recurring invoices, with the existing 30-day period. Prices must be explicitly configured. The existing reference ceilings are 240 and 720 Stars respectively. Pro requires an explicit larger AI admission budget than Plus and a working configured distributed cost policy. These limits are operational configuration and require OWNER approval before activation.
+Feed and Reels remain free. Plus uses Telegram Stars recurring invoices, with the existing 30-day period. Prices must be explicitly configured. The existing reference ceilings are 240 and 720 Stars respectively. Pro requires an explicit larger AI admission budget than Plus and a working configured distributed cost policy. These limits are operational configuration and require OWNER approval before activation.
 
 GPoint gifts are internal virtual gifts paid in Stars, not native Telegram Gifts. Gift credits use the existing 80% creator / 20% platform split. Subscription conversation revenue follows the existing 20% creator pool / 80% platform model, distributed by completed eligible exchanges. Unallocated amounts remain unallocated. Amounts are accounted in integer nanostars. Referral rules and launch gates are described below.
 
@@ -60,7 +60,7 @@ Read [Stars payments](https://core.telegram.org/bots/payments-stars), [Bot API](
 
 ## Activation and rollback
 
-Production stays disabled by default. After separate OWNER approval, use the existing release process and first enable a limited pilot with explicit payment, entitlement, support/terms, price, accounting start and scope configuration. Pro also requires the approved AI budgets and cost control. Enable gifts, refunds and payout requests only after their respective operational approvals. Public rollout requires separate approval and explicit all-user scope.
+Production stays disabled by default. The closed pilot is complete. Public rollout requires separate OWNER approval and explicit all-user scope, payment, entitlement enforcement, support/terms, price and accounting start configuration. Public Plus purchases also require the approved distributed AI enforcement configuration. Pro remains disabled. Enable gifts, refunds and payout requests only after their respective operational approvals.
 
 Disable new purchases by turning off purchase flags and restricting rollout scope. Keep the bot, payment ingestion, reconciliation, refund handling, financial records and existing paid entitlements operational. Do not remove the migration or delete financial history. Verify support and terms URLs and Telegram platform eligibility before activation.
 
@@ -77,3 +77,11 @@ Before activation verify the bot username and optional Mini App short name, appr
 Local acceptance covers signed registration and tamper rejection, attribution, approval, duplicate delivery, gift and subscription credits and refunds, payout balance/debt, user qualification and duplicate events, and existing dashboard navigation. Real Telegram test-server link delivery and payment UI, operational payout settlement and production backup restoration remain separate launch gates. No live Stars were spent.
 
 Test-bot accounts are intentionally excluded from creator revenue activity. Exercise eligible subscription revenue and referral distribution with synthetic identities in the isolated integration database. Test balances never qualify for production payouts. Official Telegram test-server payments and cancellation still require a test bot and test accounts controlled by OWNER.
+
+## Public launch gates — 25 December 2026
+
+Commercial gift catalog remains Heart 50, Rose 100, Teddy 500 and Diamond 1,000 Stars. Custom gifts must be multiples of 5 Stars, from 5 to 10,000. Gift credits split 80% to the creator and 20% to GPoint. The subscription creator pool is 20% and the platform share is 80%, with eligible exchanges determining allocation. Referral commission is an additional GPoint expense.
+
+The commercial price requires regional checkout verification. Public activation requires explicit approval of the all-user scope, price, entitlement enforcement and validated AI cost limits. Verify the production bot's actual Fragment eligibility and available rewards, and independently verify the TON USDT master before any manual settlement. Telegram terms §6.2.4 allow withholding for up to 21 days and possible debits. §7.2 also covers indirect wallet interaction. The manual-only payout workflow has no TON Connect integration, so its compliance remains unconfirmed. Keep payout requests disabled pending a compliant decision.
+
+Official sources: [Stars payments](https://core.telegram.org/bots/payments-stars), [Bot API](https://core.telegram.org/bots/api), [Developer terms](https://telegram.org/tos/bot-developers#624-rewards-for-stars), [Wallet rule](https://telegram.org/tos/bot-developers#72-connecting-wallets), [Stars terms](https://telegram.org/tos/stars). No real payments, refunds or transfers are part of local acceptance.

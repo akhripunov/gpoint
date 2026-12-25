@@ -13,6 +13,14 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
+def test_payment_purchase_switches_remain_runtime_configuration():
+    for filename in ('deploy.yml', 'deploy.eros-api.yml'):
+        config = yaml.safe_load((ROOT / 'config' / filename).read_text())
+        api = config['servers']['api']
+        for key in ('GPOINT_PREMIUM_PURCHASE', 'GPOINT_GIFTS_PURCHASE'):
+            assert key not in api['env']['clear']
+        assert '/opt/gpoint/env/production.env' in api['options']['env-file']
+
 
 
 def all_phases():

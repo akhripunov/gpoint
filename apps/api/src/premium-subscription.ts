@@ -20,8 +20,11 @@ export function premiumFlags(env: NodeJS.ProcessEnv = process.env) {
   const production = productionMonetizationConfigured(env);
   const flag = (key: string) => (isolated || (production && ['pilot','all'].includes(env.GPOINT_MONETIZATION_SCOPE ?? ''))) && env[key] === 'true';
   const price = planPrice(PLUS_PLAN, env);
+  // Public sales must not promise paid access before enforcement is configured.
+  const publicAccessReady = env.GPOINT_MONETIZATION_SCOPE !== 'all' ||
+    (flag('GPOINT_PREMIUM_ENFORCEMENT') && productionEnforcementApproved(env));
   return { purchase: flag('GPOINT_PREMIUM_PURCHASE') && flag('GPOINT_PREMIUM_ENTITLEMENT') && price !== null &&
-      (isolated || (env.GPOINT_MONETIZATION_PAYMENTS_APPROVED === 'true' && revenueEnabled(env) && revenueStart(env)! <= new Date() && Boolean(paymentSupportUrl(env) && paymentTermsUrl(env)))),
+      (isolated || (publicAccessReady && env.GPOINT_MONETIZATION_PAYMENTS_APPROVED === 'true' && revenueEnabled(env) && revenueStart(env)! <= new Date() && Boolean(paymentSupportUrl(env) && paymentTermsUrl(env)))),
     entitlement: flag('GPOINT_PREMIUM_ENTITLEMENT'), enforcement: flag('GPOINT_PREMIUM_ENFORCEMENT') &&
       (isolated || productionEnforcementApproved(env)),
     revenue: flag('GPOINT_CONVERSATIONS_REVENUE_EVENTS'), price };

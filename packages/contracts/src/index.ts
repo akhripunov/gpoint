@@ -27,7 +27,7 @@ export type CreatorEarningsSourceStatus = 'coming_soon';
 export interface CreatorEarningsSummaryDTO {
   creatorReferralEarningsNanoStars?: string;
   creatorReferralsAvailable?: boolean;
-  productionTips?: { lifetimeNanoStars: string };
+  productionTips?: { lifetimeNanoStars: string; recent?: { id: string; operation: string; amountStars: number; occurredAt: string }[] };
   payout?: { requestsAvailable: boolean; minimumNanoStars: string | null; availableNanoStars: string; debtNanoStars: string;
     minimumMicroUsdt?: string | null; processingBusinessDays?: number | null;
     history: { id: string; amountNanoStars: string; contractId: string; status: string; netMicroUsdt?: string | null }[] };

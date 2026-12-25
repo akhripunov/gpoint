@@ -1,6 +1,26 @@
 import { test, expect } from './test';
 import { creatorPage } from './helpers';
 
+test('creator sees confirmed production gift and reversal in recent activity', async ({ page }) => {
+  await page.route('**/creator/me/earnings', route => route.fulfill({ json: {
+    creatorId: 'fixture', screenStatus: 'ready',
+    accounting: { status: 'unavailable', unit: 'XTR', thisMonthStars: null, lifetimeStars: null, withdrawableStars: null, historyStatus: 'not_active' },
+    payments: { status: 'disabled', unit: 'XTR' },
+    sources: { conversations: 'coming_soon', paidContent: 'coming_soon', tips: 'coming_soon', referrals: 'coming_soon' },
+    productionTips: { lifetimeNanoStars: '0', recent: [
+      { id: 'refund', operation: 'REVERSAL', amountStars: -80, occurredAt: '2026-12-02T00:00:00.000Z' },
+      { id: 'credit', operation: 'CREDIT', amountStars: 80, occurredAt: '2026-12-01T00:00:00.000Z' },
+    ] },
+  } }));
+  await creatorPage(page, 'creator-gift-history-fixture');
+  await page.getByRole('region', { name: 'Creator Dashboard' }).getByRole('tab', { name: 'Earnings', exact: true }).click();
+  const recent = page.getByRole('region', { name: 'Recent transactions' });
+  await expect(recent).toContainText('Gift refund');
+  await expect(recent).toContainText('-80');
+  await expect(recent).toContainText('80');
+  await expect(recent).not.toContainText('Test');
+});
+
 test('creator sees ledger-backed conversation amounts and adjustments', async ({ page }) => {
   // Browser-only fixture. The production API never returns synthetic amounts.
   await page.route('**/creator/me/earnings', route => route.fulfill({ json: {
