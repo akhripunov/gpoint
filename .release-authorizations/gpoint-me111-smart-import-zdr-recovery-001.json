@@ -4,10 +4,10 @@
   "environment": "production",
   "authorization_id": "gpoint-me111-smart-import-zdr-recovery-001",
   "authorization_mode": "EXACT_SHA",
-  "owner_instruction_scope": "PREPARE_ONLY",
-  "source_instruction_identifier": "ME111_SMART_IMPORT_ZDR_RISK_CONTRACT_PREPARE",
-  "owner_task_reference": "OWNER ME-111: prepare the release infrastructure risk contract for existing candidate ff143736089e945f1d191c2c24375a05e0f8f66e; explicitly no push, Deploy or production changes.",
-  "task": "Proposed scope and operations for a future exact-SHA OWNER approval. DRAFT and PREPARE_ONLY grant no push, Deploy, production writes or paid requests.",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME111_EXACT_F952_ZDR_RECOVERY",
+  "owner_task_reference": "Direct OWNER approval for f952ed026b5fc488fb87a23fda05588367943f58 within the previously approved scope. OWNER requires renewed approval if authorization changes the SHA. This record defines the risk contract only; the resulting exact SHA requires separate OWNER approval before publication or deployment.",
+  "task": "ME-111: bounded Smart Import Fireworks ZDR recovery. Exact-SHA OWNER approval is required for the resulting candidate before any publication or deployment.",
   "production_baseline_sha": "a147dce942dc25a948c29587c85ccdebb4b50575",
   "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
   "allowed_paths": [
@@ -34,8 +34,10 @@
     "Public payments, payouts and payment pilot remain disabled; preserve Points, tariffs, financial rules and referrals."
   ],
   "exclusions": [
-    "No push, Deploy, production writes, paid requests, database Apply or downgrade are authorized by this draft.",
-    "No changes to payments, Points, tariffs, referrals, Eros, moderation rules, prompts, credentials or other infrastructure.",
+    "No secret creation, rotation, replacement or credential disclosure; protected configuration snapshot and restore only.",
+    "No advertising, paid traffic, new paid diagnostic requests or budget increases.",
+    "No production publication or deployment until the OWNER approves the resulting exact SHA.",
+    "No changes to payments, Points, tariffs, referrals, Eros, moderation rules, prompts or other infrastructure.",
     "Earlier ME-111 application changes remain in the candidate and require full cumulative-scope review at exact-SHA approval."
   ],
   "risk_contracts": {
@@ -91,77 +93,7 @@
         "publish_evidence"
       ],
       "baseline_sha": "a147dce942dc25a948c29587c85ccdebb4b50575",
-      "risk_description": "External media processing remains strictly ZDR, pinned to Fireworks with JSON and existing moderation checks; fail closed.",
-      "required_gates": [
-        "Verify exact candidate, complete cumulative diff and separate OWNER approval before any push or Deploy.",
-        "Verify DeepSeek deepseek/deepseek-v4.1-flash-1214 with provider fireworks, strict ZDR, safety_retention=false, response_format and no fallback.",
-        "Preserve moderation, JSON validation, consent checks, USD 1/day and USD 0.05/call limits; no additional paid diagnostic requests.",
-        "Run mandatory hosted CI and release gates only after publication is separately authorized; verify runtime and safe Smart Import configuration.",
-        "Read-only Prisma ledger must have 55 completed migrations with matching checksums and no unfinished rows; no repeat Apply or downgrade.",
-        "Public payments, payouts and payment pilot remain disabled; preserve Points, tariffs, financial rules and referrals."
-      ],
-      "backup_plan": "Retain immutable prior Core images and existing database backups. Before changing the provider, save the protected Smart Import configuration preimage with root-only permissions. Never log or publish secrets; no DDL.",
-      "rollback_plan": "Use canonical protected Kamal rollback to the verified compatible prior images and restore the exact protected provider snapshot. Stop if the snapshot or live identity differs. Never downgrade the database.",
-      "stop_conditions": [
-        "Unexpected SHA, scope, production baseline, concurrent release or incomplete migration ledger.",
-        "Missing strict ZDR route, safety retention, unsupported JSON format, provider mismatch or missing protected snapshot.",
-        "Failed CI, security, budget, identity, health or rollback gate; ambiguous apply or paid retry.",
-        "Any change to payments, financial rules, moderation, Eros, Points or new infrastructure in this preparation."
-      ]
-    },
-    "secrets": {
-      "allowed_paths": [
-        ".github/workflows/gpoint-release.yml",
-        ".release-authorizations/gpoint-me111-smart-import-zdr-recovery-001.json",
-        "scripts/gpoint-smart-import-env.py",
-        "tests/test_smart_import_env.py"
-      ],
-      "allowed_operations": [
-        "integrate",
-        "prepare",
-        "preflight",
-        "deploy",
-        "verify",
-        "rollback",
-        "publish_evidence"
-      ],
-      "baseline_sha": "a147dce942dc25a948c29587c85ccdebb4b50575",
-      "risk_description": "Protected configuration is read and snapshotted without exposing or rotating credentials. Root-only storage and guarded restore remain mandatory.",
-      "required_gates": [
-        "Verify exact candidate, complete cumulative diff and separate OWNER approval before any push or Deploy.",
-        "Verify DeepSeek deepseek/deepseek-v4.1-flash-1214 with provider fireworks, strict ZDR, safety_retention=false, response_format and no fallback.",
-        "Preserve moderation, JSON validation, consent checks, USD 1/day and USD 0.05/call limits; no additional paid diagnostic requests.",
-        "Run mandatory hosted CI and release gates only after publication is separately authorized; verify runtime and safe Smart Import configuration.",
-        "Read-only Prisma ledger must have 55 completed migrations with matching checksums and no unfinished rows; no repeat Apply or downgrade.",
-        "Public payments, payouts and payment pilot remain disabled; preserve Points, tariffs, financial rules and referrals."
-      ],
-      "backup_plan": "Retain immutable prior Core images and existing database backups. Before changing the provider, save the protected Smart Import configuration preimage with root-only permissions. Never log or publish secrets; no DDL.",
-      "rollback_plan": "Use canonical protected Kamal rollback to the verified compatible prior images and restore the exact protected provider snapshot. Stop if the snapshot or live identity differs. Never downgrade the database.",
-      "stop_conditions": [
-        "Unexpected SHA, scope, production baseline, concurrent release or incomplete migration ledger.",
-        "Missing strict ZDR route, safety retention, unsupported JSON format, provider mismatch or missing protected snapshot.",
-        "Failed CI, security, budget, identity, health or rollback gate; ambiguous apply or paid retry.",
-        "Any change to payments, financial rules, moderation, Eros, Points or new infrastructure in this preparation."
-      ]
-    },
-    "paid_traffic": {
-      "allowed_paths": [
-        ".github/workflows/gpoint-release.yml",
-        ".release-authorizations/gpoint-me111-smart-import-zdr-recovery-001.json",
-        "scripts/gpoint-smart-import-env.py",
-        "tests/test_smart_import_env.py"
-      ],
-      "allowed_operations": [
-        "integrate",
-        "prepare",
-        "preflight",
-        "deploy",
-        "verify",
-        "rollback",
-        "publish_evidence"
-      ],
-      "baseline_sha": "a147dce942dc25a948c29587c85ccdebb4b50575",
-      "risk_description": "Provider routing changes within the existing USD 1/day budget and per-call cap. No extra paid tests or budget increase.",
+      "risk_description": "Strict ZDR and JSON remain mandatory. Protected configuration is read and snapshotted for guarded restore without credential rotation or disclosure. No new paid traffic.",
       "required_gates": [
         "Verify exact candidate, complete cumulative diff and separate OWNER approval before any push or Deploy.",
         "Verify DeepSeek deepseek/deepseek-v4.1-flash-1214 with provider fireworks, strict ZDR, safety_retention=false, response_format and no fallback.",
@@ -182,8 +114,8 @@
   },
   "preauthorized_commits": [],
   "preauthorized_paths": [],
-  "state": "DRAFT",
+  "state": "ACTIVE",
   "revoked": false,
   "consumed": false,
-  "owner_task_commitment_sha256": "bc636fe96a48d7821afa0600e5e6cc8767a82310f9b09dbbdc3b5079d55596b3"
+  "owner_task_commitment_sha256": "e49b09e4565a50730c9ad0f0d95410e76a790983fe357333e4a714bfeb663561"
 }
