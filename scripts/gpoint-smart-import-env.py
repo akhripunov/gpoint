@@ -12,6 +12,9 @@ import urllib.request
 ROOT = Path('/opt/gpoint/env')
 MODEL = 'deepseek/deepseek-v4.1-flash-1214'
 ZDR_CATALOG = 'https://openrouter.ai/api/v1/endpoints/zdr'
+ZDR_TRANSITION_BASELINE = 'a147dce942dc25a948c29587c85ccdebb4b50575'
+OLD_PROVIDER = 'inferact-vllm/openrouter'
+NEW_PROVIDER = 'fireworks'
 
 
 def verify_route(values, opener=urllib.request.urlopen):
@@ -28,6 +31,12 @@ def protected_file(path):
     if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077 or info.st_nlink != 1:
         raise ValueError('unsafe protected file')
     return path.read_text()
+
+
+def protected_root(root):
+    info = root.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+        raise ValueError('unsafe environment directory')
 
 
 def parse(text):
@@ -97,10 +106,53 @@ def restore(root, baseline):
             write_new(path, parse(data[name]), replace=True)
 
 
+def transition_provider(root, baseline, *, restore=False):
+    """Switch only the approved provider, retaining an exact protected preimage."""
+    if baseline != ZDR_TRANSITION_BASELINE:
+        raise ValueError('unexpected provider transition baseline')
+    protected_root(root)
+    target = root / 'smart-import.env'
+    backup = root / ('smart-import-zdr-before-' + baseline + '.json')
+    current = parse(protected_file(target))
+    if restore:
+        if not backup.exists() and not backup.is_symlink():
+            if current.get('GPOINT_IMPORT_PROVIDER') != OLD_PROVIDER:
+                raise ValueError('provider snapshot missing')
+            return
+        original = parse(json.loads(parse(protected_file(backup))['SNAPSHOT']))
+        if original.get('GPOINT_IMPORT_PROVIDER') != OLD_PROVIDER:
+            raise ValueError('invalid provider snapshot')
+        switched = {**original, 'GPOINT_IMPORT_PROVIDER': NEW_PROVIDER}
+        if current == original:
+            return
+        if current != switched:
+            raise ValueError('provider configuration changed since snapshot')
+        write_new(target, original, replace=True)
+        return
+    if current.get('GPOINT_IMPORT_PROVIDER') == NEW_PROVIDER:
+        if not backup.exists() or not backup.is_file():
+            raise ValueError('provider snapshot missing')
+        original = parse(json.loads(parse(protected_file(backup))['SNAPSHOT']))
+        if original.get('GPOINT_IMPORT_PROVIDER') != OLD_PROVIDER or current != {
+                **original, 'GPOINT_IMPORT_PROVIDER': NEW_PROVIDER}:
+            raise ValueError('provider snapshot differs from current configuration')
+        verify_route(current)
+        return
+    if current.get('GPOINT_IMPORT_PROVIDER') != OLD_PROVIDER:
+        raise ValueError('unexpected prior provider')
+    switched = {**current, 'GPOINT_IMPORT_PROVIDER': NEW_PROVIDER}
+    validate(switched)
+    verify_route(switched)
+    if backup.exists() or backup.is_symlink():
+        if parse(json.loads(parse(protected_file(backup))['SNAPSHOT'])) != current:
+            raise ValueError('provider snapshot differs from current configuration')
+    else:
+        write_new(backup, {'SNAPSHOT': json.dumps(protected_file(target))})
+    write_new(target, switched, replace=True)
+
+
 def initialize(root=ROOT, activate_global=False, baseline=None):
-    info = root.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
-        raise ValueError('unsafe environment directory')
+    protected_root(root)
     key = parse(protected_file(root / 'openrouter.env'))
     if set(key) != {'OPENROUTER_API_KEY'} or not key['OPENROUTER_API_KEY']:
         raise ValueError('OpenRouter credential missing')
@@ -118,7 +170,7 @@ def initialize(root=ROOT, activate_global=False, baseline=None):
         'GPOINT_IMPORT_PILOT_CREATOR_IDS': '',
         'GPOINT_IMPORT_PILOT_CHAT_IDS': '',
         'GPOINT_IMPORT_MODEL': MODEL,
-        'GPOINT_IMPORT_PROVIDER': 'inferact-vllm/openrouter',
+        'GPOINT_IMPORT_PROVIDER': NEW_PROVIDER,
         'GPOINT_IMPORT_STRICT_ZDR_CONFIRMED': 'false',
         'GPOINT_IMPORT_IMAGE_SAFETY_POLICY_APPROVED': 'false',
         'GPOINT_IMPORT_CHANNEL_GRANT': '',
@@ -181,6 +233,11 @@ if __name__ == '__main__':
         if not args: initialize()
         elif len(args) == 2 and args[0] == '--activate-global': initialize(activate_global=True, baseline=args[1])
         elif len(args) == 2 and args[0] == '--restore-global': restore(ROOT, args[1])
+        elif len(args) == 2 and args[0] == '--switch-provider':
+            transition_provider(ROOT, args[1])
+            initialize()
+        elif len(args) == 2 and args[0] == '--restore-provider':
+            transition_provider(ROOT, args[1], restore=True)
         else: raise ValueError('invalid arguments')
     except (OSError, ValueError, TypeError):
         raise SystemExit('SMART_IMPORT_ENV=FAIL') from None

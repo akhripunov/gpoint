@@ -1473,15 +1473,25 @@ jobs:
           fi
       - name: Initialize protected Smart Import configuration
         if: needs.tests.outputs.mode == 'DEPLOY' && steps.component_plan.outputs.deploy_core == 'true' && inputs.mode != 'rollback'
+        env:
+          CORE_BASELINE: ${{ steps.topology.outputs.GPOINT_BASELINE_ROLE_SOURCE_SHA }}
         run: |
           set -euo pipefail
-          activation=()
+          activate_global=false
           before="${{ github.event.before }}"
           if [[ "${{ github.event_name }}" == push && "$before" =~ ^[0-9a-f]{40}$ ]] && \
             git diff --name-only "$before" "$CANDIDATE_SHA" -- .release-authorizations/gpoint-smart-import-global-media-20261218-001.json | grep -q .; then
-            activation=(--activate-global 81e5eedceb4b54dc628f7118aaa3d879f7fd6b41)
+            activate_global=true
           fi
-          ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - "${activation[@]}" < scripts/gpoint-smart-import-env.py
+          if [[ "$GITHUB_EVENT_NAME" == push && "$CORE_BASELINE" == a147dce942dc25a948c29587c85ccdebb4b50575 ]] && \
+            git diff --name-only "$before" "$CANDIDATE_SHA" -- scripts/gpoint-smart-import-env.py | grep -q .; then
+            test "$activate_global" = false
+            ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - --switch-provider "$CORE_BASELINE" < scripts/gpoint-smart-import-env.py
+          elif [[ "$activate_global" == true ]]; then
+            ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - --activate-global 81e5eedceb4b54dc628f7118aaa3d879f7fd6b41 < scripts/gpoint-smart-import-env.py
+          else
+            ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - < scripts/gpoint-smart-import-env.py
+          fi
       - name: Deploy exact immutable images with stock Kamal
         id: kamal_apply
         if: needs.tests.outputs.mode == 'DEPLOY' && ((success()) && inputs.mode != 'rollback')
@@ -2317,6 +2327,9 @@ jobs:
           set -euo pipefail
           if [[ "$CORE_SOURCE_SHA" == 81e5eedceb4b54dc628f7118aaa3d879f7fd6b41 ]]; then
             ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - --restore-global "$CORE_SOURCE_SHA" < scripts/gpoint-smart-import-env.py
+          fi
+          if [[ "$CORE_SOURCE_SHA" == a147dce942dc25a948c29587c85ccdebb4b50575 ]]; then
+            ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - --restore-provider "$CORE_SOURCE_SHA" < scripts/gpoint-smart-import-env.py
           fi
           kamal() {
             local checkout="$1"; shift

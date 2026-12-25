@@ -82,3 +82,79 @@ def test_global_configuration_snapshot_and_restore(tmp_path, monkeypatch):
     module.restore(tmp_path, baseline)
     assert module.parse(path.read_text()) == fixture()
     assert not (tmp_path / 'smart-import-bot.env').exists()
+
+
+def test_provider_transition_preserves_configuration_and_restores(tmp_path, monkeypatch):
+    import os, stat
+    monkeypatch.setattr(module, 'protected_root', lambda root: None)
+    def fixture_read(path):
+        info = path.lstat()
+        assert stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and not info.st_mode & 0o077 and info.st_nlink == 1
+        return path.read_text()
+    monkeypatch.setattr(module, 'protected_file', fixture_read)
+    checked = []
+    monkeypatch.setattr(module, 'verify_route', lambda values: checked.append(values['GPOINT_IMPORT_PROVIDER']))
+    original = {**fixture(), 'GPOINT_IMPORT_PROVIDER': module.OLD_PROVIDER}
+    target = tmp_path / 'smart-import.env'
+    module.write_new(target, original)
+    module.transition_provider(tmp_path, module.ZDR_TRANSITION_BASELINE)
+    assert module.parse(target.read_text()) == {**original, 'GPOINT_IMPORT_PROVIDER': module.NEW_PROVIDER}
+    assert checked == [module.NEW_PROVIDER]
+    module.transition_provider(tmp_path, module.ZDR_TRANSITION_BASELINE)
+    module.transition_provider(tmp_path, module.ZDR_TRANSITION_BASELINE, restore=True)
+    assert module.parse(target.read_text()) == original
+    module.transition_provider(tmp_path, module.ZDR_TRANSITION_BASELINE, restore=True)
+
+
+def test_provider_transition_fails_closed(tmp_path, monkeypatch):
+    monkeypatch.setattr(module, 'protected_root', lambda root: None)
+    monkeypatch.setattr(module, 'protected_file', lambda path: path.read_text())
+    target = tmp_path / 'smart-import.env'
+    original = {**fixture(), 'GPOINT_IMPORT_PROVIDER': module.OLD_PROVIDER}
+    module.write_new(target, original)
+    def unavailable(_values):
+        raise ValueError('strict ZDR route unavailable')
+    monkeypatch.setattr(module, 'verify_route', unavailable)
+    with pytest.raises(ValueError):
+        module.transition_provider(tmp_path, module.ZDR_TRANSITION_BASELINE)
+    assert module.parse(target.read_text()) == original
+    assert not list(tmp_path.glob('smart-import-zdr-before-*'))
+    with pytest.raises(ValueError):
+        module.transition_provider(tmp_path, 'b' * 40)
+    monkeypatch.setattr(module, 'verify_route', lambda _values: None)
+    module.transition_provider(tmp_path, module.ZDR_TRANSITION_BASELINE)
+    changed = {**module.parse(target.read_text()), 'GPOINT_IMPORT_DAILY_BUDGET_USD': '2'}
+    module.write_new(target, changed, replace=True)
+    with pytest.raises(ValueError):
+        module.transition_provider(tmp_path, module.ZDR_TRANSITION_BASELINE, restore=True)
+    assert module.parse(target.read_text()) == changed
+
+
+@pytest.mark.parametrize(('event', 'baseline', 'expected'), [
+    ('push', module.ZDR_TRANSITION_BASELINE, '--switch-provider'),
+    ('push', 'b' * 40, 'normal'),
+    ('workflow_dispatch', module.ZDR_TRANSITION_BASELINE, 'normal'),
+])
+def test_workflow_selects_only_approved_provider_transition(event, baseline, expected):
+    import os
+    import re
+    import subprocess
+    import textwrap
+    workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/gpoint-release.yml').read_text()
+    step = workflow.split('      - name: Initialize protected Smart Import configuration', 1)[1]
+    script = textwrap.dedent(step.split('          set -euo pipefail', 1)[1].split('      - name:', 1)[0])
+    script = 'set -euo pipefail\n' + re.sub(r'\$\{\{\s*github\.event_name\s*\}\}', event,
+        re.sub(r'\$\{\{\s*github\.event\.before\s*\}\}', 'c' * 40, script))
+    # Stub both commands. No SSH, GitHub or production access occurs.
+    prefix = """
+git() { case "${*: -1}" in scripts/gpoint-smart-import-env.py) echo changed;; esac; }
+ssh() { printf 'SSH_ARGS=%s\\n' "$*"; cat >/dev/null; }
+"""
+    env = {**os.environ, 'GITHUB_EVENT_NAME': event, 'CORE_BASELINE': baseline,
+           'CANDIDATE_SHA': 'd' * 40, 'GPOINT_PRODUCTION_HOST': 'test.invalid'}
+    result = subprocess.run(['bash', '-c', prefix + script], cwd=Path(__file__).resolve().parents[1],
+                            env=env, text=True, capture_output=True, check=True)
+    if expected == 'normal':
+        assert '--switch-provider' not in result.stdout
+    else:
+        assert expected in result.stdout and baseline in result.stdout
