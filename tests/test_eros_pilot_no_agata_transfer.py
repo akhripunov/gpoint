@@ -136,11 +136,15 @@ def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
     assert "GPOINT_CHAT_POLICY_TENANT_ID" in store
     assert "await requireMessageAgeAssurance(userId);" in source
     send = source.split("@Post('creator/:creatorId')", 1)[1].split("@Controller('age-assurance')", 1)[0]
+    # Points hooks must preserve the authenticated Eros call and its tracking flags.
     assert re.search(
-        r"const result = await sendErosMessage\(userId, creatorId, creator, body\.clientMessageId, text,"
-        r" !testPersonaManagement && !creator\.profile\?\.isTestPersona, verifiedRevenueUser\);\s*return result;",
+        r"result = await sendErosMessage\(userId, creatorId, creator, clientMessageId, text,"
+        r" !testPersonaManagement && !creator\.profile\?\.isTestPersona, verifiedRevenueUser, hooks\);",
         send,
     )
+    assert "const clientMessageId = body.clientMessageId;" in send
+    assert "await attachPointsSession(prisma, userId, clientMessageId, claim.token, erosUserId, sessionId)" in send
+    assert "await settlePoints(prisma, userId, clientMessageId, { responseId })" in send
     assert "resolveVerifiedTelegramProductionSession(token, telegramIdentityFingerprint(process.env.TELEGRAM_BOT_TOKEN!)) === userId" in send
     assert send.index("await requireMessageAgeAssurance(userId);") < send.index("await sendErosMessage(")
     assert send.index("await canRouteErosChat(userId, creator)") < send.index("await sendErosMessage(")
@@ -149,7 +153,13 @@ def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
     assert send.index("await assertChatAccess(prisma, userId)") < send.index("await reserveAiBudget(userId, tier)")
     assert send.index("await reserveAiBudget(userId, tier)") < send.index("await sendErosMessage(")
     assert re.search(r"if \(!releaseBudget\) throw new HttpException\(\{ code: 'AI_BUDGET_LIMITED' \}, 429\);", send)
-    assert re.search(r"try \{\s*const token = [^;]+;\s*const verifiedRevenueUser = [\s\S]*?;\s*const result = await sendErosMessage\([^;]+;\s*return result;\s*\} finally \{ await releaseBudget\(\); \}", send)
+    assert re.search(
+        r"try \{\s*const token = [^;]+;\s*const verifiedRevenueUser = [\s\S]*?;"
+        r"[\s\S]*?result = await sendErosMessage\([^;]+;[\s\S]*?throw error;\s*\}\s*"
+        r"return result;\s*\} finally \{ await releaseBudget\(\); \}", send
+    )
+    assert send.index("await reservePoints(") < send.index("await sendErosMessage(")
+    assert send.index("resolveVerifiedTelegramProductionSession(token,") < send.index("await sendErosMessage(")
 
 
 

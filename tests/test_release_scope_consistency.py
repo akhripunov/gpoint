@@ -63,6 +63,13 @@ def test_local_mcp_and_response_policy_tests_do_not_select_runtime(tmp_path, pat
     assert scope["scope"] == "NONE"
 
 
+def test_paid_eros_cost_audit_is_exactly_scoped_as_offline():
+    path = "scripts/audit-paid-eros-costs.py"
+    assert intent._component_paths(path) == set()
+    assert intent._known_non_runtime_path(path)
+    assert not intent._known_non_runtime_path("scripts/audit-paid-eros-costs-other.py")
+
+
 @pytest.mark.parametrize("path", [
     "design/golden/creator-dashboard-overview-approved-v3-390x844.png",
     "design/golden/creator-dashboard-overview-approved-v3-390x844.meta.json",

@@ -480,6 +480,9 @@ def _known_non_runtime_path(path: str) -> bool:
         return True
     if path in RETIRED_OLLAMA_COMPOSE_PATHS:
         return True
+    # Read-only operator audit, run explicitly over SSH; never shipped as a runtime component.
+    if path == "scripts/audit-paid-eros-costs.py":
+        return True
     # Offline calibration utilities have no runtime or deployment consumers.
     if path in {"scripts/compare-misskey-distributions.py",
                 "scripts/summarize-misskey-calibration.py"}:
