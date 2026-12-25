@@ -1,7 +1,7 @@
 import { paymentSupportUrl, paymentTermsUrl } from './payment-support.js';
 import { proAiPolicyReady } from './ai-cost-control.js';
 import { reverseRevenuePeriod, revenueEnabled, revenueStart } from './creator-revenue.js';
-import { productionMonetizationConfigured, paymentPilotOwner, paymentPurchaseAllowed, productionEnforcementApproved, telegramIdentityFingerprint } from './monetization-environment.js';
+import { productionMonetizationConfigured, paymentPilotOwner, paymentPurchaseAllowed, productionEnforcementApproved, publicAccessStart, telegramIdentityFingerprint } from './monetization-environment.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Headers, NotFoundException, Post, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -21,12 +21,16 @@ export function premiumFlags(env: NodeJS.ProcessEnv = process.env) {
   const flag = (key: string) => (isolated || (production && ['pilot','all'].includes(env.GPOINT_MONETIZATION_SCOPE ?? ''))) && env[key] === 'true';
   const price = planPrice(PLUS_PLAN, env);
   // Public sales must not promise paid access before enforcement is configured.
+  const accessStart = publicAccessStart(env);
   const publicAccessReady = env.GPOINT_MONETIZATION_SCOPE !== 'all' ||
-    (flag('GPOINT_PREMIUM_ENFORCEMENT') && productionEnforcementApproved(env));
+    (env.GPOINT_MONETIZATION_ALL_APPROVED === 'true' && env.GPOINT_PAYMENT_PILOT_PRICING !== 'true' &&
+      price === PLUS_REFERENCE_STARS && !!accessStart && accessStart <= new Date() && flag('GPOINT_TRIAL_TRACKING') &&
+      flag('GPOINT_PREMIUM_ENFORCEMENT') && productionEnforcementApproved(env));
   return { purchase: flag('GPOINT_PREMIUM_PURCHASE') && flag('GPOINT_PREMIUM_ENTITLEMENT') && price !== null &&
       (isolated || (publicAccessReady && env.GPOINT_MONETIZATION_PAYMENTS_APPROVED === 'true' && revenueEnabled(env) && revenueStart(env)! <= new Date() && Boolean(paymentSupportUrl(env) && paymentTermsUrl(env)))),
     entitlement: flag('GPOINT_PREMIUM_ENTITLEMENT'), enforcement: flag('GPOINT_PREMIUM_ENFORCEMENT') &&
-      (isolated || productionEnforcementApproved(env)),
+      (isolated || productionEnforcementApproved(env)) &&
+      (env.GPOINT_MONETIZATION_SCOPE !== 'all' || (!!accessStart && accessStart <= new Date() && flag('GPOINT_TRIAL_TRACKING'))),
     revenue: flag('GPOINT_CONVERSATIONS_REVENUE_EVENTS'), price };
 }
 export function premiumUserAllowed(id: string) {

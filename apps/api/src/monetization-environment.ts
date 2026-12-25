@@ -36,3 +36,12 @@ export function productionEnforcementApproved(env: NodeJS.ProcessEnv = process.e
     Boolean(env.REDIS_URL) && (!env.GPOINT_AI_DAILY_REQUEST_LIMIT || positive('GPOINT_AI_DAILY_REQUEST_LIMIT')) && ['GPOINT_AI_DAILY_USER_BUDGET_MICROUSD',
       'GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD', 'GPOINT_AI_MAX_REQUEST_MICROUSD', 'GPOINT_AI_USER_CONCURRENCY'].every(positive);
 }
+
+// The public launch boundary distinguishes existing accounts from new trials.
+// A missing or malformed boundary must never authorize public sales.
+export function publicAccessStart(env: NodeJS.ProcessEnv = process.env): Date | null {
+  const raw = env.GPOINT_PUBLIC_ACCESS_START_AT ?? '';
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/.test(raw)) return null;
+  const date = new Date(raw);
+  return Number.isFinite(date.getTime()) && date.toISOString() === raw ? date : null;
+}

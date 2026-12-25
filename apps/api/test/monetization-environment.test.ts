@@ -32,7 +32,7 @@ test('production requires isolated configuration, explicit pilot and price', () 
 });
 test('public Plus cannot be sold without approved entitlement enforcement', () => {
   const all = { ...env, GPOINT_MONETIZATION_SCOPE: 'all', GPOINT_MONETIZATION_ALL_APPROVED: 'true',
-    GPOINT_PREMIUM_PRICE_STARS: '240', GPOINT_MONETIZATION_PAYMENTS_APPROVED: 'true',
+    GPOINT_PREMIUM_PRICE_STARS: '499', GPOINT_PUBLIC_ACCESS_START_AT: '2020-01-01T00:00:00.000Z', GPOINT_MONETIZATION_PAYMENTS_APPROVED: 'true',
     GPOINT_CREATOR_REVENUE_ACCOUNTING: 'true', GPOINT_CREATOR_REVENUE_START_AT: '2020-01-01T00:00:00.000Z' };
   const enforcement = { GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true',
     REDIS_URL: 'redis://localhost', GPOINT_AI_COST_CONTROL: 'true', GPOINT_AI_DAILY_USER_BUDGET_MICROUSD: '100',
@@ -41,6 +41,11 @@ test('public Plus cannot be sold without approved entitlement enforcement', () =
   assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_PREMIUM_ENFORCEMENT: 'false' }).purchase, false);
   assert.equal(premiumFlags({ ...all, ...enforcement, REDIS_URL: '' }).purchase, false);
   assert.equal(premiumFlags({ ...all, ...enforcement }).purchase, true);
+  assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_PREMIUM_PRICE_STARS: '240' }).purchase, false);
+  assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_PAYMENT_PILOT_PRICING: 'true' }).purchase, false);
+  assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_MONETIZATION_ALL_APPROVED: 'false' }).purchase, false);
+  assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_PUBLIC_ACCESS_START_AT: '' }).purchase, false);
+  assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_PUBLIC_ACCESS_START_AT: '2999-01-01T00:00:00.000Z' }).purchase, false);
 });
 test('only Telegram-verified production sessions match the configured bot identity', () => {
   const identity = telegramIdentityFingerprint('test-token');
@@ -66,7 +71,8 @@ test('Plus and Pro plans exist and production price is capped at the reference',
   assert.equal(purchasablePlan(PRO_PLAN), true);
   assert.deepEqual(subscriptionPlans[PRO_PLAN].capabilities, ['ai-conversations']);
   assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '240' }).price, 240);
-  assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '241' }).price, null);
+  assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '499' }).price, 499);
+  assert.equal(premiumFlags({ ...env, GPOINT_PREMIUM_PRICE_STARS: '500' }).price, null);
 });
 
 test('existing-user transition requires an explicit valid UTC approval', () => {
@@ -126,4 +132,10 @@ test('payment help is publicly served as non-cached HTML', async () => {
       assert.match(response.body, /\/paysupport/);
     }
   } finally { await app.close(); }
+});
+
+test('public launch requires an exact UTC start', async () => {
+  const { publicAccessStart } = await import('../src/monetization-environment.js');
+  assert.equal(publicAccessStart({ GPOINT_PUBLIC_ACCESS_START_AT: '2026-02-31T00:00:00.000Z' }), null);
+  assert.equal(publicAccessStart({ GPOINT_PUBLIC_ACCESS_START_AT: '2026-12-25T00:00:00.000Z' })?.toISOString(), '2026-12-25T00:00:00.000Z');
 });

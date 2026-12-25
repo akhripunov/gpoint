@@ -1,4 +1,4 @@
-import { productionMonetizationConfigured, productionEnforcementApproved } from './monetization-environment.js';
+import { productionMonetizationConfigured, productionEnforcementApproved, publicAccessStart } from './monetization-environment.js';
 export const REFERRAL_CONTRACT = 'user-referral-v1';
 export const DAY_SECONDS = 86400;
 export const TRIAL_SECONDS = 3 * DAY_SECONDS;
@@ -18,7 +18,8 @@ export function referralFlags(env: NodeJS.ProcessEnv = process.env) {
   const flag = (name: string) => (test || (production && scope !== 'shadow')) && env[name] === 'true';
   return { available: flag('GPOINT_REFERRAL_AVAILABLE'), trial: flag('GPOINT_TRIAL_TRACKING'),
     attribution: flag('GPOINT_REFERRAL_ATTRIBUTION'), rewards: flag('GPOINT_REFERRAL_REWARDS'),
-    enforcement: flag('GPOINT_AI_ACCESS_ENFORCEMENT') && (test || productionEnforcementApproved(env)) };
+    enforcement: flag('GPOINT_AI_ACCESS_ENFORCEMENT') && (test || productionEnforcementApproved(env)) &&
+      (scope !== 'all' || (flag('GPOINT_TRIAL_TRACKING') && !!publicAccessStart(env) && publicAccessStart(env)! <= new Date())) };
 }
 
 export function utcMonthStart(now: Date) {

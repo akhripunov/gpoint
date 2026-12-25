@@ -1,7 +1,8 @@
 export const PLUS_PLAN = 'premium-monthly-v1';
 export const PRO_PLAN = 'gpoint-pro-reserved-v1';
 export const PREMIUM_PERIOD = 2592000;
-export const PLUS_REFERENCE_STARS = 240;
+// Upper bound for the approved commercial Plus price; activation remains separately gated.
+export const PLUS_REFERENCE_STARS = 499;
 export const PRO_REFERENCE_STARS = 720;
 export const subscriptionPlans = {
   [PLUS_PLAN]: { name: 'GPoint Plus', periodSeconds: PREMIUM_PERIOD, capabilities: ['ai-conversations'], available: true },

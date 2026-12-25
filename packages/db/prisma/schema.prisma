@@ -877,6 +877,7 @@ model UserAccessEntitlement {
   referralSeconds Int @default(0)
   accountedAt DateTime
   subscriptionEndsAt DateTime?
+  publicLaunchTrialEvaluatedAt DateTime?
   intervalSeconds Int?
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)

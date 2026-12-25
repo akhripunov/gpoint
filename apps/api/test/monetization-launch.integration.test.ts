@@ -10,6 +10,7 @@ import { createVerifiedTelegramProductionSession } from '../src/session.js';
 import { telegramIdentityFingerprint } from '../src/monetization-environment.js';
 import { createPremiumInvoice, premiumPreCheckout, recordPremiumPayment, refundPremiumPeriod, editPremiumRenewal, premiumInvoiceRequest } from '../src/premium-subscription.js';
 import { PRO_PLAN } from '../src/premium-plans.js';
+import { accessState, assertChatAccess, registerVerifiedTelegram } from '../src/user-referral.js';
 import { creatorPayoutBalance, reserveCreatorPayout, transitionCreatorPayout } from '../src/creator-payouts.js';
 
 const url = new URL(process.env.DATABASE_URL ?? 'invalid:');
@@ -130,9 +131,9 @@ test('simulated production: Plus, gift, reconciled payout, duplicate and refund;
   Object.assign(process.env, { NODE_ENV: 'production', GPOINT_PAYMENT_SUPPORT_URL: 'mailto:test@example.org', GPOINT_PAYMENT_TERMS_URL: 'https://example.org/terms', GPOINT_MONETIZATION_ENV: 'production', TELEGRAM_BOT_TOKEN: 'synthetic-bot',
     TELEGRAM_WEBHOOK_SECRET: 'synthetic-secret', GPOINT_MONETIZATION_SCOPE: 'all', GPOINT_MONETIZATION_ALL_APPROVED: 'true',
     GPOINT_CREATOR_REVENUE_ACCOUNTING: 'true', GPOINT_CREATOR_REVENUE_START_AT: '2020-01-01T00:00:00.000Z', GPOINT_MONETIZATION_PAYMENTS_APPROVED: 'true', GPOINT_PREMIUM_PURCHASE: 'true', GPOINT_PREMIUM_ENTITLEMENT: 'true',
-    GPOINT_PREMIUM_PRICE_STARS: '240', GPOINT_PRO_PRICE_STARS: '720', GPOINT_PRO_PURCHASE: 'true', GPOINT_AI_COST_CONTROL: 'true', REDIS_URL: 'redis://127.0.0.1:6379',
+    GPOINT_PREMIUM_PRICE_STARS: '499', GPOINT_PUBLIC_ACCESS_START_AT: '2020-01-01T00:00:00.000Z', GPOINT_PRO_PRICE_STARS: '720', GPOINT_PRO_PURCHASE: 'true', GPOINT_AI_COST_CONTROL: 'true', REDIS_URL: 'redis://127.0.0.1:6379',
     GPOINT_AI_DAILY_USER_BUDGET_MICROUSD: '100', GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD: '1000', GPOINT_AI_MAX_REQUEST_MICROUSD: '1', GPOINT_AI_USER_CONCURRENCY: '1',
-    GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true',
+    GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_TRIAL_TRACKING: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true',
     GPOINT_AI_PLUS_DAILY_BUDGET_MICROUSD: '10', GPOINT_AI_PRO_DAILY_BUDGET_MICROUSD: '20', GPOINT_GIFTS_PURCHASE: 'true' });
   globalThis.fetch = async (input) => {
     assert.match(String(input), /^https:\/\/api\.telegram\.org\/botsynthetic-bot\/createInvoiceLink$/);
@@ -183,11 +184,70 @@ test('simulated production: Plus, gift, reconciled payout, duplicate and refund;
     await assert.rejects(() => createPremiumInvoice(db, sender.id, sender.telegramUserId, new Date(), async () => 'https://t.me/$synthetic', PRO_PLAN));
     const invoice = await createPremiumInvoice(db, sender.id, sender.telegramUserId, new Date(), async () => 'https://t.me/$synthetic');
     const sub = await db.premiumSubscription.findUniqueOrThrow({ where: { id: invoice.subscriptionId } });
-    assert.equal(sub.priceStars, 240);
-    assert.equal(await premiumPreCheckout(db, { ...q, id: 'plus-' + randomUUID(), invoicePayload: sub.invoicePayload, totalAmount: 240 }), true);
-    const payment = { invoicePayload: sub.invoicePayload, currency: 'XTR', totalAmount: 240, telegramPaymentChargeId: 'plus-' + randomUUID(),
+    assert.equal(sub.priceStars, 499);
+    assert.equal(await premiumPreCheckout(db, { ...q, id: 'plus-' + randomUUID(), invoicePayload: sub.invoicePayload, totalAmount: 499 }), true);
+    const payment = { invoicePayload: sub.invoicePayload, currency: 'XTR', totalAmount: 499, telegramPaymentChargeId: 'plus-' + randomUUID(),
       subscriptionExpirationDate: Math.floor(Date.now()/1000) + 2592000, isFirstRecurring: true, isRecurring: true };
     assert.equal((await recordPremiumPayment(db, q.telegramUserId, payment)).status, 'PAID');
     assert.equal((await recordPremiumPayment(db, q.telegramUserId, payment)).status, 'DUPLICATE');
   } finally { await db.$disconnect(); globalThis.fetch = originalFetch; process.env = original; }
+});
+
+test('public launch grants existing accounts one trial and preserves referral balances', async () => {
+  const saved = { ...process.env };
+  Object.assign(process.env, { NODE_ENV: 'production', GPOINT_MONETIZATION_ENV: 'production',
+    TELEGRAM_BOT_TOKEN: 'synthetic-bot', TELEGRAM_WEBHOOK_SECRET: 'synthetic-secret',
+    GPOINT_MONETIZATION_SCOPE: 'all', GPOINT_MONETIZATION_ALL_APPROVED: 'true',
+    GPOINT_PUBLIC_ACCESS_START_AT: '2026-01-01T00:00:00.000Z',
+    GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_PREMIUM_ENTITLEMENT: 'true',
+    GPOINT_TRIAL_TRACKING: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true',
+    GPOINT_AI_COST_CONTROL: 'true', REDIS_URL: 'redis://127.0.0.1:6379',
+    GPOINT_AI_DAILY_USER_BUDGET_MICROUSD: '100', GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD: '1000',
+    GPOINT_AI_MAX_REQUEST_MICROUSD: '1', GPOINT_AI_USER_CONCURRENCY: '1',
+    GPOINT_EXISTING_TRANSITION_APPROVED: 'false' });
+  const db = new PrismaClient();
+  try {
+    const n = BigInt(Date.now()) * 10n + 7n;
+    const old = await db.user.create({ data: { telegramUserId: n, createdAt: new Date('2025-12-01T00:00:00Z') } });
+    const recent = await db.user.create({ data: { telegramUserId: n+1n, createdAt: new Date('2026-02-01T00:00:00Z') } });
+    for (const user of [old, recent]) await db.userAccessEntitlement.create({ data: { userId: user.id,
+      freeSeconds: 0, accountedAt: new Date('2026-02-01T00:00:00Z') } });
+    await db.userAccessEntitlement.update({ where: { userId: old.id }, data: { freeSeconds: 3600, referralSeconds: 3600 } });
+    const now = new Date();
+    await Promise.all([registerVerifiedTelegram(db, { id: Number(n) }, undefined, now),
+      registerVerifiedTelegram(db, { id: Number(n) }, undefined, now)]);
+    const granted = await db.userAccessEntitlement.findUniqueOrThrow({ where: { userId: old.id } });
+    assert.equal(granted.freeSeconds, 72 * 3600 + 3600);
+    assert.equal(granted.referralSeconds, 3600);
+    assert.equal(await db.accessRewardLedger.count({ where: { sourceEventId: 'public-launch-trial:' + old.id } }), 1);
+    assert.equal(await assertChatAccess(db, old.id), true);
+    await db.userAccessEntitlement.update({ where: { userId: old.id }, data: { freeSeconds: 0, referralSeconds: 0, accountedAt: now } });
+    await registerVerifiedTelegram(db, { id: Number(n) }, undefined, now);
+    assert.equal(await assertChatAccess(db, old.id), false);
+    assert.equal(await assertChatAccess(db, recent.id), false);
+    assert.equal((await accessState(db, recent.id)).status, 'EXPIRED');
+    const paid = await db.user.create({ data: { telegramUserId: n+2n, createdAt: new Date('2025-12-01T00:00:00Z') } });
+    const payment = await db.telegramStarsPayment.create({ data: { invoicePayload: 'paid-' + randomUUID(),
+      userId: paid.id, payerTelegramUserId: paid.telegramUserId, expectedAmountStars: 499, status: 'PAID' } });
+    const sub = await db.premiumSubscription.create({ data: { userId: paid.id, invoicePayload: 'sub-' + randomUUID(),
+      planVersion: 'premium-monthly-v1', priceStars: 499, authorizationEnvironment: 'production' } });
+    const end = new Date(now.getTime() + 86400000);
+    await db.userAccessEntitlement.create({ data: { userId: paid.id, freeSeconds: 1234,
+      referralSeconds: 1234, accountedAt: now } });
+    await db.premiumSubscriptionPeriod.create({ data: { subscriptionId: sub.id, paymentId: payment.id,
+      chargeId: 'charge-' + randomUUID(), startsAt: new Date(now.getTime() - 86400000), endsAt: end } });
+    await registerVerifiedTelegram(db, { id: Number(paid.telegramUserId) }, undefined, now);
+    const paidAccess = await db.userAccessEntitlement.findUniqueOrThrow({ where: { userId: paid.id } });
+    assert.equal(paidAccess.freeSeconds, 1234);
+    assert.equal(paidAccess.referralSeconds, 1234);
+    assert.equal(paidAccess.subscriptionEndsAt?.getTime(), end.getTime());
+    await registerVerifiedTelegram(db, { id: Number(paid.telegramUserId) }, undefined, new Date(end.getTime() + 1000));
+    assert.equal((await db.userAccessEntitlement.findUniqueOrThrow({ where: { userId: paid.id } })).freeSeconds, 1234);
+    assert.equal(await db.accessRewardLedger.count({ where: { sourceEventId: 'public-launch-trial:' + paid.id } }), 0);
+    assert.equal((await db.premiumSubscriptionPeriod.findFirstOrThrow({ where: { subscriptionId: sub.id } })).endsAt.getTime(), end.getTime());
+  } finally {
+    await db.$disconnect();
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
 });

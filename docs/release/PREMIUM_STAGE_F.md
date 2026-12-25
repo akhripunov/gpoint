@@ -1,5 +1,47 @@
 # Stage F — Commercial validation
 
+## ME-111 public launch preparation — 2026-12-25
+
+OWNER approved Plus at 499 Stars per 30 days with automatic renewal. This
+supersedes the historical 240-Star reference below. Public activation remains
+disabled until the release and operational gates pass. Pro and payout requests
+remain disabled. Gifts retain 50/100/500/1000 Stars and the existing custom
+amount rules. Feed and Reels remain free.
+
+Plus receipts allocate 80% to GPoint and 20% equally among unique creators
+contacted by that subscriber during the paid period. Without such creators,
+GPoint receives 100%. Gifts allocate 80% to the creator and 20% to GPoint.
+Existing referral rules and obligations remain in force.
+
+OWNER approved a one-time 72-hour trial on the first authenticated visit
+after public launch for existing users without an active paid period.
+Existing referral balances and paid periods are preserved. Users already
+paid at that visit receive no additional launch trial. The launch timestamp
+`GPOINT_PUBLIC_ACCESS_START_AT` identifies pre-launch accounts and must remain
+fixed. A durable entitlement marker and unique ledger source prevent repeated grants. New accounts receive
+the normal 72-hour trial. No professional dashboard access is restricted.
+
+The approved price is enforced for public Plus checkout. The public gate also
+requires explicit all-user approval, disabled pilot pricing, entitlement
+enforcement and the existing distributed cost-control configuration. No runtime
+flags are changed by this preparation. The historical pilot and paid periods
+remain valid.
+
+The read-only operator audit `scripts/audit-paid-eros-costs.py` joins paid
+periods to session-linked Eros usage costs using the existing identity mapping.
+Run it through the canonical GPoint VPS runner with `REMOTE_CMD='python3 -'`.
+It emits aggregate costs and coverage, never conversation text or account IDs.
+Unpriced and non-session work cannot be treated as zero cost. Redis currently
+reserves configured amounts, and the chat bridge does not settle provider
+receipts. A fixed reservation is not a proven hard bound on all provider costs.
+Verify coverage, cost policy and existing-account transition before enabling
+public enforcement. OWNER approved up to $1 for an isolated synthetic Eros cost test. No paid
+test has run yet. The available local fixture uses a deterministic provider,
+and no isolated live Eros endpoint is configured. Do not spend the budget
+through production or treat fixture results as actual provider costs.
+Operational thresholds remain unapproved.
+
+
 Status LOCAL_PENDING_RELEASE. Stage E is included in production source 58244cf258181742fc0bfe2ceeb9bb9550b75278. Read-only runtime: Core/Mini App 58244cf2, Eros 2f2d08e2, release 50075792583 successful, public health 200, PostgreSQL and Redis healthy. 38 Prisma migrations applied through 20261217150000. No new migration is introduced here. Production is unchanged.
 
 ## Payment delivery
@@ -38,7 +80,7 @@ Redis reserves atomically against user/global budgets, renews live leases and su
 
 The existing immutable premium events record 2000 basis points. The existing allocation preview is tested with integer conservation, deterministic remainder ordering and full refund reversal. Posting and closed-period adjustments remain unimplemented pending OWNER approval of calculation base, activity unit, rounding, refunds and closure. Creator Dashboard must continue displaying unavailable values until backed by posted records. No automatic payout is enabled.
 
-Existing users retain access until the explicit UTC transition approval. First verified login after that time grants one 72-hour trial via a unique ledger key. Paid periods and referral balances remain intact. Users without an entitlement stay grandfathered. Validate pilot cohorts before enforcement.
+The approved public launch boundary replaces the former grandfathering policy. First verified access after launch grants one 72-hour trial to existing users without an active paid period. Paid periods and referral balances remain intact. An existing paid user is marked evaluated without a new trial. Validate the transition before enforcement.
 
 ## Activation and rollback
 
