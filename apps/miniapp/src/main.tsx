@@ -854,7 +854,7 @@ function MyProfile({
   return (
     <section className="my-profile">
       <div className="profile-identity-header">
-        <span className="profile-avatar" data-tone={user?.avatarColor ?? 0}>{user?.initials || "GP"}</span>
+        <span className="profile-avatar" data-tone={user?.avatarColor ?? 0}>{user?.initials || "G"}</span>
         <div className="profile-name-block">
           <p className="eyebrow">{tr("MY PROFILE")}</p>
           <h1>{user?.displayName || tr("GPoint member")}</h1>

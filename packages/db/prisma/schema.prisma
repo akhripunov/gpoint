@@ -87,6 +87,53 @@ model User {
   premiumSubscriptions PremiumSubscription[]
   creatorRevenueIntents CreatorRevenueIntent[]
   creatorRevenueActivity CreatorRevenueActivity[]
+  pointsDays PointsDay[]
+  pointsCredits PointsCredit[]
+  pointsReservations PointsReservation[]
+}
+
+// Daily allowance and independently expiring credits have separate lifecycles.
+model PointsDay {
+  userId String
+  dayKey String
+  spent Int @default(0)
+  reserved Int @default(0)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, dayKey])
+}
+model PointsCredit {
+  id String @id @default(cuid())
+  userId String
+  source String
+  sourceRef String
+  amount Int
+  remaining Int
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, source, sourceRef])
+  @@index([userId, expiresAt])
+}
+model PointsReservation {
+  userId String
+  clientMessageId String
+  creatorId String
+  payloadHash String
+  dayKey String
+  dailyAmount Int
+  allocations Json
+  status String
+  sessionId String?
+  erosUserId String?
+  responseId String?
+  leaseUntil DateTime?
+  leaseToken String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, clientMessageId])
+  @@index([status, leaseUntil])
+  @@index([status, updatedAt])
 }
 model UserPreference {
   id String @id @default(cuid())

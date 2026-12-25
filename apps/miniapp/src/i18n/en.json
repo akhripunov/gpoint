@@ -1,4 +1,10 @@
 {
+  "Points": "Points",
+  "Daily Points": "Daily Points",
+  "Additional Points": "Additional Points",
+  "Daily limit resets": "Daily limit resets",
+  "Points limit reached": "Points limit reached",
+  "Your daily Points are used. They refresh at the next daily reset.": "Your daily Points are used. They refresh at the next daily reset.",
   "New messages": "New messages",
   "Jump to latest message": "Jump to latest message",
 

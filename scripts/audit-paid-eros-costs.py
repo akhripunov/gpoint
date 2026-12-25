@@ -89,6 +89,18 @@ def usage_sql(periods):
       'max_recorded_usd_per_priced_user', max(cost)) FROM totals;"""
 
 
+def all_generation_usage_sql():
+    # Include non-session generations and retries when they have recorded usage.
+    # Provider-side costs without a generation receipt remain unmeasured.
+    return f"""SET statement_timeout='5s';
+      SELECT json_build_object('generations', count(*),
+        'priced_generations', count(*) FILTER (WHERE jsonb_typeof(usage->'cost')='number'
+          AND CASE WHEN jsonb_typeof(usage->'cost')='number' THEN (usage->>'cost')::numeric >= 0 ELSE false END),
+        'recorded_cost_usd', sum(CASE WHEN jsonb_typeof(usage->'cost')='number'
+          THEN CASE WHEN (usage->>'cost')::numeric >= 0 THEN (usage->>'cost')::numeric END END))
+      FROM engine.llm_generations WHERE created_at >= now() - interval '{DAYS} days';"""
+
+
 def main():
     names = run(['docker', 'ps', '--format', '{{.Names}}']).splitlines()
     core = database_for(names, 'gpoint-core-api-')
@@ -106,6 +118,8 @@ def main():
     result = json.loads(query(eros, usage_sql(periods))) if periods else {'paid_users': 0}
     result.update(window_days=DAYS, source='eros.llm_generations.usage.cost',
                   coverage='session-linked recorded costs only; missing and non-session costs excluded')
+    result['all_recorded_generations'] = json.loads(query(eros, all_generation_usage_sql()))
+    result['all_generation_coverage'] = 'Includes recorded background and retry generations; embeddings and missing receipts may be outside this table. Reconcile with provider billing.'
     print(json.dumps(result, sort_keys=True))
 
 

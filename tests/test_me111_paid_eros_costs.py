@@ -32,6 +32,13 @@ class PaidErosCostAuditTests(unittest.TestCase):
         self.assertIn('EXISTS (SELECT 1 FROM periods', sql)
         self.assertNotIn('JOIN periods', sql)
 
+    def test_all_generation_audit_includes_non_session_work_without_exposing_content(self):
+        sql = audit.all_generation_usage_sql()
+        self.assertIn('engine.llm_generations', sql)
+        self.assertIn('priced_generations', sql)
+        self.assertNotIn('session_id', sql)
+        self.assertNotIn('content', sql)
+
 
 if __name__ == '__main__':
     unittest.main()

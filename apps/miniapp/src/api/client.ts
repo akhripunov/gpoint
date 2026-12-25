@@ -177,7 +177,8 @@ export const creatorConversationHistory=(subscriberId:string,sessionId:string,be
 export type CreatorSessionDTO={id:string;lastActiveAt:string};
 export const creatorConversationSessions=(subscriberId:string)=>request<{items:CreatorSessionDTO[]}>(`/creator/me/messages/${encodeURIComponent(subscriberId)}/sessions`);
 
-export type UserAccessDTO = { status: string; enforcementEnabled: boolean; serverNow: string; remainingFreeSeconds?: number; referralSeconds?: number; expiresAt?: string | null; intervalSeconds?: number | null; subscriptionStatus?: string };
+export type PointsDTO = { tier: 'free' | 'plus'; dailyLimit: number; dailyRemaining: number; extraRemaining: number; remaining: number; resetsAt: string };
+export type UserAccessDTO = { status: string; enforcementEnabled: boolean; serverNow: string; remainingFreeSeconds?: number; referralSeconds?: number; expiresAt?: string | null; intervalSeconds?: number | null; subscriptionStatus?: string; points?: PointsDTO };
 export type UserReferralSummaryDTO = { available: boolean; contractVersion: string; link: string | null; invited?: number; active?: number; earnedSeconds?: number; pending?: number; lastRewardId?: string | null; freeSeconds?: number | null };
 export type UserReferralHistoryDTO = { available: boolean; items: Array<{ key: string; label: string; joinedAt: string; status: string; rewardedAt: string | null; rewardSeconds: number | null }>; nextCursor: string | null };
 export const userAccess = () => request<UserAccessDTO>('/me/access');

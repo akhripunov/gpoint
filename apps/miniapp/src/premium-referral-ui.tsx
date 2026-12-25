@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import type { PremiumPreviewState } from "./premium-referral-fixtures.js";
+import { PointsStatus } from './points-ui';
 
 type PremiumDetails = {
   state: string;
@@ -90,6 +91,7 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
           {active && <span className="premium-state-indicator gpoint-status-success">{tr("Active")}</span>}
         </header>
         <p className="premium-card-description">{state === "trial-ended" ? tr("Your free access has ended.") : active ? tr("Your subscription is active.") : remaining ? tr("{remaining} of free access remaining.", { remaining }) : tr("Explore access to AI conversations and referral rewards.")}</p>
+        {!previewState && data?.points && <PointsStatus points={data.points} serverNow={data.serverNow} elapsedMs={access.elapsedMs} />}
         <button className="premium-explore-button" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{tr("Explore Premium")} <span aria-hidden="true">›</span></button>
         {!previewState && access.isError && <div className="premium-refresh">
           {access.isError && <span role="status">{tr("Couldn’t load your subscription details.")}</span>}
@@ -209,5 +211,19 @@ export function TrialEndedPanel({ onInviteFriends, preview = false }: { onInvite
           {notice && <p role="status">{tr(notice)}</p>}
     <small>{tr("Get 3 extra free days per active referral.")}</small>
     {preview && <DevPreviewNote />}
+  </aside>;
+}
+
+export function PointsExhaustedPanel({ plus, onInviteFriends }: { plus: boolean; onInviteFriends: () => void }) {
+  const { premium, action, notice, subscribe } = usePremiumPurchase(!plus);
+  return <aside className="trial-ended-preview" role="region" aria-label={tr('Points limit reached')}>
+    <div className="trial-ended-preview-heading"><span aria-hidden="true"><Crown size={18} /></span>
+      <div><h2>{tr('Points limit reached')}</h2><p>{tr('Your daily Points are used. They refresh at the next daily reset.')}</p></div>
+    </div>
+    {!plus && <div className="trial-ended-preview-actions">
+      {premium.data?.purchaseAvailable && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action} onClick={() => void subscribe('premium-monthly-v1')}>{tr('Subscribe')}</button>}
+      <button className="gpoint-button gpoint-button-secondary" type="button" onClick={onInviteFriends}>{tr('Invite a friend')}</button>
+    </div>}
+    {notice && <p role="status">{tr(notice)}</p>}
   </aside>;
 }

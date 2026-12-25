@@ -7,6 +7,8 @@ import { resolveSession, resolveVerifiedTelegramProductionSession } from './sess
 import { premiumFlags } from './premium-subscription.js';
 import { createErosEngineClient, type ErosHistoryMessage } from './eros-adapter.js';
 import { canQualify, DAY_SECONDS, MAX_FREE_SECONDS, REFERRAL_CONTRACT, REWARD_SECONDS, TRIAL_SECONDS, referralCodeFromStart, referralFlags, settleAccess, utcMonthStart } from './user-referral-policy.js';
+import { pointsPolicyApproved } from './points-policy.js';
+import { pointsSnapshot } from './points-store.js';
 
 type Tx = Prisma.TransactionClient;
 const log = (event: string, fields: Record<string, string | number> = {}) => console.info(JSON.stringify({ event, ...fields }));
@@ -395,7 +397,11 @@ const db = new PrismaClient();
     if (!id) throw new UnauthorizedException();
     return id;
   }
-  @Get('access') access(@Headers() h: Record<string, string | undefined>) { return accessState(db, this.uid(h)); }
+  @Get('access') async access(@Headers() h: Record<string, string | undefined>) {
+    const userId = this.uid(h);
+    const state = await accessState(db, userId);
+    return pointsPolicyApproved() ? { ...state, points: await pointsSnapshot(db, userId) } : state;
+  }
   @Get('referrals') summary(@Headers() h: Record<string, string | undefined>) { return referralSummary(db, this.uid(h)); }
   @Get('referrals/history') history(@Headers() h: Record<string, string | undefined>, @Query('cursor') cursor?: string) { return referralHistory(db, this.uid(h), cursor); }
 }

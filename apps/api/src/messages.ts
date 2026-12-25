@@ -19,6 +19,8 @@ import { creatorServiceNotice, acceptCreatorServiceNotice } from './creator-mess
 import { withOptionalCreatorPolicyNotice } from './creator-policy-notice.js';
 import { isGpointMessageAgeEligible, loadGpointAgeAssurance, loadGpointChatState, recordGpointChatConsent, recordGpointSelfAttestation, revokeGpointChatConsent } from './gpoint-chat-store.js';
 import { authenticatedTelegramStarsTestUser, telegramStarsTestMode } from './telegram-stars.js';
+import { pointsPolicyApproved } from './points-policy.js';
+import { attachPointsSession, pointsPayloadHash, pointsReplay, reservePoints, settlePoints } from './points-store.js';
 
 const prisma = new PrismaClient();
 const sendLimiter = new FixedWindowRateLimiter(30, 60_000);
@@ -80,16 +82,19 @@ function gpointChatPolicyCreator(userId: string): string | null {
 async function sendErosMessage(userId: string, creatorId: string, creator: {
   id: string; displayName: string;
   profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null; isTestPersona?: boolean } | null;
-}, clientMessageId: string, text: string, trackReferral = false, verifiedRevenueUser = false) {
+}, clientMessageId: string, text: string, trackReferral = false, verifiedRevenueUser = false,
+  points?: { dispatch: (erosUserId: string, sessionId: string) => Promise<void>; complete: (responseId: string) => Promise<void> }) {
   const { identity, session } = await prepareErosChat(userId, creator);
   const eros = createErosEngineClient();
   if (!eros) throw new ErosAdapterError('eros_disabled');
   const tracked = trackReferral && await beginReferralTracking(prisma, userId, identity.userId, session.sessionId, clientMessageId);
   const revenueTracked = verifiedRevenueUser && trackReferral && revenueEnabled() && !creator.profile?.isTestPersona &&
     await stageRevenueExchange(prisma, userId, creatorId, session.sessionId, clientMessageId);
+  if (points) await points.dispatch(identity.userId, session.sessionId);
   const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text, {
     creatorId: identity.creatorId, instanceId: identity.relationshipId,
   });
+  if (points) await points.complete(response.id);
   // Keep the existing relationship index ordered by recent activity; message bodies stay in Eros.
   await erosRelationshipStore.saveInstanceId(userId, creatorId, identity.relationshipId);
   await recordErosAssistantMessage(prisma, userId, creatorId, session.sessionId, response.id);
@@ -443,6 +448,10 @@ export class MessagesController {
       if (!isErosChatAllowed(userId, creatorId)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
       await requireMessageAgeAssurance(userId);
       if (!await canRouteErosChat(userId, creator)) throw new HttpException({ code: 'CHAT_UNAVAILABLE' }, 403);
+      if (productionMonetizationConfigured() && process.env.GPOINT_MONETIZATION_SCOPE === 'all' &&
+          process.env.GPOINT_POINTS_ENFORCEMENT === 'true' && !pointsPolicyApproved()) {
+        throw new HttpException({ code: 'POINTS_CONFIGURATION_UNAVAILABLE' }, 503);
+      }
       if (!testPersonaManagement && !creator.profile?.isTestPersona && !await assertChatAccess(prisma, userId)) {
         throw new HttpException({ code: 'FREE_ACCESS_EXPIRED' }, 403);
       }
@@ -454,14 +463,49 @@ export class MessagesController {
         const referral = paid ? null : await prisma.userAccessEntitlement.findUnique({ where: { userId }, select: { referralSeconds: true } });
         tier = paid ? (paid.subscription.planVersion === PRO_PLAN ? 'pro' : 'plus') : referral && referral.referralSeconds > 0 ? 'referral' : 'free';
       }
-      const releaseBudget = await reserveAiBudget(userId, tier);
+      const usePoints = pointsPolicyApproved() && !testPersonaManagement && !creator.profile?.isTestPersona;
+      const releaseBudget = usePoints ? async () => {} : await reserveAiBudget(userId, tier);
       if (!releaseBudget) throw new HttpException({ code: 'AI_BUDGET_LIMITED' }, 429);
       try {
         const token = headers.authorization?.replace(/^Bearer\s+/i, '');
         const verifiedRevenueUser = revenueEnabled() && (productionMonetizationConfigured()
           ? resolveVerifiedTelegramProductionSession(token, telegramIdentityFingerprint(process.env.TELEGRAM_BOT_TOKEN!)) === userId
           : process.env.NODE_ENV === 'test' && resolveVerifiedTelegramTestSession(token) === userId);
-        const result = await sendErosMessage(userId, creatorId, creator, body.clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona, verifiedRevenueUser);
+        const clientMessageId = body.clientMessageId;
+        const pending = { status: 'pending' as const, userMessageId: clientMessageId };
+        const claim = usePoints ? await reservePoints(prisma, { userId, creatorId, clientMessageId, payloadHash: pointsPayloadHash(text) }) : null;
+        if (claim?.kind === 'limited') throw new HttpException({ code: 'POINTS_EXHAUSTED' }, 429);
+        if (claim?.kind === 'conflict') throw new HttpException({ code: 'MESSAGE_ID_CONFLICT' }, 409);
+        if (claim?.kind === 'pending') return pending;
+        if (claim?.kind === 'replay') {
+          const replay = await pointsReplay(prisma, userId, clientMessageId);
+          const eros = createErosEngineClient();
+          if (!replay?.erosUserId || !replay.sessionId || !replay.responseId || !eros) return pending;
+          const history = await eros.history(replay.erosUserId, replay.sessionId, 50, undefined, replay.responseId);
+          const message = history.messages.find(m => m.id === replay.responseId && m.role === 'assistant');
+          return message ? { status: 'completed' as const, userMessageId: clientMessageId,
+            response: { id: message.id, role: 'assistant' as const, text: message.content, occurredAt: message.sent_at, incomingReadAt: null } } : pending;
+        }
+        let dispatched = false;
+        const hooks = claim?.kind === 'reserved' ? {
+          dispatch: async (erosUserId: string, sessionId: string) => {
+            await attachPointsSession(prisma, userId, clientMessageId, claim.token, erosUserId, sessionId);
+            dispatched = true;
+          },
+          complete: async (responseId: string) => { await settlePoints(prisma, userId, clientMessageId, { responseId }); },
+        } : undefined;
+        let result;
+        try {
+          result = await sendErosMessage(userId, creatorId, creator, clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona, verifiedRevenueUser, hooks);
+        } catch (error) {
+          const rejected = error instanceof ErosAdapterError &&
+            (['eros_request_invalid', 'eros_fallback_response'].includes(error.code) || [400, 401, 403, 404, 422].includes(error.status));
+          if (claim?.kind === 'reserved' && (!dispatched || rejected))
+            await settlePoints(prisma, userId, clientMessageId, { releaseToken: claim.token });
+          // A timeout after dispatch may have produced a response. Reconcile from
+          // Eros history instead of refunding an unconfirmed outcome.
+          throw error;
+        }
         return result;
       } finally { await releaseBudget(); }
     } catch (error) {

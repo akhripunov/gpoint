@@ -2,6 +2,7 @@ import { Controller, Get, Headers, UnauthorizedException } from '@nestjs/common'
 import { PrismaClient } from '@prisma/client';
 import { resolveVerifiedTelegramProductionSession } from './session.js';
 import { productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
+import { pointsPolicyApproved } from './points-policy.js';
 
 const db = new PrismaClient();
 // Aggregate-only operator view. No payer identifiers, proofs or secrets are returned.
@@ -14,8 +15,12 @@ export async function monetizationHealth(now = new Date()) {
     db.userReferral.count({ where: { status: 'REWARD_PENDING' } }),
     db.premiumFinancialEvent.count(),
   ]);
+  const points = pointsPolicyApproved() ? (await db.$queryRaw<{ committed: bigint; stale: bigint }[]>`SELECT
+    (SELECT count(*) FROM "PointsReservation" WHERE status = 'COMMITTED' AND "updatedAt" >= ${new Date(now.getTime() - 86400000)}) AS committed,
+    (SELECT count(*) FROM "PointsReservation" WHERE status = 'RESERVED' AND "leaseUntil" < ${now}) AS stale`)[0] : null;
   return { pendingProofs, oldProofs, refundPending, reconciliation, pendingRewards, financialEvents,
-    critical: oldProofs > 0 || refundPending > 0 || reconciliation > 0,
+    points: points ? { committedLast24h: Number(points.committed), staleReservations: Number(points.stale) } : null,
+    critical: oldProofs > 0 || refundPending > 0 || reconciliation > 0 || !!points && points.stale > 0n,
     observedAt: now.toISOString() };
 }
 @Controller('admin/monetization')

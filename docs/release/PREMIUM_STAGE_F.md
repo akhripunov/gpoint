@@ -1,5 +1,35 @@
 # Stage F — Commercial validation
 
+## ME-111 — Points policy, local candidate
+
+The approved user-facing name is **Points**, abbreviated **pts** in compact
+displays. Free grants 50 daily Points during the 72-hour trial or a qualified
+referral extension. Plus grants 100 daily Points immediately on an active paid
+period. Plus costs 499 Stars for 30 days with optional automatic renewal.
+Daily allowances reset at 00:00 UTC and do not carry over. A successful text
+reply consumes one Point across all models. Background calls do not consume
+additional Points. Feed, Reels and creator dashboards remain free.
+
+Daily usage and separately sourced, optionally expiring credits have independent
+records. Reservations spend daily allowance first, then the earliest expiring
+credits. There is no credit purchase, gift or promotion feature in this
+candidate. A failed request with a definitive rejection releases its reservation.
+An ambiguous upstream outcome retains it until history confirms completion or a
+same-ID retry resolves it. The recovery loop reports stale reservations through
+the existing admin health endpoint. The same request cannot charge twice.
+
+Public activation requires separate OWNER approval, the existing public launch
+boundary and entitlement gates, and explicit `GPOINT_POINTS_ENFORCEMENT=true`.
+No runtime configuration is changed here. The approved Points policy replaces
+the former dollar admission caps for public enforcement. The existing message
+rate limiter and upstream technical protections remain in place. Pro, payouts
+and pilot pricing remain disabled for public launch.
+
+The read-only `scripts/audit-paid-eros-costs.py` now also reports all recorded
+Eros generation costs, including recorded background calls and retries. Missing
+receipts and embeddings outside that table require provider billing
+reconciliation. It does not impose a hidden per-user spending cap.
+
 ## ME-111 public launch preparation — 2026-12-25
 
 OWNER approved Plus at 499 Stars per 30 days with automatic renewal. This

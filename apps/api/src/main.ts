@@ -10,6 +10,8 @@ import { recoverRevenueIntents, revenueEnabled, closeRevenuePeriod } from './cre
 import { MonetizationMonitorController } from './monetization-monitor.js';
 import { PremiumController, recoverPremiumPayments } from './premium-subscription.js';
 import { UserReferralController, recoverReferralRewards } from './user-referral.js';
+import { recoverPoints } from './points-recovery.js';
+import { pointsPolicyApproved } from './points-policy.js';
 import { Controller, Get, Module } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { referralFlags } from './user-referral-policy.js';
@@ -87,6 +89,13 @@ export async function bootstrap(options: { isolatedMonetizationTest?: boolean } 
   {
     const db = new PrismaClient();
     const recover = () => void recoverCreatorReferrals(db).catch(() => console.warn('CREATOR_REFERRAL_RECOVERY_FAILED'));
+    recover();
+    const timer = setInterval(recover, 60_000); timer.unref();
+    app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
+  }
+  if (pointsPolicyApproved()) {
+    const db = new PrismaClient();
+    const recover = () => void recoverPoints(db).catch(() => console.warn('POINTS_RECOVERY_FAILED'));
     recover();
     const timer = setInterval(recover, 60_000); timer.unref();
     app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });

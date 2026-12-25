@@ -34,12 +34,15 @@ test('public Plus cannot be sold without approved entitlement enforcement', () =
   const all = { ...env, GPOINT_MONETIZATION_SCOPE: 'all', GPOINT_MONETIZATION_ALL_APPROVED: 'true',
     GPOINT_PREMIUM_PRICE_STARS: '499', GPOINT_PUBLIC_ACCESS_START_AT: '2020-01-01T00:00:00.000Z', GPOINT_MONETIZATION_PAYMENTS_APPROVED: 'true',
     GPOINT_CREATOR_REVENUE_ACCOUNTING: 'true', GPOINT_CREATOR_REVENUE_START_AT: '2020-01-01T00:00:00.000Z' };
-  const enforcement = { GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true',
+  const legacyBudget = { GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true',
     REDIS_URL: 'redis://localhost', GPOINT_AI_COST_CONTROL: 'true', GPOINT_AI_DAILY_USER_BUDGET_MICROUSD: '100',
     GPOINT_AI_DAILY_GLOBAL_BUDGET_MICROUSD: '1000', GPOINT_AI_MAX_REQUEST_MICROUSD: '10', GPOINT_AI_USER_CONCURRENCY: '1' };
+  const enforcement = { GPOINT_PREMIUM_ENFORCEMENT: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true',
+    GPOINT_POINTS_ENFORCEMENT: 'true' };
   assert.equal(premiumFlags(all).purchase, false);
+  assert.equal(premiumFlags({ ...all, ...legacyBudget }).purchase, false);
   assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_PREMIUM_ENFORCEMENT: 'false' }).purchase, false);
-  assert.equal(premiumFlags({ ...all, ...enforcement, REDIS_URL: '' }).purchase, false);
+  assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_POINTS_ENFORCEMENT: 'false' }).purchase, false);
   assert.equal(premiumFlags({ ...all, ...enforcement }).purchase, true);
   assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_PREMIUM_PRICE_STARS: '240' }).purchase, false);
   assert.equal(premiumFlags({ ...all, ...enforcement, GPOINT_PAYMENT_PILOT_PRICING: 'true' }).purchase, false);

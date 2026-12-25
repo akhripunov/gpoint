@@ -23,6 +23,14 @@ export function useUserAccess(enabled: boolean) {
     const timer = window.setTimeout(() => { void client.invalidateQueries({ queryKey: ['user-access'] }); }, Math.min(delay + 100, 2147483647));
     return () => window.clearTimeout(timer);
   }, [client, access.data]);
+  useEffect(() => {
+    const data = access.data;
+    if (!data?.points) return;
+    const delay = Date.parse(data.points.resetsAt) - Date.parse(data.serverNow);
+    if (!Number.isFinite(delay) || delay <= 0) return;
+    const timer = window.setTimeout(() => { void client.invalidateQueries({ queryKey: ['user-access'] }); }, Math.min(delay + 100, 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [client, access.data]);
   return { ...access, elapsedMs: access.dataUpdatedAt ? Math.max(0, Date.now() - access.dataUpdatedAt) : 0 };
 }
 export function useUserReferrals(enabled: boolean) {

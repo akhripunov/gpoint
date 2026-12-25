@@ -1,4 +1,10 @@
 {
+  "Points": "Points",
+  "Daily Points": "Ежедневные Points",
+  "Additional Points": "Дополнительные Points",
+  "Daily limit resets": "Обновление лимита",
+  "Points limit reached": "Лимит Points исчерпан",
+  "Your daily Points are used. They refresh at the next daily reset.": "Ежедневные Points закончились. Лимит обновится в следующий день.",
   "TON wallet address": "Адрес кошелька TON",
   "I confirm this is my TON mainnet wallet": "Подтверждаю, что это мой кошелёк TON mainnet",
   "Minimum payout": "Минимальная выплата",

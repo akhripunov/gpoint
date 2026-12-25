@@ -16,7 +16,8 @@ import { useMessagesUnread } from "./messages-unread";
 import { ChatReading, firstUnreadInHistory, type ChatOpening } from "./messages-reading";
 import { chatMessagePresentation } from "./messages-unread-policy.js";
 import { GiftEventCard, GiftSheet, isGiftEventVisualFixture } from "./gifts-ui";
-import { TrialEndedPanel } from "./premium-referral-ui";
+import { PointsExhaustedPanel, TrialEndedPanel } from "./premium-referral-ui";
+import { PointsStatus } from './points-ui';
 import { miniAppModelProfilePath } from "./model-routing.js";
 
 function Avatar({ src, name, className = "" }: { src: string | null; name: string; className?: string }) {
@@ -93,6 +94,8 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
   const [providerUnavailable, setProviderUnavailable] = useState(false);
   const access = useUserAccess(true);
   const accessExpired = access.data?.enforcementEnabled === true && access.data.status === "EXPIRED";
+  const points = access.data?.points;
+  const pointsExhausted = Boolean(points && points.remaining <= 0);
 
   const { visible } = useMessagesUnread();
   const model = useQuery({ queryKey: ["creator", slug], queryFn: () => creator(slug), retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2 });
@@ -157,6 +160,7 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
   const send = useMutation({
     mutationFn: ({ id, text }: { id: string; text: string }) => sendCreatorMessage(creatorId!, { clientMessageId: id, text }),
     onSuccess: (result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['user-access'] });
       const key = ["creator-messages", creatorId];
       if (result.status === "pending" || !result.response) {
         setPending((all) => all.map((item) => item.id === variables.id ? { ...item, status: "waiting" } : item));
@@ -181,6 +185,11 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
       void queryClient.invalidateQueries({ queryKey: ["messages-inbox"] });
     },
     onError: (error, variables) => {
+      if (error instanceof ApiError && error.code === 'POINTS_EXHAUSTED') {
+        setPending(all => all.filter(item => item.id !== variables.id));
+        void queryClient.invalidateQueries({ queryKey: ['user-access'] });
+        return;
+      }
       if (error instanceof ApiError && error.code === "FREE_ACCESS_EXPIRED") {
         setPending(all => all.filter(item => item.id !== variables.id));
         void queryClient.invalidateQueries({ queryKey: ["user-access"] });
@@ -239,7 +248,7 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
   useEffect(() => {
     if (state.data?.ageAssuranceRequired) window.dispatchEvent(new Event("gpoint:age-assurance-required"));
   }, [state.data?.ageAssuranceRequired]);
-  const canSend = Boolean(!accessExpired && creatorId && state.data?.enabled && !ageBlocked && !aiUnavailable && !send.isPending);
+  const canSend = Boolean(!accessExpired && !pointsExhausted && creatorId && state.data?.enabled && !ageBlocked && !aiUnavailable && !send.isPending);
 
   useEffect(() => {
     const persistedClientIds = new Set(historyItems.flatMap((item) => item.clientMessageId ? [item.clientMessageId] : []));
@@ -321,6 +330,8 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
         </AuiIf>
         </ThreadPrimitive.Viewport>
         {(showTrialEndedPreview || accessExpired) && <TrialEndedPanel onInviteFriends={onInviteFriends} preview={showTrialEndedPreview} />}
+        {points && access.data && !accessExpired && <PointsStatus points={points} serverNow={access.data.serverNow} elapsedMs={access.elapsedMs} />}
+        {pointsExhausted && !accessExpired && <PointsExhaustedPanel plus={points?.tier === 'plus'} onInviteFriends={onInviteFriends} />}
         <div style={{ display: accessExpired ? "none" : "contents" }}><SubscriberComposer creatorName={model.data.displayName} creatorId={model.data.id} allowGift={canSendGift} /></div>
         </ThreadPrimitive.Root>
         </AssistantRuntimeProvider>

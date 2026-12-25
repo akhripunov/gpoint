@@ -29,8 +29,17 @@ export function telegramIdentityFingerprint(token: string) {
   return createHash('sha256').update(token).digest('hex');
 }
 
-// Enforcement requires an explicitly configured distributed admission budget.
+export function pointsPolicyApproved(env: NodeJS.ProcessEnv = process.env) {
+  const start = publicAccessStart(env);
+  return productionMonetizationConfigured(env) && env.GPOINT_POINTS_ENFORCEMENT === 'true' &&
+    env.GPOINT_MONETIZATION_SCOPE === 'all' && env.GPOINT_MONETIZATION_ALL_APPROVED === 'true' &&
+    env.GPOINT_MONETIZATION_ENFORCEMENT_APPROVED === 'true' && env.GPOINT_TRIAL_TRACKING === 'true' &&
+    env.GPOINT_PREMIUM_ENTITLEMENT === 'true' && env.GPOINT_PREMIUM_ENFORCEMENT === 'true' && !!start && start <= new Date();
+}
+
+// Enforcement requires an approved Points policy or the existing distributed admission budget.
 export function productionEnforcementApproved(env: NodeJS.ProcessEnv = process.env) {
+  if (env.GPOINT_MONETIZATION_SCOPE === 'all') return pointsPolicyApproved(env);
   const positive = (key: string) => /^[1-9]\d*$/.test(env[key] ?? '') && Number(env[key]) <= 1_000_000_000;
   return env.GPOINT_MONETIZATION_ENFORCEMENT_APPROVED === 'true' && env.GPOINT_AI_COST_CONTROL === 'true' &&
     Boolean(env.REDIS_URL) && (!env.GPOINT_AI_DAILY_REQUEST_LIMIT || positive('GPOINT_AI_DAILY_REQUEST_LIMIT')) && ['GPOINT_AI_DAILY_USER_BUDGET_MICROUSD',
