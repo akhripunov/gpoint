@@ -30,8 +30,14 @@ test('creator referral details show server data and copy the invitation', async 
   await page.getByRole('button', { name: 'Referrals, open earnings details' }).click();
   const details = page.getByRole('region', { name: 'Creator referral details' });
   await expect(details.getByText('Referred creator')).toBeVisible();
-  await expect(details.getByText(link)).toBeVisible();
+  await expect(details.getByText(link.replace(/^https?:\/\//, ''))).toBeVisible();
   await details.getByRole('button', { name: 'Copy link' }).click();
   await expect(details.getByRole('status')).toHaveText('Link copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  for (const width of [360, 390, 393, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(details.getByText('Your invite link')).toBeVisible();
+    await expect(details.getByRole('button', { name: 'Share invite link' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });

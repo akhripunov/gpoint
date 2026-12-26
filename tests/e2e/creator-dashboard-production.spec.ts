@@ -127,7 +127,7 @@ test('default creator dashboard route renders live metrics and never exposes pre
   await expect(referrals.getByText('Invite other creators to GPoint and earn 5% of their earnings for the first 12 months. Your rewards are paid by GPoint and do not reduce their income.', { exact: true })).toBeVisible();
   await expect(referrals.getByText('Referral link unavailable', { exact: true })).toBeVisible();
   await expect(referrals.getByRole('button', { name: 'Copy link' })).toBeDisabled();
-  await expect(referrals.getByRole('button', { name: 'Share' })).toBeDisabled();
+  await expect(referrals.getByRole('button', { name: 'Share invite link' })).toBeDisabled();
   await expect(referrals.getByLabel('Referral rewards', { exact: true })).toHaveText('— Stars');
   await expect(dashboard.getByRole('tab', { name: 'Earnings', exact: true })).toBeVisible();
   expect(page.url()).toBe(earningsUrl);

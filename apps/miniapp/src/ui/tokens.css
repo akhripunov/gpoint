@@ -1020,9 +1020,14 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .gift-custom-amount input:focus{outline:2px solid var(--gpoint-accent-primary);outline-offset:2px;border-color:var(--gpoint-accent-primary)}
 .gift-event-row .gift-event-card{margin:0}
 .creator-referral-link-card{display:grid;gap:8px;min-width:0;box-sizing:border-box;padding:12px}
-.creator-referral-link-status{height:40px;min-height:40px;display:flex;align-items:center;min-width:0;box-sizing:border-box;padding:0 12px;border:1px solid var(--gpoint-border-subtle);border-radius:12px;background:rgba(17,18,21,.58);color:var(--gpoint-text-muted);font:400 12px/16px Inter,system-ui,sans-serif}
-.creator-referral-link-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.creator-referral-link-actions button{width:100%;height:40px;min-width:0;min-height:40px;display:flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;padding:0 10px;border:1px solid rgba(232,178,166,.24);border-radius:12px;background:rgba(232,178,166,.045);color:var(--gpoint-text-muted);font:600 12px/16px Inter,system-ui,sans-serif;cursor:not-allowed}
+.referral-link-field{display:grid;gap:6px;min-width:0}
+.referral-link-label{color:var(--gpoint-text-secondary);font:500 12px/16px Inter,system-ui,sans-serif}
+.referral-link-value{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;box-sizing:border-box;padding:3px 4px 3px 12px;border:1px solid rgba(232,178,166,.3);border-radius:12px;background:rgba(17,18,21,.58)}
+.referral-link-value>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gpoint-text-primary);font:400 13px/18px Inter,system-ui,sans-serif}
+.referral-link-copy{width:36px;height:36px;flex:none;display:grid;place-items:center;border:0;border-radius:9px;background:var(--gpoint-accent-primary);color:#171214;cursor:pointer}
+.referral-link-copy:disabled{opacity:.45;cursor:not-allowed}
+.creator-referral-link-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.creator-referral-link-actions button{width:100%;height:44px;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;padding:0 10px;border:0;border-radius:12px;background:var(--gpoint-accent-primary);color:#171214;font:600 12px/16px Inter,system-ui,sans-serif;cursor:pointer}
 .creator-referral-link-actions button:disabled{opacity:.72}
 @media(max-width:380px){.creator-conversation-earnings{gap:12px}.creator-conversation-how,.creator-referral-link-card{padding:12px}.creator-conversation-metric{min-height:74px;padding:10px}.creator-conversation-metric span{font-size:10px;line-height:14px}}
 
@@ -1085,7 +1090,7 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .user-referral-icon{width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(232,178,166,.2);border-radius:50%;background:rgba(232,178,166,.09);color:var(--gpoint-accent-primary)}
 .user-referral-card h2,.user-referral-how h2,.user-referral-history h2{margin:0;color:var(--gpoint-text-primary);font:600 15px/20px Inter,system-ui,sans-serif}
 .user-referral-card-heading p{margin:4px 0 0;color:var(--gpoint-text-secondary);font:400 12px/17px Inter,system-ui,sans-serif}
-.user-referral-actions{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;min-width:0}
+.user-referral-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
 .user-referral-actions>.gpoint-button{width:100%;min-width:0;min-height:44px;height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 8px;font:600 12px/16px Inter,system-ui,sans-serif}
 .user-referral-actions>.gpoint-button:disabled{opacity:.56}
 .user-referral-unavailable{margin:0;color:var(--gpoint-text-muted);font:400 11px/15px Inter,system-ui,sans-serif}

@@ -1,4 +1,5 @@
 import { shareReferral } from './user-referral-client';
+import { ReferralLinkField } from './referral-link-field';
 import { ChannelConnection } from "./channel-connection";
 import { getLanguage } from "./i18n";
 import { tr } from "./i18n";
@@ -55,7 +56,6 @@ import {
   Check,
   CheckCircle2,
   ArrowLeft,
-  Copy,
   ChevronRight,
   BarChart3,
   Eye,
@@ -1325,7 +1325,6 @@ function CreatorReferralsEarningsDetails({ onBack, enabled }: { onBack: () => vo
   const referral = useQuery({ queryKey: ['creator-referral-summary'], queryFn: creatorReferralSummary, retry: false, enabled });
   const [notice, setNotice] = useState('');
   const link = referral.data?.link;
-  const copy = async () => { if (!link) return; try { await navigator.clipboard.writeText(link); setNotice('Link copied'); } catch { setNotice('Could not copy link'); } };
   const share = async () => { if (!link) return; try { await shareReferral(link); setNotice(''); } catch { setNotice('Sharing is unavailable'); } };
   const metrics = [
     { label: "Invited creators", value: referral.data?.invited.toString() ?? "—" },
@@ -1343,12 +1342,10 @@ function CreatorReferralsEarningsDetails({ onBack, enabled }: { onBack: () => vo
       <p>{tr("Invite other creators to GPoint and earn 5% of their earnings for the first 12 months. Your rewards are paid by GPoint and do not reduce their income.")}</p>
     </section>
     <section className="creator-referral-link-card" aria-label={tr("Your referral link")}>
-      <h3>{tr("Your referral link")}</h3>
-      <div className="creator-referral-link-status">{link ?? tr("Referral link unavailable")}</div>
+      <ReferralLinkField link={link} onNotice={setNotice} unavailable="Referral link unavailable" />
       {notice && <p role="status">{tr(notice)}</p>}
       <div className="creator-referral-link-actions">
-        <button type="button" disabled={!link} onClick={() => void copy()}><Copy size={16} aria-hidden="true" />{tr("Copy link")}</button>
-        <button type="button" disabled={!link} onClick={() => void share()}><Share2 size={16} aria-hidden="true" />{tr("Share")}</button>
+        <button type="button" disabled={!link} onClick={() => void share()}><Share2 size={16} aria-hidden="true" />{tr("Share invite link")}</button>
       </div>
     </section>
     <section className="creator-conversation-distribution" aria-label={tr("Referral statistics")}>

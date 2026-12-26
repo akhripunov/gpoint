@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { PremiumPreviewState } from "./premium-referral-fixtures.js";
 import { ProfilePointsSummary } from './points-ui';
+import { ReferralLinkField } from './referral-link-field';
 
 type PremiumDetails = {
   state: string;
@@ -187,7 +188,6 @@ export function UserReferralScreen({ onBack, historyPreview }: { onBack: () => v
     data?.earnedSeconds !== undefined ? durationLabel(data.earnedSeconds) : "—",
     data?.freeSeconds != null ? durationLabel(data.freeSeconds) : "—"];
   const rows = history.data?.pages.flatMap(page => page.items) ?? [];
-  const copy = async () => { if (!link) return; try { await navigator.clipboard.writeText(link); setNotice("Link copied"); } catch { setNotice("Could not copy link"); } };
   const share = async () => { if (!link) return; try { await shareReferral(link); setNotice(""); } catch { setNotice("Sharing is unavailable"); } };
   const statusLabel = (status: string) => ({ PENDING: "Pending", QUALIFYING: "Qualifying", QUALIFIED: "Qualified", REWARD_PENDING: "Reward pending", REWARDED: "Reward added", UNDER_REVIEW: "Under review", NOT_ELIGIBLE: "Not eligible" }[status] ?? "Unavailable");
   return <section className="user-referral-screen" aria-label={tr("Invite friends")}>
@@ -198,9 +198,9 @@ export function UserReferralScreen({ onBack, historyPreview }: { onBack: () => v
     {historyPreview && <DevPreviewNote />}
     <section className="user-referral-card" aria-label={tr("Referral invitation")}>
       <div className="user-referral-card-heading"><span className="user-referral-icon" aria-hidden="true"><Users size={20} strokeWidth={1.8} /></span><div><h2>{tr("Get 3 free days")}</h2><p>{tr("Invite friends to GPoint and earn extra time with your favorite AI models.")}</p></div></div>
+      <ReferralLinkField link={link} onNotice={setNotice} />
       <div className="user-referral-actions">
         <button className="gpoint-button gpoint-button-primary" type="button" disabled={!link} onClick={() => void share()} title={!link ? tr("Your invitation link is not available yet") : undefined}><UserPlus size={17} aria-hidden="true" />{tr("Share invite link")}</button>
-        <button className="gpoint-button gpoint-button-secondary" type="button" disabled={!link} onClick={() => void copy()} title={!link ? tr("Your invitation link is not available yet") : undefined}>{tr("Copy link")}</button>
       </div>
       {!link && <p className="user-referral-unavailable" role="status">{tr("Personal invitation links aren’t available yet.")}</p>}
 

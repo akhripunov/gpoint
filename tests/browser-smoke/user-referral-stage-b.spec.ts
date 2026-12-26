@@ -26,10 +26,11 @@ test('server-backed Premium and referral states, copy and navigation', async ({ 
   await expect(page.getByRole('region', { name: 'GPoint Premium' })).toHaveAttribute('data-premium-state', 'free-trial');
   await page.screenshot({ path: join(output, 'premium-free-trial.png'), fullPage: true });
   await page.getByRole('button', { name: 'Invite friends' }).click();
+  await expect(page.getByText('t.me/gpoint_test_bot?startapp=ref_abcdefghijklmnopqrstuv')).toBeVisible();
   await expect(page.getByText('Reward added', { exact: true })).toBeVisible();
+  await page.screenshot({ path: join(output, 'invite-friends.png') });
   await page.getByRole('button', { name: 'Copy link' }).click();
   await expect(page.getByText('Link copied')).toBeVisible();
-  await page.screenshot({ path: join(output, 'invite-friends.png'), fullPage: true });
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByText('MY PROFILE', { exact: true })).toBeVisible();
 });

@@ -152,7 +152,7 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
   await expect(referrals.getByText("Invite other creators to GPoint and earn 5% of their earnings for the first 12 months. Your rewards are paid by GPoint and do not reduce their income.", { exact: true })).toBeVisible();
   await expect(referrals.getByText("Referral link unavailable", { exact: true })).toBeVisible();
   await expect(referrals.getByRole("button", { name: "Copy link" })).toBeDisabled();
-  await expect(referrals.getByRole("button", { name: "Share" })).toBeDisabled();
+  await expect(referrals.getByRole("button", { name: "Share invite link" })).toBeDisabled();
   await expect(referrals.getByRole("link")).toHaveCount(0);
   await expect(referrals.getByText("This month", { exact: true })).toBeVisible();
   const referralStats = referrals.getByRole("region", { name: "Referral statistics" });
@@ -178,7 +178,7 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
       const link = document.querySelector<HTMLElement>(".creator-referral-link-card")!.getBoundingClientRect();
       const statistics = document.querySelector<HTMLElement>(".creator-referrals-earnings .creator-conversation-distribution")!.getBoundingClientRect();
       const period = document.querySelector<HTMLElement>(".creator-referrals-earnings .creator-conversation-section-heading span")!;
-      const field = document.querySelector<HTMLElement>(".creator-referral-link-status")!;
+      const field = document.querySelector<HTMLElement>(".creator-referral-link-card .referral-link-value")!;
       const actions = [...document.querySelectorAll<HTMLElement>(".creator-referral-link-actions button")];
       return {
         documentWidth: document.documentElement.scrollWidth,
@@ -195,8 +195,8 @@ test("Creator Earnings keeps unavailable balances honest and supports nested con
     expect(referralGeometry.bodyWidth).toBeLessThanOrEqual(width);
     expect(referralGeometry.viewportWidth).toBe(width);
     expect(referralGeometry.periodFits).toBe(true);
-    expect(referralGeometry.fieldHeight).toBe(40);
-    expect(referralGeometry.buttonHeights).toEqual([40, 40]);
+    expect(referralGeometry.fieldHeight).toBe(44);
+    expect(referralGeometry.buttonHeights).toEqual([44]);
     for (const box of [referralGeometry.how, referralGeometry.link, referralGeometry.statistics]) {
       expect(Math.abs(box.x - referralGeometry.detail.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(box.right - referralGeometry.detail.right)).toBeLessThanOrEqual(1);
