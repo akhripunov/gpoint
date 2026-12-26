@@ -1149,7 +1149,11 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .premium-refresh{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;color:var(--gpoint-text-secondary);font:400 12px/16px Inter,system-ui,sans-serif}
 
 /* The profile page scrolls independently below the mode switch. */
-.profile-screen .my-profile-editing .profile-edit-form{margin:8px 0 20px;scroll-margin-top:8px;outline:none}
+.profile-edit-panel{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows 180ms ease,visibility 0s linear 180ms}
+.profile-edit-panel.is-open{grid-template-rows:1fr;visibility:visible;transition-delay:0s}
+.profile-edit-panel-content{min-height:0;overflow:hidden}
+.profile-edit-panel .profile-edit-form{margin:12px 0 0;outline:none}
+@media(prefers-reduced-motion:reduce){.profile-edit-panel{transition:none}}
 
 /* The test chat owns the viewport while its lazy panel is mounted. */
 body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}

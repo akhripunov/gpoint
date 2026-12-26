@@ -762,6 +762,8 @@ function MyProfile({
 }) {
   const [editing, setEditing] = useState(false);
   const editFormRef = useRef<HTMLFormElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const editPanelRef = useRef<HTMLDivElement>(null);
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [username, setUsername] = useState(user?.username ?? "");
   const [saving, setSaving] = useState(false);
@@ -770,18 +772,16 @@ function MyProfile({
     setDisplayName(user?.displayName ?? "");
     setUsername(user?.username ?? "");
   }, [user?.displayName, user?.username]);
-  useEffect(() => {
-    if (!editing) return;
-    const form = editFormRef.current;
-    const scrollArea = form?.closest<HTMLElement>(".page");
-    if (scrollArea) scrollArea.scrollTo({ top: 0, behavior: "instant" });
-    form?.focus({ preventScroll: true });
+  useLayoutEffect(() => {
+    if (editPanelRef.current) editPanelRef.current.inert = !editing;
+    if (editing) editFormRef.current?.focus({ preventScroll: true });
   }, [editing]);
   const cancelEditing = () => {
     setDisplayName(user?.displayName ?? "");
     setUsername(user?.username ?? "");
     setSaveError("");
     setEditing(false);
+    editButtonRef.current?.focus({ preventScroll: true });
   };
   const saveIdentity = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -794,6 +794,7 @@ function MyProfile({
       const next = Object.keys(update).length ? await updateUserProfile(update) : user;
       onUserUpdate({ ...user, ...next });
       setEditing(false);
+      editButtonRef.current?.focus({ preventScroll: true });
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Unable to save profile");
     } finally {
@@ -801,20 +802,6 @@ function MyProfile({
     }
   };
   const counts = userProfileCounts(user);
-  if (editing) return (
-    <section className="my-profile my-profile-editing">
-      <form ref={editFormRef} tabIndex={-1} aria-label={tr("Edit Profile")} className="profile-edit-form" onSubmit={saveIdentity}>
-        <label>{tr("Display name")}<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
-        <label>{tr("Username")}<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>
-        <p className="profile-edit-hint">{tr("Changing your display name does not change your username.")}</p>
-        {saveError && <p className="profile-edit-error" role="alert">{saveError}</p>}
-        <div className="profile-edit-actions">
-          <button type="button" className="gpoint-button gpoint-button-secondary" disabled={saving} onClick={cancelEditing}>{tr("Cancel")}</button>
-          <button type="submit" className="gpoint-button gpoint-button-primary" disabled={saving}>{tr(saving ? "Saving…" : "Save profile")}</button>
-        </div>
-      </form>
-    </section>
-  );
   return (
     <section className="my-profile">
       <div className="profile-identity-header">
@@ -824,9 +811,25 @@ function MyProfile({
           <h1>{user?.displayName || tr("GPoint member")}</h1>
           <span className="handle">@{user?.username || "gpoint-member"}</span>
         </div>
-        <button className="profile-edit-button" type="button" aria-label={tr("Edit Profile")} title={tr("Edit Profile")} onClick={() => { setSaveError(""); setEditing(true); }}>
+        <button ref={editButtonRef} className="profile-edit-button" type="button" aria-label={tr("Edit Profile")} title={tr("Edit Profile")}
+          aria-expanded={editing} aria-controls="profile-edit-panel" disabled={saving}
+          onClick={() => { if (editing) cancelEditing(); else { setSaveError(""); setEditing(true); } }}>
           <Pencil size={17} strokeWidth={1.8} />
         </button>
+      </div>
+      <div id="profile-edit-panel" ref={editPanelRef} className={`profile-edit-panel${editing ? " is-open" : ""}`} aria-hidden={!editing}>
+        <div className="profile-edit-panel-content">
+          <form ref={editFormRef} tabIndex={-1} aria-label={tr("Edit Profile")} className="profile-edit-form" onSubmit={saveIdentity}>
+            <label>{tr("Display name")}<input autoComplete="nickname" maxLength={40} required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
+            <label>{tr("Username")}<input autoComplete="username" maxLength={33} required value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} /></label>
+            <p className="profile-edit-hint">{tr("Changing your display name does not change your username.")}</p>
+            {saveError && <p className="profile-edit-error" role="alert">{saveError}</p>}
+            <div className="profile-edit-actions">
+              <button type="button" className="gpoint-button gpoint-button-secondary" disabled={saving} onClick={cancelEditing}>{tr("Cancel")}</button>
+              <button type="submit" className="gpoint-button gpoint-button-primary" disabled={saving}>{tr(saving ? "Saving…" : "Save profile")}</button>
+            </div>
+          </form>
+        </div>
       </div>
       <PremiumCard previewState={premiumPreview.premiumState} onInviteFriends={onOpenReferrals} longTimerPreview={premiumPreview.longTimerPreview} />
       <div className="profile-stats" aria-label={tr("Profile information")}>
