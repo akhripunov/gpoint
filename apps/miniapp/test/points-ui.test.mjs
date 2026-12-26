@@ -11,14 +11,14 @@ const access = {
 };
 const render = (component, data) => renderToStaticMarkup(createElement(component, { access: data, elapsedMs: 0 }));
 
-test('active profile shows one balance, daily progress, refill and separate extras', () => {
+test('active profile shows combined balance, daily progress and refill', () => {
   const html = render(ProfilePointsSummary, access);
   assert.match(html, /29 <span>pts<\/span>/);
   assert.match(html, /1 Point = 1 message/);
   assert.match(html, /aria-valuenow="25"/);
   assert.match(html, /width:50%/);
   assert.match(html, /Refills in 12h/);
-  assert.match(html, /Additional Points: 4 pts/);
+  assert.doesNotMatch(html, /Additional Points/);
 });
 
 test('expired access never promises a daily balance or refill, preserving extras', () => {
@@ -26,9 +26,10 @@ test('expired access never promises a daily balance or refill, preserving extras
   for (const component of [ProfilePointsSummary, ChatPointsBalance]) {
     const html = render(component, expired);
     assert.match(html, /Access ended/);
-    assert.match(html, /Additional Points: 4 pts/);
+    assert.doesNotMatch(html, /Additional Points/);
     assert.doesNotMatch(html, /Refills in|25\/50|aria-valuenow|1 Point = 1 message/);
   }
+  assert.match(render(ProfilePointsSummary, expired), /4 <span>pts<\/span>/);
   assert.match(render(ChatPointsBalance, expired), /4 pts<\/summary>/);
 });
 
@@ -38,6 +39,7 @@ test('chat uses a compact accessible disclosure for each paid tier', () => {
     assert.match(html, /<details/);
     assert.match(html, /aria-label="Points details"/);
     assert.match(html, /29 pts<\/summary>/);
+    assert.doesNotMatch(html, /Additional Points|4 pts/);
     assert.match(html, tier === 'plus' ? /Plus/ : /Premium/);
   }
 });
@@ -48,10 +50,11 @@ test('time labels handle invalid, elapsed and sub-hour timestamps', () => {
   assert.equal(pointsTimeLeft('2026-12-25T12:00:00Z', access.serverNow, 1000), '0m');
 });
 
-test('an exhausted daily allowance has an empty bar while extra points remain separate', () => {
+test('an exhausted daily allowance has an empty bar with extras in the balance', () => {
   const html = render(ProfilePointsSummary, { ...access, points: { ...access.points, dailyRemaining: 0, remaining: 4 } });
+  assert.match(html, /4 <span>pts<\/span>/);
   assert.match(html, /aria-valuenow="0"/);
   assert.match(html, /width:0%/);
   assert.match(html, /Refills in 12h/);
-  assert.match(html, /Additional Points: 4 pts/);
+  assert.doesNotMatch(html, /Additional Points/);
 });
