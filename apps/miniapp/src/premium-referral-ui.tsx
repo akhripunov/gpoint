@@ -11,7 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import type { PremiumPreviewState } from "./premium-referral-fixtures.js";
-import { PointsStatus } from './points-ui';
+import { ProfilePointsSummary } from './points-ui';
 
 type PremiumDetails = {
   state: string;
@@ -82,30 +82,33 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
   const seconds = live && data.expiresAt ? Math.max(0, Math.ceil((Date.parse(data.expiresAt) - Date.parse(data.serverNow) - access.elapsedMs) / 1000)) : undefined;
   const remaining = previewState ? (longTimerPreview ? "30 days" : premiumDetails[previewState].remaining) : seconds !== undefined ? durationLabel(seconds) : undefined;
   const active = state === "subscription-active";
-  const hasPoints = !previewState && !!data?.points;
+  const hasPoints = !previewState && !!data?.points && data.status !== "UNAVAILABLE";
   return <div className="premium-card-frame">
     <section className="profile-premium-card" aria-label={tr(hasPoints ? "Points" : "GPoint Premium")} data-premium-state={loading ? "loading" : state ?? "unavailable"} aria-busy={loading}>
       {loading ? <div className="premium-card-skeleton" aria-label={tr("Loading Premium")} role="status"><span/><span/><span/></div> : <>
-        <header className="premium-card-heading">
+        {!hasPoints && <header className="premium-card-heading">
           <span className="profile-premium-icon" aria-hidden="true"><Crown size={22} strokeWidth={1.8} /></span>
           <div className="premium-card-intro"><strong className="premium-card-title">{tr(hasPoints ? "Points" : "GPoint Premium")}</strong>{!hasPoints && <span>{tr("An exclusive experience.")}</span>}</div>
           {active && <span className="premium-state-indicator gpoint-status-success">{tr("Active")}</span>}
-        </header>
-        <p className="premium-card-description">{state === "trial-ended" ? tr("Your free access has ended.") : active ? tr("Your subscription is active.") : remaining ? tr("{remaining} of free access remaining.", { remaining }) : tr("Explore access to AI conversations and referral rewards.")}</p>
-        {!previewState && data?.points && <PointsStatus points={data.points} serverNow={data.serverNow} elapsedMs={access.elapsedMs} />}
-        <button className="premium-explore-button" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{tr("Explore Premium")} <span aria-hidden="true">›</span></button>
+        </header>}
+        {!hasPoints && <p className="premium-card-description">{state === "trial-ended" ? tr("Your free access has ended.") : active ? tr("Your subscription is active.") : remaining ? tr("{remaining} of free access remaining.", { remaining }) : tr("Explore access to AI conversations and referral rewards.")}</p>}
+        {hasPoints && data && <ProfilePointsSummary access={data} elapsedMs={access.elapsedMs} />}
+        <button className="premium-explore-button" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{tr("Explore plans")} <span aria-hidden="true">›</span></button>
         {!previewState && access.isError && <div className="premium-refresh">
           {access.isError && <span role="status">{tr("Couldn’t load your subscription details.")}</span>}
           <button className="premium-retry" type="button" disabled={access.isFetching} onClick={() => void access.refetch()}>{tr(access.isFetching ? "Refreshing…" : "Refresh status")}</button>
         </div>}
         {expanded && <div className="premium-information">
-          <p>{tr("Premium provides access to AI conversations. Invite friends to earn extra free access.")}</p>
+          <p>{tr("All plans include AI conversations during your access period. Invite friends to earn extra free access.")}</p>
           {!previewState && premium.isPending && !premium.isError && <p role="status">{tr("Loading subscription details…")}</p>}
           {!previewState && premium.isError && <p role="status">{tr("Subscription details unavailable.")} <button className="premium-retry" type="button" onClick={() => void premium.refetch()}>{tr("Retry")}</button></p>}
           {!previewState && premium.data && <div>
             {premium.data.plans ? <>
-              {premium.data.freeDailyPoints !== undefined && <p>{tr('Free')} · {premium.data.freeDailyPoints} pts / {tr('day')} · 72 {tr('hours')}</p>}
               <div className="premium-plan-list">
+                {premium.data.freeDailyPoints !== undefined && <article className="premium-plan-option premium-plan-free">
+                  <strong>{tr('Free')}</strong>
+                  <p>{premium.data.freeDailyPoints} pts / {tr('day')} · 72 {tr('hours')}</p>
+                </article>}
                 {premium.data.plans.map(plan => <article className="premium-plan-option" key={plan.id}>
                   <strong>{plan.id === 'gpoint-premium-monthly-v1' ? 'Premium' : 'Plus'}</strong>
                   <span className="premium-plan-price">{plan.id === 'gpoint-premium-monthly-v1' ? '~$19.99' : '~$9.99'}</span>

@@ -20,7 +20,6 @@
   "Confirmed balance": "Подтверждённый баланс",
   "New messages": "Новые сообщения",
   "Jump to latest message": "К последнему сообщению",
-
   "No reels yet": "Рилсов пока нет",
   "Other": "Другое",
   "Privacy concern": "Нарушение приватности",
@@ -721,7 +720,6 @@
   "Couldn't disconnect the channel. Try again.": "Не удалось отключить канал. Попробуйте ещё раз.",
   "Connect channel": "Подключить канал",
   "Resume connection": "Продолжить подключение",
-  "Connect another channel": "Подключить другой канал",
   "Channel selection expired. Connect again to continue.": "Время выбора канала истекло. Подключите канал ещё раз.",
   "Your channel selection was saved. Resume to verify access.": "Выбранный канал сохранён. Продолжите, чтобы проверить доступ.",
   "Grant GPoint permission to post in the channel.": "Предоставьте GPoint право публиковать сообщения в канале.",
@@ -798,5 +796,12 @@
   "Publication mode": "Режим публикации",
   "Mini App and website": "Mini App и сайт",
   "Mini App only": "Только Mini App",
-  "GPoint automatically selects and reviews posts from your Telegram channel. Only eligible photos and videos are imported. External links, mentions and promotional calls to action are removed. Telegram video notes and text-only posts are not imported. Publication mode determines where your content appears.": "GPoint автоматически отбирает и проверяет публикации из вашего Telegram-канала. Импортируются только подходящие фото и видео. Внешние ссылки, упоминания и рекламные призывы удаляются. Telegram-кружки и публикации без фото или видео не импортируются. Режим публикации определяет, где будет отображаться контент."
+  "GPoint automatically selects and reviews posts from your Telegram channel. Only eligible photos and videos are imported. External links, mentions and promotional calls to action are removed. Telegram video notes and text-only posts are not imported. Publication mode determines where your content appears.": "GPoint автоматически отбирает и проверяет публикации из вашего Telegram-канала. Импортируются только подходящие фото и видео. Внешние ссылки, упоминания и рекламные призывы удаляются. Telegram-кружки и публикации без фото или видео не импортируются. Режим публикации определяет, где будет отображаться контент.",
+  "Explore plans": "Выбрать тариф",
+  "{time} left": "Осталось {time}",
+  "Refills in {time}": "Обновление через {time}",
+  "Access ended": "Доступ закончился",
+  "Points details": "Информация о Points",
+  "All plans include AI conversations during your access period. Invite friends to earn extra free access.": "Все тарифы включают общение с ИИ в течение срока доступа. Приглашайте друзей, чтобы получить дополнительное бесплатное время.",
+  "{remaining} / {limit} daily": "{remaining} / {limit} в день"
 }

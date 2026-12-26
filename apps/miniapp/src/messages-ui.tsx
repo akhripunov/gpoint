@@ -17,7 +17,7 @@ import { ChatReading, firstUnreadInHistory, type ChatOpening } from "./messages-
 import { chatMessagePresentation } from "./messages-unread-policy.js";
 import { GiftEventCard, GiftSheet, isGiftEventVisualFixture } from "./gifts-ui";
 import { PointsExhaustedPanel, TrialEndedPanel } from "./premium-referral-ui";
-import { PointsStatus } from './points-ui';
+import { ChatPointsBalance } from './points-ui';
 import { miniAppModelProfilePath } from "./model-routing.js";
 
 function Avatar({ src, name, className = "" }: { src: string | null; name: string; className?: string }) {
@@ -305,7 +305,7 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       openProfile(model.data.slug);
-    }}><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} /><span className="chat-header-name"><strong>{model.data.displayName}</strong></span></a>}</header>
+    }}><Avatar src={messageChannelAvatarSource(model.data)} name={model.data.displayName} /><span className="chat-header-name"><strong>{model.data.displayName}</strong></span></a>}{points && access.data && access.data.status !== "UNAVAILABLE" && <ChatPointsBalance access={access.data} elapsedMs={access.elapsedMs} />}</header>
     {model.isLoading || state.isLoading ? <div className="messages-state"><span className="messages-spinner" /><p>{tr("Opening conversation…")}</p></div> : model.isError || !model.data ? <div className="messages-state"><h2>{tr("Model unavailable")}</h2><p>{tr("This model profile can't be opened right now.")}</p><Button variant="secondary" onClick={back}>{tr("Back to messages")}</Button></div> : state.isError || !state.data?.enabled ? <div className="messages-state"><h2>{tr("Messages unavailable")}</h2><p>{tr("Conversations are temporarily unavailable.")}</p></div> : ageBlocked ? <div className="messages-gate" role="alert"><ShieldAlert size={25} /><h2>{tr("Messages are unavailable")}</h2><p>{tr("Age assurance is required before you can send messages. Messages cannot collect or change your age status.")}</p></div> : <>
         <AssistantRuntimeProvider runtime={runtime}>
         <ThreadPrimitive.Root className="subscriber-assistant-thread">
@@ -330,7 +330,6 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
         </AuiIf>
         </ThreadPrimitive.Viewport>
         {(showTrialEndedPreview || accessExpired) && <TrialEndedPanel onInviteFriends={onInviteFriends} preview={showTrialEndedPreview} />}
-        {points && access.data && !accessExpired && <PointsStatus points={points} serverNow={access.data.serverNow} elapsedMs={access.elapsedMs} />}
         {pointsExhausted && !accessExpired && <PointsExhaustedPanel plus={points?.tier !== 'free'} onInviteFriends={onInviteFriends} />}
         <div style={{ display: accessExpired ? "none" : "contents" }}><SubscriberComposer creatorName={model.data.displayName} creatorId={model.data.id} allowGift={canSendGift} /></div>
         </ThreadPrimitive.Root>

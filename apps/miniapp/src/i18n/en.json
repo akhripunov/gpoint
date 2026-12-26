@@ -13,7 +13,6 @@
   "Your daily Points are used. They refresh at the next daily reset.": "Your daily Points are used. They refresh at the next daily reset.",
   "New messages": "New messages",
   "Jump to latest message": "Jump to latest message",
-
   "No reels yet": "No reels yet",
   "Other": "Other",
   "Privacy concern": "Privacy concern",
@@ -712,7 +711,6 @@
   "Couldn't disconnect the channel. Try again.": "Couldn't disconnect the channel. Try again.",
   "Connect channel": "Connect channel",
   "Resume connection": "Resume connection",
-  "Connect another channel": "Connect another channel",
   "Channel selection expired. Connect again to continue.": "Channel selection expired. Connect again to continue.",
   "Your channel selection was saved. Resume to verify access.": "Your channel selection was saved. Resume to verify access.",
   "Grant GPoint permission to post in the channel.": "Grant GPoint permission to post in the channel.",
@@ -789,5 +787,12 @@
   "Publication mode": "Publication mode",
   "Mini App and website": "Mini App and website",
   "Mini App only": "Mini App only",
-  "GPoint automatically selects and reviews posts from your Telegram channel. Only eligible photos and videos are imported. External links, mentions and promotional calls to action are removed. Telegram video notes and text-only posts are not imported. Publication mode determines where your content appears.": "GPoint automatically selects and reviews posts from your Telegram channel. Only eligible photos and videos are imported. External links, mentions and promotional calls to action are removed. Telegram video notes and text-only posts are not imported. Publication mode determines where your content appears."
+  "GPoint automatically selects and reviews posts from your Telegram channel. Only eligible photos and videos are imported. External links, mentions and promotional calls to action are removed. Telegram video notes and text-only posts are not imported. Publication mode determines where your content appears.": "GPoint automatically selects and reviews posts from your Telegram channel. Only eligible photos and videos are imported. External links, mentions and promotional calls to action are removed. Telegram video notes and text-only posts are not imported. Publication mode determines where your content appears.",
+  "Explore plans": "Explore plans",
+  "{time} left": "{time} left",
+  "Refills in {time}": "Refills in {time}",
+  "Access ended": "Access ended",
+  "Points details": "Points details",
+  "All plans include AI conversations during your access period. Invite friends to earn extra free access.": "All plans include AI conversations during your access period. Invite friends to earn extra free access.",
+  "{remaining} / {limit} daily": "{remaining} / {limit} daily"
 }

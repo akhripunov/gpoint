@@ -1183,3 +1183,35 @@ body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
 .reel-menu .showcase-reel-menu-items{position:absolute;right:0;top:48px;display:grid;min-width:140px;padding:4px;background:#17191e;border:1px solid #474449;border-radius:12px}
 .reel-menu .showcase-reel-menu-items button{border:0;background:transparent;color:#fff;text-align:left;padding:10px;min-height:44px}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+/* Points and plan controls within the existing profile and chat surfaces. */
+.profile-points-summary{display:grid;gap:8px;min-width:0}
+.profile-points-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.profile-points-heading strong{color:var(--gpoint-text-primary);font:600 16px/22px Inter,system-ui,sans-serif}
+.profile-points-heading>span,.profile-points-refill,.profile-points-extra,.profile-points-expired{color:var(--gpoint-text-secondary);font:400 12px/17px Inter,system-ui,sans-serif;margin:0}
+.profile-points-balance{color:var(--gpoint-text-primary);font:700 32px/36px Inter,system-ui,sans-serif;letter-spacing:-.04em}
+.profile-points-balance span{font-size:18px;letter-spacing:0;font-weight:600;color:var(--gpoint-accent-primary)}
+.profile-points-track{height:6px;overflow:hidden;border-radius:var(--gpoint-radius-pill);background:rgba(255,255,255,.1)}
+.profile-points-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#c98999,var(--gpoint-accent-primary),#f0c4bb)}
+.profile-points-refill{color:var(--gpoint-text-muted)}
+.profile-points-extra{color:var(--gpoint-text-secondary)}
+.chat-points-balance{position:relative;margin-left:auto;flex:none;color:var(--gpoint-text-primary)}
+.chat-points-balance>summary{display:grid;place-items:center;min-height:44px;padding:0 12px;border:1px solid var(--gpoint-border-subtle);border-radius:var(--gpoint-radius-pill);background:rgba(232,178,166,.08);color:var(--gpoint-accent-primary);font:600 13px/18px Inter,system-ui,sans-serif;list-style:none;cursor:pointer;white-space:nowrap}
+.chat-points-balance>summary::-webkit-details-marker{display:none}
+.chat-points-balance>summary:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:2px}
+.chat-points-popover{position:absolute;top:calc(100% + 6px);right:0;z-index:5;display:grid;gap:6px;min-width:180px;padding:12px;border:1px solid var(--gpoint-border-subtle);border-radius:var(--gpoint-radius-m);background:var(--gpoint-background-elevated);box-shadow:0 8px 26px rgba(0,0,0,.4)}
+.chat-points-popover strong{font:600 14px/19px Inter,system-ui,sans-serif}
+.chat-points-popover p{margin:0;color:var(--gpoint-text-secondary);font:400 12px/17px Inter,system-ui,sans-serif}
+.profile-points-summary{gap:12px}
+.profile-points-heading strong{display:flex;align-items:center;gap:9px;font:650 17px/22px Inter,system-ui,sans-serif}
+.profile-points-crown{display:grid;place-items:center;width:34px;height:34px;flex:none;border:1px solid rgba(232,178,166,.3);border-radius:11px;background:linear-gradient(135deg,rgba(232,178,166,.2),rgba(174,100,110,.06));color:var(--gpoint-accent-primary)}
+.profile-points-heading>span{padding:4px 9px;border:1px solid var(--gpoint-border-subtle);border-radius:var(--gpoint-radius-pill);background:rgba(232,178,166,.06);color:var(--gpoint-text-secondary);white-space:nowrap}
+.profile-points-amount-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.profile-points-daily{color:var(--gpoint-text-secondary);font:500 12px/17px Inter,system-ui,sans-serif;white-space:nowrap}
+.profile-points-refill{display:flex;align-items:center;gap:6px}
+.profile-points-refill svg{color:var(--gpoint-accent-primary);flex:none}
+.premium-plan-free{grid-column:1/-1}
+.profile-premium-card .profile-points-crown{color:var(--gpoint-accent-primary)}
+.profile-premium-card .profile-points-balance span{color:var(--gpoint-accent-primary);font:600 18px/22px Inter,system-ui,sans-serif}
+.profile-premium-card .premium-plan-price{color:var(--gpoint-text-primary);font:700 24px/30px Inter,system-ui,sans-serif}
+.profile-premium-card .premium-plan-option .premium-plan-price{color:var(--gpoint-text-primary);font:700 24px/30px Inter,system-ui,sans-serif}
