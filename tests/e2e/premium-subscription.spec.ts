@@ -83,7 +83,8 @@ test('Approved plans show exact Stars and prevent overlapping purchases', async 
   await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await card.getByRole('button', { name: 'Explore plans' }).click();
   await expect(card.getByRole('button', { name: /Subscribe ·/ })).toHaveCount(0);
-  await expect(card.getByText(/To change plans/)).toBeVisible();
+  await expect(card.getByText('Payment is in Telegram Stars. The cost of Stars may vary by country and platform.')).toBeVisible();
+  await expect(card.getByText(/Auto-renewal:|Paid access until|To change plans/)).toHaveCount(0);
   await card.getByRole('button', { name: 'Cancel renewal' }).click();
   await expect(card.getByRole('button', { name: 'Resume renewal' })).toBeVisible();
 });

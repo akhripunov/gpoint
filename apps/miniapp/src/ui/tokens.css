@@ -1226,3 +1226,9 @@ body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
 .premium-explore-button svg.is-expanded{transform:rotate(180deg)}
 .premium-plan-option.is-current{border-color:var(--gpoint-accent-primary);background:rgba(232,178,166,.08)}
 .premium-current-plan{display:inline-flex;align-items:center;gap:5px;color:var(--gpoint-accent-primary);font:600 12px/17px Inter,system-ui,sans-serif}
+
+.premium-information a {
+  color: var(--gpoint-accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

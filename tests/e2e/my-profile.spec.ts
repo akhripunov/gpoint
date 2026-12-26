@@ -25,7 +25,7 @@ test('consumer My Profile uses its GPoint pseudonym and keeps existing profile s
   await expect(premium.getByText('Status unavailable', { exact: true })).toHaveCount(0);
   await expect(premium.getByRole('button', { name: 'Explore plans' })).toBeVisible();
   await premium.getByRole('button', { name: 'Explore plans' }).click();
-  await expect(premium.getByText(/All plans include AI conversations/)).toBeVisible();
+  await expect(premium.getByText(/All plans include messaging/)).toBeVisible();
   await expect(premium.getByRole('button', { name: 'Hide plans' })).toHaveAttribute('aria-expanded', 'true');
   await premium.getByRole('button', { name: 'Hide plans' }).click();
   await expect(premium.getByRole('button', { name: 'Explore plans' })).toHaveAttribute('aria-expanded', 'false');

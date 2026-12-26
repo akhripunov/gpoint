@@ -9,7 +9,7 @@
   "day": "день",
   "days": "дней",
   "hours": "часов",
-  "The money equivalent varies by region and platform. Payment is in Telegram Stars.": "Денежный эквивалент зависит от региона и платформы. Оплата производится в Telegram Stars.",
+  "Payment is in Telegram Stars. The cost of Stars may vary by country and platform.": "Оплата производится в Telegram Stars. Стоимость Stars может различаться в зависимости от страны и платформы.",
   "To change plans, cancel renewal and subscribe to the new plan after the paid period ends.": "Для смены тарифа отмените продление и оформите новый тариф после окончания оплаченного периода.",
   "Points": "Points",
   "Daily Points": "Ежедневные Points",
@@ -811,6 +811,6 @@
   "Refills in {time}": "Обновление через {time}",
   "Access ended": "Доступ закончился",
   "Points details": "Информация о Points",
-  "All plans include AI conversations during your access period. Invite friends to earn extra free access.": "Все тарифы включают общение с ИИ в течение срока доступа. Приглашайте друзей, чтобы получить дополнительное бесплатное время.",
+  "All plans include messaging during your access period. Invite friends to earn extra free access.": "Все тарифы включают переписку в течение срока доступа. Приглашайте друзей, чтобы получить дополнительное бесплатное время.",
   "{remaining} / {limit} daily": "{remaining} / {limit} в день"
 }

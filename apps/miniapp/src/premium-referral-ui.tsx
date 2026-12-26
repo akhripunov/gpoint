@@ -108,7 +108,7 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
           <button className="premium-retry" type="button" disabled={access.isFetching} onClick={() => void access.refetch()}>{tr(access.isFetching ? "Refreshing…" : "Refresh status")}</button>
         </div>}
         {expanded && <div className="premium-information">
-          <p>{tr("All plans include AI conversations during your access period. Invite friends to earn extra free access.")}</p>
+          <p>{tr("All plans include messaging during your access period. Invite friends to earn extra free access.")}</p>
           {!previewState && premium.isPending && !premium.isError && <p role="status">{tr("Loading subscription details…")}</p>}
           {!previewState && premium.isError && <p role="status">{tr("Subscription details unavailable.")} <button className="premium-retry" type="button" onClick={() => void premium.refetch()}>{tr("Retry")}</button></p>}
           {!previewState && premium.data && <div>
@@ -135,14 +135,10 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
                     onClick={() => void subscribe(plan.id)}>{tr('Subscribe')} · {plan.priceStars} Stars</button>}
                 </article>; })}
               </div>
-              <p>{tr('The money equivalent varies by region and platform. Payment is in Telegram Stars.')}</p>
-              {premium.data.status === 'ACTIVE' && <p>{premium.data.planVersion === 'gpoint-premium-monthly-v1' ? 'Premium' : 'Plus'} · {premium.data.subscriptionPriceStars} Stars</p>}
-              {premium.data.status === 'ACTIVE' && !(currentPlan === 'plus' && upgradeHelp) && <p>{tr('To change plans, cancel renewal and subscribe to the new plan after the paid period ends.')}</p>}
+              <p>{tr('Payment is in Telegram Stars. The cost of Stars may vary by country and platform.')}</p>
               {premium.data.renewalNeedsCancellation && <button className="gpoint-button gpoint-button-secondary" type="button" disabled={action} onClick={() => void renewal(true)}>{tr('Cancel renewal')}</button>}
             </> : <p>{premium.data.planVersion === 'gpoint-pro-reserved-v1' ? tr('Paid subscription · 30 days') : tr("GPoint Plus · 30 days")}{(premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars) != null ? ` · ${premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars} Stars` : ''}</p>}
             {premium.data.status === 'ACTIVE' && <>
-              {premium.data.expiresAt && <p>{tr("Paid access until")} {new Date(premium.data.expiresAt).toLocaleDateString(getLanguage())}</p>}
-              <p>{tr("Auto-renewal:")} {tr(premium.data.renewalStatus === 'UNKNOWN' ? 'Unknown' : premium.data.renewalStatus === 'ON' ? 'On' : 'Off')}</p>
               {premium.data.renewalStatus !== 'UNKNOWN' && <button className="gpoint-button gpoint-button-secondary" type="button" disabled={action} onClick={() => void renewal(premium.data!.renewalStatus === 'ON')}>{tr(premium.data.renewalStatus === 'ON' ? 'Cancel renewal' : 'Resume renewal')}</button>}
             </>}
             {premium.data.status === 'PENDING' && <p role="status">{tr("Payment pending")}</p>}

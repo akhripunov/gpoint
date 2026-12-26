@@ -14,7 +14,7 @@ for (const width of [320, 360, 390, 393, 430]) {
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await card.getByRole('button', { name: 'Explore plans' }).click();
-    await expect(card.getByText(/All plans include AI conversations/)).toBeVisible();
+    await expect(card.getByText(/All plans include messaging/)).toBeVisible();
     await card.getByRole('button', { name: 'Invite a friend' }).click();
     await expect(page.getByRole('heading', { name: 'Invite friends' })).toBeVisible();
   });
