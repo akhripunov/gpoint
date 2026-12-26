@@ -102,3 +102,10 @@ Official e57890ea4b8ff45a5bd52c8f1a723b833f051c39 keeps repetition.rs blob 535f7
 ## v3.1.2 candidate (2026-12-14)
 
 The active patch 0005 target crates/eros-engine-server/src/repetition.rs has identical Git blob 535f7c317e8293ab80bd0444c73a7ffdae4fe228 at v3.1.1 and v3.1.2. Patch itself unchanged; hosted application and regression remain mandatory.
+
+## v3.3.2 compatibility
+
+The pinned v3.3.2 upstream `repetition.rs` accepts patch 0005 unchanged.
+The release build rechecks the patch against the exact upstream checkout.
+The patch SHA-256 remains
+`c4f0708c3f802efd3cb361f9d6149cc58181fa1745a060316af8b8e008f76b93`.

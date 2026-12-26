@@ -558,11 +558,12 @@ def test_stock_eros_text_task_parity():
     # Stock source: Eros v2.8.1 c7d63d77, examples/model_config.d.
     # Scene and reaction tasks: Eros v2.10.3 4f24a7f8, decision.toml and affinity.toml.
     assert tasks["chat_reaction"]["probability"] == 0.25
-    # Hash parsed prompts, not TOML formatting. Only the two explicitly
+    # Hash parsed prompts, not TOML formatting. The v3.3.2 dreaming scan
+    # follows the official migration guide. Only the two explicitly
     # enumerated Dialogue Lab V8 extraction candidates differ from stock.
     # The original stock digests are retained here for the rollback contract.
     prompts = {
-        "dreaming_scan": "289513d33da87001b9ffe4a237ed313a358d4be69b1f2094cb5f708ee61451f9",
+        "dreaming_scan": "62c1b7a1c03e5f877f04686704e9a09051d0a6e84d9d7811bd47cb9ed43a143d",
         "character_insight_extraction": "db2f06cd32f92b27cfefa0ecf81027ec3fa7c3570680362471bb83313f12c2ba",
         "insight_extraction": "9ba059b3c325c4c0d4326ad696b4e6ecc7a9757b3f66fede692a28f913d0a177",
         "group_director": "bc8532fbe88e594068da8bf51068ee4cd03d416ceedc6f094459d910b282890f",
@@ -637,3 +638,21 @@ def test_english_history_regressions_are_pinned_and_gate_changed_upstream_before
     assert 'sh services/eros-engine/apply-patches.sh "$source_dir"' in body
     assert "cargo test --locked -p eros-engine-server repetition::tests::" in body
     assert "EROS_ENGLISH_REGRESSION=PASS" in body
+
+
+def test_v332_quiesces_verified_eros_and_snapshots_config_before_backup():
+    gate = next(step for step in steps_for("deploy")
+                if step.get("name", "").startswith("Rehearse exact Eros SQLx"))
+    body = gate["run"]
+    assert body.index("verify-kamal-role.sh") < body.index("app stop --roles engine")
+    assert body.index("EROS_CONFIG_SNAPSHOT=PASS") < body.index("app stop --roles engine")
+    assert body.index("app stop --roles engine") < body.index("--mode prepare") < body.index("--mode apply")
+    assert "test -z \"$running_eros\"" in body
+    assert "a829848d99fec031979fb767088e9e6984e13295" in body
+
+
+def test_v332_preserves_legacy_judge_and_disables_new_paid_view_extraction():
+    config = tomllib.loads((ROOT / "services/eros-engine/eros-production-model-config.toml").read_text())
+    assert config["tasks"]["pde_decision"]["mode"] == "legacy"
+    assert "view_extraction" not in config["tasks"]
+    assert config["tasks"]["dreaming_scan"]["fallback"] == ["google/gemini-3.1-flash-lite", "x-ai/grok-4.20"]

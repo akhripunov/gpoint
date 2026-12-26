@@ -1,9 +1,9 @@
-# Eros integration — stock upstream with temporary V10.10 patch
+# Eros integration — pinned upstream with English patch
 
 ## Upstream and patch policy
 
-Use the official `etherfunlab/eros-engine` v3.1.2 source at
-`a829848d99fec031979fb767088e9e6984e13295` as the immutable base. Keep that
+Use the official `etherfunlab/eros-engine` v3.3.2 source at
+`64a81b0c9f26ca5a48ff9cc015c4ab70543498f1` as the immutable base. Keep that
 upstream repository unchanged and do not create a fork. For V10.10 only, the
 existing GPoint Native Release Build applies
 [`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)
@@ -25,6 +25,20 @@ The retired patches 0001–0004 have been removed from the working tree; their h
 
 The v2.11.3 candidate preserves patch 0005: repetition.rs is byte-identical to v2.11.2. The entire upstream SQLx migration tree is unchanged, with head 0097. Preserve the protected backup/restore and exact ledger gates described in
 [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
+
+## v3.3.2 migration
+
+The native release stops the verified old Eros role, snapshots its model
+configuration, and takes and restores an encrypted Eros-only backup. The
+isolated rehearsal and live application use the same official 3.1.5, 3.2.2
+and 3.3.2 migrators in order. Each SQLx ledger is checked against its exact
+upstream history, including the two baseline folds. See
+[MIGRATION_AUDIT.md](MIGRATION_AUDIT.md) for recovery boundaries.
+
+The model configuration uses the upstream v3.3 scan contract and legacy
+judge mode. View extraction remains disabled, so the upgrade does not start
+paid historical message extraction. No GPoint financial tables are migrated
+by this Eros lifecycle.
 
 ## Existing Worker adapter
 

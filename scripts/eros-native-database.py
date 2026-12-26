@@ -107,6 +107,30 @@ EROS_V311_HISTORY = {
     98: ("llm generations served model", "fce069432d4dc9182fb2a04a8f3f4cbe5db0d1c645204af41fe7eff20244f7e67a2a52275fb26fd959b2cab6a83af15b"),
     99: ("affinity goodwill", "be4371df81dca29cb86384e69189dff24702464592899fde638324d6333ebaf00bff2663600edd403734daf6c7a57f82"),
 }
+EROS_V315_SHA = "a3ae2bcf0bfdd0eafb0fa8742f0716d6cc9e7029"
+EROS_V322_SHA = "1e9764192c29a9880dc26e2c8254fdf6b2680763"
+EROS_V332_SHA = "64a81b0c9f26ca5a48ff9cc015c4ab70543498f1"
+# Official upstream release manifests, resolved to immutable multi-arch digests.
+EROS_V315_IMAGE = "ghcr.io/etherfunlab/eros-engine@sha256:eeff67f4f31d3903a991bf8c4e0ed95d84ea383f6585156696cc3c3f27f9142d"
+EROS_V322_IMAGE = "ghcr.io/etherfunlab/eros-engine@sha256:7cf6dd4c34881e300322cf95744153f3d632e3d7da782547a205c51d01285ef2"
+EROS_V315_HISTORY = {**EROS_V311_HISTORY,
+    100: ('user metadata', '2e30f6a161c82272847e86d578f05db33b2910dcf29860f82aab20cb83a45be9fa38da3a6e38470bb3d12da98525e59a'),
+}
+EROS_V322_HISTORY = {
+    0: ('baseline', '0cd4c0babfdec2ac9791d5ae5af9be9e3c9137b6257559701f584eb18ec5965fc67846c2ca98f4119f2b8e58b82e0e72'),
+    101: ('napping', '16f8f945116271512502b59c6f3478a3ce66bb450b12d5dcf84cc7f6c08dca74313625ebcd0115325d3893d6a76f93bd'),
+    102: ('world round backoff', '9b388b227b4d8a2b249f69db07b36b6153941a39ce78158b21e3c17efc3c9a1c97c844f5a2fa20d44f7341732536e53d'),
+    103: ('persona relations', '132ca5e927e79e6d4b50a99122443d2ee9b1e7dcf7a0e1cc08f9b2481d37dab7e9657acc50bcc1893a2966cfcb877765'),
+}
+EROS_V332_HISTORY = {
+    0: ('baseline', '06110822864da2af6cf353a158f0799438442ee3af4f9c3877d852672319d9e942f5acc30a082d57b7b4900bceffb513'),
+    104: ('generation timing', '4fa85cc2b44691286c91569ea607b18c891df0bc7fc2f8e114c312b76e3a34e6d59656dcc0d34e7bf239615e9e52745a'),
+    105: ('memory layers', '836a40c51acdb90eababb5205dec895a78c4793e98b2f24149309ee153f967399bd7075d2749c5db102bb5f7a07ece72'),
+    106: ('user views', 'ec5cb1a21edc44502f13ca47c3b8c79ca26918b59f327872bc2e77cd5a8c4060ce79f5a90d11de0371a0e6e64683e051'),
+    107: ('retire ledger and profiles', '5e2134e120eb1b67ffd0a38805a0aa5c9d714a0e454271821e0f8a7dbc2252283223436f137780d8a1cb9b0cd3ad5dfa'),
+    108: ('views presses after', '11fcb1119a09ff6a152d671eae6c28e737224b9d1ef0d7656834998ab2a87f397583a63e4e21dda88f53b69f172eb377'),
+    109: ('drop insights snapshot', 'd93fd20b1242c90cba361d3903d6cfafb8a42d57ff9943584fcecc9039be97b7f9d2a7adf73c2fd35f6f9bfac619a961'),
+}
 # Previously recognized world keys removed by the official 3.x engine.
 EROS_V311_REMOVED_WORLDS = ("racing", "hellenistic", "mythology", "high_fantasy", "literati", "war_torn", "uploaded", "card_duelists", "cooking_duels", "agrarian", "savanna", "scientists", "anime", "harmony_ru", "harmony_dao", "harmony_fo", "ai_rule", "simulation",)
 
@@ -649,6 +673,17 @@ def _migration_stage_images(before: list[dict], image: str, *, rollback: bool = 
     if rollback:
         return [(image, "")]
     upstream_sha = _image_upstream_sha(image)
+    if upstream_sha == EROS_V332_SHA:
+        if versions == tuple(EROS_V332_HISTORY):
+            _validate_exact_history(before, EROS_V332_HISTORY)
+            return [(image, EROS_V332_SHA)]
+        if not versions:
+            return [(image, EROS_V332_SHA)]
+        # SQLx folds its ledger at both minor-version boundaries. Only the
+        # exact live 3.1.2 history may start this destructive sequence.
+        _validate_exact_history(before, EROS_V311_HISTORY)
+        return [(EROS_V315_IMAGE, EROS_V315_SHA), (EROS_V322_IMAGE, EROS_V322_SHA),
+                (image, EROS_V332_SHA)]
     if upstream_sha == EROS_V312_SHA:
         if versions == tuple(EROS_V311_HISTORY):
             _validate_exact_history(before, EROS_V311_HISTORY)
@@ -726,6 +761,28 @@ def _run_migration_chain(image: str, database: str, env: dict[str, str], before:
         # Check all source versions, descriptions and SHA-384 checksums before
         # any stock migrator can change the rehearsal or live database.
         _validate_v231_source_history(before, EROS_V231_SHA)
+    if stages[-1][1] == EROS_V332_SHA and not rollback:
+        # The upstream baseline folds are intentional and cannot be checked
+        # using _migration_delta, which correctly rejects ledger replacement
+        # for ordinary migrations. Validate every exact checkpoint instead.
+        histories = {EROS_V315_SHA: EROS_V315_HISTORY, EROS_V322_SHA: EROS_V322_HISTORY,
+                     EROS_V332_SHA: EROS_V332_HISTORY}
+        current = before
+        applied, receipts = [], []
+        already_current = _versions(before) == tuple(EROS_V332_HISTORY)
+        for stage_image, upstream_sha in stages:
+            _run_migrator(stage_image, database, env)
+            current = _ledger(database)
+            _validate_exact_history(current, histories[upstream_sha])
+            if upstream_sha == EROS_V315_SHA:
+                applied.extend(row for row in current if row["version"] == 100)
+            elif upstream_sha == EROS_V322_SHA:
+                applied.extend(row for row in current if row["version"] in (101, 102, 103))
+            elif not already_current:
+                applied.extend(row for row in current if row["version"] >= 104 or not before)
+            receipts.append({"image": stage_image, "upstreamSha": upstream_sha,
+                             "ledgerSha256": _ledger_digest(current)})
+        return current, applied, receipts
     current = before
     applied: list[dict] = []
     receipts: list[dict] = []

@@ -1386,6 +1386,8 @@ jobs:
           EROS_BOOTSTRAP: ${{ steps.component_plan.outputs.eros_bootstrap }}
           DEPLOY_CORE: ${{ steps.component_plan.outputs.deploy_core }}
           EROS_SOURCE_SHA: ${{ steps.topology.outputs.EROS_SOURCE_SHA }}
+          EROS_VERSION: ${{ steps.topology.outputs.EROS_VERSION }}
+          EROS_INSTALLED: ${{ steps.topology.outputs.EROS_INSTALLED }}
           APP_DIGEST: ${{ needs.build.outputs.app_digest }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -1421,6 +1423,48 @@ jobs:
           fi
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" env DOCKER_CONFIG="$remote_docker_config" python3 - "${base_secret_args[@]}" \
             < scripts/eros-production-secrets.py
+          # v3.3 requires the old server to be stopped before the full backup
+          # and any schema migration. Never stop an unverified role.
+          target_upstream="$(cat services/eros-engine/upstream.sha)"
+          if [[ "$target_upstream" == 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 && "$EROS_INSTALLED" == true ]]; then
+            [[ "$EROS_VERSION" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]]
+            test "${EROS_VERSION%%-*}" = "$EROS_SOURCE_SHA"
+            old_upstream="$(git show "$EROS_SOURCE_SHA:services/eros-engine/upstream.sha")"
+            if [[ "$old_upstream" != "$target_upstream" ]]; then
+              test "$old_upstream" = a829848d99fec031979fb767088e9e6984e13295
+              ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- gpoint-eros-pilot-engine "$EROS_VERSION" "$EROS_SOURCE_SHA" \
+                < scripts/verify-kamal-role.sh
+              # Keep the exact old configuration beside the protected Eros backup.
+              ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - "$run_identity" <<'REMOTE_EROS_CONFIG_SNAPSHOT'
+          import hashlib, os, re, stat, sys
+          from pathlib import Path
+          run = sys.argv[1]
+          assert re.fullmatch(r"[0-9]+-[0-9]+", run)
+          source = Path("/opt/gpoint/env/eros-production-model-config.toml")
+          info = source.lstat()
+          assert stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o077
+          directory = Path("/opt/gpoint/backups/eros")
+          directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+          info = directory.lstat()
+          assert stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o077
+          content = source.read_bytes()
+          assert content
+          target = directory / ("model-config-before-" + run + ".toml")
+          fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+          with os.fdopen(fd, "wb") as stream:
+              stream.write(content)
+              stream.flush()
+              os.fsync(stream.fileno())
+          assert hashlib.sha256(target.read_bytes()).digest() == hashlib.sha256(content).digest()
+          print("EROS_CONFIG_SNAPSHOT=PASS")
+          REMOTE_EROS_CONFIG_SNAPSHOT
+              GPOINT_KAMAL_EXPECTED_DIGEST="$EROS_DIGEST" GPOINT_KAMAL_SERVICE=gpoint-eros-pilot KAMAL_ROLES=engine \
+                bash "$GITHUB_WORKSPACE/scripts/run-pinned-kamal.sh" apply . app stop --roles engine --config-file config/deploy.eros.yml
+              running_eros="$(ssh -T "root@${GPOINT_PRODUCTION_HOST}" docker ps -q --filter label=service=gpoint-eros-pilot --filter label=role=engine)"
+              test -z "$running_eros" || { echo "Old Eros still running; stop release" >&2; exit 1; }
+              echo "EROS_QUIESCED=PASS; recovery requires verified Eros backup and matching image/config if migration starts"
+            fi
+          fi
           prepare_args=(--mode prepare --candidate "$CANDIDATE_SHA" --image "$eros_image" --run-id "$run_identity")
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" env DOCKER_CONFIG="$remote_docker_config" python3 - "${prepare_args[@]}" \
             < scripts/eros-native-database.py

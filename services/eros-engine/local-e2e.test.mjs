@@ -193,7 +193,8 @@ test('runtime Eros profiles preserve the dreaming scan output contract and param
       assert.match(dreaming, /"memories"\s*:/, name);
       assert.match(dreaming, /"episode"\s*:/, name);
       assert.match(dreaming, /"journal"\s*:/, name);
-      assert.match(dreaming, /"evidence_type"\s*:/, name);
+      assert.match(dreaming, /"basis"\s*:/, name);
+      assert.match(dreaming, /"domain"\s*:\s*"circumstance"/, name);
       assert.match(dreaming, /temperature\s*=\s*0\.2/, name);
       assert.match(arc, /temperature\s*=\s*0\.3/, name);
     } else {

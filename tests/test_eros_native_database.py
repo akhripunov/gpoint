@@ -811,6 +811,7 @@ class ErosWorldWriterHistoryTests(unittest.TestCase):
             (db.EROS_V2113_SHA, db.EROS_V2112_HISTORY),
             (db.EROS_V311_SHA, db.EROS_V311_HISTORY),
             (db.EROS_V312_SHA, db.EROS_V311_HISTORY),
+            (db.EROS_V332_SHA, db.EROS_V332_HISTORY),
         ):
             with self.subTest(upstream=upstream), \
                  patch.object(db, "_image_upstream_sha", return_value=upstream) as inspect, \
@@ -873,3 +874,51 @@ class ErosWorldWriterHistoryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ErosV332MigrationTests(unittest.TestCase):
+    @staticmethod
+    def rows(history):
+        return [{"version": version, "description": description, "checksum": checksum, "success": True}
+                for version, (description, checksum) in history.items()]
+
+    def test_exact_official_stages_and_noop(self):
+        image = "candidate-image"
+        baseline = self.rows(DB.EROS_V311_HISTORY)
+        stages = [self.rows(history) for history in
+                  (DB.EROS_V315_HISTORY, DB.EROS_V322_HISTORY, DB.EROS_V332_HISTORY)]
+        with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V332_SHA), \
+             patch.object(DB, "_run_migrator") as migrate, \
+             patch.object(DB, "_ledger", side_effect=stages):
+            final, pending, receipts = DB._run_migration_chain(image, "eros_check_1_1", {}, baseline)
+        self.assertEqual([call.args[0] for call in migrate.call_args_list],
+                         [DB.EROS_V315_IMAGE, DB.EROS_V322_IMAGE, image])
+        self.assertEqual(final, stages[-1])
+        self.assertEqual([row["version"] for row in pending], list(range(100, 110)))
+        self.assertEqual([r["upstreamSha"] for r in receipts],
+                         [DB.EROS_V315_SHA, DB.EROS_V322_SHA, DB.EROS_V332_SHA])
+        with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V332_SHA), \
+             patch.object(DB, "_run_migrator"), patch.object(DB, "_ledger", return_value=final):
+            _, pending, _ = DB._run_migration_chain(image, "eros_check_1_1", {}, final)
+        self.assertEqual(pending, [])
+
+    def test_unknown_or_corrupted_history_stops_before_migration(self):
+        baseline = self.rows(DB.EROS_V311_HISTORY)
+        baseline[-1]["checksum"] = "0" * 96
+        with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V332_SHA), \
+             patch.object(DB, "_run_migrator") as migrate:
+            for rows in (baseline, baseline[:-1], self.rows(DB.EROS_V322_HISTORY)):
+                with self.assertRaises(RuntimeError):
+                    DB._run_migration_chain("candidate-image", "eros_check_1_1", {}, rows)
+            migrate.assert_not_called()
+
+    def test_checkpoint_mismatch_stops_before_next_stage(self):
+        baseline = self.rows(DB.EROS_V311_HISTORY)
+        corrupted = self.rows(DB.EROS_V315_HISTORY)
+        corrupted[-1]["checksum"] = "0" * 96
+        with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V332_SHA), \
+             patch.object(DB, "_run_migrator") as migrate, \
+             patch.object(DB, "_ledger", return_value=corrupted):
+            with self.assertRaises(RuntimeError):
+                DB._run_migration_chain("candidate-image", "eros_check_1_1", {}, baseline)
+            self.assertEqual(migrate.call_count, 1)

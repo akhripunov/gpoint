@@ -1,3 +1,32 @@
+# Eros v3.1.2 → v3.3.2 release migration
+
+The live source ledger must match upstream versions 0, 78–99 exactly. The
+official sequence is 3.1.5, 3.2.2, then 3.3.2. The latter two stages fold
+the SQLx ledger into a new baseline. The scripts validate every version,
+description and SHA-384 checksum after each stage. The canonical history
+SHA-256 values are:
+
+| Version | Upstream SHA | Ledger SHA-256 |
+| --- | --- | --- |
+| 3.1.2 | a829848d99fec031979fb767088e9e6984e13295 | 15151a60af1ae2597532480423b4c6109081e1de985eda93318771b07ede06da |
+| 3.1.5 | a3ae2bcf0bfdd0eafb0fa8742f0716d6cc9e7029 | f7db69f164da22bb14c6047d806fd4e7ba526d14f59bd721c8eb96e49b32a05f |
+| 3.2.2 | 1e9764192c29a9880dc26e2c8254fdf6b2680763 | c23e643d5ee497bcb015e6ecca26dc7155a2a6b118373d422d68d9db36bcfde1 |
+| 3.3.2 | 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 | c688b9f8a94e4098740d85053d0052f99cf362a580d766c88d5e27deb2f667fc |
+
+The protected deployment stops only the verified Eros role before taking
+the encrypted backup and testing its restore. It snapshots the old model
+configuration under the protected Eros backup directory. If migration
+fails or a checkpoint is ambiguous, stop and inspect the ledger. Do not start
+an older image against a partially migrated database. Recovery after a
+committed destructive migration requires restoring the verified Eros-only
+backup and matching old image and configuration through the canonical
+recovery procedure. Never restore the shared GPoint or AGATA databases.
+The backup is the recovery boundary for writes after the stop.
+
+Official migration guides are in the pinned upstream repository under
+`docs/migrating/v3-2-0-migration-baseline.md` and
+`docs/migrating/v3-3-insight-3-0.md`.
+
 # Eros migration audit (synthetic database)
 
 Measured 2026-10-16 in disposable PostgreSQL database
