@@ -64,6 +64,7 @@ test('My AI preview opens, sends, resets and keeps the mobile viewport clear', a
   await expect(page.getByRole('region', { name: 'Test your AI conversation' })).toBeVisible();
   await expect(page.getByText('Only you can see this conversation. Your subscribers are not affected.')).toBeVisible();
   const composer = page.getByRole('textbox', { name: 'Write a message' });
+  await expect(page.locator('.gpoint-app-header')).toBeVisible();
   await expect(page.locator('.gpoint-profile-mode-switch')).toBeHidden();
   await expect(page.locator('.creator-dashboard-tabs')).toBeHidden();
   await composer.focus();

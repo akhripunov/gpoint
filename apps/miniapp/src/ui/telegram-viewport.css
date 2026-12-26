@@ -256,13 +256,13 @@ html:has(.reels-screen), body:has(.reels-screen) {
 
 /* The private preview shares the full-screen Messages viewport. Nested
  * dashboard tabs must not contribute their intrinsic width or occupy space. */
-.app-shell:has(.my-ai-test-chat-active) > :is(.gpoint-app-header, .gpoint-profile-mode-switch) {
+.app-shell:has(.my-ai-test-chat-active) > .gpoint-profile-mode-switch {
   display: none;
 }
 .app-shell:has(.my-ai-test-chat-active) {
   width: 100%;
   max-width: none;
-  padding: var(--gpoint-chat-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);
+  padding: var(--gpoint-device-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);
 }
 .app-shell:has(.my-ai-test-chat-active) > main.page {
   padding: 0;
