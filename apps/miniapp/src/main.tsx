@@ -125,6 +125,7 @@ type Screen =
   | "messages"
   | "chat"
   | "stars"
+  | "settings"
   | "invite-friends";
 const isReferenceVisualFixture = import.meta.env.DEV && new URLSearchParams(window.location.search).get("referenceFixture") === "1";
 const V = ({ on }: { on?: boolean }) =>
@@ -748,9 +749,7 @@ function MyProfile({
   onOpenStars,
   onOpenReferrals,
   premiumPreview,
-  onLanguageChange,
-  language,
-  languagePreference,
+  onOpenSettings,
 }: {
   user: any;
   onBecomeCreator: () => void;
@@ -759,13 +758,8 @@ function MyProfile({
   onOpenStars: () => void;
   onOpenReferrals: () => void;
   premiumPreview: ReturnType<typeof readPremiumReferralPreview>;
-  onLanguageChange: (language: LanguagePreference) => Promise<void>;
-  languagePreference: LanguagePreference;
-  language: AppLanguage;
+  onOpenSettings: () => void;
 }) {
-  const [languageOpen, setLanguageOpen] = useState(false);
-  const [languageError, setLanguageError] = useState(false);
-  const [languageSaving, setLanguageSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const editFormRef = useRef<HTMLFormElement>(null);
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
@@ -854,18 +848,11 @@ function MyProfile({
             subtitle="Earn extra free chat time"
             onClick={onOpenReferrals}
           />
-          <ProfileSettingsRow icon={Settings2} title={tr("App language")} subtitle={languageName(languagePreference)} onClick={() => { setLanguageError(false); setLanguageOpen(!languageOpen); }} />
-          {languageOpen && <div className="profile-language-options" role="group" aria-label={tr("App language")}>
-            {([null, ...supportedLanguages] as const).map((lang) => <button key={lang ?? "automatic"} type="button" className="gpoint-button gpoint-button-secondary" aria-pressed={languagePreference === lang} disabled={languageSaving} onClick={async () => {
-              setLanguageSaving(true); setLanguageError(false);
-              try { await onLanguageChange(lang); setLanguageOpen(false); } catch { setLanguageError(true); } finally { setLanguageSaving(false); }
-            }}>{lang === null ? tr("Automatic (Telegram)") : languageName(lang)}</button>)}
-            {languageError && <p role="alert">{tr("Couldn't save changes. Try again.")}</p>}
-          </div>}
           <ProfileSettingsRow
             icon={Settings2}
             title={tr("Settings")}
             subtitle="Account, privacy and more"
+            onClick={onOpenSettings}
           />
         </div>
       </div>
@@ -881,6 +868,37 @@ function MyProfile({
           <ChevronRight size={21} strokeWidth={1.8} aria-hidden="true" />
         </button>
       </div>}
+    </section>
+  );
+}
+
+function ProfileSettings({ back, languagePreference, onLanguageChange }: {
+  back: () => void;
+  languagePreference: LanguagePreference;
+  onLanguageChange: (language: LanguagePreference) => Promise<void>;
+}) {
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [languageError, setLanguageError] = useState(false);
+  const [languageSaving, setLanguageSaving] = useState(false);
+  return (
+    <section className="account">
+      <BackButton onClick={back} />
+      <h1>{tr("Settings")}</h1>
+      <div className="profile-settings">
+        <ProfileSettingsRow icon={Settings2} title={tr("App language")} subtitle={languageName(languagePreference)}
+          onClick={() => { setLanguageError(false); setLanguageOpen(!languageOpen); }} />
+        {languageOpen && <div className="profile-language-options" role="group" aria-label={tr("App language")}>
+          {([null, ...supportedLanguages] as const).map(lang => <button key={lang ?? "automatic"} type="button"
+            className="gpoint-button gpoint-button-secondary" aria-pressed={languagePreference === lang} disabled={languageSaving}
+            onClick={async () => {
+              setLanguageSaving(true); setLanguageError(false);
+              try { await onLanguageChange(lang); setLanguageOpen(false); }
+              catch { setLanguageError(true); }
+              finally { setLanguageSaving(false); }
+            }}>{languageName(lang)}</button>)}
+          {languageError && <p role="alert">{tr("Couldn't save changes. Try again.")}</p>}
+        </div>}
+      </div>
     </section>
   );
 }
@@ -1308,7 +1326,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   };
   const creatorWorkspace = screen === "account" && accountView === "creator";
   const messagesView = screen === "messages" || screen === "chat";
-  const activeNavigation = screen === "profile" || screen === "stars" || screen === "invite-friends" ? "account" : screen === "following" ? "for-you" : screen;
+  const activeNavigation = screen === "profile" || screen === "stars" || screen === "settings" || screen === "invite-friends" ? "account" : screen === "following" ? "for-you" : screen;
   return (
     <div className={`app-shell${screen === "reels" ? " reels-screen" : ""}${screen === "account" && accountView === "profile" ? " profile-screen" : ""}${screen === "profile" ? " model-profile-screen" : ""}${screen === "messages" ? " messages-screen" : ""}${screen === "chat" ? " chat-screen" : ""}${screen === "for-you" || screen === "following" ? " feed-screen" : ""}${screen === "explore" ? " explore-screen" : ""}${screen === "stars" ? " stars-activity-screen" : ""}${screen === "invite-friends" ? " invite-friends-screen" : ""}`}>
       {creatorAccessQuery.isSuccess && !linkedPostId && (screen === "for-you" || (screen === "account" && accountView === "creator")) && <NativeChannelRecovery onConnected={finishSavedChannelRecovery} />}
@@ -1355,11 +1373,10 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
               onOpenStars={() => navigate("stars")}
               onOpenReferrals={() => openReferralScreen("account")}
               premiumPreview={premiumPreview}
-              language={language}
-              languagePreference={languagePreference}
-              onLanguageChange={changeLanguage}
+              onOpenSettings={() => navigate("settings")}
             />
           ))}{" "}
+        {screen === "settings" && <ProfileSettings back={() => navigate("account")} languagePreference={languagePreference} onLanguageChange={changeLanguage} />}
         {screen === "stars" && <TelegramStarsActivity back={() => navigate("account")} />} {" "}
         {screen === "invite-friends" && <UserReferralScreen onBack={closeReferralScreen} historyPreview={premiumPreview.referralHistory} />} {" "}
         {screen === "admin" && <Suspense fallback={<div className="empty" role="status">{tr("Loading…")}</div>}><AdminPanel /></Suspense>}{" "}

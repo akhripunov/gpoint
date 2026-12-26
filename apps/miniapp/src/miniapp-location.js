@@ -1,4 +1,4 @@
-const views = new Set(['for-you', 'reels', 'explore', 'following', 'vip', 'stars', 'account']);
+const views = new Set(['for-you', 'reels', 'explore', 'following', 'vip', 'stars', 'account', 'settings']);
 const isMiniApp = pathname => pathname === '/miniapp' || pathname === '/miniapp/';
 const postId = /^[a-zA-Z0-9_-]{1,128}$/;
 

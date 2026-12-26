@@ -10,7 +10,7 @@ test('post links retain the Mini App shell and restore the selected post', () =>
   assert.equal(miniAppPostIdFromLocation('/miniapp', '?gpointLaunch=post_bad%20id'), null);
 });
 test('main tabs stay inside the Mini App and restore on reload', () => {
-  for (const view of ['for-you', 'reels', 'explore', 'following', 'vip', 'stars', 'account']) {
+  for (const view of ['for-you', 'reels', 'explore', 'following', 'vip', 'stars', 'account', 'settings']) {
     const url = new URL(miniAppViewPath(view), 'https://gpoint.one');
     assert.equal(url.pathname, '/miniapp');
     assert.equal(miniAppViewFromLocation(url.pathname, url.search), view);

@@ -1,4 +1,4 @@
-export type MiniAppView = 'for-you' | 'reels' | 'explore' | 'following' | 'vip' | 'stars' | 'account';
+export type MiniAppView = 'for-you' | 'reels' | 'explore' | 'following' | 'vip' | 'stars' | 'account' | 'settings';
 export function miniAppPostPath(id: string): string;
 export function miniAppPostIdFromLocation(pathname: string, search?: string): string | null;
 export function miniAppViewPath(view: string): string;

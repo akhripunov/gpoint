@@ -100,7 +100,7 @@ test('Profile identity fits narrow screens, keeps edit target reachable, and pre
   }
 
   const rows = await page.locator('.profile-settings .profile-setting-row strong').allTextContents();
-  expect(rows).toEqual(['Payment history', 'Invite friends', 'App language', 'Settings', 'Support', 'News & Updates']);
+  expect(rows).toEqual(['Payment history', 'Invite friends', 'Settings', 'Support', 'News & Updates']);
   await expect(page.getByRole('region', { name: 'GPoint Premium' })).toBeVisible();
   await expect(page.getByText('My Subscription', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit Profile' }).click();

@@ -180,8 +180,10 @@ test("Published thumbnails follow CDN redirects without fetch CORS and request l
   await expect.poll(() => page.locator("img.imported-content-thumb").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   expect(languages[0]).toBe("en");
   await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("button", { name: /Settings/ }).click();
   await page.getByText("App language", { exact: true }).click();
   await page.getByRole("button", { name: "Русский", exact: true }).click();
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
   await page.getByRole("tab", { name: "Кабинет автора" }).click();
   await page.getByRole("tab", { name: "Контент", exact: true }).click();
   await expect(page.getByText("Оригинал", { exact: true })).toBeVisible();
