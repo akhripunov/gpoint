@@ -1,0 +1,105 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-my-ai-private-preview-policy-20261227-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_MY_AI_PRIVATE_PREVIEW_POLICY_CONFIRMATION_20261227",
+  "owner_task_reference": "OWNER requested fix and deploy blocked private My AI preview, then explicitly confirmed owner can test own AI without separate Terms/Privacy acceptance, retaining age, channel ownership and limits.",
+  "task": "Align only private owner My AI preview with existing message age-policy eligibility.",
+  "production_baseline_sha": "0546106ec54772c0b9b6891428c048d22f3d5091",
+  "candidate_selection_rule": "CURRENT_MAIN_WITHIN_APPROVED_TASK_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-my-ai-private-preview-policy-20261227-001.json",
+    "apps/api/src/my-ai-test-chat.ts",
+    "apps/api/test/integration.test.ts",
+    "apps/api/test/my-ai-test-chat.test.ts",
+    "docs/superpowers/specs/2026-12-11-my-ai-test-chat-v1-design.md"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact baseline, clean scope and canonical hosted tests, immutable builds, protected deploy and Runtime Verify.",
+    "Test owner/channel isolation, active age policy, underage denial, synchronized Genome, quotas and idempotency.",
+    "Preserve subscriber consent gates, 20/200 quotas and World disabled; no production inference."
+  ],
+  "exclusions": [
+    "No changes to subscriber messages, public consent, payments, Eros, quotas, secrets or infrastructure. No production inference."
+  ],
+  "risk_contracts": {
+    "security": {
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "0546106ec54772c0b9b6891428c048d22f3d5091",
+      "required_gates": [
+        "Verify exact baseline, clean scope and canonical hosted tests, immutable builds, protected deploy and Runtime Verify.",
+        "Test owner/channel isolation, active age policy, underage denial, synchronized Genome, quotas and idempotency.",
+        "Preserve subscriber consent gates, 20/200 quotas and World disabled; no production inference."
+      ],
+      "backup_plan": "Retain verified prior immutable Core images and configuration; no data or schema changes.",
+      "rollback_plan": "Use canonical rollback to prior compatible Core image and verify runtime.",
+      "stop_conditions": [
+        "Stop on baseline drift, failed gates, cross-owner access, age policy failure, quota bypass or ambiguous apply."
+      ],
+      "allowed_paths": [
+        ".release-authorizations/gpoint-my-ai-private-preview-policy-20261227-001.json",
+        "apps/api/src/my-ai-test-chat.ts",
+        "apps/api/test/integration.test.ts",
+        "apps/api/test/my-ai-test-chat.test.ts",
+        "docs/superpowers/specs/2026-12-11-my-ai-test-chat-v1-design.md"
+      ],
+      "risk_description": "OWNER explicitly approved removing separate Terms/Privacy acceptance from owner-only synthetic preview. Retain active age policy, owner/channel and genome checks."
+    },
+    "release_infrastructure": {
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "0546106ec54772c0b9b6891428c048d22f3d5091",
+      "required_gates": [
+        "Verify exact baseline, clean scope and canonical hosted tests, immutable builds, protected deploy and Runtime Verify.",
+        "Test owner/channel isolation, active age policy, underage denial, synchronized Genome, quotas and idempotency.",
+        "Preserve subscriber consent gates, 20/200 quotas and World disabled; no production inference."
+      ],
+      "backup_plan": "Retain verified prior immutable Core images and configuration; no data or schema changes.",
+      "rollback_plan": "Use canonical rollback to prior compatible Core image and verify runtime.",
+      "stop_conditions": [
+        "Stop on baseline drift, failed gates, cross-owner access, age policy failure, quota bypass or ambiguous apply."
+      ],
+      "allowed_paths": [
+        ".release-authorizations/gpoint-my-ai-private-preview-policy-20261227-001.json",
+        "apps/api/src/my-ai-test-chat.ts",
+        "apps/api/test/integration.test.ts",
+        "apps/api/test/my-ai-test-chat.test.ts",
+        "docs/superpowers/specs/2026-12-11-my-ai-test-chat-v1-design.md"
+      ],
+      "risk_description": "Authorization metadata only; no release workflow or infrastructure changes."
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "8977265e4902ffdf0e20549e67bd63090a6ea2f09d05e68a912de8a9f8698aa5"
+}
