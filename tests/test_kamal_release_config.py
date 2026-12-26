@@ -44,6 +44,24 @@ def test_core_kamal_variants_share_public_monetization_policy():
         assert policies[0][key] == value
 
 
+def test_my_ai_test_chat_uses_owner_approved_api_only_budget():
+    expected = {
+        "GPOINT_MY_AI_TEST_CHAT_ENABLED": "true",
+        "GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT": "20",
+        "GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT": "200",
+        "GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT": "false",
+    }
+    for filename in ("deploy.yml", "deploy.eros-api.yml"):
+        config = yaml.safe_load((ROOT / "config" / filename).read_text())
+        api_env = config["servers"]["api"]["env"]["clear"]
+        assert {key: api_env.get(key) for key in expected} == expected
+        for role, server in config["servers"].items():
+            if role == "api":
+                continue
+            role_env = server.get("env", {}).get("clear", {})
+            assert not set(expected).intersection(role_env)
+
+
 def test_core_kamal_explicitly_clears_legacy_pilot_ids():
     for filename in ("deploy.yml", "deploy.eros-api.yml"):
         config = yaml.safe_load((ROOT / "config" / filename).read_text())

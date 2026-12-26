@@ -181,3 +181,19 @@ GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT=0
 GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT=0
 GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT=
 ```
+
+## OWNER decision — creator preview budget
+
+The OWNER approved 20 test messages per creator per UTC day and 200 across
+GPoint per UTC day. Quotas do not accumulate or reset on conversation Reset.
+The preview does not use customer Points or affect subscriber revenue.
+World/Stories enrollment is disabled for preview sends to avoid background
+costs. This differs from a fully enrolled subscriber in World/Stories behavior.
+The existing archive-only Reset and transcript retention behavior remain
+unchanged.
+
+The prepared Core API configuration enables this bounded preview. Deployment
+and verification of effective production settings remain separate release
+operations. Channel ownership, age/policy and synchronized Genome checks
+remain enforced. Channel connection queues the existing Genome provisioning
+job; the UI waits for synchronization before checking chat availability.

@@ -54,6 +54,8 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
       if (!recovery) void acknowledgeCreatorChannelSelection(challengeId).catch(() => undefined);
       void Promise.all([
         client.invalidateQueries({ queryKey: ['creator-me'] }),
+        client.invalidateQueries({ queryKey: ['creator-personas'] }),
+        client.invalidateQueries({ queryKey: ['creator-persona-genome'] }),
         client.invalidateQueries({ queryKey: ['telegram-channel'] }),
         client.invalidateQueries({ queryKey: ['creator-channel-selection-pending'] }),
       ]).then(() => callbackRef.current());
@@ -98,7 +100,7 @@ export function ChannelConnection({ onConnected, previousChannelTitle }: { onCon
       if (recoverPrevious || resumeAttemptId) {
         const result = await startTelegramChannelConnection(agreement.data?.agreement?.version, recoverPrevious, resumeAttemptId);
         if (result.status === 'CONNECTED') {
-          await Promise.all([client.invalidateQueries({ queryKey: ['creator-me'] }), client.invalidateQueries({ queryKey: ['telegram-channel'] })]);
+          await Promise.all([client.invalidateQueries({ queryKey: ['creator-me'] }), client.invalidateQueries({ queryKey: ['telegram-channel'] }), client.invalidateQueries({ queryKey: ['creator-personas'] }), client.invalidateQueries({ queryKey: ['creator-persona-genome'] })]);
           callbackRef.current();
         } else setChallengeId(result.challengeId);
         return;

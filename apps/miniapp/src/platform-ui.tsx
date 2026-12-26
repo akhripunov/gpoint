@@ -1407,13 +1407,23 @@ function CreatorMyAiPanel({ creatorId, creatorName, avatarUrl, onDirtyChange, on
   const [testChatOpen, setTestChatOpen] = useState(false);
   const [dirtyPromptOpen, setDirtyPromptOpen] = useState(false);
   const [openingAfterSave, setOpeningAfterSave] = useState(false);
-  const testChatStatus = useQuery({ queryKey: ['my-ai-test-chat-status', selectedId], queryFn: () => myAiTestChatStatus(selectedId), enabled: Boolean(selectedId), retry: false, refetchOnWindowFocus: true });
   const dirty = Boolean(baseline) && JSON.stringify(form) !== baseline;
   const genomeQuery = useQuery({
     queryKey: ['creator-persona-genome', selectedId],
     queryFn: () => creatorPersonaGenome(selectedId),
     enabled: Boolean(selectedId),
     refetchInterval: (query) => query.state.data?.provisioning ? 3000 : false,
+    refetchOnWindowFocus: true,
+  });
+  // Channel connection queues Genome provisioning. Check chat availability only
+  // after that job finishes, so an early 409 cannot strand the button.
+  const testChatReady = Boolean(selectedId && selectedPersona?.telegramConnected &&
+    genomeQuery.data?.provisioned && !genomeQuery.data.provisioning && genomeQuery.data.provisioningAvailable);
+  const testChatStatus = useQuery({
+    queryKey: ['my-ai-test-chat-status', selectedId],
+    queryFn: () => myAiTestChatStatus(selectedId),
+    enabled: testChatReady,
+    retry: false,
     refetchOnWindowFocus: true,
   });
   const genomeSave = useMutation({
@@ -1512,7 +1522,7 @@ function CreatorMyAiPanel({ creatorId, creatorName, avatarUrl, onDirtyChange, on
     <section className="creator-my-ai-test-card" aria-label={tr("Test your AI")}>
       <span className="creator-my-ai-test-icon"><MessageCircle size={20} aria-hidden="true" /></span>
       <div className="creator-my-ai-test-copy"><strong>{tr("Test your AI")}</strong><span>{tr("See how your AI talks to your subscribers.")}</span></div>
-      <button type="button" className="creator-my-ai-test-button" onClick={openTestChat} disabled={!testChatStatus.data?.enabled || Boolean(genomeQuery.data?.provisioning) || openingAfterSave}>
+      <button type="button" className="creator-my-ai-test-button" onClick={openTestChat} disabled={!testChatReady || !testChatStatus.data?.enabled || openingAfterSave}>
         {openingAfterSave ? 'Updating your AI…' : testChatStatus.data?.started ? 'Continue test chat' : 'Start test chat'}
       </button>
       {testChatStatus.isError && <p className="creator-my-ai-test-status" role="status">{tr("Test chat is temporarily unavailable.")}</p>}

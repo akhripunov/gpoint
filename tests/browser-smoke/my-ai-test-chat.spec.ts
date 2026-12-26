@@ -10,6 +10,7 @@ const assistantMessage = { id: 'preview-assistant-1', role: 'assistant', text: '
 test('My AI preview opens, sends, resets and keeps the mobile viewport clear', async ({ page }) => {
   const { errors } = await installMiniAppBrowserMocks(page);
   let generation = 1;
+  let genomeReads = 0;
   let messages: typeof userMessage[] | Array<typeof userMessage | typeof assistantMessage> = [];
   let sentMessageId = 0;
   await page.route('http://127.0.0.1:5399/creator/**', async (route) => {
@@ -25,10 +26,15 @@ test('My AI preview opens, sends, resets and keeps the mobile viewport clear', a
     } else if (url.pathname === '/creator/me/analytics') {
       await route.fulfill({ json: { profileViews: 0, followers: 0, postViews: 0, reelViews: 0 } });
     } else if (url.pathname === '/creator/me/personas') {
-      await route.fulfill({ json: { items: [{ id: creatorId, displayName: 'Maya', slug: 'maya', status: 'APPROVED', isTestPersona: false, telegramConnected: false, provisioned: true }] } });
+      await route.fulfill({ json: { items: [{ id: creatorId, displayName: 'Maya', slug: 'maya', status: 'APPROVED', isTestPersona: false, telegramConnected: true, provisioned: true }] } });
     } else if (url.pathname === '/creator/me/persona-genome' && route.request().method() === 'GET') {
-      await route.fulfill({ json: { creatorId, card: { spec: 'eros-character', spec_version: '1.1', data: { name: 'Maya', system_prompt: 'Maya is warm and thoughtful.', tip_personality: 'Friendly', art_metadata: {} } }, provisioned: true, provisioning: false, provisioningAvailable: true } });
+      genomeReads += 1;
+      await route.fulfill({ json: { creatorId, card: { spec: 'eros-character', spec_version: '1.1', data: { name: 'Maya', system_prompt: 'Maya is warm and thoughtful.', tip_personality: 'Friendly', art_metadata: {} } }, provisioned: true, provisioning: genomeReads === 1, provisioningAvailable: true } });
     } else if (url.pathname === `/creator/me/personas/${creatorId}/test-chat`) {
+      if (genomeReads < 2) {
+        await route.fulfill({ status: 409, json: { code: 'MY_AI_TEST_CHAT_PERSONA_UPDATING' } });
+        return;
+      }
       await route.fulfill({ json: { enabled: true, started: messages.length > 0 || generation > 1, generation, remaining: 5, resetsAt: '2026-12-12T00:00:00.000Z' } });
     } else if (url.pathname.endsWith('/test-chat/start') || url.pathname.endsWith('/test-chat/history')) {
       await route.fulfill({ json: { generation, items: messages, nextCursor: null, remaining: 5 } });

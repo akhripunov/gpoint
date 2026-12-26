@@ -45,6 +45,11 @@ servers:
     env:
       clear:
         RELEASE_SHA: <%= ENV.fetch("GPOINT_APP_SOURCE_SHA") %>
+        # Owner-approved creator preview budget. World/Stories enrollment stays off.
+        GPOINT_MY_AI_TEST_CHAT_ENABLED: "true"
+        GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: "20"
+        GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: "200"
+        GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: "false"
         GPOINT_WEB_TELEGRAM_LOGIN_ENABLED: "true"
         GPOINT_PAYMENT_SUPPORT_URL: "https://t.me/gpointhelpbot"
         GPOINT_PAYMENT_TERMS_URL: "https://gpoint.one/api/payment-help/terms"
