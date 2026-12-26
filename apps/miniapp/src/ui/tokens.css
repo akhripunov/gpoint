@@ -1072,9 +1072,11 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .retained-model-chat{display:contents}
 .retained-model-chat[hidden]{display:none}
 .user-referral-screen{display:grid;gap:16px;width:100%;max-width:560px;min-width:0;margin:0 auto;padding:0 0 20px;color:var(--gpoint-text-primary)}
-.user-referral-header{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;min-width:0;margin-bottom:0}
-.user-referral-header .gpoint-back-button{width:44px;height:44px;min-width:44px;min-height:44px;border:0;background:transparent}
-.user-referral-header h1{margin:0;color:var(--gpoint-text-primary);font:600 20px/26px Inter,system-ui,sans-serif;letter-spacing:-.02em}
+.user-referral-header,.gpoint-subpage-header{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;min-width:0;margin-bottom:0}
+.user-referral-header .gpoint-back-button,.gpoint-subpage-header .gpoint-back-button{width:44px;height:44px;min-width:44px;min-height:44px;border:0;background:transparent}
+.user-referral-header h1,.gpoint-subpage-header h1{margin:0;color:var(--gpoint-text-primary);font:600 20px/26px Inter,system-ui,sans-serif;letter-spacing:-.02em}
+.gpoint-subpage-header p{margin:4px 0 0;color:var(--gpoint-text-secondary);font:400 13px/18px Inter,system-ui,sans-serif}
+.account>.gpoint-subpage-header{margin-bottom:16px}
 .user-referral-screen>.premium-referral-preview-note{margin-top:-10px}
 .user-referral-card,.user-referral-how,.user-referral-metric,.user-referral-history{min-width:0;border:1px solid var(--gpoint-border-subtle);border-radius:var(--gpoint-radius-l);background:linear-gradient(145deg,var(--gpoint-surface-primary),rgba(17,18,21,.96));box-shadow:inset 0 1px rgba(255,255,255,.025)}
 .user-referral-card{display:grid;gap:12px;padding:14px}

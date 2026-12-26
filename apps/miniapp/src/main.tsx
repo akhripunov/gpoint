@@ -57,7 +57,6 @@ import {
   BadgeCheck,
   Bookmark,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Compass,
   Grid3X3,
@@ -77,7 +76,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { PostDTO, StarsActivityItemDTO } from "../../../packages/contracts/src/index.js";
-import { AvatarImage, BackButton, BottomNav, GPointMenu, GPointToastProvider, ProfileModeSwitch, useGPointToast } from "./ui";
+import { AvatarImage, BackButton, BottomNav, GPointMenu, GPointToastProvider, ProfileModeSwitch, SubpageHeader, useGPointToast } from "./ui";
 import { creatorChannelAvatarSource } from "./avatar-display.js";
 import { GiftSheet } from "./gifts-ui";
 import { MessagesUnreadProvider, useMessagesUnread } from "./messages-unread";
@@ -885,8 +884,7 @@ function ProfileSettings({ back, languagePreference, onLanguageChange }: {
   const [languageSaving, setLanguageSaving] = useState(false);
   return (
     <section className="account">
-      <BackButton onClick={back} />
-      <h1>{tr("Settings")}</h1>
+      <SubpageHeader title="Settings" onBack={back} />
       <div className="profile-settings">
         <ProfileSettingsRow icon={Settings2} title={tr("App language")} subtitle={languageName(languagePreference)}
           onClick={() => { setLanguageError(false); setLanguageOpen(!languageOpen); }} />
@@ -935,15 +933,7 @@ function TelegramStarsActivity({ back }: { back: () => void }) {
   const paymentsEnabled = activity.data?.pages[0]?.paymentsEnabled;
   return (
     <section className="stars-activity" aria-label={tr("Payment history")}>
-      <header className="stars-activity-header">
-        <button className="gpoint-back-button" type="button" aria-label={tr("Back to profile")} onClick={back}>
-          <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
-        </button>
-        <div>
-          <h1>{tr("Payment history")}</h1>
-          <p>{tr("Your Stars activity in GPoint.")}</p>
-        </div>
-      </header>
+      <SubpageHeader title="Payment history" subtitle="Your Stars activity in GPoint." onBack={back} backLabel="Back to profile" />
       {paymentsEnabled === false && <p className="stars-payments-notice" role="status">{tr("Telegram Stars payments are currently unavailable.")}</p>}
       {activity.isPending && <div className="stars-activity-state" role="status" aria-busy="true">{tr("Loading activity…")}</div>}
       {activity.isError && <div className="stars-activity-state" role="alert"><p>{tr("We couldn’t load your Stars activity.")}</p><button className="gpoint-button" type="button" onClick={() => { void activity.refetch(); }}>{tr("Retry")}</button></div>}

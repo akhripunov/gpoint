@@ -23,6 +23,13 @@ export function BackButton({ onClick, label = "Back", className = "" }: { onClic
   return <button className={`gpoint-back-button ${className}`} type="button" aria-label={tr(label)} onClick={onClick}><ChevronLeft size={22} /></button>;
 }
 
+export function SubpageHeader({ title, subtitle, onBack, backLabel = "Back" }: { title: string; subtitle?: string; onBack: () => void; backLabel?: string }) {
+  return <header className="gpoint-subpage-header">
+    <BackButton onClick={onBack} label={backLabel} />
+    <div><h1>{tr(title)}</h1>{subtitle && <p>{tr(subtitle)}</p>}</div>
+  </header>;
+}
+
 export function Button({ children, variant = "primary", loading = false, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "destructive"; loading?: boolean }) {
   return <button {...props} type={props.type ?? "button"} className={`gpoint-button gpoint-button-${variant} ${props.className ?? ""}`} disabled={props.disabled || loading}><span>{loading && <LoaderCircle className="gpoint-button-spinner" size={16} />}{children}</span></button>;
 }
