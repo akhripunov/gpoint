@@ -42,7 +42,7 @@ export function settleAccess(input: { freeSeconds: number; referralSeconds: numb
   const subscriptionActive = paidUntil > end;
   const expiresAt = freeSeconds > 0 ? new Date(Math.max(end, paidUntil) + freeSeconds * 1000) : null;
   return { freeSeconds, referralSeconds, accountedAt, subscriptionActive, expiresAt,
-    intervalSeconds: input.intervalSeconds };
+    subscriptionExpiresAt: subscriptionActive ? input.subscriptionEndsAt : null, intervalSeconds: input.intervalSeconds };
 }
 
 export function canQualify(events: { completedAt: Date }[]) {

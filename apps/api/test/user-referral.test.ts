@@ -24,6 +24,9 @@ test('calendar time expires, paid period preserves free time', () => {
   assert.equal(settleAccess(paid, at(24)).freeSeconds, TRIAL_SECONDS);
   assert.equal(settleAccess(paid, at(50)).freeSeconds, 70 * 3600);
   assert.equal(settleAccess(paid, at(24)).expiresAt?.getTime(), at(120).getTime());
+  assert.equal(settleAccess(paid, at(24)).subscriptionExpiresAt?.getTime(), at(48).getTime());
+  assert.equal(settleAccess({ ...paid, freeSeconds: 0 }, at(24)).subscriptionExpiresAt?.getTime(), at(48).getTime());
+  assert.equal(settleAccess(paid, at(48)).subscriptionExpiresAt, null);
 });
 test('six distinct confirmed exchanges and a return after 24 hours are required', () => {
   const events = (hours: number[]) => hours.map(h => ({ completedAt: at(h) }));
@@ -74,5 +77,28 @@ test('referral storage failures do not reject chat tracking hooks', async () => 
     keys.forEach((key, index) => {
       if (previous[index] === undefined) delete process.env[key]; else process.env[key] = previous[index];
     });
+  }
+});
+
+test('active paid access reports the paid end even when free or referral time is retained', async () => {
+  const keys = ['NODE_ENV', 'GPOINT_REFERRAL_TEST_MODE', 'DATABASE_URL', 'GPOINT_TRIAL_TRACKING', 'GPOINT_REFERRAL_REWARDS'];
+  const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  Object.assign(process.env, { NODE_ENV: 'test', GPOINT_REFERRAL_TEST_MODE: 'true',
+    DATABASE_URL: 'postgresql://localhost/points_test', GPOINT_TRIAL_TRACKING: 'true', GPOINT_REFERRAL_REWARDS: 'false' });
+  try {
+    const { accessState } = await import('../src/user-referral.js');
+    for (const freeSeconds of [0, TRIAL_SECONDS]) {
+      const row = { ...initial, freeSeconds, subscriptionEndsAt: at(48) };
+      const tx = { userAccessEntitlement: { findUnique: async () => row, update: async () => row } };
+      const db = { $transaction: async (fn: (tx: unknown) => unknown) => fn(tx) };
+      const state = await accessState(db as any, 'test-user', at(24));
+      assert.equal(state.status, 'SUBSCRIPTION_ACTIVE');
+      assert.equal('expiresAt' in state ? state.expiresAt : null, at(48).toISOString());
+    }
+  } finally {
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
   }
 });

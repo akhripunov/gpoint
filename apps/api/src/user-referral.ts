@@ -309,7 +309,7 @@ export async function accessState(db: PrismaClient, userId: string, now = new Da
     const status = balance.subscriptionActive ? 'SUBSCRIPTION_ACTIVE' : balance.freeSeconds <= 0 ? 'EXPIRED' :
       balance.referralSeconds > 0 ? 'BONUS_ACTIVE' : balance.freeSeconds < DAY_SECONDS ? 'ENDING_SOON' : 'FREE_TRIAL';
     return { status, remainingFreeSeconds: balance.freeSeconds, referralSeconds: balance.referralSeconds,
-      expiresAt: balance.expiresAt?.toISOString() ?? null, serverNow: now.toISOString(),
+      expiresAt: (balance.subscriptionActive ? balance.subscriptionExpiresAt : balance.expiresAt)?.toISOString() ?? null, serverNow: now.toISOString(),
       intervalSeconds: balance.intervalSeconds, subscriptionStatus: balance.subscriptionActive ? 'ACTIVE' : 'INACTIVE',
       enforcementEnabled: flags.enforcement || premiumFlags().enforcement };
   });

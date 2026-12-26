@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ProfilePointsSummary, ChatPointsBalance, pointsTimeLeft } from '../src/points-ui.tsx';
+import { ProfilePointsSummary, ChatPointsBalance, pointsTimeLeft, pointsRefillTimeLeft } from '../src/points-ui.tsx';
 
 const access = {
   status: 'FREE_TRIAL', enforcementEnabled: true, serverNow: '2026-12-25T12:00:00Z',
@@ -57,4 +57,17 @@ test('an exhausted daily allowance has an empty bar with extras in the balance',
   assert.match(html, /width:0%/);
   assert.match(html, /Refills in 12h/);
   assert.doesNotMatch(html, /Additional Points/);
+});
+
+test('paid profile shows the remaining days and refill counts down hourly', () => {
+  const paid = { ...access, status: 'SUBSCRIPTION_ACTIVE', expiresAt: '2027-01-24T12:00:00Z',
+    points: { ...access.points, tier: 'plus', resetsAt: '2026-12-26T00:00:00Z' } };
+  const renderAt = elapsedMs => renderToStaticMarkup(createElement(ProfilePointsSummary, { access: paid, elapsedMs }));
+  assert.match(renderAt(0), /30d left/);
+  assert.match(renderAt(86400000), /29d left/);
+  assert.match(renderAt(0), /Refills in 12h/);
+  assert.match(renderAt(3600000), /Refills in 11h/);
+  assert.equal(pointsRefillTimeLeft('2026-12-26T00:00:00Z', '2026-12-25T00:00:00Z', 0), '24h');
+  assert.equal(pointsRefillTimeLeft('2026-12-26T00:00:00Z', '2026-12-25T23:30:00Z', 0), '30m');
+  assert.equal(pointsRefillTimeLeft('invalid', access.serverNow, 0), null);
 });

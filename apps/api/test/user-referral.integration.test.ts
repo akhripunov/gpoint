@@ -69,6 +69,9 @@ test('registration, concurrency, qualification, ledger and pending recovery', as
   await assert.rejects(db.$executeRaw`UPDATE "AccessRewardLedger" SET "durationSeconds" = 1 WHERE "sourceEventId" = ${'reward:' + ref.id}`);
   const ent = await db.userAccessEntitlement.findUniqueOrThrow({ where: { userId: ref.inviterId } });
   await db.userAccessEntitlement.update({ where: { userId: ref.inviterId }, data: { freeSeconds: MAX_FREE_SECONDS, referralSeconds: 0, accountedAt: hour(24), subscriptionEndsAt: hour(100) } });
+  const paidState = await accessState(db, ref.inviterId, hour(24));
+  assert.equal(paidState.status, 'SUBSCRIPTION_ACTIVE');
+  assert.equal('expiresAt' in paidState ? paidState.expiresAt : null, hour(100).toISOString());
   const next = await user(10004, 'ref_' + (ref.inviterId === inviter.id ? code.code : code2.code));
   for (let i=0;i<5;i++) await recordCompletedExchange(db, next.id, 'n'+i, 'r'+i, hour(24+i));
   await recordCompletedExchange(db, next.id, 'nr', 'rr', hour(48));

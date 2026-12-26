@@ -12,6 +12,14 @@ export function pointsTimeLeft(target: string, serverNow: string, elapsedMs: num
   return minutes + 'm';
 }
 
+// Daily allowances reset at a UTC boundary. Show hours even at the 24-hour boundary.
+export function pointsRefillTimeLeft(target: string, serverNow: string, elapsedMs: number): string | null {
+  const ms = Date.parse(target) - Date.parse(serverNow) - elapsedMs;
+  if (!Number.isFinite(ms)) return null;
+  if (ms >= 3600000) return Math.ceil(ms / 3600000) + 'h';
+  return Math.max(0, Math.ceil(ms / 60000)) + 'm';
+}
+
 export function pointsTierName(tier: PointsDTO['tier']) {
   return tier === 'premium' ? 'Premium' : tier === 'plus' ? 'Plus' : 'Free';
 }
@@ -20,7 +28,7 @@ export function ProfilePointsSummary({ access, elapsedMs }: { access: UserAccess
   const points = access.points!;
   const expired = access.status === 'EXPIRED';
   const remaining = access.expiresAt ? pointsTimeLeft(access.expiresAt, access.serverNow, elapsedMs) : null;
-  const refill = pointsTimeLeft(points.resetsAt, access.serverNow, elapsedMs);
+  const refill = pointsRefillTimeLeft(points.resetsAt, access.serverNow, elapsedMs);
   const fraction = points.dailyLimit > 0 ? Math.max(0, Math.min(1, points.dailyRemaining / points.dailyLimit)) : 0;
   return <div className="profile-points-summary">
     <div className="profile-points-heading">
@@ -48,7 +56,7 @@ export function ChatPointsBalance({ access, elapsedMs }: { access: UserAccessDTO
   const details = useRef<HTMLDetailsElement>(null);
   const points = access.points!;
   const expired = access.status === 'EXPIRED';
-  const refill = pointsTimeLeft(points.resetsAt, access.serverNow, elapsedMs);
+  const refill = pointsRefillTimeLeft(points.resetsAt, access.serverNow, elapsedMs);
   return <details className="chat-points-balance" ref={details}
     onKeyDown={event => { if (event.key === 'Escape' && details.current?.open) { details.current.open = false; details.current.querySelector('summary')?.focus(); } }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false; }}>
