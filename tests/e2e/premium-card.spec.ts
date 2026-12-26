@@ -13,8 +13,8 @@ for (const width of [320, 360, 390, 393, 430]) {
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await card.getByRole('button', { name: 'Explore Premium' }).click();
-    await expect(card.getByText(/Premium provides access/)).toBeVisible();
+    await card.getByRole('button', { name: 'Explore plans' }).click();
+    await expect(card.getByText(/All plans include AI conversations/)).toBeVisible();
     await card.getByRole('button', { name: 'Invite a friend' }).click();
     await expect(page.getByRole('heading', { name: 'Invite friends' })).toBeVisible();
   });
@@ -32,7 +32,7 @@ for (const state of ['loading', 'error', 'SUBSCRIPTION_ACTIVE', 'EXPIRED', 'FREE
     const card = page.getByRole('region', { name: 'GPoint Premium' });
     if (state === 'loading') await expect(card.getByRole('status', { name: 'Loading Premium' })).toBeVisible();
     else {
-      await expect(card.getByRole('button', { name: 'Explore Premium' })).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Explore plans' })).toBeVisible();
       if (state === 'error') await expect(card.getByRole('button', { name: 'Refresh status' })).toBeVisible();
       if (state === 'SUBSCRIPTION_ACTIVE') await expect(card.getByText('Active', { exact: true })).toBeVisible();
       if (state === 'EXPIRED') await expect(card.getByText('Your free access has ended.')).toBeVisible();
