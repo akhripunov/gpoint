@@ -157,14 +157,43 @@ async function connectSyntheticTelegramChannelAndProvisionGenome() {
       new_chat_member: { status: 'administrator', can_post_messages: true, can_manage_chat: true },
     });
     assert.equal(result.status, 'CONNECTED');
-    if (result.erosProvisioning !== 'READY') {
-      const job = await db.erosGenomeProvisioningJob.findUnique({
-        where: { creatorId: '20000000-0000-4000-8000-000000000002' },
-        select: { attempts: true, lastErrorCode: true },
+    assert.ok(['PENDING', 'READY'].includes(result.erosProvisioning), 'known provisioning state');
+    // Channel connection queues provisioning; READY is not guaranteed in the
+    // webhook response. Run the same worker against the isolated database and
+    // wait for its persisted mapping. A concurrent worker may already own it.
+    const creatorId = '20000000-0000-4000-8000-000000000002';
+    const { runErosGenomeProvisioningOnce } = await import('../../apps/api/src/eros-genome-provisioning.ts');
+    const deadline = Date.now() + 120_000;
+    while (true) {
+      const profile = await db.creatorProfile.findUnique({
+        where: { creatorId }, select: { erosGenomeId: true },
       });
-      console.error(`LOCAL_E2E_GENOME_PROVISIONING_FAILURE=code:${job?.lastErrorCode ?? 'no_retry_record'} attempts:${job?.attempts ?? 0}`);
+      if (profile?.erosGenomeId) break;
+      const job = await db.erosGenomeProvisioningJob.findUnique({
+        where: { creatorId }, select: { attempts: true, lastErrorCode: true },
+      });
+      if (!job) {
+        // The worker can commit the mapping and delete the job between reads.
+        const completed = await db.creatorProfile.findUnique({
+          where: { creatorId }, select: { erosGenomeId: true },
+        });
+        assert.ok(completed?.erosGenomeId, 'pending Genome provisioning must have a durable job');
+        break;
+      }
+      if (job.lastErrorCode) {
+        console.error(`LOCAL_E2E_GENOME_PROVISIONING_FAILURE=code:${job.lastErrorCode} attempts:${job.attempts}`);
+        assert.fail('Genome provisioning reported a durable failure');
+      }
+      assert.ok(Date.now() < deadline, 'Genome provisioning timed out');
+      const outcome = await runErosGenomeProvisioningOnce(db, undefined, creatorId);
+      if (outcome === 'RETRY') {
+        const failed = await db.erosGenomeProvisioningJob.findUnique({
+          where: { creatorId }, select: { lastErrorCode: true },
+        });
+        assert.fail(`Genome provisioning retry: ${failed?.lastErrorCode ?? 'concurrent_update'}`);
+      }
+      if (outcome === 'IDLE') await new Promise(resolve => setTimeout(resolve, 500));
     }
-    assert.equal(result.erosProvisioning, 'READY');
     const owner = await db.creatorOwner.findFirst({ where: { userId }, include: { creator: { include: { profile: true } } } });
     assert.ok(owner?.creator, 'verified channel connection creates and owns the Creator');
     assert.equal(owner.creator.slug, 'eros-test-persona');
