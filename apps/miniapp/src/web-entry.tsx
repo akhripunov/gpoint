@@ -28,7 +28,8 @@ function WebApp() {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [cursor,setCursor]=useState<string|null>(null);
-  const attemptedReelCursor=useRef<string|null>(null);
+  const attemptedCursor=useRef<string|null>(null);
+  const loadingMore=useRef(false);
   useEffect(()=>{
     const videos=Array.from(document.querySelectorAll<HTMLVideoElement>(
       '.showcase-feed video[data-src]'));
@@ -95,25 +96,27 @@ function WebApp() {
     } catch {setError('Could not send');} finally {setBusy(false);}
   }
   async function more() {
-    if(!data.nextCursor||busy)return;
+    if(!data.nextCursor||busy||loadingMore.current)return;
+    loadingMore.current=true;
+    setError('');
     setBusy(true);
     try {
       const next=await api<ShowcaseData>('/showcase/data?'+new URLSearchParams({kind:data.kind,...(data.id?{id:data.id}:{}),lang:data.lang,cursor:data.nextCursor,...(data.profileTab?{tab:data.profileTab}:{})}));
-      setData(d=>({...d,items:[...d.items,...next.items],nextCursor:next.nextCursor}));
-    } catch {setError('Could not load more');} finally {setBusy(false);}
+      setData(d=>({...d,items:Array.from(new Map([...d.items,...next.items].map(p=>[p.id,p])).values()),nextCursor:next.nextCursor}));
+    } catch {setError('Could not load more');} finally {loadingMore.current=false;setBusy(false);}
   }
   useEffect(()=>{
-    if(data.kind!=='reels'||!data.nextCursor||busy||!('IntersectionObserver' in window))return;
-    const root=document.querySelector<HTMLElement>('.showcase-reels');
-    const target=root?.querySelector<HTMLButtonElement>('.reel-load-more');
-    if(!root||!target)return;
+    if(!['feed','reels'].includes(data.kind)||!data.nextCursor||busy||!('IntersectionObserver' in window))return;
+    const root=data.kind==='reels'?document.querySelector<HTMLElement>('.showcase-reels'):null;
+    const target=data.kind==='reels'?root?.querySelector<HTMLButtonElement>('.reel-load-more'):document.querySelector<HTMLButtonElement>('.feed-load-more');
+    if(!target)return;
     const nextCursor=data.nextCursor;
     const observer=new IntersectionObserver(([entry])=>{
-      if(entry.isIntersecting&&attemptedReelCursor.current!==nextCursor){
-        attemptedReelCursor.current=nextCursor;
+      if(entry.isIntersecting&&attemptedCursor.current!==nextCursor){
+        attemptedCursor.current=nextCursor;
         void more();
       }
-    },{root,rootMargin:'100% 0px'});
+    },{root,rootMargin:data.kind==='reels'?'100% 0px':'600px 0px'});
     observer.observe(target);
     return ()=>observer.disconnect();
   },[data.kind,data.nextCursor,busy]);

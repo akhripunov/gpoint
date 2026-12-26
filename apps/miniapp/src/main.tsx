@@ -1008,7 +1008,23 @@ function Feed({
     refetchInterval: 5 * 60_000,
     refetchIntervalInBackground: false,
   });
-  const items = q.data?.pages.flatMap((x) => x.items) ?? [];
+  const items = Array.from(new Map<string, any>((q.data?.pages.flatMap((x) => x.items) ?? []).map((p: any) => [p.id, p] as const)).values());
+  const loadMoreRef = useRef<HTMLButtonElement>(null);
+  const attemptedCursor = useRef<string | null>(null);
+  const nextCursor = q.data?.pages.at(-1)?.nextCursor;
+  useEffect(() => { attemptedCursor.current = null; }, [mode]);
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || !nextCursor || q.isFetching || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && attemptedCursor.current !== nextCursor) {
+        attemptedCursor.current = nextCursor;
+        void q.fetchNextPage();
+      }
+    }, { rootMargin: '600px 0px' });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [mode, nextCursor, q.isFetching, q.fetchNextPage]);
   const [showWait, setShowWait] = useState(false);
   useEffect(() => {
     if (!q.isLoading) { setShowWait(false); return; }
@@ -1023,7 +1039,7 @@ function Feed({
         <FeedSkeleton />
       </section>
     );
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <section className="feed">
         <FeedTabs mode={mode} go={go} />
@@ -1063,6 +1079,10 @@ function Feed({
       {items.map((p: any, index: number) => (
         <PostCard key={p.id} post={p} open={open} prioritizeMedia={index < 2} mode={mode} />
       ))}
+      {q.hasNextPage && <button ref={loadMoreRef} className="primary feed-load-more"
+        disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
+        {tr(q.isFetchingNextPage ? "Loading…" : q.isFetchNextPageError ? "Try again" : "Load more")}
+      </button>}
       {mode === "for-you" && (
         <div className="feed-discovery">
           <Explore tab="For You" setTab={() => undefined} open={open} />

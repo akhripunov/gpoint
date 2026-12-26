@@ -77,6 +77,6 @@ export function ShowcasePage({data, actions}: {data:ShowcaseData;actions?:{
           (data.kind==='reels'||data.kind==='reel')&&!data.items.length&&el('p',{className:'reel-empty',role:'status'},w.empty),
           (data.kind==='reels'||data.kind==='reel')&&data.nextCursor&&el('button',{type:'button',className:'reel-load-more',onClick:()=>actions?.more()},w.more))),
       !data.items.length&&data.kind!=='reels'&&data.kind!=='reel'&&el('p',null,w.empty),
-      data.kind!=='reels'&&data.kind!=='reel'&&data.nextCursor&&el('button',{type:'button',onClick:()=>actions?.more()},w.more)));
+      data.kind!=='reels'&&data.kind!=='reel'&&data.nextCursor&&el('button',{type:'button',className:data.kind==='feed'?'feed-load-more':undefined,onClick:()=>actions?.more()},w.more)));
 }
 import { Fragment as ReactFragment } from 'react';
