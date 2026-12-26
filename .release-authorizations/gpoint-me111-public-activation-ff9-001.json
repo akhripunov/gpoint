@@ -1,0 +1,132 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me111-public-activation-ff9-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "PREPARE_ONLY",
+  "source_instruction_identifier": "OWNER_ME111_PUBLIC_ACTIVATION_FF9_20261226",
+  "owner_task_reference": "OWNER approved public activation on verified production baseline ff9d08089b9f9e06c5971dfe54c9cf7967dc2aa8. The required configuration changes produce a new candidate SHA; exact-SHA publication and deployment approval remains required.",
+  "task": "Prepare only the public activation switch changes for ME-111. No publication or deployment authorized by this draft.",
+  "production_baseline_sha": "ff9d08089b9f9e06c5971dfe54c9cf7967dc2aa8",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me111-public-activation-ff9-001.json",
+    "config/deploy.yml",
+    "config/deploy.eros-api.yml",
+    "tests/test_kamal_release_config.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact SHA, cumulative scope, clean checkout and separate OWNER approval before publication. No calendar launch date.",
+    "Run canonical hosted Tests, immutable Build, protected Deploy preflight and Runtime Verify; preserve all fail-closed gates.",
+    "Verify Free 72h/50, Plus 499 Stars/50, Premium 999 Stars/100, 30-day renewal and no Pro, pilot or payouts.",
+    "Verify durable actual activation time, first authenticated visit grants 72 hours once without an active paid period, preservation of referral time, and matching revenue boundary.",
+    "Verify existing approved 80/20 revenue allocation, unique-creator period split, no-dialogue rule, and preserved paid periods and financial records.",
+    "Verify Prisma ledger and approved checksums, no unnecessary Apply or downgrade; verify Core/Mini App health, Feed, Reels, creator dashboards and Smart Import strict ZDR and USD 1/day."
+  ],
+  "exclusions": [
+    "No real payment tests, pilot, payouts, Pro, secret, Eros, Smart Import or database schema changes. No scheduled launch. Separate exact-SHA approval required."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me111-public-activation-ff9-001.json",
+        "config/deploy.yml",
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "ff9d08089b9f9e06c5971dfe54c9cf7967dc2aa8",
+      "risk_description": "Activate only the four approved public launch gates in both Core API Kamal configurations. Real purchases and trial enforcement become available; preserve prices, authorization, financial allocation and all existing records.",
+      "required_gates": [
+        "Verify exact SHA, scoped OWNER approval and all canonical hosted gates.",
+        "Verify effective 499/999 Stars, 50/100 daily Points, 72h trial, authenticated first-login idempotency, paid/referral access and financial accounting.",
+        "Verify no pilot, Pro or payouts; verify the database launch timestamp and Runtime Verify. No real payment tests."
+      ],
+      "backup_plan": "Retain immutable prior images and verify current database backup/recovery readiness. Capture effective protected Kamal configuration preimage with root-only permissions before Apply. No secret disclosure or credential changes.",
+      "rollback_plan": "Use canonical protected Kamal rollback to verified compatible prior image digests and restore the exact protected configuration snapshot. Preserve all financial, subscription and Points records; never downgrade the database. Stop on ambiguous state.",
+      "stop_conditions": [
+        "Unexpected scope, SHA or baseline; incorrect prices, enabled pilot/Pro/payouts, invalid launch boundary or financial state.",
+        "Failed security, backup, health, identity or rollback gate; ambiguous Apply."
+      ]
+    },
+    "security": {
+      "allowed_paths": [
+        "config/deploy.yml",
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "ff9d08089b9f9e06c5971dfe54c9cf7967dc2aa8",
+      "risk_description": "Activate only the four approved public launch gates in both Core API Kamal configurations. Real purchases and trial enforcement become available; preserve prices, authorization, financial allocation and all existing records.",
+      "required_gates": [
+        "Verify exact SHA, scoped OWNER approval and all canonical hosted gates.",
+        "Verify effective 499/999 Stars, 50/100 daily Points, 72h trial, authenticated first-login idempotency, paid/referral access and financial accounting.",
+        "Verify no pilot, Pro or payouts; verify the database launch timestamp and Runtime Verify. No real payment tests."
+      ],
+      "backup_plan": "Verify database backup and immutable prior images before rollout.",
+      "rollback_plan": "Disable activation through canonical configuration recovery; retain the launch event and all financial records.",
+      "stop_conditions": [
+        "Unexpected scope, SHA or baseline; incorrect prices, enabled pilot/Pro/payouts, invalid launch boundary or financial state.",
+        "Failed security, backup, health, identity or rollback gate; ambiguous Apply."
+      ]
+    },
+    "payments": {
+      "allowed_paths": [
+        "config/deploy.yml",
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "ff9d08089b9f9e06c5971dfe54c9cf7967dc2aa8",
+      "risk_description": "Activate only the four approved public launch gates in both Core API Kamal configurations. Real purchases and trial enforcement become available; preserve prices, authorization, financial allocation and all existing records.",
+      "required_gates": [
+        "Verify exact SHA, scoped OWNER approval and all canonical hosted gates.",
+        "Verify effective 499/999 Stars, 50/100 daily Points, 72h trial, authenticated first-login idempotency, paid/referral access and financial accounting.",
+        "Verify no pilot, Pro or payouts; verify the database launch timestamp and Runtime Verify. No real payment tests."
+      ],
+      "backup_plan": "Verify current recoverable financial database backup before rollout.",
+      "rollback_plan": "Disable new purchases; preserve subscriptions, payments and financial records.",
+      "stop_conditions": [
+        "Unexpected scope, SHA or baseline; incorrect prices, enabled pilot/Pro/payouts, invalid launch boundary or financial state.",
+        "Failed security, backup, health, identity or rollback gate; ambiguous Apply."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "DRAFT",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "fc13ca105a9dcfe072ac997e081d914355ae895dda491e2c9fb14d237c123d0d"
+}
