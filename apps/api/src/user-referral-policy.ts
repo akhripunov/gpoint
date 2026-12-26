@@ -13,7 +13,9 @@ export function referralFlags(env: NodeJS.ProcessEnv = process.env) {
     isolated = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && /(?:^|[_-])test(?:$|[_-])/i.test(url.pathname.slice(1));
   } catch { /* Missing or invalid database configuration fails closed. */ }
   const test = env.NODE_ENV === 'test' && env.GPOINT_REFERRAL_TEST_MODE === 'true' && isolated;
-  const production = productionMonetizationConfigured(env) && ['shadow','pilot','all'].includes(env.GPOINT_MONETIZATION_SCOPE ?? '');
+  const start = publicAccessStart(env);
+  const production = productionMonetizationConfigured(env) && ['shadow','pilot','all'].includes(env.GPOINT_MONETIZATION_SCOPE ?? '') &&
+    (env.GPOINT_MONETIZATION_SCOPE !== 'all' || (!!start && start <= new Date()));
   const scope = env.GPOINT_MONETIZATION_SCOPE;
   const flag = (name: string) => (test || (production && scope !== 'shadow')) && env[name] === 'true';
   return { available: flag('GPOINT_REFERRAL_AVAILABLE'), trial: flag('GPOINT_TRIAL_TRACKING'),

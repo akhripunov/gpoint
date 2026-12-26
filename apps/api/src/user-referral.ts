@@ -60,7 +60,13 @@ export async function attributeNewUser(tx: Tx, userId: string, start: string | u
     const user = await tx.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } });
     if (!user || !productionPilotAllowed(user.telegramUserId.toString())) return;
   }
-  if (flags.trial) await ensureTrial(tx, userId, now);
+  if (flags.trial) {
+    await ensureTrial(tx, userId, now);
+    if (process.env.GPOINT_MONETIZATION_SCOPE === 'all' && publicAccessStart()) {
+      // Registration is the first authenticated visit for a new account.
+      await tx.userAccessEntitlement.update({ where: { userId }, data: { publicLaunchTrialEvaluatedAt: now } });
+    }
+  }
   if (!flags.attribution) return;
   const code = referralCodeFromStart(start);
   if (!code) return;
@@ -85,10 +91,10 @@ export function approvedTransitionTime(env: NodeJS.ProcessEnv = process.env): Da
 }
 // Grant the launch trial once, on the first authenticated visit after launch.
 // Existing balances and paid periods are never rewritten.
-export async function ensurePublicLaunchTrial(tx: Tx, userId: string, createdAt: Date, now: Date) {
+export async function ensurePublicLaunchTrial(tx: Tx, userId: string, now: Date) {
   const start = publicAccessStart();
   if (!productionMonetizationConfigured() || process.env.GPOINT_MONETIZATION_SCOPE !== 'all' ||
-      !referralFlags().trial || !start || now < start || createdAt >= start) return;
+      !referralFlags().trial || !start || now < start) return;
   const sourceEventId = 'public-launch-trial:' + userId;
   const marker = await tx.$queryRaw<{ publicLaunchTrialEvaluatedAt: Date | null }[]>`
     SELECT "publicLaunchTrialEvaluatedAt" FROM "UserAccessEntitlement" WHERE "userId" = ${userId} FOR UPDATE`;
@@ -100,31 +106,22 @@ export async function ensurePublicLaunchTrial(tx: Tx, userId: string, createdAt:
     if (!current) await tx.userAccessEntitlement.create({ data: {
       userId, freeSeconds: 0, accountedAt: now, subscriptionEndsAt: paid.endsAt } });
     else await tx.userAccessEntitlement.update({ where: { userId }, data: { subscriptionEndsAt: paid.endsAt } });
-    await tx.$executeRaw`UPDATE "UserAccessEntitlement" SET "publicLaunchTrialEvaluatedAt" = ${now} WHERE "userId" = ${userId}`;
+    await tx.userAccessEntitlement.update({ where: { userId }, data: { publicLaunchTrialEvaluatedAt: now } });
     return;
   }
   if (current) {
-    // Replace legacy free time with the launch trial, retaining referral time.
+    // Retain only the unspent referral balance when replacing legacy free time.
+    const referralSeconds = settleAccess(current, now).referralSeconds;
     await tx.userAccessEntitlement.update({ where: { userId }, data: {
-      freeSeconds: TRIAL_SECONDS + current.referralSeconds,
+      freeSeconds: TRIAL_SECONDS + referralSeconds, referralSeconds,
       accountedAt: now, intervalSeconds: TRIAL_SECONDS } });
   } else {
     await tx.userAccessEntitlement.create({ data: { userId, freeSeconds: TRIAL_SECONDS,
       accountedAt: now, intervalSeconds: TRIAL_SECONDS } });
   }
-  await tx.$executeRaw`UPDATE "UserAccessEntitlement" SET "publicLaunchTrialEvaluatedAt" = ${now} WHERE "userId" = ${userId}`;
+  await tx.userAccessEntitlement.update({ where: { userId }, data: { publicLaunchTrialEvaluatedAt: now } });
   await tx.accessRewardLedger.create({ data: { userId, entryType: 'PUBLIC_LAUNCH_TRIAL_GRANTED',
     sourceEventId, durationSeconds: TRIAL_SECONDS, contractVersion: REFERRAL_CONTRACT, effectiveAt: now } });
-}
-
-async function preparePublicLaunchTrial(db: PrismaClient, userId: string, createdAt: Date, now: Date) {
-  const start = publicAccessStart();
-  if (!productionMonetizationConfigured() || process.env.GPOINT_MONETIZATION_SCOPE !== 'all' ||
-      !referralFlags().trial || !start || now < start || createdAt >= start) return;
-  const marker = await db.$queryRaw<{ publicLaunchTrialEvaluatedAt: Date | null }[]>`
-    SELECT "publicLaunchTrialEvaluatedAt" FROM "UserAccessEntitlement" WHERE "userId" = ${userId}`;
-  if (marker[0]?.publicLaunchTrialEvaluatedAt) return;
-  await serializable(db, tx => ensurePublicLaunchTrial(tx, userId, createdAt, now));
 }
 
 export async function registerVerifiedTelegram(db: PrismaClient, raw: { id: number; username?: string; first_name?: string; last_name?: string; language_code?: string; is_premium?: boolean }, start?: string, now = new Date()) {
@@ -133,7 +130,7 @@ export async function registerVerifiedTelegram(db: PrismaClient, raw: { id: numb
     const existing = await tx.user.findUnique({ where: { telegramUserId } });
     if (existing) {
       const user = await tx.user.update({ where: { id: existing.id }, data: { telegramUsername: raw.username, languageCode: raw.language_code, lastSeenAt: now } });
-      await ensurePublicLaunchTrial(tx, user.id, user.createdAt, now);
+      await ensurePublicLaunchTrial(tx, user.id, now);
       const transition = approvedTransitionTime();
       if (process.env.GPOINT_MONETIZATION_SCOPE !== 'all' && referralFlags().trial && transition && transition <= now && user.createdAt < transition && productionPilotAllowed(telegramUserId.toString()))
         await ensureTrial(tx, user.id, now);
@@ -288,10 +285,11 @@ export async function recoverReferralRewards(db: PrismaClient, now = new Date())
 export async function accessState(db: PrismaClient, userId: string, now = new Date()) {
   const flags = referralFlags();
   if (productionMonetizationConfigured() && (flags.trial || premiumFlags().entitlement)) {
-    const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUserId: true, createdAt: true } });
-    if (user && flags.trial) await preparePublicLaunchTrial(db, userId, user.createdAt, now);
-    const row = await db.userAccessEntitlement.findUnique({ where: { userId }, select: { userId: true } });
-    if (!user || !productionPilotAllowed(user.telegramUserId.toString()) || !row) {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } });
+    const row = await db.userAccessEntitlement.findUnique({ where: { userId },
+      select: { userId: true, publicLaunchTrialEvaluatedAt: true } });
+    const awaitingLogin = process.env.GPOINT_MONETIZATION_SCOPE === 'all' && !row?.publicLaunchTrialEvaluatedAt;
+    if (!user || !productionPilotAllowed(user.telegramUserId.toString()) || !row || awaitingLogin) {
       const paid = await db.premiumSubscriptionPeriod.findFirst({ where: { subscription: { userId }, refundedAt: null,
         startsAt: { lte: now }, endsAt: { gt: now } }, select: { endsAt: true } });
       if (paid) return { status: 'SUBSCRIPTION_ACTIVE', remainingFreeSeconds: 0, referralSeconds: 0, expiresAt: paid.endsAt.toISOString(),
@@ -319,9 +317,8 @@ export async function accessState(db: PrismaClient, userId: string, now = new Da
 export async function assertChatAccess(db: PrismaClient, userId: string) {
   const premium = premiumFlags();
   if (productionMonetizationConfigured() && (referralFlags().enforcement || premium.enforcement)) {
-    const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUserId: true, createdAt: true } });
+    const user = await db.user.findUnique({ where: { id: userId }, select: { telegramUserId: true } });
     if (!user || !productionPilotAllowed(user.telegramUserId.toString())) return true;
-    if (referralFlags().trial) await preparePublicLaunchTrial(db, userId, user.createdAt, new Date());
     // Pilot accounts without an entitlement retain the existing pilot behavior.
     if (process.env.GPOINT_MONETIZATION_SCOPE !== 'all') {
       const entitlement = await db.userAccessEntitlement.findUnique({ where: { userId }, select: { userId: true } });

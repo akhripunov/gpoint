@@ -6,12 +6,21 @@
   "authorization_mode": "EXACT_SHA",
   "owner_instruction_scope": "PREPARE_ONLY",
   "source_instruction_identifier": "OWNER_ME111_PUBLIC_LAUNCH_PREPARE_20261226",
-  "owner_task_reference": "OWNER requested preparation of the public launch configuration and risk contract for final OWNER approval. Proposed UTC boundary requires approval.",
-  "task": "DRAFT: prepare ME-111 public launch. No publication, Deploy, production writes or paid tests are authorized by this record.",
+  "owner_task_reference": "OWNER corrected the launch boundary: no scheduled date; activate only after successful release and separate OWNER approval, with a durable actual activation time and first-login trials.",
+  "task": "DRAFT: prepare ME-111 public launch and actual activation boundary. No publication, Deploy, production writes or paid tests are authorized by this record.",
   "production_baseline_sha": "c65fd273fe0a0632fe14d3705d521f8b38bc06b6",
   "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
   "allowed_paths": [
     ".release-authorizations/gpoint-me111-public-launch-20261226-001.json",
+    "apps/api/package.json",
+    "apps/api/src/creator-revenue.ts",
+    "apps/api/src/main.ts",
+    "apps/api/src/monetization-environment.ts",
+    "apps/api/src/public-launch.ts",
+    "apps/api/src/user-referral-policy.ts",
+    "apps/api/src/user-referral.ts",
+    "apps/api/test/monetization-launch.integration.test.ts",
+    "apps/api/test/public-launch.test.ts",
     "apps/miniapp/src/i18n/en.json",
     "apps/miniapp/src/i18n/ru.json",
     "apps/miniapp/src/main.tsx",
@@ -34,16 +43,16 @@
     "publish_evidence"
   ],
   "acceptance_criteria": [
-    "Verify exact SHA, complete cumulative scope, fixed OWNER-approved launch boundary and clean checkout before any publication.",
+    "Verify exact SHA, cumulative scope, clean checkout and separate OWNER approval before publication. No calendar launch date.",
     "Run canonical hosted Tests, immutable Build, protected Deploy preflight and Runtime Verify; preserve all fail-closed gates.",
     "Verify Free 72h/50, Plus 499 Stars/50, Premium 999 Stars/100, 30-day renewal and no Pro, pilot or payouts.",
-    "Verify public access and revenue start boundaries match, Points and trial enforcement, both referrals, admin refund authorization and gift prices.",
+    "Verify durable actual activation time, first authenticated visit grants 72 hours once without an active paid period, preservation of referral time, and matching revenue boundary.",
     "Verify existing approved 80/20 revenue allocation, unique-creator period split, no-dialogue rule, and preserved paid periods and financial records.",
     "Verify Prisma ledger and approved checksums, no unnecessary Apply or downgrade; verify Core/Mini App health, Feed, Reels, creator dashboards and Smart Import strict ZDR and USD 1/day."
   ],
   "exclusions": [
     "No production activation until separate exact-SHA OWNER approval and canonical gates.",
-    "No new features, financial logic changes, real payment tests, payouts, Pro, pilot or secret changes.",
+    "No new commercial features, changes to financial allocation, real payment tests, payouts, Pro, pilot or secret changes.",
     "No Eros, Smart Import or release architecture changes."
   ],
   "risk_contracts": {
@@ -62,12 +71,12 @@
         "publish_evidence"
       ],
       "baseline_sha": "c65fd273fe0a0632fe14d3705d521f8b38bc06b6",
-      "risk_description": "Proposed Kamal clear configuration for public monetization, Points, trial and financial accounting. No secrets or new infrastructure. Public payment and enforcement activation is pending OWNER approval.",
+      "risk_description": "Kamal public launch configuration and staged activation switch. No scheduled date, secrets or new infrastructure.",
       "required_gates": [
-        "Verify exact SHA, complete cumulative scope, fixed OWNER-approved launch boundary and clean checkout before any publication.",
+        "Verify exact SHA, cumulative scope, clean checkout and separate OWNER approval.",
         "Run canonical hosted Tests, immutable Build, protected Deploy preflight and Runtime Verify; preserve all fail-closed gates.",
         "Verify Free 72h/50, Plus 499 Stars/50, Premium 999 Stars/100, 30-day renewal and no Pro, pilot or payouts.",
-        "Verify public access and revenue start boundaries match, Points and trial enforcement, both referrals, admin refund authorization and gift prices.",
+        "Verify the durable activation time is shared by access and revenue accounting, no sales or trials before activation, first-login idempotency, referrals and refund gates.",
         "Verify existing approved 80/20 revenue allocation, unique-creator period split, no-dialogue rule, and preserved paid periods and financial records.",
         "Verify Prisma ledger and approved checksums, no unnecessary Apply or downgrade; verify Core/Mini App health, Feed, Reels, creator dashboards and Smart Import strict ZDR and USD 1/day."
       ],
@@ -75,9 +84,68 @@
       "rollback_plan": "Use canonical protected Kamal rollback to verified compatible prior image digests and restore the exact protected configuration snapshot. Preserve all financial, subscription and Points records; never downgrade the database. Stop on ambiguous state.",
       "stop_conditions": [
         "Unexpected SHA, scope, baseline, concurrent release or incomplete migration ledger.",
-        "Missing or unapproved launch boundary, mismatched revenue boundary, or unexpected public sale before launch.",
+        "Unexpected public sales before approved activation, invalid or conflicting launch record, or missing payment gates.",
         "Pilot pricing, Pro or payouts enabled; missing payment support, authorization, revenue accounting or referral gates.",
         "Failed CI, security, identity, backup, health or rollback gate; ambiguous Apply or financial state."
+      ]
+    },
+    "security": {
+      "allowed_paths": [
+        "apps/api/src/main.ts",
+        "apps/api/src/monetization-environment.ts",
+        "apps/api/src/public-launch.ts",
+        "apps/api/src/user-referral-policy.ts",
+        "apps/api/src/user-referral.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "c65fd273fe0a0632fe14d3705d521f8b38bc06b6",
+      "risk_description": "Fail-closed launch gating and server-only durable launch record; no credential or authorization bypass.",
+      "required_gates": [
+        "Test inactive, invalid and repeated activation, concurrent startup, and preserved paid/referral access.",
+        "Preserve Telegram verification, payment authorization and existing protections."
+      ],
+      "backup_plan": "Verify database backup and immutable prior images before rollout.",
+      "rollback_plan": "Disable activation through canonical configuration recovery; retain the launch event and all financial records.",
+      "stop_conditions": [
+        "Invalid configuration or conflicting launch record.",
+        "Any authorization bypass, duplicate trial or loss of paid/referral access."
+      ]
+    },
+    "payments": {
+      "allowed_paths": [
+        "apps/api/src/creator-revenue.ts",
+        "apps/api/src/monetization-environment.ts",
+        "apps/api/src/public-launch.ts",
+        "apps/api/src/user-referral.ts",
+        "config/deploy.yml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "c65fd273fe0a0632fe14d3705d521f8b38bc06b6",
+      "risk_description": "Public Stars authorization and launch boundary only; preserve prices, allocation and existing obligations.",
+      "required_gates": [
+        "Verify 499/999 Stars, 50/100 Points, 72h trial, paid and referral preservation, no pilot or payouts.",
+        "No real payment tests."
+      ],
+      "backup_plan": "Verify current recoverable financial database backup before rollout.",
+      "rollback_plan": "Disable new purchases; preserve subscriptions, payments and financial records.",
+      "stop_conditions": [
+        "Incorrect price, unintended pilot or payout, or duplicate credits."
       ]
     }
   },
@@ -86,5 +154,5 @@
   "state": "DRAFT",
   "revoked": false,
   "consumed": false,
-  "owner_task_commitment_sha256": "86feb845a879da3c6f1cd222a69377004f64ed752e17178adc2101c3c1170f3c"
+  "owner_task_commitment_sha256": "9e0f43a425ac59f8c2ae535dd2b2cee38045daf9b68c93dd5dbdb9dd586d8b9e"
 }

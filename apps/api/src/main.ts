@@ -14,6 +14,7 @@ import { recoverPoints } from './points-recovery.js';
 import { pointsPolicyApproved } from './points-policy.js';
 import { Controller, Get, Module } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { initializePublicLaunch } from './public-launch.js';
 import { referralFlags } from './user-referral-policy.js';
 import { mediaOptimizationStatus } from './media-delivery.js';
 import { NestFactory } from '@nestjs/core';
@@ -54,8 +55,16 @@ export async function bootstrap(options: { isolatedMonetizationTest?: boolean } 
     'GPOINT_REFERRAL_REWARDS', 'GPOINT_AI_ACCESS_ENFORCEMENT', 'GPOINT_AI_COST_CONTROL'];
   console.info(JSON.stringify({ event: 'MONETIZATION_CONFIGURATION', flags: Object.fromEntries(switches.map(key => [key, process.env[key] === 'true'])) }));
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter()); app.enableCors({ origin: process.env.MINIAPP_ORIGIN?.split(',') ?? true, methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] });
+  let serving = false;
+  const cleanup: Array<() => Promise<void> | void> = [];
+  app.getHttpAdapter().getInstance().addHook('onRequest', async (_req: any, reply: any) => {
+    if (!serving) return reply.code(503).send({ message: 'Starting' });
+  });
+  app.getHttpAdapter().getInstance().addHook('onClose', async () => {
+    for (const close of cleanup) await close();
+  });
   const stopSupportRecovery = startSupportRecovery();
-  app.getHttpAdapter().getInstance().addHook('onClose', async () => { stopSupportRecovery(); });
+  cleanup.push(() => stopSupportRecovery());
   const webDb = new PrismaClient();
   app.getHttpAdapter().getInstance().addHook('onRequest', async (req: any, reply: any) => {
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
@@ -85,20 +94,25 @@ export async function bootstrap(options: { isolatedMonetizationTest?: boolean } 
         return reply.code(404).send({message:'Post unavailable'});
     }
   });
-  app.getHttpAdapter().getInstance().addHook('onClose', async () => { await webDb.$disconnect(); });
+  cleanup.push(() => webDb.$disconnect());
+  await app.listen({ port: Number(process.env.API_PORT ?? 3000), host: process.env.API_HOST ?? '0.0.0.0' });
+  const launchDb = new PrismaClient();
+  try { await initializePublicLaunch(launchDb); }
+  catch (error) { await app.close(); throw error; }
+  finally { await launchDb.$disconnect(); }
   {
     const db = new PrismaClient();
     const recover = () => void recoverCreatorReferrals(db).catch(() => console.warn('CREATOR_REFERRAL_RECOVERY_FAILED'));
     recover();
     const timer = setInterval(recover, 60_000); timer.unref();
-    app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
+    cleanup.push(async () => { clearInterval(timer); await db.$disconnect(); });
   }
   if (pointsPolicyApproved()) {
     const db = new PrismaClient();
     const recover = () => void recoverPoints(db).catch(() => console.warn('POINTS_RECOVERY_FAILED'));
     recover();
     const timer = setInterval(recover, 60_000); timer.unref();
-    app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
+    cleanup.push(async () => { clearInterval(timer); await db.$disconnect(); });
   }
   if (referralFlags().rewards) {
     const db = new PrismaClient();
@@ -107,7 +121,7 @@ export async function bootstrap(options: { isolatedMonetizationTest?: boolean } 
     const timer = setInterval(recover, 60_000);
     timer.unref();
     app.enableShutdownHooks();
-    app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
+    cleanup.push(async () => { clearInterval(timer); await db.$disconnect(); });
   }
   if (revenueEnabled()) {
     const db = new PrismaClient();
@@ -120,7 +134,7 @@ export async function bootstrap(options: { isolatedMonetizationTest?: boolean } 
     };
     const run = () => void recover().catch(() => console.warn('CREATOR_REVENUE_RECOVERY_FAILED'));
     run(); const timer = setInterval(run, 60_000); timer.unref();
-    app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
+    cleanup.push(async () => { clearInterval(timer); await db.$disconnect(); });
   }
   {
     const db = new PrismaClient();
@@ -128,9 +142,9 @@ export async function bootstrap(options: { isolatedMonetizationTest?: boolean } 
     recover();
     const timer = setInterval(recover, 60_000);
     timer.unref();
-    app.getHttpAdapter().getInstance().addHook('onClose', async () => { clearInterval(timer); await db.$disconnect(); });
+    cleanup.push(async () => { clearInterval(timer); await db.$disconnect(); });
   }
-  await app.listen({ port: Number(process.env.API_PORT ?? 3000), host: process.env.API_HOST ?? '0.0.0.0' });
+  serving = true;
   if (!options.isolatedMonetizationTest) { startErosGenomeProvisioning(); startTelegramChannelMetadataSync(); startSmartImportScheduler(); }
   return app; }
 if (process.env.NODE_ENV !== 'test') bootstrap();

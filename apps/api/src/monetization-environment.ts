@@ -10,7 +10,10 @@ export function productionMonetizationConfigured(env: NodeJS.ProcessEnv = proces
 export function productionPilotAllowed(id: string, env: NodeJS.ProcessEnv = process.env) {
   if (!productionMonetizationConfigured(env) || !/^[1-9]\d*$/.test(id)) return false;
   const scope = env.GPOINT_MONETIZATION_SCOPE;
-  if (scope === 'all') return env.GPOINT_MONETIZATION_ALL_APPROVED === 'true';
+  if (scope === 'all') {
+    const start = publicAccessStart(env);
+    return env.GPOINT_MONETIZATION_ALL_APPROVED === 'true' && !!start && start <= new Date();
+  }
   return scope === 'pilot' && (env.GPOINT_MONETIZATION_PILOT_IDS ?? '').split(',').map(s => s.trim()).includes(id);
 }
 
@@ -50,7 +53,7 @@ export function productionEnforcementApproved(env: NodeJS.ProcessEnv = process.e
 // A missing or malformed boundary must never authorize public sales.
 export function publicAccessStart(env: NodeJS.ProcessEnv = process.env): Date | null {
   const raw = env.GPOINT_PUBLIC_ACCESS_START_AT ?? '';
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/.test(raw)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(raw)) return null;
   const date = new Date(raw);
   return Number.isFinite(date.getTime()) && date.toISOString() === raw ? date : null;
 }

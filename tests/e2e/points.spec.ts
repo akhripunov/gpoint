@@ -24,14 +24,17 @@ for (const tier of ['free', 'plus', 'premium'] as const) {
     });
     await page.goto('/model/kristina');
     await page.getByRole('button', { name: 'Message Kristina' }).click();
-    await expect(page.getByText('Points: 0 pts · ' + (tier === 'premium' ? 'Premium' : tier === 'plus' ? 'Plus' : 'Free'))).toBeVisible();
+    const balance = page.getByLabel('Points details');
+    await expect(balance).toHaveText('0 pts');
+    await balance.click();
+    await expect(page.locator('.chat-points-popover').getByText(tier === 'premium' ? 'Premium' : tier === 'plus' ? 'Plus' : 'Free')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Points limit reached' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Invite a friend' })).toHaveCount(tier === 'free' ? 1 : 0);
     await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
   });
 }
 
-test('Profile shows separate daily and additional Points', async ({ page }) => {
+test('Profile shows combined balance and daily progress', async ({ page }) => {
   await page.route('**/app-age/state', route => route.fulfill({ json: { required: false, selfAttestationAllowed: false } }));
   await page.route('https://telegram.org/js/telegram-web-app.js', route => route.abort());
   await page.route('**/me/access', route => route.fulfill({ json: {
@@ -42,9 +45,10 @@ test('Profile shows separate daily and additional Points', async ({ page }) => {
   await page.goto('/?e2eUserId=991234567');
   await page.getByRole('button', { name: 'Profile', exact: true }).click();
   const card = page.getByRole('region', { name: 'Points' });
-  await expect(card.getByText('Points: 7 pts · Free')).toBeVisible();
-  await expect(card.getByText('Daily Points: 3/50 pts')).toBeVisible();
-  await expect(card.getByText('Additional Points: 4 pts')).toBeVisible();
+  await expect(card.locator('.profile-points-balance')).toHaveText('7 pts');
+  await expect(card.getByText('3 / 50 daily')).toBeVisible();
+  await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3');
+  await expect(card.getByText('Additional Points')).toHaveCount(0);
 });
 
 test('Profile mode switch scrolls with the account information', async ({ page }) => {

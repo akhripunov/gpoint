@@ -67,9 +67,8 @@ Existing referral rules and obligations remain in force.
 OWNER approved a one-time 72-hour trial on the first authenticated visit
 after public launch for existing users without an active paid period.
 Existing referral balances and paid periods are preserved. Users already
-paid at that visit receive no additional launch trial. The launch timestamp
-`GPOINT_PUBLIC_ACCESS_START_AT` identifies pre-launch accounts and must remain
-fixed. A durable entitlement marker and unique ledger source prevent repeated grants. New accounts receive
+paid at that visit receive no additional launch trial. The launch timestamp is recorded at activation. A durable entitlement marker and
+unique ledger source prevent repeated grants. New accounts receive
 the normal 72-hour trial. No professional dashboard access is restricted.
 
 The approved price is enforced for public Plus checkout. The public gate also
@@ -190,8 +189,7 @@ https://core.telegram.org/bots/api#edituserstarsubscription.
 The Core Kamal configuration overrides the retired pilot scope, pilot IDs and
 one-Star pricing with disabled purchase flags and the approved 499-Star Plus
 reference price. Premium remains 999 Stars in the existing plan policy.
-Public activation, trial tracking, Points enforcement and a fixed launch
-boundary require a separate OWNER decision. The override does not start trials
+Public activation, trial tracking and Points enforcement require a separate OWNER decision. The override does not start trials
 or authorize purchases. Existing paid periods and financial records are preserved.
 
 The profile mode switch scrolls with My Profile content. The Creator Dashboard
@@ -199,15 +197,23 @@ retains its existing navigation and layout.
 
 ### ME-111 — proposed public launch configuration
 
-The candidate proposes 2026-12-27 09:00 UTC as the fixed launch boundary.
-OWNER must approve the time and exact candidate before deployment. Apply only
-at or after that boundary within the agreed launch window. If it is missed,
-reconfirm the boundary and prepare a new exact SHA. Do not apply before the
-boundary: gift purchase authorization does not independently check the time.
-A late cutover can leave accounts created between the boundary and Apply
-without the intended launch trial. Stop and replan if the agreed window
-cannot be met. Both public access and
-creator revenue accounting use the same fixed boundary.
+There is no scheduled calendar launch. First release and verify the prepared
+application with GPOINT_PUBLIC_LAUNCH_ACTIVATE=false. Public sales and trial
+enforcement remain disabled. After successful Runtime Verify and separate
+OWNER approval, release the configuration with
+GPOINT_PUBLIC_LAUNCH_ACTIVATE, GPOINT_MONETIZATION_ALL_APPROVED,
+GPOINT_MONETIZATION_PAYMENTS_APPROVED and
+GPOINT_MONETIZATION_ENFORCEMENT_APPROVED set to true. These approval switches
+remain false in the preparation release.
+The API records the database clock time once in the reserved server-only
+ProductEvent gpoint:public-launch:v1 before accepting traffic. Restarts reuse
+that timestamp. The same boundary controls access and revenue accounting.
+Never supply a calendar timestamp in Kamal configuration. If initialization
+fails, API startup fails closed. Turning the switch off disables new public
+purchases without deleting the boundary, subscriptions or financial history.
+The API binds its listener first and returns 503 during initialization.
+The timestamp marks activation initialization before traffic is admitted.
+Verify the deployed runtime before announcing launch.
 
 Free provides 50 Points/day for 72 hours, Plus 499 Stars/30 days and 50
 Points/day, Premium 999 Stars/30 days and 100 Points/day. Public subscriptions

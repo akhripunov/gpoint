@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { productionMonetizationConfigured } from './monetization-environment.js';
+import { productionMonetizationConfigured, publicAccessStart } from './monetization-environment.js';
 import { completedReferralExchange } from './user-referral.js';
 import { createErosEngineClient, type ErosHistoryMessage } from './eros-adapter.js';
 import { distributeRevenue } from './creator-pool-policy.js';
@@ -7,6 +7,7 @@ export { distributeRevenue } from './creator-pool-policy.js';
 
 const NANO = 1_000_000_000n;
 export function revenueStart(env: NodeJS.ProcessEnv = process.env): Date | null {
+  if (productionMonetizationConfigured(env) && env.GPOINT_MONETIZATION_SCOPE === 'all') return publicAccessStart(env);
   const raw = env.GPOINT_CREATOR_REVENUE_START_AT ?? '';
   const date = new Date(raw);
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.000Z$/.test(raw) && Number.isFinite(date.getTime()) && date.toISOString() === raw ? date : null;

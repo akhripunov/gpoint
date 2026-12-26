@@ -10,6 +10,7 @@ import { createVerifiedTelegramProductionSession } from '../src/session.js';
 import { telegramIdentityFingerprint } from '../src/monetization-environment.js';
 import { createPremiumInvoice, premiumPreCheckout, recordPremiumPayment, refundPremiumPeriod, editPremiumRenewal, premiumInvoiceRequest } from '../src/premium-subscription.js';
 import { PRO_PLAN } from '../src/premium-plans.js';
+import { initializePublicLaunch } from '../src/public-launch.js';
 import { accessState, assertChatAccess, registerVerifiedTelegram } from '../src/user-referral.js';
 import { creatorPayoutBalance, reserveCreatorPayout, transitionCreatorPayout } from '../src/creator-payouts.js';
 
@@ -209,7 +210,7 @@ test('public launch grants existing accounts one trial and preserves referral ba
     const recent = await db.user.create({ data: { telegramUserId: n+1n, createdAt: new Date('2026-02-01T00:00:00Z') } });
     for (const user of [old, recent]) await db.userAccessEntitlement.create({ data: { userId: user.id,
       freeSeconds: 0, accountedAt: new Date('2026-02-01T00:00:00Z') } });
-    await db.userAccessEntitlement.update({ where: { userId: old.id }, data: { freeSeconds: 3600, referralSeconds: 3600 } });
+    await db.userAccessEntitlement.update({ where: { userId: old.id }, data: { freeSeconds: 3600, referralSeconds: 3600, accountedAt: new Date() } });
     const now = new Date();
     await Promise.all([registerVerifiedTelegram(db, { id: Number(n) }, undefined, now),
       registerVerifiedTelegram(db, { id: Number(n) }, undefined, now)]);
@@ -221,8 +222,26 @@ test('public launch grants existing accounts one trial and preserves referral ba
     await db.userAccessEntitlement.update({ where: { userId: old.id }, data: { freeSeconds: 0, referralSeconds: 0, accountedAt: now } });
     await registerVerifiedTelegram(db, { id: Number(n) }, undefined, now);
     assert.equal(await assertChatAccess(db, old.id), false);
+    assert.equal((await accessState(db, recent.id)).status, 'UNAVAILABLE');
     assert.equal(await assertChatAccess(db, recent.id), false);
-    assert.equal((await accessState(db, recent.id)).status, 'EXPIRED');
+    await registerVerifiedTelegram(db, { id: Number(n+1n) }, undefined, now);
+    assert.equal(await assertChatAccess(db, recent.id), true);
+    assert.equal((await accessState(db, recent.id)).status, 'FREE_TRIAL');
+    assert.equal(await db.accessRewardLedger.count({ where: { sourceEventId: 'public-launch-trial:' + recent.id } }), 1);
+    const fresh = await registerVerifiedTelegram(db, { id: Number(n+3n) }, undefined, now);
+    const freshAccess = await db.userAccessEntitlement.findUniqueOrThrow({ where: { userId: fresh.id } });
+    assert.equal(freshAccess.freeSeconds, 72 * 3600);
+    assert.equal(freshAccess.publicLaunchTrialEvaluatedAt?.getTime(), now.getTime());
+    await db.userAccessEntitlement.update({ where: { userId: fresh.id }, data: { freeSeconds: 0, accountedAt: now } });
+    await registerVerifiedTelegram(db, { id: Number(n+3n) }, undefined, now);
+    assert.equal(await assertChatAccess(db, fresh.id), false);
+    const spent = await db.user.create({ data: { telegramUserId: n+4n } });
+    await db.userAccessEntitlement.create({ data: { userId: spent.id, freeSeconds: 3600,
+      referralSeconds: 3600, accountedAt: new Date(now.getTime() - 7200000) } });
+    await registerVerifiedTelegram(db, { id: Number(n+4n) }, undefined, now);
+    const spentAccess = await db.userAccessEntitlement.findUniqueOrThrow({ where: { userId: spent.id } });
+    assert.equal(spentAccess.freeSeconds, 72 * 3600);
+    assert.equal(spentAccess.referralSeconds, 0);
     const paid = await db.user.create({ data: { telegramUserId: n+2n, createdAt: new Date('2025-12-01T00:00:00Z') } });
     const payment = await db.telegramStarsPayment.create({ data: { invoicePayload: 'paid-' + randomUUID(),
       userId: paid.id, payerTelegramUserId: paid.telegramUserId, expectedAmountStars: 499, status: 'PAID' } });
@@ -246,5 +265,43 @@ test('public launch grants existing accounts one trial and preserves referral ba
     await db.$disconnect();
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
     Object.assign(process.env, saved);
+  }
+});
+
+test('public activation stores one database boundary across concurrent starts and restarts', async () => {
+  const db = new PrismaClient();
+  const id = 'gpoint:public-launch:v1';
+  const env: NodeJS.ProcessEnv = {
+    NODE_ENV: 'production', GPOINT_MONETIZATION_ENV: 'production',
+    TELEGRAM_BOT_TOKEN: 'synthetic', TELEGRAM_WEBHOOK_SECRET: 'synthetic',
+    GPOINT_PAYMENT_SUPPORT_URL: 'mailto:test@example.org', GPOINT_PAYMENT_TERMS_URL: 'https://example.org/terms',
+    GPOINT_MONETIZATION_SCOPE: 'all', GPOINT_MONETIZATION_ALL_APPROVED: 'true',
+    GPOINT_MONETIZATION_PAYMENTS_APPROVED: 'true', GPOINT_MONETIZATION_ENFORCEMENT_APPROVED: 'true',
+    GPOINT_PUBLIC_LAUNCH_ACTIVATE: 'true', GPOINT_PREMIUM_PRICE_STARS: '499',
+    GPOINT_PREMIUM_PURCHASE: 'true', GPOINT_PREMIUM_ENTITLEMENT: 'true', GPOINT_PREMIUM_ENFORCEMENT: 'true',
+    GPOINT_POINTS_ENFORCEMENT: 'true', GPOINT_TRIAL_TRACKING: 'true', GPOINT_GIFTS_PURCHASE: 'true',
+    GPOINT_CREATOR_REVENUE_ACCOUNTING: 'true', GPOINT_REFERRAL_AVAILABLE: 'true',
+    GPOINT_REFERRAL_ATTRIBUTION: 'true', GPOINT_REFERRAL_REWARDS: 'true',
+    GPOINT_CREATOR_REFERRALS_ENABLED: 'true', GPOINT_AI_ACCESS_ENFORCEMENT: 'true',
+    GPOINT_CONVERSATIONS_REVENUE_EVENTS: 'true', GPOINT_PAYMENT_PILOT_PRICING: 'false',
+    GPOINT_PRO_PURCHASE: 'false', GPOINT_PAYOUT_REQUESTS: 'false'
+  };
+  let owned = false;
+  try {
+    assert.equal(await db.productEvent.findUnique({ where: { id } }), null, 'isolated test database required');
+    owned = true;
+    const copies = Array.from({ length: 5 }, () => ({ ...env }));
+    await Promise.all(copies.map(copy => initializePublicLaunch(db, copy)));
+    const row = await db.productEvent.findUniqueOrThrow({ where: { id } });
+    for (const copy of copies) {
+      assert.equal(copy.GPOINT_PUBLIC_ACCESS_START_AT, row.createdAt.toISOString());
+      assert.equal(copy.GPOINT_CREATOR_REVENUE_START_AT, row.createdAt.toISOString());
+    }
+    await initializePublicLaunch(db, env);
+    assert.equal(env.GPOINT_PUBLIC_ACCESS_START_AT, row.createdAt.toISOString());
+    assert.equal(await db.productEvent.count({ where: { id } }), 1);
+  } finally {
+    try { if (owned) await db.productEvent.deleteMany({ where: { id, eventType: 'PUBLIC_MONETIZATION_ACTIVATED' } }); }
+    finally { await db.$disconnect(); }
   }
 });
