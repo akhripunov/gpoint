@@ -19,6 +19,7 @@ const apiResponse = (url: string) => {
   if (pathname === "/creator/me/telegram-channel") return { status: "CONNECTED", title: "Test channel" };
   if (pathname === "/creator/me/dashboard") return { creator: { id: "creator-test", slug: "kristina", displayName: "Kristina" }, channel: { status: "CONNECTED" }, stats: null, importedPosts: [] };
   if (pathname === "/creator/me/personas") return { items: [{ id: "creator-test", slug: "kristina", displayName: "Kristina", status: "ACTIVE", isTestPersona: false, telegramConnected: true, provisioned: true }] };
+  if (pathname === "/creator/me/persona-genome") return { creatorId: "creator-test", card: null, provisioned: true, provisioning: false, provisioningAvailable: true };
   if (pathname.endsWith("/test-chat")) return { enabled: true, started: false, items: [], remaining: 0 };
   if (pathname.startsWith("/creator/me/")) return { items: [], sessions: [], entries: [], messages: [], stats: null, creator: { id: "creator-test", slug: "kristina", displayName: "Kristina" }, channel: { status: "CONNECTED" } };
   if (pathname === "/creators/kristina") return { id: "creator-test", slug: "kristina", displayName: "Kristina", bio: null, avatarUrl: null, coverUrl: null, channelAvatarUrl: null, verified: false, vipPriceStars: null, tags: [], posts: [], following: false, followersCount: 0 };

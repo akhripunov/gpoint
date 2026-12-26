@@ -1,0 +1,151 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-my-ai-preview-fixture-recovery-20261227-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_MY_AI_PREVIEW_RELEASE_3D0771A_CI_RECOVERY",
+  "owner_task_reference": "OWNER approved exact SHA 3d0771aaa9114563c4f28d28837a3bd2816c6ab7. Hosted workspace gate failed on stale header-position test fixture. This replacement requires renewed exact-SHA OWNER approval before publication.",
+  "task": "Recover the bounded My AI preview release by correcting only the stale header-position test fixture. No additional application changes.",
+  "production_baseline_sha": "d49df3caf11172f99cf06bc43d5e8fc80c5ef55b",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-my-ai-preview-budget-20261227-001.json",
+    ".release-authorizations/gpoint-my-ai-preview-fixture-recovery-20261227-001.json",
+    "apps/miniapp/src/channel-connection.tsx",
+    "apps/miniapp/src/platform-ui.tsx",
+    "config/deploy.eros-api.yml",
+    "config/deploy.yml",
+    "docs/superpowers/specs/2026-12-11-my-ai-test-chat-v1-design.md",
+    "tests/browser-smoke/my-ai-test-chat.spec.ts",
+    "tests/e2e/header-position.spec.ts",
+    "tests/test_kamal_release_config.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Connected authorized creator can open the existing test chat after Genome sync.",
+    "20 per creator and 200 globally per UTC day, no World enrollment or customer Points charges.",
+    "Canonical hosted gates and Runtime Verify pass; no changes to payments or real subscribers.",
+    "Header geometry tests exercise the test chat with a valid connected and synchronized creator fixture."
+  ],
+  "exclusions": [
+    "No new services, credentials, migrations, payments, advertising, production inference tests, or other Eros changes."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "d49df3caf11172f99cf06bc43d5e8fc80c5ef55b",
+      "required_gates": [
+        "Verify exact candidate, complete production diff, clean checkout and unchanged production baseline.",
+        "Run canonical hosted Tests, immutable Build/GHCR, protected Deploy preflight and Runtime Verify.",
+        "Verify both Core API configurations use 20 messages per creator and 200 globally per UTC day, World enrollment false, existing owner/channel/age/policy/Genome checks and no Points charges.",
+        "No paid diagnostic messages or production test sends; verify effective configuration and health read-only.",
+        "Run header-position Playwright across all widths with the corrected synchronized Genome fixture; hosted workspace gate must pass."
+      ],
+      "backup_plan": "Retain verified prior immutable Core/Mini App image digests and protected configuration preimage. Use existing canonical backup safeguards; no schema or data changes.",
+      "rollback_plan": "Use protected canonical rollback to verified prior compatible image/configuration, disabling the preview. Reconcile runtime first and preserve all data.",
+      "stop_conditions": [
+        "Unexpected baseline, scope, configuration or image identity; concurrent or ambiguous Apply; any failed mandatory gate.",
+        "Any quota bypass, World enrollment, change to payments, customer Points, financial records or access controls."
+      ],
+      "allowed_paths": [
+        ".release-authorizations/gpoint-my-ai-preview-budget-20261227-001.json",
+        ".release-authorizations/gpoint-my-ai-preview-fixture-recovery-20261227-001.json",
+        "apps/miniapp/src/channel-connection.tsx",
+        "apps/miniapp/src/platform-ui.tsx",
+        "config/deploy.eros-api.yml",
+        "config/deploy.yml",
+        "docs/superpowers/specs/2026-12-11-my-ai-test-chat-v1-design.md",
+        "tests/browser-smoke/my-ai-test-chat.spec.ts",
+        "tests/e2e/header-position.spec.ts",
+        "tests/test_kamal_release_config.py"
+      ],
+      "risk_description": "Only the two existing Core Kamal API environment variants and associated UI/tests/docs and authorization metadata; no workflow, host or secret changes."
+    },
+    "paid_traffic": {
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "d49df3caf11172f99cf06bc43d5e8fc80c5ef55b",
+      "required_gates": [
+        "Verify exact candidate, complete production diff, clean checkout and unchanged production baseline.",
+        "Run canonical hosted Tests, immutable Build/GHCR, protected Deploy preflight and Runtime Verify.",
+        "Verify both Core API configurations use 20 messages per creator and 200 globally per UTC day, World enrollment false, existing owner/channel/age/policy/Genome checks and no Points charges.",
+        "No paid diagnostic messages or production test sends; verify effective configuration and health read-only."
+      ],
+      "backup_plan": "Retain verified prior immutable Core/Mini App image digests and protected configuration preimage. Use existing canonical backup safeguards; no schema or data changes.",
+      "rollback_plan": "Use protected canonical rollback to verified prior compatible image/configuration, disabling the preview. Reconcile runtime first and preserve all data.",
+      "stop_conditions": [
+        "Unexpected baseline, scope, configuration or image identity; concurrent or ambiguous Apply; any failed mandatory gate.",
+        "Any quota bypass, World enrollment, change to payments, customer Points, financial records or access controls."
+      ],
+      "allowed_paths": [
+        "config/deploy.yml",
+        "config/deploy.eros-api.yml",
+        "apps/miniapp/src/platform-ui.tsx",
+        "apps/miniapp/src/channel-connection.tsx"
+      ],
+      "risk_description": "Bounded paid Eros preview inference approved by OWNER, 20 per creator and 200 globally per UTC day, World/Stories enrollment off. No advertising or other paid traffic."
+    },
+    "security": {
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "d49df3caf11172f99cf06bc43d5e8fc80c5ef55b",
+      "required_gates": [
+        "Verify exact candidate, complete production diff, clean checkout and unchanged production baseline.",
+        "Run canonical hosted Tests, immutable Build/GHCR, protected Deploy preflight and Runtime Verify.",
+        "Verify both Core API configurations use 20 messages per creator and 200 globally per UTC day, World enrollment false, existing owner/channel/age/policy/Genome checks and no Points charges.",
+        "No paid diagnostic messages or production test sends; verify effective configuration and health read-only."
+      ],
+      "backup_plan": "Retain verified prior immutable Core/Mini App image digests and protected configuration preimage. Use existing canonical backup safeguards; no schema or data changes.",
+      "rollback_plan": "Use protected canonical rollback to verified prior compatible image/configuration, disabling the preview. Reconcile runtime first and preserve all data.",
+      "stop_conditions": [
+        "Unexpected baseline, scope, configuration or image identity; concurrent or ambiguous Apply; any failed mandatory gate.",
+        "Any quota bypass, World enrollment, change to payments, customer Points, financial records or access controls."
+      ],
+      "allowed_paths": [
+        "config/deploy.yml",
+        "config/deploy.eros-api.yml",
+        "apps/miniapp/src/platform-ui.tsx",
+        "apps/miniapp/src/channel-connection.tsx"
+      ],
+      "risk_description": "Enable the existing owner-only preview with unchanged ownership, channel, age/policy, identity and quota enforcement. No credentials or permission bypass."
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "693bcf8ccecc481caaf93edde8ab60c0ba34dd56c49bd2dd9699cc2c8be4007b"
+}
