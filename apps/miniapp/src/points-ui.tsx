@@ -29,7 +29,10 @@ export function ProfilePointsSummary({ access, elapsedMs }: { access: UserAccess
     </div>
     {!expired ? <>
       <div className="profile-points-amount-row">
-        <div className="profile-points-balance">{points.remaining} <span>pts</span></div>
+        <div>
+          <div className="profile-points-balance">{points.remaining} <span>pts</span></div>
+          <p className="profile-points-equivalence">{tr('1 Point = 1 message')}</p>
+        </div>
         <span className="profile-points-daily">{tr('{remaining} / {limit} daily', { remaining: points.dailyRemaining, limit: points.dailyLimit })}</span>
       </div>
       <div className="profile-points-track" role="progressbar" aria-label={tr('Daily Points')} aria-valuemin={0} aria-valuemax={points.dailyLimit || 1} aria-valuenow={Math.min(points.dailyLimit || 1, Math.max(0, points.dailyRemaining))} aria-valuetext={points.dailyRemaining + " / " + points.dailyLimit + " pts"}>

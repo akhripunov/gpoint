@@ -107,12 +107,12 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
               <div className="premium-plan-list">
                 {premium.data.freeDailyPoints !== undefined && <article className="premium-plan-option premium-plan-free">
                   <strong>{tr('Free')}</strong>
-                  <p>{premium.data.freeDailyPoints} pts / {tr('day')} · 72 {tr('hours')}</p>
+                  <p>{tr('{count} messages / day', { count: premium.data.freeDailyPoints })} · 72 {tr('hours')}</p>
                 </article>}
                 {premium.data.plans.map(plan => <article className="premium-plan-option" key={plan.id}>
                   <strong>{plan.id === 'gpoint-premium-monthly-v1' ? 'Premium' : 'Plus'}</strong>
                   <span className="premium-plan-price">{plan.id === 'gpoint-premium-monthly-v1' ? '~$19.99' : '~$9.99'}</span>
-                  <p>{plan.dailyPoints} pts / {tr('day')} · 30 {tr('days')}</p>
+                  <p>{tr('{count} messages / day', { count: plan.dailyPoints })} · 30 {tr('days')}</p>
                   <p>{plan.priceStars} Stars</p>
                   {plan.purchaseAvailable && plan.priceStars !== null && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action}
                     onClick={() => void subscribe(plan.id)}>{tr('Subscribe')} · {plan.priceStars} Stars</button>}

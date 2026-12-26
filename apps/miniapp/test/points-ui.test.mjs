@@ -14,6 +14,7 @@ const render = (component, data) => renderToStaticMarkup(createElement(component
 test('active profile shows one balance, daily progress, refill and separate extras', () => {
   const html = render(ProfilePointsSummary, access);
   assert.match(html, /29 <span>pts<\/span>/);
+  assert.match(html, /1 Point = 1 message/);
   assert.match(html, /aria-valuenow="25"/);
   assert.match(html, /width:50%/);
   assert.match(html, /Refills in 12h/);
@@ -26,7 +27,7 @@ test('expired access never promises a daily balance or refill, preserving extras
     const html = render(component, expired);
     assert.match(html, /Access ended/);
     assert.match(html, /Additional Points: 4 pts/);
-    assert.doesNotMatch(html, /Refills in|25\/50|aria-valuenow/);
+    assert.doesNotMatch(html, /Refills in|25\/50|aria-valuenow|1 Point = 1 message/);
   }
   assert.match(render(ChatPointsBalance, expired), /4 pts<\/summary>/);
 });

@@ -1,4 +1,6 @@
 {
+  "1 Point = 1 message": "1 Point = 1 сообщение",
+  "{count} messages / day": "Сообщений в день: {count}",
   "Free": "Бесплатный",
   "day": "день",
   "days": "дней",

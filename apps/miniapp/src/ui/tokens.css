@@ -1215,3 +1215,5 @@ body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
 .profile-premium-card .profile-points-balance span{color:var(--gpoint-accent-primary);font:600 18px/22px Inter,system-ui,sans-serif}
 .profile-premium-card .premium-plan-price{color:var(--gpoint-text-primary);font:700 24px/30px Inter,system-ui,sans-serif}
 .profile-premium-card .premium-plan-option .premium-plan-price{color:var(--gpoint-text-primary);font:700 24px/30px Inter,system-ui,sans-serif}
+
+.profile-points-equivalence{margin:2px 0 0;color:var(--gpoint-text-secondary);font:400 12px/17px Inter,system-ui,sans-serif}
