@@ -1,6 +1,7 @@
 import { ChannelSelectionOwner, clearChannelSelectionHint, readChannelSelectionHint } from "./channel-selection-resume";
 import { ModelProfileContentHeading, ModelProfileGrid, ModelProfileTile, ModelProfileSwitcher, ModelProfileAbout } from "../../../packages/contracts/src/model-profile-content.js";
 import { ReelCard } from "./reel-card";
+import { ProfileGPointMenu, ProfileSettingsRow } from "./profile-settings-row";
 import { ModelProfileHeader } from "../../../packages/contracts/src/model-profile-header.js";
 import { PostCard } from "./post-card";
 import { shouldRetryFeed, feedRetryDelay } from "./feed-retry.js";
@@ -728,37 +729,6 @@ function CreatorDashboard({ openProfile }: { openProfile: (slug: string) => void
   if (!q.data?.creatorRegistered) return <CreatorChannelOnboarding />;
   return <Suspense fallback={<div className="empty" role="status">{tr("Preparing creator workspace…")}</div>}><CreatorWorkspaceDashboard openProfile={openProfile} /></Suspense>;
 }
-function ProfileSettingsRow({
-  icon: Icon,
-  title,
-  subtitle,
-  onClick,
-}: {
-  icon: LucideIcon;
-  title: string;
-  subtitle?: string;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      className="profile-setting-row"
-      onClick={onClick}
-      disabled={!onClick}
-      type="button"
-    >
-      <span className="setting-icon" aria-hidden="true">
-        <Icon size={19} strokeWidth={1.8} />
-      </span>
-      <span>
-        <strong>{tr(title)}</strong>
-        {subtitle && <small>{tr(subtitle)}</small>}
-      </span>
-      <span className="setting-chevron" aria-hidden="true">
-        <ChevronRight size={19} strokeWidth={1.8} />
-      </span>
-    </button>
-  );
-}
 function ProfileStatCard({ label, value, icon: Icon }: { label: string; value: number | null; icon: LucideIcon }) {
   return (
     <div className="profile-stat-card" aria-label={`${label}: ${value === null ? "unavailable" : value}`}>
@@ -899,6 +869,7 @@ function MyProfile({
           />
         </div>
       </div>
+      <ProfileGPointMenu />
       {!creatorModeAvailable && <div className="profile-recommendations">
         <p className="eyebrow">{tr("RECOMMENDATIONS")}</p>
         <button className="profile-action-card creator-action" onClick={onBecomeCreator} type="button">

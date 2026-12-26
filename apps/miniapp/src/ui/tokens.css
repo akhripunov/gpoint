@@ -1216,3 +1216,8 @@ body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
 .profile-premium-card .premium-plan-option .premium-plan-price{color:var(--gpoint-text-primary);font:700 24px/30px Inter,system-ui,sans-serif}
 
 .profile-points-equivalence{margin:2px 0 0;color:var(--gpoint-text-secondary);font:400 12px/17px Inter,system-ui,sans-serif}
+
+/* Profile menu links share the existing settings row and card styles. */
+.profile-screen a.profile-setting-row{color:inherit;text-decoration:none}
+.profile-screen a.profile-setting-row:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:-2px;border-radius:8px}
+.profile-screen .profile-space-block + .profile-space-block{margin-top:16px}
