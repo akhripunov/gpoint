@@ -49,6 +49,10 @@ servers:
         GPOINT_PAYMENT_SUPPORT_URL: "https://t.me/gpointhelpbot"
         GPOINT_PAYMENT_TERMS_URL: "https://gpoint.one/api/payment-help/terms"
     options:
+      # Explicit empty Docker values override stale entries in production.env.
+      env:
+        - GPOINT_MONETIZATION_PILOT_IDS=
+        - GPOINT_PAYMENT_PILOT_OWNER_ID=
       network:
         - shared_internal
         - gpoint_eros_data

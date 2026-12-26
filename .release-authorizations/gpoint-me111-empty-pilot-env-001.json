@@ -1,0 +1,119 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me111-empty-pilot-env-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "PREPARE_ONLY",
+  "source_instruction_identifier": "OWNER_ME111_RELEASE_B31F104_OBSERVED",
+  "owner_task_reference": "OWNER approved b31f104e8aa021adc51f129a54de582664fe4cb6. Explicit empty pilot identifiers did not reach the running API; this new scope requires separate approval.",
+  "task": "DRAFT: ensure explicit empty pilot ID environment values in both Core API Kamal configurations. No publication or deployment authorized by this record.",
+  "production_baseline_sha": "b31f104e8aa021adc51f129a54de582664fe4cb6",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me111-empty-pilot-env-001.json",
+    "config/deploy.yml",
+    "config/deploy.eros-api.yml",
+    "tests/test_kamal_release_config.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify explicit empty pilot ID overrides in both Core API configurations.",
+    "Preserve staged tariff values and disabled public payments, pilot and payouts.",
+    "Require new exact-SHA OWNER approval and all canonical hosted gates before release."
+  ],
+  "exclusions": [
+    "No public activation, pilot, real payments, payouts, secret changes, Eros service changes or database downgrade."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me111-empty-pilot-env-001.json",
+        "config/deploy.yml",
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "b31f104e8aa021adc51f129a54de582664fe4cb6",
+      "risk_description": "Proposed explicit empty Docker environment overrides for stale pilot identifiers in both Core API Kamal configurations. No public activation or Eros service change.",
+      "required_gates": [
+        "Verify exact SHA, scoped OWNER approval and canonical hosted gates.",
+        "Verify both API configs render explicit empty values and Runtime Verify confirms no pilot IDs, pilot pricing or public payments."
+      ],
+      "backup_plan": "Verify recoverable production database backup and immutable prior images and capture protected configuration preimage before Apply.",
+      "rollback_plan": "Use canonical Kamal rollback to verified compatible images and restore the protected configuration preimage; preserve all financial data, no database downgrade.",
+      "stop_conditions": [
+        "Unexpected scope, SHA or baseline; nonempty pilot identifiers, unexpected public activation or failed security, backup, health or identity check."
+      ]
+    },
+    "security": {
+      "allowed_paths": [
+        "config/deploy.yml",
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback"
+      ],
+      "baseline_sha": "b31f104e8aa021adc51f129a54de582664fe4cb6",
+      "risk_description": "Proposed explicit empty Docker environment overrides for stale pilot identifiers in both Core API Kamal configurations. No public activation or Eros service change.",
+      "required_gates": [
+        "Verify exact SHA, scoped OWNER approval and canonical hosted gates.",
+        "Verify both API configs render explicit empty values and Runtime Verify confirms no pilot IDs, pilot pricing or public payments."
+      ],
+      "backup_plan": "Verify database backup and protected prior configuration.",
+      "rollback_plan": "Restore verified prior configuration via canonical recovery.",
+      "stop_conditions": [
+        "Unexpected scope, SHA or baseline; nonempty pilot identifiers, unexpected public activation or failed security, backup, health or identity check."
+      ]
+    },
+    "payments": {
+      "allowed_paths": [
+        "config/deploy.yml",
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback"
+      ],
+      "baseline_sha": "b31f104e8aa021adc51f129a54de582664fe4cb6",
+      "risk_description": "Proposed explicit empty Docker environment overrides for stale pilot identifiers in both Core API Kamal configurations. No public activation or Eros service change.",
+      "required_gates": [
+        "Verify exact SHA, scoped OWNER approval and canonical hosted gates.",
+        "Verify both API configs render explicit empty values and Runtime Verify confirms no pilot IDs, pilot pricing or public payments."
+      ],
+      "backup_plan": "Verify recoverable financial database backup.",
+      "rollback_plan": "Restore verified prior configuration, preserving subscriptions and financial records.",
+      "stop_conditions": [
+        "Unexpected scope, SHA or baseline; nonempty pilot identifiers, unexpected public activation or failed security, backup, health or identity check."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "DRAFT",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "4339a9e49a85b54233ee094dfad63d48f0645762f6660841fe3cb1433c8cabcd"
+}

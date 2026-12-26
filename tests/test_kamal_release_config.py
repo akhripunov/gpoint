@@ -44,6 +44,14 @@ def test_core_kamal_variants_share_staged_monetization_policy():
         assert policies[0][key] == value
 
 
+def test_core_kamal_explicitly_clears_legacy_pilot_ids():
+    for filename in ("deploy.yml", "deploy.eros-api.yml"):
+        config = yaml.safe_load((ROOT / "config" / filename).read_text())
+        options = config["servers"]["api"]["options"]["env"]
+        assert "GPOINT_MONETIZATION_PILOT_IDS=" in options
+        assert "GPOINT_PAYMENT_PILOT_OWNER_ID=" in options
+
+
 def all_phases():
     return '\n'.join(phase(name) for name in ('pause','retire','requests','routes','consumers','verify'))
 
