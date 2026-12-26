@@ -253,3 +253,47 @@ html:has(.reels-screen), body:has(.reels-screen) {
 @media(min-width:700px){
   .app-shell.reels-screen .reels{width:min(100%,440px,calc((var(--gpoint-viewport-height) - 190px) * .5625))}
 }
+
+/* The private preview shares the full-screen Messages viewport. Nested
+ * dashboard tabs must not contribute their intrinsic width or occupy space. */
+.app-shell:has(.my-ai-test-chat-active) > :is(.gpoint-app-header, .gpoint-profile-mode-switch) {
+  display: none;
+}
+.app-shell:has(.my-ai-test-chat-active) {
+  width: 100%;
+  max-width: none;
+  padding: var(--gpoint-chat-safe-top) var(--gpoint-chat-safe-right) var(--gpoint-chat-safe-bottom) var(--gpoint-chat-safe-left);
+}
+.app-shell:has(.my-ai-test-chat-active) > main.page {
+  padding: 0;
+  min-width: 0;
+}
+.creator-workspace.creator-dashboard.my-ai-test-chat-active,
+.my-ai-test-chat-active :is(.gpoint-tabs-root, .gpoint-tabs-panel, .my-ai-test-chat, .my-ai-test-assistant-thread, .my-ai-test-assistant-viewport) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.my-ai-test-chat-active .gpoint-tabs-root > .gpoint-tabs {
+  display: none;
+}
+.my-ai-test-chat-active .my-ai-test-chat-header,
+.my-ai-test-chat-active .my-ai-test-chat-notice,
+.my-ai-test-chat-active .my-ai-test-chat-footer {
+  box-sizing: border-box;
+  min-width: 0;
+  padding-inline: 12px;
+}
+.my-ai-test-chat-active .my-ai-test-chat-notice {
+  margin-inline: 12px;
+  padding-inline: 10px;
+}
+.my-ai-test-chat-active .my-ai-test-assistant-viewport {
+  box-sizing: border-box;
+  padding-inline: 12px;
+}
+.my-ai-test-chat-active .chat-composer textarea {
+  /* iOS WebKit zooms the entire WebView when a smaller field is focused. */
+  font-size: 16px;
+  line-height: 22px;
+}

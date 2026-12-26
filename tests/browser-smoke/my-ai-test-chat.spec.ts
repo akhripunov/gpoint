@@ -63,7 +63,23 @@ test('My AI preview opens, sends, resets and keeps the mobile viewport clear', a
   await page.getByRole('button', { name: 'Start test chat' }).click();
   await expect(page.getByRole('region', { name: 'Test your AI conversation' })).toBeVisible();
   await expect(page.getByText('Only you can see this conversation. Your subscribers are not affected.')).toBeVisible();
-  await page.getByRole('textbox', { name: 'Write a message' }).fill('What do you like about rainy days?');
+  const composer = page.getByRole('textbox', { name: 'Write a message' });
+  await expect(page.locator('.gpoint-profile-mode-switch')).toBeHidden();
+  await expect(page.locator('.creator-dashboard-tabs')).toBeHidden();
+  await composer.focus();
+  expect(await composer.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
+  for (const width of [320, 360, 390, 393, 430]) {
+    await page.setViewportSize({ width, height: 560 });
+    const bounds = await page.getByRole('region', { name: 'Test your AI conversation' }).boundingBox();
+    const input = await composer.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(input).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
+    expect(input!.x + input!.width).toBeLessThanOrEqual(width + 1);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await composer.fill('What do you like about rainy days?');
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByText('I enjoy quiet rainy afternoons.')).toBeVisible();
   await expect(page.getByText('What do you like about rainy days?')).toBeVisible();

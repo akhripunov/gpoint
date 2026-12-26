@@ -2,7 +2,7 @@ import { getLanguage } from "./i18n";
 import { tr } from "./i18n";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, type ThreadMessageLike, useAuiState, useExternalStoreRuntime } from '@assistant-ui/react';
-import { ArrowLeft, LoaderCircle, MessageCircle, RotateCcw, Send } from 'lucide-react';
+import { ArrowLeft, ArrowUp, LoaderCircle, MessageCircle, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { myAiTestChatHistory, myAiTestChatSend, myAiTestChatStart, myAiTestChatReset, type MyAiTestChatItem, type MyAiTestChatPage } from './api/client.js';
 import { AlertConfirmation, AvatarImage, Button } from './ui/index.js';
@@ -18,9 +18,9 @@ function displayTime(value: string) {
 function Composer() {
   const empty = useAuiState((state) => state.composer.isEmpty);
   const running = useAuiState((state) => state.thread.isRunning);
-  return <ComposerPrimitive.Root className="my-ai-test-chat-composer">
+  return <ComposerPrimitive.Root className="chat-composer" data-empty={empty} data-running={running}>
     <ComposerPrimitive.Input placeholder={tr("Write a message…")} aria-label={tr("Write a message")} rows={1} maxLength={4000} />
-    <ComposerPrimitive.Send aria-label={tr("Send message")} disabled={empty || running}><Send size={18} aria-hidden="true" /></ComposerPrimitive.Send>
+    <ComposerPrimitive.Send aria-label={tr("Send message")} disabled={empty || running}><ArrowUp size={19} aria-hidden="true" /></ComposerPrimitive.Send>
   </ComposerPrimitive.Root>;
 }
 
