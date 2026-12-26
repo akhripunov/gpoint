@@ -6,6 +6,8 @@ import { createPremiumInvoice, openGiftInvoice, premiumState, setPremiumRenewal 
 import { durationLabel, shareReferral, useUserAccess, useUserReferrals } from './user-referral-client';
 import {
   ChevronLeft,
+  ChevronDown,
+  Check,
   Crown,
   UserPlus,
   Users,
@@ -73,6 +75,7 @@ function usePremiumPurchase(enabled: boolean) {
 export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = false }: { previewState: PremiumPreviewState | null; onInviteFriends: () => void; longTimerPreview?: boolean }) {
   const access = useUserAccess(!previewState);
   const [expanded, setExpanded] = useState(false);
+  const [upgradeHelp, setUpgradeHelp] = useState(false);
   const { premium, action, notice, subscribe, renewal } = usePremiumPurchase(expanded && !previewState);
   const data = access.data;
   const live = data && data.status !== "UNAVAILABLE" && !access.isError;
@@ -83,6 +86,10 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
   const remaining = previewState ? (longTimerPreview ? "30 days" : premiumDetails[previewState].remaining) : seconds !== undefined ? durationLabel(seconds) : undefined;
   const active = state === "subscription-active";
   const hasPoints = !previewState && !!data?.points && data.status !== "UNAVAILABLE";
+  const currentPlan = data?.status === 'SUBSCRIPTION_ACTIVE'
+    ? data.points?.tier ?? (premium.data ? premium.data.planVersion === 'gpoint-premium-monthly-v1' ? 'premium' : 'plus' : null)
+    : data && ['FREE_TRIAL', 'ENDING_SOON', 'BONUS_ACTIVE'].includes(data.status) ? 'free' : null;
+  const showFree = currentPlan === 'free' && !previewState;
   return <div className="premium-card-frame">
     <section className="profile-premium-card" aria-label={tr(hasPoints ? "Points" : "GPoint Premium")} data-premium-state={loading ? "loading" : state ?? "unavailable"} aria-busy={loading}>
       {loading ? <div className="premium-card-skeleton" aria-label={tr("Loading Premium")} role="status"><span/><span/><span/></div> : <>
@@ -93,7 +100,9 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
         </header>}
         {!hasPoints && <p className="premium-card-description">{state === "trial-ended" ? tr("Your free access has ended.") : active ? tr("Your subscription is active.") : remaining ? tr("{remaining} of free access remaining.", { remaining }) : tr("Explore access to AI conversations and referral rewards.")}</p>}
         {hasPoints && data && <ProfilePointsSummary access={data} elapsedMs={access.elapsedMs} />}
-        <button className="premium-explore-button" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{tr("Explore plans")} <span aria-hidden="true">›</span></button>
+        <button className="premium-explore-button" type="button" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); setUpgradeHelp(false); }}>
+          {tr(expanded ? 'Hide plans' : 'Explore plans')} <ChevronDown size={18} aria-hidden="true" className={expanded ? 'is-expanded' : undefined} />
+        </button>
         {!previewState && access.isError && <div className="premium-refresh">
           {access.isError && <span role="status">{tr("Couldn’t load your subscription details.")}</span>}
           <button className="premium-retry" type="button" disabled={access.isFetching} onClick={() => void access.refetch()}>{tr(access.isFetching ? "Refreshing…" : "Refresh status")}</button>
@@ -105,22 +114,30 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
           {!previewState && premium.data && <div>
             {premium.data.plans ? <>
               <div className="premium-plan-list">
-                {premium.data.freeDailyPoints !== undefined && <article className="premium-plan-option premium-plan-free">
-                  <strong>{tr('Free')}</strong>
+                {showFree && premium.data.freeDailyPoints !== undefined && <article className="premium-plan-option premium-plan-free is-current" aria-label={tr('Free')}>
+                  <strong>{tr('Free')}</strong><span className="premium-current-plan"><Check size={15} aria-hidden="true" />{tr('Current plan')}</span>
                   <p>{tr('{count} messages / day', { count: premium.data.freeDailyPoints })} · 72 {tr('hours')}</p>
                 </article>}
-                {premium.data.plans.map(plan => <article className="premium-plan-option" key={plan.id}>
-                  <strong>{plan.id === 'gpoint-premium-monthly-v1' ? 'Premium' : 'Plus'}</strong>
+                {premium.data.plans.map(plan => {
+                  const tier = plan.id === 'gpoint-premium-monthly-v1' ? 'premium' : 'plus';
+                  const isCurrent = currentPlan === tier;
+                  const upgrading = currentPlan === 'plus' && tier === 'premium';
+                  return <article className={'premium-plan-option' + (isCurrent ? ' is-current' : '')} key={plan.id}>
+                  <strong>{tier === 'premium' ? 'Premium' : 'Plus'}</strong>
+                  {isCurrent && <span className="premium-current-plan"><Check size={15} aria-hidden="true" />{tr('Current plan')}</span>}
                   <span className="premium-plan-price">{plan.id === 'gpoint-premium-monthly-v1' ? '~$19.99' : '~$9.99'}</span>
                   <p>{tr('{count} messages / day', { count: plan.dailyPoints })} · 30 {tr('days')}</p>
                   <p>{plan.priceStars} Stars</p>
-                  {plan.purchaseAvailable && plan.priceStars !== null && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action}
+                  {!isCurrent && upgrading && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action}
+                    aria-expanded={upgradeHelp} onClick={() => { if (plan.purchaseAvailable && plan.priceStars !== null) void subscribe(plan.id); else setUpgradeHelp(!upgradeHelp); }}>{tr('Upgrade')}</button>}
+                  {!isCurrent && upgrading && upgradeHelp && <p role="status">{tr('To change plans, cancel renewal and subscribe to the new plan after the paid period ends.')}</p>}
+                  {!isCurrent && !upgrading && plan.purchaseAvailable && plan.priceStars !== null && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action}
                     onClick={() => void subscribe(plan.id)}>{tr('Subscribe')} · {plan.priceStars} Stars</button>}
-                </article>)}
+                </article>; })}
               </div>
               <p>{tr('The money equivalent varies by region and platform. Payment is in Telegram Stars.')}</p>
               {premium.data.status === 'ACTIVE' && <p>{premium.data.planVersion === 'gpoint-premium-monthly-v1' ? 'Premium' : 'Plus'} · {premium.data.subscriptionPriceStars} Stars</p>}
-              {premium.data.status === 'ACTIVE' && <p>{tr('To change plans, cancel renewal and subscribe to the new plan after the paid period ends.')}</p>}
+              {premium.data.status === 'ACTIVE' && !(currentPlan === 'plus' && upgradeHelp) && <p>{tr('To change plans, cancel renewal and subscribe to the new plan after the paid period ends.')}</p>}
               {premium.data.renewalNeedsCancellation && <button className="gpoint-button gpoint-button-secondary" type="button" disabled={action} onClick={() => void renewal(true)}>{tr('Cancel renewal')}</button>}
             </> : <p>{premium.data.planVersion === 'gpoint-pro-reserved-v1' ? tr('Paid subscription · 30 days') : tr("GPoint Plus · 30 days")}{(premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars) != null ? ` · ${premium.data.status === 'ACTIVE' ? premium.data.subscriptionPriceStars : premium.data.priceStars} Stars` : ''}</p>}
             {premium.data.status === 'ACTIVE' && <>

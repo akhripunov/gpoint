@@ -1221,3 +1221,8 @@ body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
 .profile-screen a.profile-setting-row{color:inherit;text-decoration:none}
 .profile-screen a.profile-setting-row:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:-2px;border-radius:8px}
 .profile-screen .profile-space-block + .profile-space-block{margin-top:16px}
+
+.premium-explore-button svg{flex:none;transition:transform .18s ease}
+.premium-explore-button svg.is-expanded{transform:rotate(180deg)}
+.premium-plan-option.is-current{border-color:var(--gpoint-accent-primary);background:rgba(232,178,166,.08)}
+.premium-current-plan{display:inline-flex;align-items:center;gap:5px;color:var(--gpoint-accent-primary);font:600 12px/17px Inter,system-ui,sans-serif}
