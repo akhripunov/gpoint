@@ -1,0 +1,75 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-plan-copy-20261226-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_PLAN_COPY_AND_RELEASE_20261226",
+  "owner_task_reference": "OWNER: «делацй и выатвай», followed by removal of AI wording from the plan introduction.",
+  "task": "Simplify profile plan copy and remove AI wording; release the scoped UI change.",
+  "production_baseline_sha": "bbb389252e5cc8d5fcb162564efe169e4c24af7b",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-plan-copy-20261226-001.json",
+    "apps/miniapp/src/premium-referral-ui.tsx",
+    "apps/miniapp/src/i18n/en.json",
+    "apps/miniapp/src/i18n/ru.json",
+    "apps/miniapp/test/plan-copy.test.mjs",
+    "tests/e2e/my-profile.spec.ts",
+    "tests/e2e/premium-card.spec.ts",
+    "tests/e2e/premium-subscription.spec.ts",
+    "apps/miniapp/src/ui/tokens.css"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Plan intro uses messaging wording; payment note is concise and regional.",
+    "Remove redundant active-plan metadata below cards; preserve functional renewal controls and payment support links.",
+    "English and Russian translations, scoped UI checks, hosted tests, protected Deploy and Runtime Verify pass."
+  ],
+  "exclusions": [
+    "No pricing, payment, financial, access, Eros, infrastructure, database or secrets changes."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-plan-copy-20261226-001.json",
+        "apps/miniapp/src/premium-referral-ui.tsx",
+        "apps/miniapp/src/i18n/en.json",
+        "apps/miniapp/src/i18n/ru.json",
+        "apps/miniapp/test/plan-copy.test.mjs",
+        "tests/e2e/my-profile.spec.ts",
+        "tests/e2e/premium-card.spec.ts",
+        "tests/e2e/premium-subscription.spec.ts",
+        "apps/miniapp/src/ui/tokens.css"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "bbb389252e5cc8d5fcb162564efe169e4c24af7b",
+      "risk_description": "Application copy and translations only, with the standard release authorization record. No infrastructure behavior changes.",
+      "required_gates": [
+        "Full diff limited to listed paths; exact baseline and clean candidate.",
+        "Canonical hosted tests, immutable build, protected Deploy, Runtime Verify and public smoke pass."
+      ],
+      "backup_plan": "Retain verified immutable rollback images and existing canonical backup safeguards. No database changes.",
+      "rollback_plan": "Use protected canonical rollback to verified prior images after read-only runtime reconciliation.",
+      "stop_conditions": [
+        "Baseline or scope drift, failed mandatory gate, ambiguous deployment or unexpected migration."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "state": "ACTIVE",
+  "owner_task_commitment_sha256": "953cf5136531e80d9da4e94113bd07b2ee069c48bea65768faa2454a1b9a0823"
+}
