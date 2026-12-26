@@ -13,6 +13,13 @@ test('profile subpages keep the back control beside the title', async ({ page },
       await page.getByRole('button', { name: new RegExp(title) }).click();
       const header = page.locator('.gpoint-subpage-header');
       await expect(header.getByRole('heading', { name: title })).toBeVisible();
+      if (title === 'Settings') {
+        const card = page.locator('.profile-settings-page .profile-settings');
+        const row = card.getByRole('button', { name: /App language/ });
+        const cardBox = await card.boundingBox();
+        const rowBox = await row.boundingBox();
+        expect(cardBox && rowBox && cardBox.height - rowBox.height).toBeLessThan(32);
+      }
       const back = header.getByRole('button', { name: /Back/ });
       const buttonBox = await back.boundingBox();
       const titleBox = await header.getByRole('heading').boundingBox();

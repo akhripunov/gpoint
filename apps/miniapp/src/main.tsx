@@ -883,7 +883,7 @@ function ProfileSettings({ back, languagePreference, onLanguageChange }: {
   const [languageError, setLanguageError] = useState(false);
   const [languageSaving, setLanguageSaving] = useState(false);
   return (
-    <section className="account">
+    <section className="account profile-settings-page">
       <SubpageHeader title="Settings" onBack={back} />
       <div className="profile-settings">
         <ProfileSettingsRow icon={Settings2} title={tr("App language")} subtitle={languageName(languagePreference)}
