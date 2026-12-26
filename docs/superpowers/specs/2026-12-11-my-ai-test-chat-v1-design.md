@@ -197,3 +197,5 @@ and verification of effective production settings remain separate release
 operations. Channel ownership, age/policy and synchronized Genome checks
 remain enforced. Channel connection queues the existing Genome provisioning
 job; the UI waits for synchronization before checking chat availability.
+
+OWNER clarification — private preview uses the existing active age-policy eligibility without separate Terms/Privacy acceptance. This applies only to the owner's isolated test chat. Subscriber and Creator Messages policy checks remain unchanged.

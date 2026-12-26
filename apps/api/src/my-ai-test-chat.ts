@@ -5,7 +5,6 @@ import { PrismaClient } from '@prisma/client';
 import { ErosAdapterError, createErosEngineClient, decodeErosCursor, encodeErosCursor } from './eros-adapter.js';
 import { erosGenomeNameNeedsSync } from './eros-genome-provisioning.js';
 import { loadGpointAgeAssurance } from './gpoint-chat-store.js';
-import { creatorServiceNotice } from './creator-messages.js';
 import { resolveSession } from './session.js';
 
 const TEST_SUBSCRIBER_NAMESPACE = 'ba945dba-d159-53a5-9f2d-3d7951dc8e9a';
@@ -187,8 +186,8 @@ async function eligibleCreator(ownerUserId: string, creatorId: string) {
   }
   const age = await loadGpointAgeAssurance(prisma, ownerUserId);
   if (!age.eligible) throw new HttpException({ code: 'AGE_ASSURANCE_REQUIRED' }, 403);
-  const policy = await creatorServiceNotice(ownerUserId);
-  if (!policy.accepted) throw new HttpException({ code: 'CHAT_DISCLOSURE_UPDATE_REQUIRED' }, 403);
+  // Private owner preview uses the existing Messages age-policy eligibility.
+  // Subscriber history and disclosure acceptance remain gated in Creator Messages.
   if (!creator.profile?.erosGenomeId || !creator.profile.personaGenomeJson) {
     unavailable('MY_AI_TEST_CHAT_PERSONA_UPDATING', 409);
   }

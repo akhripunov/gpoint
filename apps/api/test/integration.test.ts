@@ -1127,7 +1127,7 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
   const card = JSON.stringify(erosGenomeCardFor(creator.displayName));
   const tenantId = randomUUID(), policyId = randomUUID();
   const prefix = `/creator/me/personas/${creator.id}/test-chat`;
-  const env = { EROS_ENABLED: 'true', EROS_SERVICE_URL: 'http://127.0.0.1:3013', EROS_JWT_SECRET: 'synthetic-preview-jwt-secret-at-least-32-bytes', EROS_WORKER_SIGNING_SECRET: 'synthetic-preview-worker-secret-at-least-32-bytes', EROS_WORKER_TENANT_ID: tenantId, GPOINT_CHAT_POLICY_TENANT_ID: tenantId, GPOINT_TERMS_URL: 'https://gpoint.example/terms', GPOINT_PRIVACY_URL: 'https://gpoint.example/privacy', GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '1', GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: '10', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'false' };
+  const env = { EROS_ENABLED: 'true', EROS_SERVICE_URL: 'http://127.0.0.1:3013', EROS_JWT_SECRET: 'synthetic-preview-jwt-secret-at-least-32-bytes', EROS_WORKER_SIGNING_SECRET: 'synthetic-preview-worker-secret-at-least-32-bytes', EROS_WORKER_TENANT_ID: tenantId, GPOINT_CHAT_POLICY_TENANT_ID: tenantId, GPOINT_TERMS_URL: '', GPOINT_PRIVACY_URL: '', GPOINT_MY_AI_TEST_CHAT_ENABLED: 'true', GPOINT_MY_AI_TEST_CHAT_DAILY_LIMIT: '1', GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: '10', GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: 'false' };
   const previous = new Map(Object.keys(env).map(key => [key, process.env[key]]));
   const previousFetch = globalThis.fetch;
   const sessions = new Map<string, { instance: string; session: string; archived: boolean }>();
@@ -1140,8 +1140,6 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
     await prisma.gpointChatPolicyProfile.create({ data: { id: policyId, sourceTenantId: tenantId, version: 1, termsVersion: 'preview-terms-v1', privacyVersion: 'preview-privacy-v1', status: 'active', effectiveFrom: new Date('2026-01-01'), rules: { minimum_age: 18, ai_disclosure_required: true, self_attestation_allowed: true } } });
     const now = new Date();
     await prisma.gpointAgeAssurance.create({ data: { id: randomUUID(), sourceTenantId: tenantId, userId: ownerId, ageBand: 'adult', status: 'verified', method: 'document', verifiedAt: now, version: 1 } });
-    await prisma.gpointChatConsent.createMany({ data: [ { id: randomUUID(), sourceTenantId: tenantId, userId: ownerId, purpose: 'terms_of_use', grantedAt: now, policyVersion: 'preview-terms-v1' }, { id: randomUUID(), sourceTenantId: tenantId, userId: ownerId, purpose: 'privacy_policy', grantedAt: now, policyVersion: 'preview-privacy-v1' } ] });
-    await prisma.gpointAiDisclosureReceipt.create({ data: { id: randomUUID(), sourceTenantId: tenantId, userId: ownerId, policyProfileId: policyId, policyVersion: 1, channel: 'gpoint_creator_policy_notice', receiptKey: randomUUID(), displayedAt: now, memoryOptIn: false } });
     Object.assign(process.env, env);
     globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
@@ -1168,6 +1166,11 @@ test('ME-86 HTTP: private preview, canonical Genome, charged duplicate and stale
       assert.fail(`Unexpected preview request ${url.pathname}`);
     };
     assert.equal((await call(prefix, otherToken)).response.status, 404);
+    // Private preview must not depend on public policy URLs or subscriber consents.
+    assert.equal((await call(prefix, creatorToken)).data.enabled, true);
+    await prisma.gpointAgeAssurance.updateMany({ where: { sourceTenantId: tenantId, userId: ownerId }, data: { status: 'rejected' } });
+    assert.equal((await call(prefix, creatorToken)).data.code, 'AGE_ASSURANCE_REQUIRED');
+    await prisma.gpointAgeAssurance.updateMany({ where: { sourceTenantId: tenantId, userId: ownerId }, data: { status: 'verified' } });
     await prisma.creatorProfile.update({ where: { creatorId: creator.id }, data: { erosGenomeId: randomUUID() } });
     assert.equal((await call(`${prefix}/start`, creatorToken, 'POST', {})).data.code, 'MY_AI_TEST_CHAT_PERSONA_UPDATING');
     await prisma.creatorProfile.update({ where: { creatorId: creator.id }, data: { erosGenomeId: genomeId } });
