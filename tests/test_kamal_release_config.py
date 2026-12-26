@@ -23,6 +23,27 @@ def test_payment_purchase_switches_remain_runtime_configuration():
 
 
 
+def test_core_kamal_variants_share_staged_monetization_policy():
+    configs = [yaml.safe_load((ROOT / "config" / filename).read_text())
+               for filename in ("deploy.yml", "deploy.eros-api.yml")]
+    policies = [config["env"]["clear"] for config in configs]
+    assert policies[0] == policies[1]
+    expected = {
+        "GPOINT_MONETIZATION_SCOPE": "all",
+        "GPOINT_MONETIZATION_ALL_APPROVED": "false",
+        "GPOINT_MONETIZATION_PAYMENTS_APPROVED": "false",
+        "GPOINT_MONETIZATION_ENFORCEMENT_APPROVED": "false",
+        "GPOINT_PAYMENT_PILOT_PRICING": "false",
+        "GPOINT_PUBLIC_LAUNCH_ACTIVATE": "false",
+        "GPOINT_PREMIUM_PRICE_STARS": "499",
+        "GPOINT_POINTS_ENFORCEMENT": "true",
+        "GPOINT_PAYOUT_REQUESTS": "false",
+        "GPOINT_PRO_PURCHASE": "false",
+    }
+    for key, value in expected.items():
+        assert policies[0][key] == value
+
+
 def all_phases():
     return '\n'.join(phase(name) for name in ('pause','retire','requests','routes','consumers','verify'))
 

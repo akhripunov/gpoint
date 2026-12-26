@@ -1,0 +1,115 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me111-eros-api-config-parity-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "PREPARE_ONLY",
+  "source_instruction_identifier": "OWNER_ME111_RELEASE_88EB8E1_OBSERVED",
+  "owner_task_reference": "OWNER approved only 88eb8e1d3bcef27e61f9fe5bd47bf6cc1da3552c. Additional configuration path and new SHA require separate OWNER approval.",
+  "task": "DRAFT: propose Core API staged monetization policy parity for the Eros-connected Kamal configuration. No publication or deployment authorized by this record.",
+  "production_baseline_sha": "88eb8e1d3bcef27e61f9fe5bd47bf6cc1da3552c",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me111-eros-api-config-parity-001.json",
+    "config/deploy.eros-api.yml",
+    "tests/test_kamal_release_config.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify identical staged monetization policy in both Core API Kamal configurations.",
+    "Confirm public payments, pilot and payouts remain off; preserve tariff and financial logic.",
+    "Require new exact-SHA OWNER approval and all canonical hosted gates before release."
+  ],
+  "exclusions": [
+    "No public activation, pilot, real payments, payouts, secrets, Eros service changes or database downgrade."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me111-eros-api-config-parity-001.json",
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "88eb8e1d3bcef27e61f9fe5bd47bf6cc1da3552c",
+      "risk_description": "Proposed parity for the Core API Kamal configuration selected when Eros is installed. No Eros service, credentials, new infrastructure or public activation changes.",
+      "required_gates": [
+        "Verify exact SHA, complete scope and separate OWNER approval before publication.",
+        "Run canonical hosted Tests, Build, protected Deploy preflight and Runtime Verify.",
+        "Verify the effective API environment for both Kamal configurations, with public approval, pilot pricing and payouts off."
+      ],
+      "backup_plan": "Verify recoverable production database backup and immutable prior images and capture protected configuration preimage before Apply.",
+      "rollback_plan": "Use canonical Kamal rollback to verified compatible images and restore the protected configuration preimage; preserve all financial data, no database downgrade.",
+      "stop_conditions": [
+        "Unexpected SHA, scope, baseline or concurrent release.",
+        "Any enabled public payment, pilot or payout, failed security, backup, health or identity check, or ambiguous Apply."
+      ]
+    },
+    "security": {
+      "allowed_paths": [
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback"
+      ],
+      "baseline_sha": "88eb8e1d3bcef27e61f9fe5bd47bf6cc1da3552c",
+      "risk_description": "Proposed explicit fail-closed monetization flags for the active Core API config.",
+      "required_gates": [
+        "Verify both config variants have identical staged policy and preserve authorization."
+      ],
+      "backup_plan": "Verify database backup and protected prior configuration.",
+      "rollback_plan": "Restore verified prior configuration via canonical recovery.",
+      "stop_conditions": [
+        "Any authorization bypass or unexpected launch activation."
+      ]
+    },
+    "payments": {
+      "allowed_paths": [
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback"
+      ],
+      "baseline_sha": "88eb8e1d3bcef27e61f9fe5bd47bf6cc1da3552c",
+      "risk_description": "Proposed parity of staged payment configuration; public payments and pilot remain disabled.",
+      "required_gates": [
+        "Verify 499/999 Stars staged policy, 50/100 Points, no pilot or payouts. No real payments."
+      ],
+      "backup_plan": "Verify recoverable financial database backup.",
+      "rollback_plan": "Restore verified prior configuration, preserving subscriptions and financial records.",
+      "stop_conditions": [
+        "Pilot or public payment unexpectedly enabled, or financial state ambiguous."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "DRAFT",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "fa6706d0c0fd77674c3590e4d061aaf8b5b1085f910af5d7ab6f955430a443b6"
+}
