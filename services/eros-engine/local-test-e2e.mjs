@@ -196,7 +196,7 @@ async function connectSyntheticTelegramChannelAndProvisionGenome() {
     }
     const owner = await db.creatorOwner.findFirst({ where: { userId }, include: { creator: { include: { profile: true } } } });
     assert.ok(owner?.creator, 'verified channel connection creates and owns the Creator');
-    assert.equal(owner.creator.slug, 'eros-test-persona');
+    assert.equal(owner.creator.slug, 'synthetic-eros-persona', 'first channel connection assigns the channel-title slug');
     assert.match(owner.creator.profile.erosGenomeId, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     creator = owner.creatorId;
     process.env.EROS_TEST_EXPECTED_GENOME_ID = owner.creator.profile.erosGenomeId;
