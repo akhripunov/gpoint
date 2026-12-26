@@ -638,7 +638,8 @@ body:has(.creator-workspace) { background: #050b16; }
 .chat-load-error{text-align:center;padding:12px;color:var(--gpoint-text-secondary);font-size:12px}
 .chat-send-error{margin:0;padding:3px 18px;background:var(--gpoint-background-primary)}
 .chat-composer{min-height:68px;display:flex;align-items:flex-end;gap:9px;flex:none;padding:9px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--gpoint-border-subtle);background:rgba(9,13,22,.97)}
-.chat-composer textarea{min-height:42px;max-height:112px;flex:1;resize:none;padding:11px 13px;border:1px solid var(--gpoint-border-subtle);border-radius:22px;background:var(--gpoint-background-elevated);color:var(--gpoint-text-primary);font-size:13px;line-height:18px;outline:none}
+/* WebKit zooms focused form fields below 16px on iOS. */
+.chat-composer textarea{min-height:42px;max-height:112px;min-width:0;flex:1;resize:none;padding:9px 13px;border:1px solid var(--gpoint-border-subtle);border-radius:22px;background:var(--gpoint-background-elevated);color:var(--gpoint-text-primary);font-size:16px;line-height:22px;outline:none}
 .chat-composer textarea:focus{border-color:rgba(227,178,166,.65)}
 .chat-composer textarea::placeholder{color:var(--gpoint-text-muted)}
 .chat-composer>button{width:44px;height:44px;display:grid;place-items:center;flex:none;border:0;border-radius:50%;background:linear-gradient(135deg,#ffe0d5,#e9b3a6);color:#211719}

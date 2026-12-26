@@ -94,3 +94,22 @@ test("browser visual viewport resize works without native Telegram geometry", as
   });
   await expect.poll(() => page.locator(".chat-screen").evaluate(el => Math.round(el.getBoundingClientRect().height))).toBe(844);
 });
+
+test("subscriber composer uses an iOS-safe font size on mobile focus", async ({ page }) => {
+  await installMiniAppBrowserMocks(page, { existingHistory: true, chatHistoryAccepted: true });
+  await page.goto("/messages/models_hub");
+  const field = page.getByRole("textbox", { name: "Message" });
+  await expect(field).toBeEnabled();
+  for (const width of [360, 390, 393, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await field.focus();
+    await expect(field).toBeFocused();
+    expect(await field.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    const bounds = await field.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await field.fill("Mobile draft");
+  await expect(field).toHaveValue("Mobile draft");
+});
