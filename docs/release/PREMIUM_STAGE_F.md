@@ -196,3 +196,23 @@ or authorize purchases. Existing paid periods and financial records are preserve
 
 The profile mode switch scrolls with My Profile content. The Creator Dashboard
 retains its existing navigation and layout.
+
+### ME-111 — proposed public launch configuration
+
+The candidate proposes 2026-12-27 09:00 UTC as the fixed launch boundary.
+OWNER must approve the time and exact candidate before deployment. Apply only
+at or after that boundary within the agreed launch window. If it is missed,
+reconfirm the boundary and prepare a new exact SHA. Do not apply before the
+boundary: gift purchase authorization does not independently check the time.
+A late cutover can leave accounts created between the boundary and Apply
+without the intended launch trial. Stop and replan if the agreed window
+cannot be met. Both public access and
+creator revenue accounting use the same fixed boundary.
+
+Free provides 50 Points/day for 72 hours, Plus 499 Stars/30 days and 50
+Points/day, Premium 999 Stars/30 days and 100 Points/day. Public subscriptions
+and gifts use existing Telegram Stars flows. Existing financial allocation,
+referrals and paid periods remain unchanged. The pilot, Pro and payouts remain
+disabled. Existing admin-only refund endpoints are enabled. Feed, Reels and
+creator dashboards remain free. Production activation requires separate
+OWNER approval and the canonical release gates.

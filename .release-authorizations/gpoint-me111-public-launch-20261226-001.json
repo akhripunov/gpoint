@@ -1,0 +1,90 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me111-public-launch-20261226-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "PREPARE_ONLY",
+  "source_instruction_identifier": "OWNER_ME111_PUBLIC_LAUNCH_PREPARE_20261226",
+  "owner_task_reference": "OWNER requested preparation of the public launch configuration and risk contract for final OWNER approval. Proposed UTC boundary requires approval.",
+  "task": "DRAFT: prepare ME-111 public launch. No publication, Deploy, production writes or paid tests are authorized by this record.",
+  "production_baseline_sha": "c65fd273fe0a0632fe14d3705d521f8b38bc06b6",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me111-public-launch-20261226-001.json",
+    "apps/miniapp/src/i18n/en.json",
+    "apps/miniapp/src/i18n/ru.json",
+    "apps/miniapp/src/main.tsx",
+    "apps/miniapp/src/messages-ui.tsx",
+    "apps/miniapp/src/points-ui.tsx",
+    "apps/miniapp/src/premium-referral-ui.tsx",
+    "apps/miniapp/src/ui/tokens.css",
+    "apps/miniapp/test/points-ui.test.mjs",
+    "config/deploy.yml",
+    "docs/release/PREMIUM_STAGE_F.md",
+    "tests/e2e/points.spec.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact SHA, complete cumulative scope, fixed OWNER-approved launch boundary and clean checkout before any publication.",
+    "Run canonical hosted Tests, immutable Build, protected Deploy preflight and Runtime Verify; preserve all fail-closed gates.",
+    "Verify Free 72h/50, Plus 499 Stars/50, Premium 999 Stars/100, 30-day renewal and no Pro, pilot or payouts.",
+    "Verify public access and revenue start boundaries match, Points and trial enforcement, both referrals, admin refund authorization and gift prices.",
+    "Verify existing approved 80/20 revenue allocation, unique-creator period split, no-dialogue rule, and preserved paid periods and financial records.",
+    "Verify Prisma ledger and approved checksums, no unnecessary Apply or downgrade; verify Core/Mini App health, Feed, Reels, creator dashboards and Smart Import strict ZDR and USD 1/day."
+  ],
+  "exclusions": [
+    "No production activation until separate exact-SHA OWNER approval and canonical gates.",
+    "No new features, financial logic changes, real payment tests, payouts, Pro, pilot or secret changes.",
+    "No Eros, Smart Import or release architecture changes."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        "config/deploy.yml",
+        ".release-authorizations/gpoint-me111-public-launch-20261226-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "c65fd273fe0a0632fe14d3705d521f8b38bc06b6",
+      "risk_description": "Proposed Kamal clear configuration for public monetization, Points, trial and financial accounting. No secrets or new infrastructure. Public payment and enforcement activation is pending OWNER approval.",
+      "required_gates": [
+        "Verify exact SHA, complete cumulative scope, fixed OWNER-approved launch boundary and clean checkout before any publication.",
+        "Run canonical hosted Tests, immutable Build, protected Deploy preflight and Runtime Verify; preserve all fail-closed gates.",
+        "Verify Free 72h/50, Plus 499 Stars/50, Premium 999 Stars/100, 30-day renewal and no Pro, pilot or payouts.",
+        "Verify public access and revenue start boundaries match, Points and trial enforcement, both referrals, admin refund authorization and gift prices.",
+        "Verify existing approved 80/20 revenue allocation, unique-creator period split, no-dialogue rule, and preserved paid periods and financial records.",
+        "Verify Prisma ledger and approved checksums, no unnecessary Apply or downgrade; verify Core/Mini App health, Feed, Reels, creator dashboards and Smart Import strict ZDR and USD 1/day."
+      ],
+      "backup_plan": "Retain immutable prior images and verify current database backup/recovery readiness. Capture effective protected Kamal configuration preimage with root-only permissions before Apply. No secret disclosure or credential changes.",
+      "rollback_plan": "Use canonical protected Kamal rollback to verified compatible prior image digests and restore the exact protected configuration snapshot. Preserve all financial, subscription and Points records; never downgrade the database. Stop on ambiguous state.",
+      "stop_conditions": [
+        "Unexpected SHA, scope, baseline, concurrent release or incomplete migration ledger.",
+        "Missing or unapproved launch boundary, mismatched revenue boundary, or unexpected public sale before launch.",
+        "Pilot pricing, Pro or payouts enabled; missing payment support, authorization, revenue accounting or referral gates.",
+        "Failed CI, security, identity, backup, health or rollback gate; ambiguous Apply or financial state."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "DRAFT",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "86feb845a879da3c6f1cd222a69377004f64ed752e17178adc2101c3c1170f3c"
+}
