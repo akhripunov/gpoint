@@ -209,6 +209,8 @@ export const markCreatorMessagesRead = (creatorId: string, messageIds: string[],
 export const requestCreatorPayout = (requestKey: string, amountNanoStars: string, destination: string, confirmedTonMainnet: boolean) =>
   request<{ id: string; status: string }>('/creator/me/payouts', { method: 'POST', body: JSON.stringify({ requestKey, amountNanoStars, destination, confirmedTonMainnet }) });
 
+export type CreatorReferralHistoryPage = { items: { id: string; amountNanoStars: string; createdAt: string }[]; nextCursor: string | null };
 export type CreatorReferralSummary = { available: boolean; link: string | null; invited: number; active: number; earnedNanoStars: string;
-  history: { id: string; amountNanoStars: string; createdAt: string }[]; creators: { id: string; displayName: string }[] };
+  history: CreatorReferralHistoryPage['items']; historyNextCursor?: string | null; creators: { id: string; displayName: string }[] };
 export const creatorReferralSummary = () => request<CreatorReferralSummary>('/creator/me/referrals');
+export const creatorReferralHistory = (cursor?: string) => request<CreatorReferralHistoryPage>('/creator/me/referrals/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));

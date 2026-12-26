@@ -9,6 +9,7 @@ test('creator referral details show server data and copy the invitation', async 
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const creator = { id: 'fixture', displayName: 'Models Hub', slug: 'models_hub', bio: '', status: 'APPROVED' };
   const link = 'https://t.me/gpoint_test_bot?startapp=mref_abcdefghijklmnopqrstuv';
+  let historyRequests = 0;
   await page.route('http://127.0.0.1:5399/creator/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
@@ -21,7 +22,10 @@ test('creator referral details show server data and copy the invitation', async 
         payments: { status: 'disabled', unit: 'XTR' }, sources: { conversations: 'coming_soon', paidContent: 'coming_soon', tips: 'coming_soon', referrals: 'coming_soon' },
         productionTips: { lifetimeNanoStars: '0' }, creatorReferralEarningsNanoStars: '4000000000', creatorReferralsAvailable: true }
       : path === '/creator/me/referrals' ? { available: true, link, invited: 2, active: 1, earnedNanoStars: '4000000000',
-        creators: [{ id: 'other', displayName: 'Referred creator' }], history: [{ id: 'credit', amountNanoStars: '4000000000', createdAt: '2026-12-24T00:00:00Z' }] } : undefined;
+        creators: [{ id: 'other', displayName: 'Referred creator' }], historyNextCursor: 'page-2',
+        history: Array.from({ length: 50 }, (_, i) => ({ id: 'credit-' + i, amountNanoStars: '4000000000', createdAt: '2026-12-24T00:00:00Z' })) }
+      : path === '/creator/me/referrals/history' ? { items: [{ id: 'last-credit', amountNanoStars: '-1000000000', createdAt: '2026-12-23T00:00:00Z' }], nextCursor: null } : undefined;
+    if (path === '/creator/me/referrals/history' && historyRequests++ === 0) return route.fulfill({ status: 503, headers: cors, json: { error: 'temporary' } });
     if (json === undefined) return route.fallback();
     return route.fulfill({ headers: cors, json });
   });
@@ -34,6 +38,13 @@ test('creator referral details show server data and copy the invitation', async 
   await details.getByRole('button', { name: 'Copy link' }).click();
   await expect(details.getByRole('status')).toHaveText('Link copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  const history = details.getByRole('region', { name: 'Earnings history' });
+  await expect(history.locator('.creator-conversation-history-empty')).toHaveCount(50);
+  await history.getByRole('button', { name: 'Load more' }).click();
+  await expect(history.getByRole('alert')).toBeVisible();
+  await history.getByRole('button', { name: 'Retry' }).click();
+  await expect(history.locator('.creator-conversation-history-empty')).toHaveCount(51);
+  await expect(history.getByRole('button', { name: 'Load more' })).toHaveCount(0);
   for (const width of [360, 390, 393, 430]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(details.getByText('Your invite link')).toBeVisible();

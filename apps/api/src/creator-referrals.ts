@@ -1,4 +1,4 @@
-import { Controller, Get, Headers, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Headers, NotFoundException, Query, UnauthorizedException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { productionMonetizationConfigured, productionPilotAllowed, telegramIdentityFingerprint } from './monetization-environment.js';
@@ -28,6 +28,42 @@ export function referralWindowEnd(start: Date) {
   return end;
 }
 export const referralCommission = (net: bigint) => net > 0n ? net / 20n : 0n;
+
+const HISTORY_PAGE_SIZE = 50;
+type HistoryPosition = { createdAt: string; id: string };
+function historyCursor(row: { createdAt: Date; id: string }) {
+  return Buffer.from(JSON.stringify({ createdAt: row.createdAt.toISOString(), id: row.id })).toString('base64url');
+}
+function parseHistoryCursor(cursor?: string): HistoryPosition | null {
+  if (cursor === undefined) return null;
+  try {
+    if (!/^[A-Za-z0-9_-]{1,512}$/.test(cursor)) throw new Error();
+    const value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as Partial<HistoryPosition>;
+    if (typeof value.id !== 'string' || !value.id || value.id.length > 128 || typeof value.createdAt !== 'string' ||
+        new Date(value.createdAt).toISOString() !== value.createdAt) throw new Error();
+    return { id: value.id, createdAt: value.createdAt };
+  } catch { throw new BadRequestException('Invalid referral history cursor'); }
+}
+
+// Commissions are immutable. The timestamp and ID form a stable key even when timestamps tie.
+export async function creatorReferralHistory(db: Pick<Tx, 'creatorReferralCommission'>, creatorId: string, environment: Environment, cursor?: string) {
+  const position = parseHistoryCursor(cursor);
+  const rows = await db.creatorReferralCommission.findMany({
+    where: {
+      attribution: { inviterCreatorId: creatorId, environment },
+      ...(position ? { OR: [
+        { createdAt: { lt: new Date(position.createdAt) } },
+        { createdAt: new Date(position.createdAt), id: { lt: position.id } },
+      ] } : {}),
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: HISTORY_PAGE_SIZE + 1,
+    select: { id: true, amountNano: true, createdAt: true },
+  });
+  const page = rows.slice(0, HISTORY_PAGE_SIZE);
+  return { items: page.map(row => ({ id: row.id, amountNanoStars: row.amountNano.toString(), createdAt: row.createdAt.toISOString() })),
+    nextCursor: rows.length > HISTORY_PAGE_SIZE ? historyCursor(page[page.length - 1]!) : null };
+}
 
 // Called only when the verified Telegram user is first created.
 export async function attributeCreatorReferral(tx: Tx, userId: string, start: string | undefined, now: Date) {
@@ -169,23 +205,19 @@ export async function creatorReferralSummary(db: PrismaClient, creatorId: string
       ? 'https://t.me/' + bot + (app ? '/' + app : '') + '?startapp=mref_' + code : null;
     const active = (await tx.$queryRaw<{ count: bigint }[]>`SELECT COUNT(*) AS count FROM "CreatorReferralAttribution"
       WHERE "inviterCreatorId" = ${creatorId} AND environment = ${environment} AND "referredCreatorId" IS NOT NULL`)[0]!.count;
-    const history = await tx.$queryRaw<{ id: string; amountNano: bigint; createdAt: Date }[]>`
-      SELECT c.id, c."amountNano", c."createdAt" FROM "CreatorReferralCommission" c
-      JOIN "CreatorReferralAttribution" a ON a.id = c."attributionId"
-      WHERE a."inviterCreatorId" = ${creatorId} AND a.environment = ${environment}
-      ORDER BY c."createdAt" DESC, c.id DESC LIMIT 50`;
+    const history = await creatorReferralHistory(tx, creatorId, environment);
     const creators = await tx.$queryRaw<{ id: string; displayName: string }[]>`
       SELECT c.id, c."displayName" FROM "CreatorReferralAttribution" a JOIN "Creator" c ON c.id = a."referredCreatorId"
       WHERE a."inviterCreatorId" = ${creatorId} AND a.environment = ${environment}
       ORDER BY a."attributedAt" DESC LIMIT 50`;
     return { available: true, link, invited: rows.length, active: Number(active), earnedNanoStars: total.toString(),
-      history: history.map(h => ({ id: h.id, amountNanoStars: h.amountNano.toString(), createdAt: h.createdAt.toISOString() })), creators };
+      history: history.items, historyNextCursor: history.nextCursor, creators };
   });
 }
 const db = new PrismaClient();
 @Controller('creator/me/referrals')
 export class CreatorReferralController {
-  @Get() async summary(@Headers() headers: Record<string, string | undefined>) {
+  private async owner(headers: Record<string, string | undefined>) {
     const environment = creatorReferralEnvironment();
     if (!environment) throw new NotFoundException();
     const token = headers.authorization?.replace(/^Bearer\s+/i, '');
@@ -197,6 +229,14 @@ export class CreatorReferralController {
     if (!user || (environment === 'PRODUCTION' && !productionPilotAllowed(user.telegramUserId.toString()))) throw new UnauthorizedException();
     const owner = await db.creatorOwner.findFirst({ where: { userId, role: 'OWNER', creator: { profile: { status: 'APPROVED', isTestPersona: false } } }, select: { creatorId: true } });
     if (!owner) throw new NotFoundException();
-    return creatorReferralSummary(db, owner.creatorId, environment);
+    return { creatorId: owner.creatorId, environment };
+  }
+  @Get() async summary(@Headers() headers: Record<string, string | undefined>) {
+    const { creatorId, environment } = await this.owner(headers);
+    return creatorReferralSummary(db, creatorId, environment);
+  }
+  @Get('history') async history(@Headers() headers: Record<string, string | undefined>, @Query('cursor') cursor?: string) {
+    const { creatorId, environment } = await this.owner(headers);
+    return creatorReferralHistory(db, creatorId, environment, cursor);
   }
 }

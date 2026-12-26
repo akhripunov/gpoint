@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { AuthController } from '../src/core-v2.js';
-import { CreatorReferralController, creatorReferralSummary, reconcileCreatorReferral } from '../src/creator-referrals.js';
+import { CreatorReferralController, creatorReferralHistory, creatorReferralSummary, reconcileCreatorReferral } from '../src/creator-referrals.js';
 import { creatorPayoutBalance, reserveCreatorPayout } from '../src/creator-payouts.js';
 import { GiftsController } from '../src/gifts.js';
 import { TelegramStarsController } from '../src/telegram-stars.js';
@@ -61,6 +61,8 @@ test('signed registration, approval, confirmed gifts, duplicate reconciliation, 
     const controller = new CreatorReferralController();
     const summary = await controller.summary({ authorization: 'Bearer ' + ownerToken });
     assert.ok(summary.link);
+    assert.deepEqual(await controller.history({ authorization: 'Bearer ' + ownerToken }), { items: [], nextCursor: null });
+    await assert.rejects(() => controller.history({ authorization: 'Bearer invalid' }));
     const start = new URL(summary.link!).searchParams.get('startapp')!;
     const auth = new AuthController();
     await assert.rejects(() => auth.auth({}, { initData: signed(n+1, start).replace(/hash=[a-f0-9]+/, 'hash=00') }));
@@ -133,6 +135,33 @@ test('signed registration, approval, confirmed gifts, duplicate reconciliation, 
       source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: sharedOrder.payment.invoicePayload, user: { id: Number(payer.telegramUserId) } } } });
     assert.equal((await creatorReferralSummary(db, creator.id, 'PRODUCTION')).earnedNanoStars, '0');
   } finally { globalThis.fetch = originalFetch; process.env = original; }
+});
+
+test('creator referral history pages immutable entries without gaps or cross-owner exposure', async () => {
+  const base = randomInt(1_000_000_000, 1_900_000_000);
+  const inviter = await db.creator.create({ data: { displayName: 'Audit inviter', slug: randomUUID() } });
+  const other = await db.creator.create({ data: { displayName: 'Other inviter', slug: randomUUID() } });
+  const users = await Promise.all([0, 1, 2].map(n => db.user.create({ data: { telegramUserId: BigInt(base + n) } })));
+  const attrs = await Promise.all([
+    db.creatorReferralAttribution.create({ data: { id: randomUUID(), inviterCreatorId: inviter.id, referredUserId: users[0]!.id, environment: 'TEST' } }),
+    db.creatorReferralAttribution.create({ data: { id: randomUUID(), inviterCreatorId: inviter.id, referredUserId: users[1]!.id, environment: 'PRODUCTION' } }),
+    db.creatorReferralAttribution.create({ data: { id: randomUUID(), inviterCreatorId: other.id, referredUserId: users[2]!.id, environment: 'TEST' } }),
+  ]);
+  const at = new Date('2026-12-01T00:00:00.000Z');
+  await db.creatorReferralCommission.createMany({ data: Array.from({ length: 57 }, (_, i) => ({
+    id: randomUUID(), attributionId: attrs[i < 55 ? 0 : i - 54]!.id, sourceKey: 'audit:' + randomUUID(),
+    amountNano: 1n, platformAmountNano: -1n, createdAt: at,
+  })) });
+  const first = await creatorReferralHistory(db, inviter.id, 'TEST');
+  assert.equal(first.items.length, 50); assert.ok(first.nextCursor);
+  const second = await creatorReferralHistory(db, inviter.id, 'TEST', first.nextCursor!);
+  assert.equal(second.items.length, 5); assert.equal(second.nextCursor, null);
+  assert.equal(new Set([...first.items, ...second.items].map(x => x.id)).size, 55);
+  assert.equal((await creatorReferralHistory(db, inviter.id, 'PRODUCTION')).items.length, 1);
+  assert.equal((await creatorReferralHistory(db, other.id, 'TEST', first.nextCursor!)).items.every(x =>
+    ![...first.items, ...second.items].some(y => x.id === y.id)), true);
+  await assert.rejects(() => creatorReferralHistory(db, inviter.id, 'TEST', 'invalid'),
+    (e: unknown) => !!e && typeof e === 'object' && 'getStatus' in e && (e as { getStatus(): number }).getStatus() === 400);
 });
 
 test('signed user invitation grants one trial and one qualified access reward', async () => {

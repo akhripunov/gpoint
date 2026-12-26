@@ -22,6 +22,8 @@ import {
   creatorAnalytics,
   creatorEarnings,
   creatorReferralSummary,
+  creatorReferralHistory,
+  type CreatorReferralSummary,
   requestCreatorPayout,
   giftTips,
   creatorDashboard,
@@ -1321,6 +1323,25 @@ function CreatorTipsEarningsDetails({ onBack, enabled }: { onBack: () => void; e
   </section>;
 }
 
+function CreatorReferralEarningsHistory({ summary }: { summary: CreatorReferralSummary }) {
+  const history = useInfiniteQuery({
+    queryKey: ['creator-referral-history'],
+    queryFn: ({ pageParam }) => creatorReferralHistory(pageParam),
+    initialPageParam: undefined as string | undefined,
+    initialData: { pages: [{ items: summary.history, nextCursor: summary.historyNextCursor ?? null }], pageParams: [undefined] },
+    getNextPageParam: page => page.nextCursor ?? undefined,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const items = history.data.pages.flatMap(page => page.items);
+  return <section className="creator-conversation-history" aria-label={tr("Earnings history")}>
+    <h3>{tr("Earnings history")}</h3>
+    {items.length ? items.map(h => <div className="creator-conversation-history-empty" key={h.id}><span>{new Date(h.createdAt).toLocaleDateString(getLanguage())}</span><strong>{displayRevenueStars(h.amountNanoStars)} ★</strong></div>) : <div className="creator-conversation-history-empty"><span>{tr("No earnings history yet")}</span></div>}
+    {history.isFetchNextPageError && <p role="alert">{tr("Referral history unavailable.")}</p>}
+    {history.hasNextPage && <button className="gpoint-button" type="button" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>{tr(history.isFetchingNextPage ? "Loading…" : history.isFetchNextPageError ? "Retry" : "Load more")}</button>}
+  </section>;
+}
+
 function CreatorReferralsEarningsDetails({ onBack, enabled }: { onBack: () => void; enabled: boolean }) {
   const referral = useQuery({ queryKey: ['creator-referral-summary'], queryFn: creatorReferralSummary, retry: false, enabled });
   const [notice, setNotice] = useState('');
@@ -1360,10 +1381,10 @@ function CreatorReferralsEarningsDetails({ onBack, enabled }: { onBack: () => vo
       <h3>{tr("Invited creators")}</h3>
       {referral.data?.creators.length ? referral.data.creators.map(c => <div className="creator-conversation-history-empty" key={c.id}><span>{c.displayName}</span></div>) : <div className="creator-conversation-history-empty"><span>{tr("No invited creators yet")}</span></div>}
     </section>
-    <section className="creator-conversation-history" aria-label={tr("Earnings history")}>
+    {referral.data ? <CreatorReferralEarningsHistory summary={referral.data} /> : <section className="creator-conversation-history" aria-label={tr("Earnings history")}>
       <h3>{tr("Earnings history")}</h3>
-      {referral.data?.history.length ? referral.data.history.map(h => <div className="creator-conversation-history-empty" key={h.id}><span>{new Date(h.createdAt).toLocaleDateString(getLanguage())}</span><strong>{displayRevenueStars(h.amountNanoStars)} ★</strong></div>) : <div className="creator-conversation-history-empty"><span>{tr("No earnings history yet")}</span></div>}
-    </section>
+      <div className="creator-conversation-history-empty"><span>{tr("No earnings history yet")}</span></div>
+    </section>}
   </section>;
 }
 
