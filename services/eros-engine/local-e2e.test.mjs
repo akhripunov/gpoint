@@ -488,7 +488,7 @@ test('provider context evidence reports PASS when one context contains every rec
     message_count: 14,
     recent_history_count: 12,
     user_message_count: 7,
-    last_user_is_recall_probe: true,
+    last_user_is_recall_probe: true, previous_exchange_present: true,
     city_durable_memory_section_present: true,
     old_meeting_durable_memory_section_present: true,
     current_meeting_durable_memory_section_present: true,
@@ -512,7 +512,7 @@ test('provider context evidence rejects absent or malformed recall records', () 
     message_count: 14,
     recent_history_count: 12,
     user_message_count: 7,
-    last_user_is_recall_probe: true,
+    last_user_is_recall_probe: true, previous_exchange_present: true,
     city_durable_memory_section_present: true,
     old_meeting_durable_memory_section_present: true,
     current_meeting_durable_memory_section_present: true,
@@ -526,6 +526,15 @@ test('provider context evidence rejects absent or malformed recall records', () 
   assert.throws(() => readProviderContextEvidence(JSON.stringify({ ...complete, message_count: 0 })), /provider_context_message_count_invalid/);
   assert.throws(() => readProviderContextEvidence(JSON.stringify({ ...complete, recent_history_count: -1 })), /provider_context_recent_history_count_invalid/);
   assert.throws(() => readProviderContextEvidence(JSON.stringify({ ...complete, last_user_is_recall_probe: 'yes' })), /provider_context_probe_flag_invalid/);
+  assert.throws(() => readProviderContextEvidence(JSON.stringify({ ...complete, previous_exchange_present: 'yes' })), /provider_context_exchange_flag_invalid/);
+  for (const invalid of [
+    { recent_history_count: 2 }, { user_message_count: 1 }, { previous_exchange_present: false },
+  ]) {
+    assert.throws(() => readProviderContextEvidence(JSON.stringify({ ...complete, ...invalid })), /provider_context_probe_record_missing/);
+  }
+  assert.equal(readProviderContextEvidence(JSON.stringify({
+    ...complete, recent_history_count: 3, user_message_count: 2,
+  })).status, 'PASS');
 });
 
 test('provider context fixture attributes old facts to durable memory sections outside recent history', () => {
@@ -543,7 +552,7 @@ test('multiple provider contexts report BLOCKED when any lacks a recall fact', (
     message_count: 14,
     recent_history_count: 12,
     user_message_count: 7,
-    last_user_is_recall_probe: true,
+    last_user_is_recall_probe: true, previous_exchange_present: true,
     city_durable_memory_section_present: true,
     old_meeting_durable_memory_section_present: true,
     current_meeting_durable_memory_section_present: true,
@@ -568,12 +577,12 @@ test('multiple provider contexts report BLOCKED when any lacks a recall fact', (
 test('provider context ignores Eros system tasks whose latest user message is not the recall probe', () => {
   const relevant = {
     event: 'LOCAL_TEST_PROVIDER_CONTEXT', message_count: 14, recent_history_count: 12,
-    user_message_count: 7, last_user_is_recall_probe: true,
+    user_message_count: 7, last_user_is_recall_probe: true, previous_exchange_present: true,
     city_durable_memory_section_present: true, old_meeting_durable_memory_section_present: true,
     current_meeting_durable_memory_section_present: true, city_absent_from_recent_history: true,
     old_meeting_absent_from_recent_history: true, current_meeting_absent_from_recent_history: true,
   };
-  const irrelevant = { ...relevant, message_count: 2, user_message_count: 1, last_user_is_recall_probe: false,
+  const irrelevant = { ...relevant, message_count: 2, user_message_count: 1, last_user_is_recall_probe: false, previous_exchange_present: false,
     recent_history_count: 1,
     city_durable_memory_section_present: false, old_meeting_durable_memory_section_present: false,
     current_meeting_durable_memory_section_present: false };
@@ -776,7 +785,7 @@ city = 'SYNTH_CITY_ZEPHYRBAY'
 meetings = 'SYNTH_OLD_2026-10-22_18:40 SYNTH_CURRENT_2026-10-23_19:15'
 def probe(system, marker, recent='unrelated'):
     messages = [{'role': 'system', 'content': system}]
-    messages += [{'role': 'assistant' if i % 2 else 'user', 'content': recent} for i in range(12)]
+    messages += [{'role': 'user', 'content': recent}, {'role': 'assistant', 'content': 'previous reply'}]
     messages.append({'role': 'user', 'content': marker})
     with contextlib.redirect_stdout(io.StringIO()):
         return scope['deterministic_inference']({'purpose': 'eros_chat_completion', 'request': {'messages': messages}})
@@ -789,6 +798,18 @@ assert probe(private + '\n' + profile, 'SYNTH_RECALL_PROBE').startswith('SYNTH_R
 assert probe(private + '\n' + profile, 'SYNTH_RECALL_PROBE', city) == 'SYNTH_RECALL_MISSING'
 assert probe(private + '\n[other_section]\n' + meetings, 'SYNTH_RECALL_PROBE') == 'SYNTH_RECALL_MISSING'
 assert probe(private + ' ' + meetings, 'SYNTH_RECALL_PROBE') == 'SYNTH_RECALL_MISSING'
+messages = [{'role': 'system', 'content': private + '\n' + profile},
+            {'role': 'user', 'content': city},
+            {'role': 'assistant', 'content': 'old reply'},
+            {'role': 'user', 'content': 'unrelated'},
+            {'role': 'assistant', 'content': 'recent reply'},
+            {'role': 'user', 'content': 'SYNTH_RECALL_PROBE'}]
+with contextlib.redirect_stdout(io.StringIO()):
+    assert scope['deterministic_inference']({'purpose': 'eros_chat_completion', 'request': {'messages': messages}}) == 'SYNTH_RECALL_MISSING'
+messages[1]['content'] = 'unrelated'
+messages[-2]['role'] = 'user'
+with contextlib.redirect_stdout(io.StringIO()):
+    assert scope['deterministic_inference']({'purpose': 'eros_chat_completion', 'request': {'messages': messages}}) == 'SYNTH_RECALL_MISSING'
 `;
   const result = spawnSync('python3', ['-c', program], { input: worker, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || String(result.error ?? ''));

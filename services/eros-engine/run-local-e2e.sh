@@ -430,7 +430,14 @@ echo LOCAL_E2E_DURABLE_MEMORY=PASS candidates=2
 affinity_tiers=$(compose exec -T postgres psql -U eros_test_admin -d eros_test -XqAt -v ON_ERROR_STOP=1 -c \
   "SELECT greatest(bond_tier, chem_tier) FROM engine.companion_affinity WHERE session_id = '$session_id'::uuid AND instance_id = '$world_instance'::uuid AND user_id = '$world_owner'::uuid;")
 [ "$affinity_tiers" = 1 ] || { echo "LOCAL_E2E_EARLY_AFFINITY=FAIL" >&2; exit 1; }
-if ! compose exec -w "$api_root/apps/api" -T gpoint-api node --import tsx "$api_root/services/eros-engine/local-test-e2e.mjs" --early-recall-only >"$tmp/early-recall.out" 2>&1; then tail -40 "$tmp/early-recall.out" >&2; exit 1; fi
+recall_diagnostics(){
+  diagnostic_worker=$(compose --profile worker ps -a -q gpoint-worker 2>/dev/null || true)
+  if [ -n "$diagnostic_worker" ]; then
+    # These synthetic fixture events contain only counts and boolean evidence.
+    docker_local logs "$diagnostic_worker" 2>&1 | grep -E '^\{"event":"LOCAL_TEST_(EARLY_RECALL_CONTEXT|PROVIDER_CONTEXT)"' >&2 || true
+  fi
+}
+if ! compose exec -w "$api_root/apps/api" -T gpoint-api node --import tsx "$api_root/services/eros-engine/local-test-e2e.mjs" --early-recall-only >"$tmp/early-recall.out" 2>&1; then tail -40 "$tmp/early-recall.out" >&2; recall_diagnostics; exit 1; fi
 cat "$tmp/early-recall.out"
 # Seed the real affinity axes in the isolated tmpfs test database. Eros
 # derives its RecallGate from these scores; no gate or scope is overridden.
@@ -439,7 +446,7 @@ advanced=$(compose exec -T postgres psql -U eros_test_admin -d eros_test -XqAt -
   "WITH advanced AS (UPDATE engine.companion_affinity SET trust = 0.25, intrigue = 0.25, bond_tier = 2, updated_at = now() WHERE session_id = '$session_id'::uuid AND instance_id = '$world_instance'::uuid AND user_id = '$world_owner'::uuid AND greatest(bond_tier, chem_tier) = 1 RETURNING id) SELECT count(*) FROM advanced;")
 [ "$advanced" = 1 ] || { echo LOCAL_E2E_PERMITTED_AFFINITY=FAIL >&2; exit 1; }
 echo LOCAL_E2E_PERMITTED_AFFINITY=PASS
-if ! compose exec -w "$api_root/apps/api" -T gpoint-api node --import tsx "$api_root/services/eros-engine/local-test-e2e.mjs" --recall-only >"$tmp/recall.out" 2>&1; then tail -40 "$tmp/recall.out" >&2; exit 1; fi
+if ! compose exec -w "$api_root/apps/api" -T gpoint-api node --import tsx "$api_root/services/eros-engine/local-test-e2e.mjs" --recall-only >"$tmp/recall.out" 2>&1; then tail -40 "$tmp/recall.out" >&2; recall_diagnostics; exit 1; fi
 cat "$tmp/recall.out"
 worker_id=$(compose --profile worker ps -a -q gpoint-worker)
 [ -n "$worker_id" ] || { echo LOCAL_E2E_WORKER_CONTAINER_MISSING=FAIL >&2; exit 1; }

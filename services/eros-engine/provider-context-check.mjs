@@ -37,6 +37,9 @@ export function readProviderContextEvidence(log) {
     if (typeof record.last_user_is_recall_probe !== 'boolean') {
       throw new Error('provider_context_probe_flag_invalid');
     }
+    if (typeof record.previous_exchange_present !== 'boolean') {
+      throw new Error('provider_context_exchange_flag_invalid');
+    }
     for (const fact of REQUIRED_FACTS) {
       if (typeof record[fact] !== 'boolean') {
         throw new Error(`provider_context_fact_invalid:${fact}`);
@@ -46,9 +49,11 @@ export function readProviderContextEvidence(log) {
   });
   // The direct dialogue completion carries the recent conversation window.
   // A one-message system task can repeat the recall probe but is not the
-  // user-facing response context; it has fewer than ten history turns.
+  // user-facing response context. Eros 3.3.2 defaults to three rows
+  // including the current user, with the previous exchange protected.
   const relevant = parsed.filter((record) => (
-    record.last_user_is_recall_probe && record.recent_history_count >= 10
+    record.last_user_is_recall_probe && record.recent_history_count >= 3
+    && record.user_message_count >= 2 && record.previous_exchange_present
   ));
   if (relevant.length === 0) throw new Error('provider_context_probe_record_missing');
   const latest = relevant.reduce((current, record) => (

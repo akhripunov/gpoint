@@ -50,8 +50,13 @@ def deterministic_inference(job, **_kwargs):
             'candidate_count': len(memories),
         }, separators=(',', ':')), flush=True)
         return json.dumps({'memories': memories, 'episode': '', 'journal': []}, separators=(',', ':'))
-    if purpose == 'eros_chat_completion' and (
-        'SYNTH_RECALL_PROBE' in content or 'SYNTH_EARLY_RECALL_PROBE' in content
+    user_messages = [
+        item for item in messages
+        if isinstance(item, dict) and item.get('role') == 'user'
+    ]
+    last_user_content = user_messages[-1].get('content') if user_messages else None
+    if purpose == 'eros_chat_completion' and isinstance(last_user_content, str) and (
+        'SYNTH_RECALL_PROBE' in last_user_content or 'SYNTH_EARLY_RECALL_PROBE' in last_user_content
     ):
         systems = '\n'.join(
             item['content'] for item in messages
@@ -66,30 +71,28 @@ def deterministic_inference(job, **_kwargs):
         )
         profile_context = '\n'.join(body for name, body in sections if name == 'user_profile')
         relationship_context = '\n'.join(body for name, body in sections if name == 'relationship_memories')
+        # Eros 3.3.2 defaults to three rows, including the driving user.
+        # Inspect the entire actual provider history for source leakage.
         recent_history = [
             item for item in messages
             if isinstance(item, dict) and item.get('role') in {'user', 'assistant'}
-        ][-12:]
+        ]
         recent_content = '\n'.join(
             item.get('content', '') for item in recent_history
             if isinstance(item.get('content'), str)
         )
+        previous_exchange = [item.get('role') for item in recent_history[-3:]] == ['user', 'assistant', 'user']
         facts = {
             'city': 'SYNTH_CITY_ZEPHYRBAY',
             'old_meeting': 'SYNTH_OLD_2026-10-22_18:40',
             'current_meeting': 'SYNTH_CURRENT_2026-10-23_19:15',
         }
-        user_messages = [
-            item for item in messages
-            if isinstance(item, dict) and item.get('role') == 'user'
-        ]
-        last_user_content = user_messages[-1].get('content') if user_messages else None
         if isinstance(last_user_content, str) and 'SYNTH_EARLY_RECALL_PROBE' in last_user_content:
             evidence = {
                 'private_situation_present': facts['city'] in relationship_context,
                 'shared_meetings_withheld': all(facts[k] not in profile_context and facts[k] not in relationship_context for k in ('old_meeting', 'current_meeting')),
                 'source_absent_from_recent_history': all(marker not in recent_content for marker in facts.values()),
-                'history_window_present': len(recent_history) >= 10,
+                'history_window_present': previous_exchange,
             }
             print(json.dumps({'event': 'LOCAL_TEST_EARLY_RECALL_CONTEXT', **evidence}, separators=(',', ':')), flush=True)
             return 'SYNTH_EARLY_RECALL_RESTRICTED' if all(evidence.values()) else 'SYNTH_EARLY_RECALL_MISMATCH'
@@ -110,9 +113,10 @@ def deterministic_inference(job, **_kwargs):
             'recent_history_count': len(recent_history),
             'user_message_count': len(user_messages),
             'last_user_is_recall_probe': last_user_is_recall_probe,
+            'previous_exchange_present': previous_exchange,
             **evidence,
         }, separators=(',', ':')), flush=True)
-        if last_user_is_recall_probe and len(recent_history) >= 10 and all(evidence.values()):
+        if last_user_is_recall_probe and previous_exchange and all(evidence.values()):
             return 'SYNTH_RECALL_CONFIRMED city=ZephyrBay meeting=2026-10-23_19:15 history=2026-10-22_18:40'
         return 'SYNTH_RECALL_MISSING'
     # Keep the unrelated topic-switch replies distinct. A constant reply is
