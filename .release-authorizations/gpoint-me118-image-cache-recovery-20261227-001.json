@@ -1,0 +1,128 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me118-image-cache-recovery-20261227-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME118_DISK_RECOVERY_20261227",
+  "owner_task_reference": "OWNER: «Исправляй и запускай заново», then explicit approval «Разрешаю и проверь как оно могло кончится ...» to remove only unused GPoint Docker images available in GHCR, preserve all containers, databases, volumes, backups and MAXIBOT.",
+  "task": "ME-118 retry after failed release 52102193513 (VPS image extraction ENOSPC), one-shot GPoint image cache recovery and diagnostics",
+  "production_baseline_sha": "2d6b751f2465ad0069188b4ea2aa198d8cf390da",
+  "candidate_selection_rule": "CURRENT_MAIN_WITHIN_APPROVED_TASK_SCOPE",
+  "allowed_paths": [
+    ".github/workflows/gpoint-release.yml",
+    ".release-authorizations/gpoint-me118-image-cache-recovery-20261227-001.json",
+    "apps/api/src/eros-worker-contract.ts",
+    "apps/api/src/eros-worker-gateway.ts",
+    "apps/api/test/eros-worker-cancel.integration.test.ts",
+    "apps/api/test/eros-worker-contract.test.ts",
+    "docs/release/automation.md",
+    "scripts/eros-view-activation.py",
+    "scripts/gpoint-image-cache-recovery.py",
+    "scripts/native_release_intent.py",
+    "services/eros-engine/README.md",
+    "services/eros-engine/eros-production-model-config.toml",
+    "services/eros-engine/local-test-e2e.mjs",
+    "services/eros-engine/local-test-worker.py",
+    "services/eros-engine/run-local-e2e.sh",
+    "services/eros-engine/test-model-config.toml",
+    "tests/e2e/profile-edit-layout.spec.ts",
+    "tests/test_eros_native_database_workflow.py",
+    "tests/test_eros_view_activation.py",
+    "tests/test_gpoint_image_cache_recovery.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Keep the exact current main parent 877e7a410077255a4c1d0af0a3f6b49a67a7fb28 and prior verified Eros runtime 2d6b751f2465ad0069188b4ea2aa198d8cf390da, Core API 47c214220b0b3050f57055c6745229bd1b8510de; verify live topology and ledgers before mutation.",
+    "One-shot recovery inside the canonical protected Deploy job, after topology and E2E and before database changes. Measure bytes/inodes and aggregate usage; only remove unused GPoint local image references after exact GHCR manifest availability and fresh all-container checks, without force or parent pruning. Exclude current immutable candidates.",
+    "Require 5 GiB and 50,000 free inodes before continuing; stop on insufficient capacity or identity change. Preserve running/stopped rollback containers and existing backups. Do not initialize an already enabled view cursor again.",
+    "Run standard hosted Tests, Build, full Eros preflight, backup and SQLx gates, Kamal Deploy and Runtime Verify; no extra workflow."
+  ],
+  "exclusions": [
+    "No container, volume, database, backup, unrelated image, MAXIBOT, or financial data removal; no global Docker prune or force removal. No new paid features or additional model tests; preserve previous ME-118 settings and English patch."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".github/workflows/gpoint-release.yml",
+        ".release-authorizations/gpoint-me118-image-cache-recovery-20261227-001.json",
+        "apps/api/src/eros-worker-contract.ts",
+        "apps/api/src/eros-worker-gateway.ts",
+        "apps/api/test/eros-worker-cancel.integration.test.ts",
+        "apps/api/test/eros-worker-contract.test.ts",
+        "docs/release/automation.md",
+        "scripts/eros-view-activation.py",
+        "scripts/gpoint-image-cache-recovery.py",
+        "scripts/native_release_intent.py",
+        "services/eros-engine/README.md",
+        "services/eros-engine/eros-production-model-config.toml",
+        "services/eros-engine/local-test-e2e.mjs",
+        "services/eros-engine/local-test-worker.py",
+        "services/eros-engine/run-local-e2e.sh",
+        "services/eros-engine/test-model-config.toml",
+        "tests/e2e/profile-edit-layout.spec.ts",
+        "tests/test_eros_native_database_workflow.py",
+        "tests/test_eros_view_activation.py",
+        "tests/test_gpoint_image_cache_recovery.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "2d6b751f2465ad0069188b4ea2aa198d8cf390da",
+      "risk_description": "Owner-approved one-shot reclaim of verified registry-backed local GPoint image cache after ENOSPC, with aggregate diagnostics, before protected database changes.",
+      "required_gates": [
+        "Keep the exact current main parent 877e7a410077255a4c1d0af0a3f6b49a67a7fb28 and prior verified Eros runtime 2d6b751f2465ad0069188b4ea2aa198d8cf390da, Core API 47c214220b0b3050f57055c6745229bd1b8510de; verify live topology and ledgers before mutation.",
+        "One-shot recovery inside the canonical protected Deploy job, after topology and E2E and before database changes. Measure bytes/inodes and aggregate usage; only remove unused GPoint local image references after exact GHCR manifest availability and fresh all-container checks, without force or parent pruning. Exclude current immutable candidates.",
+        "Require 5 GiB and 50,000 free inodes before continuing; stop on insufficient capacity or identity change. Preserve running/stopped rollback containers and existing backups. Do not initialize an already enabled view cursor again.",
+        "Run standard hosted Tests, Build, full Eros preflight, backup and SQLx gates, Kamal Deploy and Runtime Verify; no extra workflow."
+      ],
+      "backup_plan": "No data removal; all installed and retained rollback images protected by container identity; every removed cache reference has an available immutable GHCR digest. Canonical backup and restore checks remain mandatory.",
+      "rollback_plan": "Re-pull exact verified GHCR digests if needed; preserve installed and retained rollback containers. No database downgrade or restore outside canonical recovery.",
+      "stop_conditions": [
+        "Unexpected topology or concurrent release, unverified image/registry identity, insufficient free capacity, failed required gate or ambiguous Apply."
+      ]
+    }
+  },
+  "preauthorized_commits": [
+    "fbfa9f73538825e6c6d99b4c73118e7616863bc5",
+    "b2fc766c85fa3977791492b926d2d64034d467d5",
+    "82a225b7bf8678f41c9adbca9d0c4fac7ebdeb8a",
+    "877e7a410077255a4c1d0af0a3f6b49a67a7fb28"
+  ],
+  "preauthorized_paths": [
+    ".github/workflows/gpoint-release.yml",
+    "apps/api/src/eros-worker-contract.ts",
+    "apps/api/src/eros-worker-gateway.ts",
+    "apps/api/test/eros-worker-cancel.integration.test.ts",
+    "apps/api/test/eros-worker-contract.test.ts",
+    "docs/release/automation.md",
+    "scripts/eros-view-activation.py",
+    "scripts/native_release_intent.py",
+    "services/eros-engine/README.md",
+    "services/eros-engine/eros-production-model-config.toml",
+    "services/eros-engine/local-test-e2e.mjs",
+    "services/eros-engine/local-test-worker.py",
+    "services/eros-engine/run-local-e2e.sh",
+    "services/eros-engine/test-model-config.toml",
+    "tests/e2e/profile-edit-layout.spec.ts",
+    "tests/test_eros_native_database_workflow.py",
+    "tests/test_eros_view_activation.py"
+  ],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "d2616be773ba293ad691fd2a83a92c931ecf5ff95c270d3c51505436c4518a94"
+}
