@@ -27,6 +27,12 @@ def deterministic_inference(job, **_kwargs):
         item.get('content', '') for item in messages
         if isinstance(item, dict) and isinstance(item.get('content'), str)
     )
+    if 'SYNTH_VIEW_EXTRACTION_RESULT' in content:
+        ops = []
+        if '[1]' in content and 'SYNTH_VIEW_SOURCE I prefer concise replies' in content:
+            ops.append({'op': 'add', 'category': 'taste', 'statement': 'Prefers concise replies',
+                        'strength': 'stated', 'lines': [1]})
+        return json.dumps({'ops': ops}, separators=(',', ':'))
     if 'SYNTHETIC_DREAMING_SCAN_RESULT' in content:
         memories = []
         if 'SYNTH_CITY_ZEPHYRBAY' in content:
@@ -55,6 +61,17 @@ def deterministic_inference(job, **_kwargs):
         if isinstance(item, dict) and item.get('role') == 'user'
     ]
     last_user_content = user_messages[-1].get('content') if user_messages else None
+    if purpose == 'eros_chat_completion' and isinstance(last_user_content, str) and 'SYNTH_VIEW_PROBE' in last_user_content:
+        systems = '\n'.join(item['content'] for item in messages
+                            if isinstance(item, dict) and item.get('role') == 'system'
+                            and isinstance(item.get('content'), str))
+        history = '\n'.join(item.get('content', '') for item in messages
+                            if isinstance(item, dict) and item.get('role') in {'user', 'assistant'}
+                            and isinstance(item.get('content'), str))
+        profile = re.search(r'(?ms)^\[user_profile\]\n(.*?)(?=^\[[a-z_]+\]|\Z)', systems)
+        ok = bool(profile and '他的观念' in profile.group(1) and 'Prefers concise replies' in profile.group(1)
+                  and 'SYNTH_VIEW_SOURCE' not in history)
+        return 'SYNTH_VIEW_CONTEXT_CONFIRMED' if ok else 'SYNTH_VIEW_CONTEXT_MISSING'
     if purpose == 'eros_chat_completion' and isinstance(last_user_content, str) and (
         'SYNTH_RECALL_PROBE' in last_user_content or 'SYNTH_EARLY_RECALL_PROBE' in last_user_content
     ):

@@ -28,3 +28,23 @@ SYNTHETIC_DREAMING_SCAN_RESULT. Return one JSON object with memories, episode, a
 model = "gpoint-codex@gpoint"
 temperature = 1.0
 max_tokens = 1500
+
+# The disposable E2E routes this task to the deterministic local worker.
+[tasks.view_extraction]
+model = "gpoint-codex@gpoint"
+fallback = []
+temperature = 0.2
+max_tokens = 4096
+batch_lines = 60
+statement_max_chars = 60
+scenes_per_persona = 2
+mid_from = 2
+high_from = 4
+high_strong_share = 0.5
+stated_floor = "mid"
+max_views = 99
+context_chars = 60
+idle_secs = 86400
+idle_min_lines = 20
+prompt_chars = 400
+filter_prompt = "SYNTH_VIEW_EXTRACTION_RESULT: return only the synthetic fixture's JSON operations."

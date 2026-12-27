@@ -478,6 +478,29 @@ mapping_rows=$(compose exec -T postgres psql -U eros_test_admin -d gpoint_test -
 [ "$mapping_rows" = 1 ] || { echo "LOCAL_E2E_GPOINT_MAPPING_OWNERSHIP=FAIL mapping_rows=$mapping_rows" >&2; exit 1; }
 echo LOCAL_E2E_GPOINT_MAPPING_OWNERSHIP=PASS account_creator_references_preserved
 compose exec -T postgres psql -U eros_test_admin -d gpoint_test -Atc "SELECT 'GPOINT_EROS_QUEUE_JOBS=' || count(*) FROM engine.eros_inference_jobs;"
+# Exercise native views against the same disposable Eros and local worker.
+# No hosted provider is reachable from this internal test network.
+compose exec -T eros /usr/local/bin/eros-engine backfill-views --skip-history --user "$world_owner" >"$tmp/views-skip.out" 2>&1
+grep -q '^cursor set to now for 1 users$' "$tmp/views-skip.out" || { echo LOCAL_E2E_VIEW_CURSOR=FAIL >&2; exit 1; }
+compose exec -T postgres psql -U eros_test_admin -d eros_test -v ON_ERROR_STOP=1 -q -c \
+  "INSERT INTO engine.chat_messages (session_id, role, content, sent_at) SELECT '$session_id'::uuid, 'user', CASE WHEN n = 1 THEN 'SYNTH_VIEW_SOURCE I prefer concise replies' ELSE 'Synthetic neutral line' END, now() + n * interval '1 millisecond' FROM generate_series(1, 59) n;"
+sleep 1
+compose --profile worker up -d --no-deps --no-build gpoint-worker
+compose exec -w "$api_root/apps/api" -T gpoint-api node --import tsx "$api_root/services/eros-engine/local-test-e2e.mjs" --views-trigger-only
+view_count=
+for attempt in $(seq 1 60); do
+  view_count=$(compose exec -T postgres psql -U eros_test_admin -d eros_test -XqAt -v ON_ERROR_STOP=1 -c \
+    "SELECT count(*) FROM engine.user_views v JOIN engine.user_view_evidence e ON e.view_id = v.id WHERE v.user_id = '$world_owner'::uuid AND v.statement = 'Prefers concise replies' AND e.strength = 'stated';")
+  [ "$view_count" = 1 ] && break
+  sleep 1
+done
+[ "$view_count" = 1 ] || { echo LOCAL_E2E_VIEW_PERSISTENCE=FAIL >&2; exit 1; }
+echo LOCAL_E2E_VIEW_PERSISTENCE=PASS
+compose exec -w "$api_root/apps/api" -T gpoint-api node --import tsx "$api_root/services/eros-engine/local-test-e2e.mjs" --views-probe-only
+memory_preserved=$(compose exec -T postgres psql -U eros_test_admin -d eros_test -XqAt -v ON_ERROR_STOP=1 -c \
+  "SELECT count(*) FROM engine.companion_memories WHERE session_id = '$session_id'::uuid AND content LIKE '%SYNTH_CITY_ZEPHYRBAY%';")
+[ "$memory_preserved" -ge 1 ] || { echo LOCAL_E2E_VIEW_EXISTING_MEMORY=FAIL >&2; exit 1; }
+echo LOCAL_E2E_VIEW_EXISTING_MEMORY=PASS
 if [ "$memory_recall_status" = PASS ]; then
   echo LOCAL_E2E_MEMORY_RECALL=PASS
 else

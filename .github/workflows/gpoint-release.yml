@@ -1417,6 +1417,11 @@ jobs:
           # Bootstrap the database before rehearsal only when Eros is new. For
           # the existing cutover, keep native runtime config/env untouched until
           # the protected backup, isolated restore and authorized cleanup pass.
+          if grep -q '^\[tasks.view_extraction\]$' services/eros-engine/eros-production-model-config.toml; then
+            # The protected cursor initializer uses the host's standard TOML
+            # parser. Check availability before any Eros database Apply.
+            ssh -T "root@${GPOINT_PRODUCTION_HOST}" "python3 -c 'import tomllib'"
+          fi
           base_secret_args=(--source-sha "$CANDIDATE_SHA" --image "$eros_image")
           if [[ "$EROS_BOOTSTRAP" == true ]]; then
             base_secret_args+=(--ensure-postgres-network --provision-database)
@@ -1429,17 +1434,8 @@ jobs:
           if [[ ( "$target_upstream" == 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 || "$target_upstream" == d164ced0509e2ade0c9086d80ec78bcbee4cb6b9 ) && "$EROS_INSTALLED" == true ]]; then
             [[ "$EROS_VERSION" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]]
             test "${EROS_VERSION%%-*}" = "$EROS_SOURCE_SHA"
-            old_upstream="$(git show "$EROS_SOURCE_SHA:services/eros-engine/upstream.sha")"
-            if [[ "$old_upstream" != "$target_upstream" ]]; then
-              case "$target_upstream" in
-                64a81b0c9f26ca5a48ff9cc015c4ab70543498f1) test "$old_upstream" = a829848d99fec031979fb767088e9e6984e13295 ;;
-                d164ced0509e2ade0c9086d80ec78bcbee4cb6b9) test "$old_upstream" = 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 ;;
-                *) exit 1 ;;
-              esac
-              ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- gpoint-eros-pilot-engine "$EROS_VERSION" "$EROS_SOURCE_SHA" \
-                < scripts/verify-kamal-role.sh
-              # Keep the exact old configuration beside the protected Eros backup.
-              ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - "$run_identity" <<'REMOTE_EROS_CONFIG_SNAPSHOT'
+            # Keep the exact old configuration beside the protected Eros backup.
+            ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - "$run_identity" <<'REMOTE_EROS_CONFIG_SNAPSHOT'
           import hashlib, os, re, stat, sys
           from pathlib import Path
           run = sys.argv[1]
@@ -1462,6 +1458,15 @@ jobs:
           assert hashlib.sha256(target.read_bytes()).digest() == hashlib.sha256(content).digest()
           print("EROS_CONFIG_SNAPSHOT=PASS")
           REMOTE_EROS_CONFIG_SNAPSHOT
+            old_upstream="$(git show "$EROS_SOURCE_SHA:services/eros-engine/upstream.sha")"
+            if [[ "$old_upstream" != "$target_upstream" ]]; then
+              case "$target_upstream" in
+                64a81b0c9f26ca5a48ff9cc015c4ab70543498f1) test "$old_upstream" = a829848d99fec031979fb767088e9e6984e13295 ;;
+                d164ced0509e2ade0c9086d80ec78bcbee4cb6b9) test "$old_upstream" = 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 ;;
+                *) exit 1 ;;
+              esac
+              ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- gpoint-eros-pilot-engine "$EROS_VERSION" "$EROS_SOURCE_SHA" \
+                < scripts/verify-kamal-role.sh
               GPOINT_KAMAL_EXPECTED_DIGEST="$EROS_DIGEST" GPOINT_KAMAL_SERVICE=gpoint-eros-pilot KAMAL_ROLES=engine \
                 bash "$GITHUB_WORKSPACE/scripts/run-pinned-kamal.sh" apply . app stop --roles engine --config-file config/deploy.eros.yml
               running_eros="$(ssh -T "root@${GPOINT_PRODUCTION_HOST}" docker ps -q --filter label=service=gpoint-eros-pilot --filter label=role=engine)"
@@ -1472,26 +1477,6 @@ jobs:
           prepare_args=(--mode prepare --candidate "$CANDIDATE_SHA" --image "$eros_image" --run-id "$run_identity")
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" env DOCKER_CONFIG="$remote_docker_config" python3 - "${prepare_args[@]}" \
             < scripts/eros-native-database.py
-          # Preserve the old on-disk model configuration until backup/restore and
-          # any approved one-time cleanup have passed while Eros is stopped.
-          model_config_sha256="$(sha256sum services/eros-engine/eros-production-model-config.toml | awk '{print $1}')"
-          [[ "$model_config_sha256" =~ ^[0-9a-f]{64}$ ]]
-          model_config_stage="/opt/gpoint/env/.eros-model-config-$run_identity"
-          ssh -T "root@${GPOINT_PRODUCTION_HOST}" install -d -o root -g root -m 0700 /opt/gpoint/env
-          scp -q services/eros-engine/eros-production-model-config.toml "root@${GPOINT_PRODUCTION_HOST}:$model_config_stage"
-          ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- "$model_config_stage" "$model_config_sha256" <<'REMOTE_MODEL_CONFIG'
-          set -euo pipefail
-          stage="$1" expected="$2" target=/opt/gpoint/env/eros-production-model-config.toml
-          trap 'rm -f -- "$stage"' EXIT
-          test -f "$stage" && test ! -L "$stage"
-          chmod 0600 "$stage"
-          test "$(sha256sum "$stage" | awk '{print $1}')" = "$expected"
-          install -o root -g root -m 0600 "$stage" "$target.tmp"
-          test "$(sha256sum "$target.tmp" | awk '{print $1}')" = "$expected"
-          mv -f -- "$target.tmp" "$target"
-          test "$(sha256sum "$target" | awk '{print $1}')" = "$expected"
-          echo "EROS_MODEL_CONFIG=READY SHA256=$expected"
-          REMOTE_MODEL_CONFIG
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" env DOCKER_CONFIG="$remote_docker_config" python3 - \
             --source-sha "$CANDIDATE_SHA" --image "$eros_image" --write-native-engine-env --write-native-api-env \
             < scripts/eros-production-secrets.py
@@ -1499,6 +1484,31 @@ jobs:
             --candidate "$CANDIDATE_SHA" --image "$eros_image" --run-id "$run_identity" \
             < scripts/eros-native-database.py
           echo "EROS_DATABASE_LIFECYCLE=PASS IMAGE=$eros_image" >> "$GITHUB_STEP_SUMMARY"
+          # Install the new config only after the native schema is ready and
+          # the optional first-time view cursor initialization has succeeded.
+          model_config_sha256="$(sha256sum services/eros-engine/eros-production-model-config.toml | awk '{print $1}')"
+          [[ "$model_config_sha256" =~ ^[0-9a-f]{64}$ ]]
+          model_config_stage="/opt/gpoint/env/.eros-model-config-$run_identity"
+          ssh -T "root@${GPOINT_PRODUCTION_HOST}" install -d -o root -g root -m 0700 /opt/gpoint/env
+          scp -q services/eros-engine/eros-production-model-config.toml "root@${GPOINT_PRODUCTION_HOST}:$model_config_stage"
+          ssh -T "root@${GPOINT_PRODUCTION_HOST}" chmod 0600 "$model_config_stage"
+          if ! ssh -T "root@${GPOINT_PRODUCTION_HOST}" python3 - "$model_config_stage" "$model_config_sha256" "$eros_image" \
+            < scripts/eros-view-activation.py; then
+            ssh -T "root@${GPOINT_PRODUCTION_HOST}" rm -f -- "$model_config_stage"
+            exit 1
+          fi
+          ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- "$model_config_stage" "$model_config_sha256" <<'REMOTE_MODEL_CONFIG'
+          set -euo pipefail
+          stage="$1" expected="$2" target=/opt/gpoint/env/eros-production-model-config.toml
+          trap 'rm -f -- "$stage"' EXIT
+          test -f "$stage" && test ! -L "$stage"
+          test "$(sha256sum "$stage" | awk '{print $1}')" = "$expected"
+          install -o root -g root -m 0600 "$stage" "$target.tmp"
+          test "$(sha256sum "$target.tmp" | awk '{print $1}')" = "$expected"
+          mv -f -- "$target.tmp" "$target"
+          test "$(sha256sum "$target" | awk '{print $1}')" = "$expected"
+          echo "EROS_MODEL_CONFIG=READY SHA256=$expected"
+          REMOTE_MODEL_CONFIG
           if [[ "$DEPLOY_CORE" == true ]]; then
             [[ "$APP_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
             app_image="ghcr.io/akhripunov/gpoint-runtime@$APP_DIGEST"

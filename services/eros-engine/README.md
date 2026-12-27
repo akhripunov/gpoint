@@ -26,6 +26,35 @@ The retired patches 0001–0004 have been removed from the working tree; their h
 The v2.11.3 candidate preserves patch 0005: repetition.rs is byte-identical to v2.11.2. The entire upstream SQLx migration tree is unchanged, with head 0097. Preserve the protected backup/restore and exact ledger gates described in
 [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
 
+## Native view extraction
+
+The production model config enables the upstream v3.4 views reader with the
+existing OpenRouter DeepSeek analysis model. It reads batches of 60 lines;
+the idle sweep can also read 20 or more unread lines after 24 hours. Views
+are separate from existing memory and enter prompts only when the upstream
+scope and affinity rules admit them. The prompt requests explicitly stated,
+non-sensitive preferences only. Upstream validates operation structure and
+evidence references, not the semantic safety of model-generated text.
+
+On the first disabled-to-enabled transition the release runs the stock
+`backfill-views --skip-history` after the protected database lifecycle and
+before installing the config. This advances only view-reader cursors and
+does not call a model. Subsequent enabled releases do not move cursors.
+Do not run a historical backfill. If initialization fails, stop before
+installing the config and follow the existing recovery procedure.
+
+The existing disposable Eros E2E exercises a new 60-line batch with the local
+deterministic worker, checks the stored evidence and subsequent native chat
+prompt, and verifies the previous synthetic memory remains. It does not test
+the hosted model's semantic judgment or incur provider charges.
+
+The reader incurs a model call per batch, plus any retries. At the
+[OpenRouter listed model rates](https://openrouter.ai/deepseek/deepseek-v4-flash-0731)
+of $0.0458/M input and $0.27/M output tokens, an illustrative 10,000 input
+and 4,096 output tokens costs about $0.00156 per call. Actual input length,
+provider rates, retries and idle batches change the total. Review existing
+generation usage and view extraction events after an approved activation.
+
 ## v3.4 migration
 
 The native release accepts only the confirmed v3.3.2 SQLx ledger, folds

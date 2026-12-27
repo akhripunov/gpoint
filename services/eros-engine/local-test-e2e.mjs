@@ -268,9 +268,34 @@ if (process.argv.includes('--history-only')) {
   process.exit(0);
 }
 
-if (['--history-only', '--early-recall-only', '--recall-only'].some((flag) => process.argv.includes(flag))) await loadSyntheticCreatorMapping();
+if (['--history-only', '--early-recall-only', '--recall-only', '--views-trigger-only', '--views-probe-only'].some((flag) => process.argv.includes(flag))) await loadSyntheticCreatorMapping();
 else await connectSyntheticTelegramChannelAndProvisionGenome();
 await assertStockGenomeWriteIdempotency();
+
+if (process.argv.includes('--views-trigger-only')) {
+  const token = await authenticate();
+  const response = await request(`${api}/messages/creator/${creator}`, {
+    method: 'POST', token, body: { clientMessageId: randomUUID(), text: 'Synthetic view batch trigger.' },
+  });
+  assert.equal(response.status, 201, JSON.stringify(response.data));
+  assert.equal(response.data?.status, 'completed');
+  process.exit(0);
+}
+
+if (process.argv.includes('--views-probe-only')) {
+  const token = await authenticate();
+  for (const text of ['Synthetic follow-up one.', 'Synthetic follow-up two.', 'Synthetic follow-up three.', 'SYNTH_VIEW_PROBE']) {
+    const response = await request(`${api}/messages/creator/${creator}`, {
+      method: 'POST', token, body: { clientMessageId: randomUUID(), text },
+    });
+    assert.equal(response.status, 201, JSON.stringify(response.data));
+    assert.equal(response.data?.status, 'completed');
+    assert.equal(response.data?.response?.text, text === 'SYNTH_VIEW_PROBE'
+      ? 'SYNTH_VIEW_CONTEXT_CONFIRMED' : 'DETERMINISTIC_LOCAL_E2E_REPLY');
+  }
+  console.log('LOCAL_E2E_VIEW_PROMPT=PASS stored_view_present=true source_outside_history=true');
+  process.exit(0);
+}
 
 if (process.argv.includes('--early-recall-only') || process.argv.includes('--recall-only')) {
   const early = process.argv.includes('--early-recall-only');

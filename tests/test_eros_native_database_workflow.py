@@ -174,8 +174,9 @@ def test_native_config_and_runtime_env_change_only_after_backup_restore_and_clea
     assert body.index("--verify-voyage-api") < body.index("--mode prepare")
     assert "test-memory-reset" not in body
     assert body.index("--mode prepare") < body.index("EROS_MODEL_CONFIG=READY")
-    assert body.index("EROS_MODEL_CONFIG=READY") < body.index("--write-native-engine-env")
     assert body.index("--write-native-engine-env") < body.index("--mode apply")
+    assert body.index("--mode apply") < body.index("scripts/eros-view-activation.py")
+    assert body.index("scripts/eros-view-activation.py") < body.index("EROS_MODEL_CONFIG=READY")
 
 
 def test_repeat_preflight_accepts_only_receipt_consistent_cleared_backup():
@@ -486,6 +487,7 @@ def test_openrouter_uses_upstream_chat_and_group_reasoning_rules():
         {"tasks": ["world_stories_director"], "params": {"reasoning": {"enabled": False}, "response_format": {"type": "json_object"}}},
         {"tasks": ["insight_extraction", "character_insight_extraction", "character_insight_structuring", "affinity_summary", "world_comment", "world_reply"], "params": {"reasoning": {"enabled": False}}},
         {"tasks": ["affinity_evaluation", "activity_judge", "profile_rebuild", "dreaming_scan", "arc_rewrite", "pde_decision"], "params": {"reasoning": {"enabled": False}}},
+        {"tasks": ["view_extraction"], "params": {"reasoning": {"enabled": False}, "response_format": {"type": "json_object"}}},
         {"tasks": ["pde_scene", "scene_extraction"], "params": {"reasoning": {"enabled": False}}},
         {"tasks": ["chat_reaction"], "params": {"reasoning": {"enabled": False}}},
     ]
@@ -537,6 +539,7 @@ def test_stock_eros_text_task_parity():
         "pde_scene": (0.3, 200),
         "scene_extraction": (0.2, 120),
         "chat_reaction": (0.7, 40),
+        "view_extraction": (0.2, 4096),
     }
     tasks = config["tasks"]
     assert set(tasks) == set(expected) | {"embedding"}
@@ -546,7 +549,7 @@ def test_stock_eros_text_task_parity():
         assert (task["temperature"], task["max_tokens"]) == (temperature, max_tokens), name
         assert task["model"] == ("deepseek/deepseek-v4.1-flash-1017" if name == "chat_companion" else "deepseek/deepseek-v4-flash-0731" if name == "pde_decision" else "deepseek/deepseek-v4-flash-0731"), name
         assert "retry_depth" not in task, name
-        if name in {"pde_decision", "world_director", "world_stories_director", "world_comment", "world_reply"}:
+        if name in {"pde_decision", "world_director", "world_stories_director", "world_comment", "world_reply", "view_extraction"}:
             assert task["fallback"] == [], name
         elif name in {"pde_scene", "scene_extraction"}:
             # Native v2.10.3 scene examples omit an explicit fallback chain.
@@ -583,6 +586,8 @@ def test_stock_eros_text_task_parity():
     }
     assert set(v8_extraction_overrides) == {"character_insight_extraction", "insight_extraction"}
     prompts.update(v8_extraction_overrides)
+    # GPoint's explicit-only, non-sensitive views instruction.
+    prompts["view_extraction"] = "07d352328c66571f57b00690d731d44337bcc5af795bb5d9c1264bb79f126009"
     assert {name for name, task in tasks.items() if "filter_prompt" in task} == set(prompts)
     for name, digest in prompts.items():
         assert hashlib.sha256(tasks[name]["filter_prompt"].encode()).hexdigest() == digest, name
@@ -657,7 +662,6 @@ def test_v340_preserves_rule_silence_without_legacy_or_new_paid_tasks():
     assert "mode" not in config["tasks"]["pde_decision"]
     assert config["tasks"]["pde_decision"]["ghost_chance"] == 1.0
     assert "filter_prompt" not in config["tasks"]["pde_decision"]
-    for task in ("chat_product_qa", "auto_bio", "turn_signal", "view_extraction"):
+    for task in ("chat_product_qa", "auto_bio", "turn_signal"):
         assert task not in config["tasks"]
-    assert "view_extraction" not in config["tasks"]
     assert config["tasks"]["dreaming_scan"]["fallback"] == ["google/gemini-3.1-flash-lite", "x-ai/grok-4.20"]
