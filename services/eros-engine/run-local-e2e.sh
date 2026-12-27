@@ -425,6 +425,20 @@ if [ "$memory_state" != "2" ]; then
 fi
 echo LOCAL_E2E_DREAMING_SCAN=PASS candidates=2
 echo LOCAL_E2E_DURABLE_MEMORY=PASS candidates=2
+# The native v3.3.2 gate withholds the profile layer at tier 1. Check
+# that behaviour before advancing only this disposable synthetic relationship.
+affinity_tiers=$(compose exec -T postgres psql -U eros_test_admin -d eros_test -XqAt -v ON_ERROR_STOP=1 -c \
+  "SELECT greatest(bond_tier, chem_tier) FROM engine.companion_affinity WHERE session_id = '$session_id'::uuid AND instance_id = '$world_instance'::uuid AND user_id = '$world_owner'::uuid;")
+[ "$affinity_tiers" = 1 ] || { echo "LOCAL_E2E_EARLY_AFFINITY=FAIL" >&2; exit 1; }
+if ! compose exec -w "$api_root/apps/api" -T gpoint-api node --import tsx "$api_root/services/eros-engine/local-test-e2e.mjs" --early-recall-only >"$tmp/early-recall.out" 2>&1; then tail -40 "$tmp/early-recall.out" >&2; exit 1; fi
+cat "$tmp/early-recall.out"
+# Seed the real affinity axes in the isolated tmpfs test database. Eros
+# derives its RecallGate from these scores; no gate or scope is overridden.
+# Keep the SQL tier projection consistent with the v3.3.2 score (0.25 -> 2).
+advanced=$(compose exec -T postgres psql -U eros_test_admin -d eros_test -XqAt -v ON_ERROR_STOP=1 -c \
+  "WITH advanced AS (UPDATE engine.companion_affinity SET trust = 0.25, intrigue = 0.25, bond_tier = 2, updated_at = now() WHERE session_id = '$session_id'::uuid AND instance_id = '$world_instance'::uuid AND user_id = '$world_owner'::uuid AND greatest(bond_tier, chem_tier) = 1 RETURNING id) SELECT count(*) FROM advanced;")
+[ "$advanced" = 1 ] || { echo LOCAL_E2E_PERMITTED_AFFINITY=FAIL >&2; exit 1; }
+echo LOCAL_E2E_PERMITTED_AFFINITY=PASS
 if ! compose exec -w "$api_root/apps/api" -T gpoint-api node --import tsx "$api_root/services/eros-engine/local-test-e2e.mjs" --recall-only >"$tmp/recall.out" 2>&1; then tail -40 "$tmp/recall.out" >&2; exit 1; fi
 cat "$tmp/recall.out"
 worker_id=$(compose --profile worker ps -a -q gpoint-worker)
@@ -437,11 +451,11 @@ worker_log=$(docker_local logs "$worker_id")
 [ "$completed_jobs" -ge 16 ] || { echo "LOCAL_E2E_WORKER_JOBS=FAIL count=$completed_jobs" >&2; printf '%s\n' "$worker_log" >&2; exit 1; }
 context_result=$(printf '%s\n' "$worker_log" | node "$repo/services/eros-engine/provider-context-check.mjs")
 printf '%s\n' "$context_result"
-    if printf '%s\n' "$context_result" | grep -q '^LOCAL_E2E_PROVIDER_CONTEXT=PASS '; then
-  memory_recall_status=PASS
-else
-  memory_recall_status=BLOCKED
+if ! printf '%s\n' "$context_result" | grep -q '^LOCAL_E2E_PROVIDER_CONTEXT=PASS '; then
+  echo LOCAL_E2E_MEMORY_RECALL=FAIL reason=provider_context_missing >&2
+  exit 1
 fi
+memory_recall_status=PASS
     printf '%s\n' "$worker_log" | grep -E 'LOCAL_TEST_PROVIDER_CONTEXT|LOCAL_TEST_WORKER_COMPLETED='
 echo LOCAL_E2E_EXISTING_GPOINT_WORKER_QUEUE=PASS
 docker_local rm "$worker_id" >/dev/null; worker_id=

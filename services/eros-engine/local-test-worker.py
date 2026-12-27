@@ -50,14 +50,22 @@ def deterministic_inference(job, **_kwargs):
             'candidate_count': len(memories),
         }, separators=(',', ':')), flush=True)
         return json.dumps({'memories': memories, 'episode': '', 'journal': []}, separators=(',', ':'))
-    if purpose == 'eros_chat_completion' and 'SYNTH_RECALL_PROBE' in content:
-        memory_context = '\n'.join(
-            item.get('content', '') for item in messages
-            if isinstance(item, dict)
-            and item.get('role') == 'system'
+    if purpose == 'eros_chat_completion' and (
+        'SYNTH_RECALL_PROBE' in content or 'SYNTH_EARLY_RECALL_PROBE' in content
+    ):
+        systems = '\n'.join(
+            item['content'] for item in messages
+            if isinstance(item, dict) and item.get('role') == 'system'
             and isinstance(item.get('content'), str)
-            and ('[user_profile]' in item['content'] or '[shared_memories]' in item['content'])
         )
+        # Only the native memory sections count. Other prompt sections and
+        # recent dialogue must not supply the answer.
+        sections = re.findall(
+            r'(?ms)^\[(user_profile|relationship_memories)\]\n(.*?)(?=^\[[a-z_]+\]|\Z)',
+            systems,
+        )
+        profile_context = '\n'.join(body for name, body in sections if name == 'user_profile')
+        relationship_context = '\n'.join(body for name, body in sections if name == 'relationship_memories')
         recent_history = [
             item for item in messages
             if isinstance(item, dict) and item.get('role') in {'user', 'assistant'}
@@ -71,19 +79,28 @@ def deterministic_inference(job, **_kwargs):
             'old_meeting': 'SYNTH_OLD_2026-10-22_18:40',
             'current_meeting': 'SYNTH_CURRENT_2026-10-23_19:15',
         }
+        user_messages = [
+            item for item in messages
+            if isinstance(item, dict) and item.get('role') == 'user'
+        ]
+        last_user_content = user_messages[-1].get('content') if user_messages else None
+        if isinstance(last_user_content, str) and 'SYNTH_EARLY_RECALL_PROBE' in last_user_content:
+            evidence = {
+                'private_situation_present': facts['city'] in relationship_context,
+                'shared_meetings_withheld': all(facts[k] not in profile_context and facts[k] not in relationship_context for k in ('old_meeting', 'current_meeting')),
+                'source_absent_from_recent_history': all(marker not in recent_content for marker in facts.values()),
+                'history_window_present': len(recent_history) >= 10,
+            }
+            print(json.dumps({'event': 'LOCAL_TEST_EARLY_RECALL_CONTEXT', **evidence}, separators=(',', ':')), flush=True)
+            return 'SYNTH_EARLY_RECALL_RESTRICTED' if all(evidence.values()) else 'SYNTH_EARLY_RECALL_MISMATCH'
         evidence = {
-            f'{name}_durable_memory_section_present': marker in memory_context
+            f'{name}_durable_memory_section_present': marker in (relationship_context if name == 'city' else profile_context)
             for name, marker in facts.items()
         }
         evidence.update({
             f'{name}_absent_from_recent_history': marker not in recent_content
             for name, marker in facts.items()
         })
-        user_messages = [
-            item for item in messages
-            if isinstance(item, dict) and item.get('role') == 'user'
-        ]
-        last_user_content = user_messages[-1].get('content') if user_messages else None
         last_user_is_recall_probe = (
             isinstance(last_user_content, str) and 'SYNTH_RECALL_PROBE' in last_user_content
         )
@@ -95,7 +112,7 @@ def deterministic_inference(job, **_kwargs):
             'last_user_is_recall_probe': last_user_is_recall_probe,
             **evidence,
         }, separators=(',', ':')), flush=True)
-        if all(evidence.values()):
+        if last_user_is_recall_probe and len(recent_history) >= 10 and all(evidence.values()):
             return 'SYNTH_RECALL_CONFIRMED city=ZephyrBay meeting=2026-10-23_19:15 history=2026-10-22_18:40'
         return 'SYNTH_RECALL_MISSING'
     # Keep the unrelated topic-switch replies distinct. A constant reply is

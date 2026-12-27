@@ -468,7 +468,7 @@ test('stock Eros API E2E exercises owner-bound session listing and foreign-sessi
 test('synthetic topic replies preserve a non-duplicated provider recall window', () => {
   const worker = readFileSync(new URL('./local-test-worker.py', directory), 'utf8');
   // Execute just the deterministic fixture function, never the live worker loop.
-  const result = spawnSync('python3', ['-c', "import ast, contextlib, io, json, re, sys\nfrom collections import Counter\n\ntree = ast.parse(sys.stdin.read())\nfixture = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'deterministic_inference')\nscope = {'json': json, 're': re}\nexec(compile(ast.Module(body=[fixture], type_ignores=[]), '<synthetic fixture>', 'exec'), scope)\ninfer = scope['deterministic_inference']\ndef call(messages):\n    return infer({'purpose': 'eros_chat_completion', 'request': {'messages': messages}})\n\nfacts = ['SYNTH_CITY_ZEPHYRBAY', 'SYNTH_OLD_2026-10-22_18:40', 'SYNTH_CURRENT_2026-10-23_19:15']\nhistory = [{'role': 'user', 'content': ' '.join(facts)}, {'role': 'assistant', 'content': 'DETERMINISTIC_LOCAL_E2E_REPLY'}]\nreplies = []\nfor number in range(1, 14):\n    history.append({'role': 'user', 'content': f'Topic switch {number}: unrelated synthetic topic.'})\n    reply = call(history)\n    replies.append(reply)\n    history.append({'role': 'assistant', 'content': reply})\n    assert reply == f'DETERMINISTIC_LOCAL_E2E_REPLY_TOPIC_{number}'\n\nhistory.append({'role': 'user', 'content': 'SYNTH_RECALL_PROBE: recall the earlier facts.'})\nwindow = history[-17:]\ncounts = Counter(item['content'] for item in window)\n# The native byte-exact echo rule removes all repeated rows except the driving user.\nwindow = [item for index, item in enumerate(window) if counts[item['content']] == 1 or index == len(window)-1]\nassert len(window) == 17\nassert not any(fact in row['content'] for row in window for fact in facts)\ndef recall(memory):\n    out = io.StringIO()\n    with contextlib.redirect_stdout(out):\n        reply = call([{'role': 'system', 'content': '[shared_memories]\\n' + ' '.join(memory)}] + window)\n    return {'reply': reply, 'log': out.getvalue()}\nprint(json.dumps({'replies': replies, 'baseline': call([{'role': 'user', 'content': 'Ordinary setup turn'}]),\n                  'complete': recall(facts), 'missing': recall(facts[:-1])}))"], {
+  const result = spawnSync('python3', ['-c', "import ast, contextlib, io, json, re, sys\nfrom collections import Counter\n\ntree = ast.parse(sys.stdin.read())\nfixture = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'deterministic_inference')\nscope = {'json': json, 're': re}\nexec(compile(ast.Module(body=[fixture], type_ignores=[]), '<synthetic fixture>', 'exec'), scope)\ninfer = scope['deterministic_inference']\ndef call(messages):\n    return infer({'purpose': 'eros_chat_completion', 'request': {'messages': messages}})\n\nfacts = ['SYNTH_CITY_ZEPHYRBAY', 'SYNTH_OLD_2026-10-22_18:40', 'SYNTH_CURRENT_2026-10-23_19:15']\nhistory = [{'role': 'user', 'content': ' '.join(facts)}, {'role': 'assistant', 'content': 'DETERMINISTIC_LOCAL_E2E_REPLY'}]\nreplies = []\nfor number in range(1, 14):\n    history.append({'role': 'user', 'content': f'Topic switch {number}: unrelated synthetic topic.'})\n    reply = call(history)\n    replies.append(reply)\n    history.append({'role': 'assistant', 'content': reply})\n    assert reply == f'DETERMINISTIC_LOCAL_E2E_REPLY_TOPIC_{number}'\n\nhistory.append({'role': 'user', 'content': 'SYNTH_RECALL_PROBE: recall the earlier facts.'})\nwindow = history[-17:]\ncounts = Counter(item['content'] for item in window)\n# The native byte-exact echo rule removes all repeated rows except the driving user.\nwindow = [item for index, item in enumerate(window) if counts[item['content']] == 1 or index == len(window)-1]\nassert len(window) == 17\nassert not any(fact in row['content'] for row in window for fact in facts)\ndef recall(memory):\n    out = io.StringIO()\n    with contextlib.redirect_stdout(out):\n        reply = call([{'role': 'system', 'content': '[relationship_memories]\\n' + memory[0] + '\\n[user_profile]\\n' + ' '.join(memory[1:])}] + window)\n    return {'reply': reply, 'log': out.getvalue()}\nprint(json.dumps({'replies': replies, 'baseline': call([{'role': 'user', 'content': 'Ordinary setup turn'}]),\n                  'complete': recall(facts), 'missing': recall(facts[:-1])}))"], {
     input: worker, encoding: 'utf8',
   });
   assert.equal(result.status, 0, result.stderr || String(result.error ?? ''));
@@ -534,7 +534,7 @@ test('provider context fixture attributes old facts to durable memory sections o
   assert.match(worker, /get\('role'\) == 'system'/);
   assert.match(worker, /recent_history/);
   assert.match(worker, /absent_from_recent_history/);
-  assert.match(worker, /\[user_profile\]/);
+  assert.match(worker, /user_profile\|relationship_memories/);
 });
 
 test('multiple provider contexts report BLOCKED when any lacks a recall fact', () => {
@@ -763,4 +763,44 @@ test('connected synthetic channel title retains the guarded Eros test slug', () 
   assert.match(slug, /^eros-test-[a-z0-9-]{2,48}$/i);
   assert.ok(runner.includes("owner.creator.slug, '" + slug + "'"), 'E2E checks the actual assigned slug');
   assert.match(runner, /isSyntheticErosPair\(syntheticUser,/);
+});
+
+test('v3.3.2 recall distinguishes private situation from gated shared profile', () => {
+  const worker = readFileSync(new URL('./local-test-worker.py', directory), 'utf8');
+  const program = String.raw`import ast, json, re, sys, contextlib, io
+tree = ast.parse(sys.stdin.read())
+fixture = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'deterministic_inference')
+scope = {'json': json, 're': re}
+exec(compile(ast.Module(body=[fixture], type_ignores=[]), '<fixture>', 'exec'), scope)
+city = 'SYNTH_CITY_ZEPHYRBAY'
+meetings = 'SYNTH_OLD_2026-10-22_18:40 SYNTH_CURRENT_2026-10-23_19:15'
+def probe(system, marker, recent='unrelated'):
+    messages = [{'role': 'system', 'content': system}]
+    messages += [{'role': 'assistant' if i % 2 else 'user', 'content': recent} for i in range(12)]
+    messages.append({'role': 'user', 'content': marker})
+    with contextlib.redirect_stdout(io.StringIO()):
+        return scope['deterministic_inference']({'purpose': 'eros_chat_completion', 'request': {'messages': messages}})
+private = '[relationship_memories]\n' + city
+profile = '[user_profile]\n' + meetings
+assert probe(private, 'SYNTH_EARLY_RECALL_PROBE') == 'SYNTH_EARLY_RECALL_RESTRICTED'
+assert probe(private + '\n' + profile, 'SYNTH_EARLY_RECALL_PROBE') == 'SYNTH_EARLY_RECALL_MISMATCH'
+assert probe(private, 'SYNTH_RECALL_PROBE') == 'SYNTH_RECALL_MISSING'
+assert probe(private + '\n' + profile, 'SYNTH_RECALL_PROBE').startswith('SYNTH_RECALL_CONFIRMED')
+assert probe(private + '\n' + profile, 'SYNTH_RECALL_PROBE', city) == 'SYNTH_RECALL_MISSING'
+assert probe(private + '\n[other_section]\n' + meetings, 'SYNTH_RECALL_PROBE') == 'SYNTH_RECALL_MISSING'
+assert probe(private + ' ' + meetings, 'SYNTH_RECALL_PROBE') == 'SYNTH_RECALL_MISSING'
+`;
+  const result = spawnSync('python3', ['-c', program], { input: worker, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || String(result.error ?? ''));
+});
+
+test('isolated recall runs restricted then permitted and fails closed on missing evidence', () => {
+  const runner = readFileSync(new URL('./run-local-e2e.sh', directory), 'utf8');
+  const early = runner.indexOf('--early-recall-only');
+  const seed = runner.indexOf('WITH advanced AS (UPDATE engine.companion_affinity');
+  const permitted = runner.indexOf('--recall-only');
+  assert.ok(early > 0 && seed > early && permitted > seed);
+  assert.match(runner.slice(seed - 180, permitted), /compose exec -T postgres psql -U eros_test_admin -d eros_test/);
+  assert.match(runner.slice(seed, permitted), /session_id = .*instance_id = .*user_id = /);
+  assert.match(runner, /LOCAL_E2E_MEMORY_RECALL=FAIL reason=provider_context_missing[^\n]*\n\s*exit 1/);
 });

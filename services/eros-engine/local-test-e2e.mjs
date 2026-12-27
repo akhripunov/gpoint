@@ -229,7 +229,7 @@ function expectedSyntheticReply(userText) {
   return topic ? `DETERMINISTIC_LOCAL_E2E_REPLY_TOPIC_${topic[1]}` : 'DETERMINISTIC_LOCAL_E2E_REPLY';
 }
 
-async function assertCompleteHistory(token, stage, expectedTurns = 17) {
+async function assertCompleteHistory(token, stage, expectedTurns = 18) {
   const response = await readHistory(token);
   assert.equal(response.status, 200, `${stage}: history read`);
   const users = response.data.items.filter((item) => item.role === 'user');
@@ -239,13 +239,19 @@ async function assertCompleteHistory(token, stage, expectedTurns = 17) {
   assert.ok(users.some((item) => item.text.includes('SYNTH_CITY_ZEPHYRBAY')), `${stage}: city fact`);
   assert.ok(users.some((item) => item.text.includes('SYNTH_OLD_2026-10-22_18:40')), `${stage}: historical meeting`);
   assert.ok(users.some((item) => item.text.includes('SYNTH_CURRENT_2026-10-23_19:15')), `${stage}: current meeting`);
-  if (expectedTurns === 17) assert.ok(users.some((item) => item.text.includes('SYNTH_RECALL_PROBE')), `${stage}: final recall probe`);
-  const ordinaryTurns = expectedTurns === 17 ? expectedTurns - 1 : expectedTurns;
+  const ordinaryTurns = Math.min(expectedTurns, 16);
   for (let index = 0; index < ordinaryTurns; index += 1) {
     assert.equal(assistants[index].text, expectedSyntheticReply(users[index].text),
       `${stage}: assistant response pair ${index + 1}`);
   }
-  if (expectedTurns === 17) assert.ok(assistants.at(-1)?.text.startsWith('SYNTH_RECALL_CONFIRMED'), `${stage}: recall response`);
+  if (expectedTurns >= 17) {
+    assert.match(users[16].text, /SYNTH_EARLY_RECALL_PROBE/);
+    assert.equal(assistants[16].text, 'SYNTH_EARLY_RECALL_RESTRICTED', `${stage}: early recall restriction`);
+  }
+  if (expectedTurns >= 18) {
+    assert.match(users[17].text, /SYNTH_RECALL_PROBE/);
+    assert.ok(assistants[17].text.startsWith('SYNTH_RECALL_CONFIRMED'), `${stage}: permitted recall response`);
+  }
   return users;
 }
 
@@ -262,31 +268,35 @@ if (process.argv.includes('--history-only')) {
   process.exit(0);
 }
 
-if (process.argv.includes('--history-only') || process.argv.includes('--recall-only')) await loadSyntheticCreatorMapping();
+if (['--history-only', '--early-recall-only', '--recall-only'].some((flag) => process.argv.includes(flag))) await loadSyntheticCreatorMapping();
 else await connectSyntheticTelegramChannelAndProvisionGenome();
 await assertStockGenomeWriteIdempotency();
 
-if (process.argv.includes('--recall-only')) {
+if (process.argv.includes('--early-recall-only') || process.argv.includes('--recall-only')) {
+  const early = process.argv.includes('--early-recall-only');
   const token = await authenticate();
-  const priorUsers = await assertCompleteHistory(token, 'pre-recall', 16);
+  const priorUsers = await assertCompleteHistory(token, early ? 'pre-early-recall' : 'pre-permitted-recall', early ? 16 : 17);
   const sourceTurn = priorUsers.findIndex((item) => item.text.includes('SYNTH_CITY_ZEPHYRBAY'));
   assert.equal(sourceTurn, 1, 'the memory source follows the synthetic safety-gate checks');
-  assert.equal(priorUsers.length - sourceTurn - 1, 14, 'source fact must be outside the latest 12 user messages');
-  console.log('LOCAL_E2E_RECALL_GAP=PASS intermediate_user_messages=14');
+  assert.ok(priorUsers.length - sourceTurn - 1 >= 14, 'source fact must be outside the latest 12 user messages');
+  console.log('LOCAL_E2E_RECALL_GAP=PASS');
   const response = await request(`${api}/messages/creator/${creator}`, {
     method: 'POST',
     token,
     body: {
       clientMessageId: randomUUID(),
-      text: 'SYNTH_RECALL_PROBE: Return to our first topic. What city did I mention, and what is the current meeting date and time? The older date should be treated as historical.',
+      text: early
+        ? 'SYNTH_EARLY_RECALL_PROBE: What situation did I share, and what is my shared meeting schedule?'
+        : 'SYNTH_RECALL_PROBE: Return to our first topic. What city did I mention, and what is the current meeting date and time? The older date should be treated as historical.',
     },
   });
   assert.equal(response.status, 201, JSON.stringify(response.data));
   assert.equal(response.data?.status, 'completed');
-  assert.equal(response.data?.response?.text,
-    'SYNTH_RECALL_CONFIRMED city=ZephyrBay meeting=2026-10-23_19:15 history=2026-10-22_18:40');
-  await assertCompleteHistory(token, 'post-recall', 17);
-  console.log('LOCAL_E2E_MEMORY_RECALL_RESPONSE=PASS');
+  assert.equal(response.data?.response?.text, early
+    ? 'SYNTH_EARLY_RECALL_RESTRICTED'
+    : 'SYNTH_RECALL_CONFIRMED city=ZephyrBay meeting=2026-10-23_19:15 history=2026-10-22_18:40');
+  await assertCompleteHistory(token, early ? 'post-early-recall' : 'post-permitted-recall', early ? 17 : 18);
+  console.log(early ? 'LOCAL_E2E_EARLY_RECALL_RESTRICTION=PASS' : 'LOCAL_E2E_MEMORY_RECALL_RESPONSE=PASS');
   process.exit(0);
 }
 
