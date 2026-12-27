@@ -109,3 +109,7 @@ The pinned v3.3.2 upstream `repetition.rs` accepts patch 0005 unchanged.
 The release build rechecks the patch against the exact upstream checkout.
 The patch SHA-256 remains
 `c4f0708c3f802efd3cb361f9d6149cc58181fa1745a060316af8b8e008f76b93`.
+
+## v3.4 compatibility
+
+The official v3.4 source accepts patch 0005 unchanged; the native Rust regression gate runs on the pinned source before Build.

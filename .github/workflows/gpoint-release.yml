@@ -1423,15 +1423,19 @@ jobs:
           fi
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" env DOCKER_CONFIG="$remote_docker_config" python3 - "${base_secret_args[@]}" \
             < scripts/eros-production-secrets.py
-          # v3.3 requires the old server to be stopped before the full backup
+          # v3.3 and v3.4 transitions stop the old server before the full backup
           # and any schema migration. Never stop an unverified role.
           target_upstream="$(cat services/eros-engine/upstream.sha)"
-          if [[ "$target_upstream" == 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 && "$EROS_INSTALLED" == true ]]; then
+          if [[ ( "$target_upstream" == 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 || "$target_upstream" == d164ced0509e2ade0c9086d80ec78bcbee4cb6b9 ) && "$EROS_INSTALLED" == true ]]; then
             [[ "$EROS_VERSION" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]]
             test "${EROS_VERSION%%-*}" = "$EROS_SOURCE_SHA"
             old_upstream="$(git show "$EROS_SOURCE_SHA:services/eros-engine/upstream.sha")"
             if [[ "$old_upstream" != "$target_upstream" ]]; then
-              test "$old_upstream" = a829848d99fec031979fb767088e9e6984e13295
+              case "$target_upstream" in
+                64a81b0c9f26ca5a48ff9cc015c4ab70543498f1) test "$old_upstream" = a829848d99fec031979fb767088e9e6984e13295 ;;
+                d164ced0509e2ade0c9086d80ec78bcbee4cb6b9) test "$old_upstream" = 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 ;;
+                *) exit 1 ;;
+              esac
               ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- gpoint-eros-pilot-engine "$EROS_VERSION" "$EROS_SOURCE_SHA" \
                 < scripts/verify-kamal-role.sh
               # Keep the exact old configuration beside the protected Eros backup.

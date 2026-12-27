@@ -498,7 +498,8 @@ filter_prompt = """
 # the ENTIRE PDE path (LLM verdict, rule fallback, and the pure rule engine) —
 # the companion then never goes silent.
 [tasks.pde_decision]
-mode = "legacy"
+# v3.4 removed legacy mode. Decisions is the default; preserve old rule silence.
+ghost_chance = 1.0
 model = "deepseek/deepseek-v4-flash-0731"
 fallback = []
 #fallback    = ["deepseek/deepseek-v4.1-flash-1017", "google/gemini-3.1-flash-lite"]

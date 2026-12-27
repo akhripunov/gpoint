@@ -1,3 +1,15 @@
+# Eros v3.3.2 → v3.4 release migration
+
+Official v3.4 commits a ledger-only fold through 109, then applies 0110
+(chat turn merge) and 0111 (user bio). Neither rewrites user rows.
+Source history must match the v3.3.2 table below; target is exactly
+0,110,111 with SHA-256 03ddf00973d65e3f45ba5ae06f4bbd142a4729fbba19ab5d2f89863a659e4704.
+The canonical backup, isolated restore, rehearsal and live Apply are mandatory.
+The old role is verified and stopped, with its config snapshotted. Recovery
+uses the verified Eros-only backup and matching old image/config; no SQL
+downgrade or ledger unfolding. See upstream
+docs/migrating/v3-4-migration-baseline.md and v3-4-legacy-judge-removed.md.
+
 # Eros v3.1.2 → v3.3.2 release migration
 
 The live source ledger must match upstream versions 0, 78–99 exactly. The

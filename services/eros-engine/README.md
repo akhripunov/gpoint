@@ -2,8 +2,8 @@
 
 ## Upstream and patch policy
 
-Use the official `etherfunlab/eros-engine` v3.3.2 source at
-`64a81b0c9f26ca5a48ff9cc015c4ab70543498f1` as the immutable base. Keep that
+Use the official `etherfunlab/eros-engine` v3.4 source at
+`d164ced0509e2ade0c9086d80ec78bcbee4cb6b9` as the immutable base. Keep that
 upstream repository unchanged and do not create a fork. For V10.10 only, the
 existing GPoint Native Release Build applies
 [`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)
@@ -26,7 +26,17 @@ The retired patches 0001–0004 have been removed from the working tree; their h
 The v2.11.3 candidate preserves patch 0005: repetition.rs is byte-identical to v2.11.2. The entire upstream SQLx migration tree is unchanged, with head 0097. Preserve the protected backup/restore and exact ledger gates described in
 [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
 
-## v3.3.2 migration
+## v3.4 migration
+
+The native release accepts only the confirmed v3.3.2 SQLx ledger, folds
+versions through 109 using the stock migrator, and adds 110 and 111. Existing
+data is retained. The protected Eros-only backup and matching old config
+remain the recovery boundary. The obsolete legacy judge mode is removed;
+the official ghost_chance=1.0 setting preserves prior rule silence without
+enabling a judge. The existing streaming endpoint and paid task settings
+are unchanged. See [MIGRATION_AUDIT.md](MIGRATION_AUDIT.md).
+
+## v3.3.2 migration (historical)
 
 The native release stops the verified old Eros role, snapshots its model
 configuration, and takes and restores an encrypted Eros-only backup. The

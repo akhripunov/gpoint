@@ -812,6 +812,7 @@ class ErosWorldWriterHistoryTests(unittest.TestCase):
             (db.EROS_V311_SHA, db.EROS_V311_HISTORY),
             (db.EROS_V312_SHA, db.EROS_V311_HISTORY),
             (db.EROS_V332_SHA, db.EROS_V332_HISTORY),
+            (db.EROS_V340_SHA, db.EROS_V340_HISTORY),
         ):
             with self.subTest(upstream=upstream), \
                  patch.object(db, "_image_upstream_sha", return_value=upstream) as inspect, \
@@ -922,3 +923,32 @@ class ErosV332MigrationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 DB._run_migration_chain("candidate-image", "eros_check_1_1", {}, baseline)
             self.assertEqual(migrate.call_count, 1)
+
+
+class ErosV340MigrationTests(unittest.TestCase):
+    rows = staticmethod(ErosV332MigrationTests.rows)
+
+    def test_exact_fold_and_two_migrations_noop_and_bootstrap(self):
+        target = self.rows(DB.EROS_V340_HISTORY)
+        for before, pending in [(self.rows(DB.EROS_V332_HISTORY), [110, 111]), (target, []), ([], [0, 110, 111])]:
+            with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V340_SHA), \
+                 patch.object(DB, "_run_migrator") as migrate, patch.object(DB, "_ledger", return_value=target):
+                final, applied, receipts = DB._run_migration_chain("candidate-image", "eros_check_1_1", {}, before)
+            self.assertEqual(final, target)
+            self.assertEqual([row["version"] for row in applied], pending)
+            self.assertEqual([r["upstreamSha"] for r in receipts], [DB.EROS_V340_SHA])
+            migrate.assert_called_once()
+
+    def test_unknown_partial_or_corrupt_history_stops(self):
+        source = self.rows(DB.EROS_V332_HISTORY)
+        broken = self.rows(DB.EROS_V340_HISTORY)
+        broken[-1]["checksum"] = "0" * 96
+        with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V340_SHA), \
+             patch.object(DB, "_run_migrator") as migrate:
+            for before in (source[:-1], broken, self.rows(DB.EROS_V322_HISTORY), self.rows(DB.EROS_V340_HISTORY)[:-1]):
+                with self.assertRaises(RuntimeError):
+                    DB._run_migration_chain("candidate-image", "eros_check_1_1", {}, before)
+            migrate.assert_not_called()
+            with patch.object(DB, "_ledger", return_value=broken), self.assertRaises(RuntimeError):
+                DB._run_migration_chain("candidate-image", "eros_check_1_1", {}, source)
+            migrate.assert_called_once()

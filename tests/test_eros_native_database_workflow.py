@@ -649,10 +649,15 @@ def test_v332_quiesces_verified_eros_and_snapshots_config_before_backup():
     assert body.index("app stop --roles engine") < body.index("--mode prepare") < body.index("--mode apply")
     assert "test -z \"$running_eros\"" in body
     assert "a829848d99fec031979fb767088e9e6984e13295" in body
+    assert 'd164ced0509e2ade0c9086d80ec78bcbee4cb6b9) test "$old_upstream" = 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1' in body
 
 
-def test_v332_preserves_legacy_judge_and_disables_new_paid_view_extraction():
+def test_v340_preserves_rule_silence_without_legacy_or_new_paid_tasks():
     config = tomllib.loads((ROOT / "services/eros-engine/eros-production-model-config.toml").read_text())
-    assert config["tasks"]["pde_decision"]["mode"] == "legacy"
+    assert "mode" not in config["tasks"]["pde_decision"]
+    assert config["tasks"]["pde_decision"]["ghost_chance"] == 1.0
+    assert "filter_prompt" not in config["tasks"]["pde_decision"]
+    for task in ("chat_product_qa", "auto_bio", "turn_signal", "view_extraction"):
+        assert task not in config["tasks"]
     assert "view_extraction" not in config["tasks"]
     assert config["tasks"]["dreaming_scan"]["fallback"] == ["google/gemini-3.1-flash-lite", "x-ai/grok-4.20"]

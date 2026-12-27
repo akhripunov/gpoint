@@ -131,6 +131,12 @@ EROS_V332_HISTORY = {
     108: ('views presses after', '11fcb1119a09ff6a152d671eae6c28e737224b9d1ef0d7656834998ab2a87f397583a63e4e21dda88f53b69f172eb377'),
     109: ('drop insights snapshot', 'd93fd20b1242c90cba361d3903d6cfafb8a42d57ff9943584fcecc9039be97b7f9d2a7adf73c2fd35f6f9bfac619a961'),
 }
+EROS_V340_SHA = "d164ced0509e2ade0c9086d80ec78bcbee4cb6b9"
+EROS_V340_HISTORY = {
+    0: ('baseline', '44eb1ec3407d4a62748606be6c45c34533681b9bd535a3d4421982e907263d394920246b24a1f40884fec3314bbe9fc9'),
+    110: ('chat turn merge', 'a3503ab66a20d287d34947b69970121f3c9938b543c0a6449c2bbb85be4e46ca25af1199ef9ba1deb79b1460185ab229'),
+    111: ('user bio', '6ae3534c8ad983d015cbdaabebe062f484c18237e4c28981ce812216eed69303783d289c6c254f5af5e943b55c489d2e'),
+}
 # Previously recognized world keys removed by the official 3.x engine.
 EROS_V311_REMOVED_WORLDS = ("racing", "hellenistic", "mythology", "high_fantasy", "literati", "war_torn", "uploaded", "card_duelists", "cooking_duels", "agrarian", "savanna", "scientists", "anime", "harmony_ru", "harmony_dao", "harmony_fo", "ai_rule", "simulation",)
 
@@ -673,6 +679,12 @@ def _migration_stage_images(before: list[dict], image: str, *, rollback: bool = 
     if rollback:
         return [(image, "")]
     upstream_sha = _image_upstream_sha(image)
+    if upstream_sha == EROS_V340_SHA:
+        if versions == tuple(EROS_V340_HISTORY):
+            _validate_exact_history(before, EROS_V340_HISTORY)
+        elif versions:
+            _validate_exact_history(before, EROS_V332_HISTORY)
+        return [(image, EROS_V340_SHA)]
     if upstream_sha == EROS_V332_SHA:
         if versions == tuple(EROS_V332_HISTORY):
             _validate_exact_history(before, EROS_V332_HISTORY)
@@ -761,6 +773,14 @@ def _run_migration_chain(image: str, database: str, env: dict[str, str], before:
         # Check all source versions, descriptions and SHA-384 checksums before
         # any stock migrator can change the rehearsal or live database.
         _validate_v231_source_history(before, EROS_V231_SHA)
+    if stages[-1][1] == EROS_V340_SHA and not rollback:
+        # Official v3.4 folds versions through 109 before applying 110/111.
+        _run_migrator(image, database, env)
+        current = _validate_exact_history(_ledger(database), EROS_V340_HISTORY)
+        already_current = _versions(before) == tuple(EROS_V340_HISTORY)
+        pending = [] if already_current else [row for row in current if not before or row["version"] >= 110]
+        return current, pending, [{"image": image, "upstreamSha": EROS_V340_SHA,
+                                   "ledgerSha256": _ledger_digest(current)}]
     if stages[-1][1] == EROS_V332_SHA and not rollback:
         # The upstream baseline folds are intentional and cannot be checked
         # using _migration_delta, which correctly rejects ledger replacement
