@@ -1,0 +1,153 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-eros-v34-20261227-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_EROS_V34_UPGRADE_20261227",
+  "owner_task_reference": "OWNER explicit approval on 2026-12-27: «Да, подготовь и выпусти после проверок» to switch removed legacy mode to decisions and apply official Eros migrations 0110/0111 with backup, rollback verification, no Points/payments changes.",
+  "task": "Official Eros v3.3.2 to v3.4 upgrade",
+  "production_baseline_sha": "bf2de1811ff0ecb9d46ddf5d08d73e726646c731",
+  "candidate_selection_rule": "CURRENT_MAIN_WITHIN_APPROVED_TASK_SCOPE",
+  "allowed_paths": [
+    ".github/workflows/gpoint-release.yml",
+    ".release-authorizations/gpoint-eros-v34-20261227-001.json",
+    "scripts/eros-native-database.py",
+    "scripts/eros-world-writer.py",
+    "services/eros-engine/MIGRATION_AUDIT.md",
+    "services/eros-engine/README.md",
+    "services/eros-engine/eros-production-model-config.toml",
+    "services/eros-engine/patches/README.md",
+    "services/eros-engine/upstream.sha",
+    "tests/test_eros_native_database.py",
+    "tests/test_eros_native_database_workflow.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact live Eros v3.3.2 SQLx 0,104–109, then exact official v3.4 folded baseline and 110,111 only.",
+    "Verified Eros-only encrypted backup, isolated restore and stock migration rehearsal before live Apply; snapshot previous config and preserve old image.",
+    "Replace removed legacy mode with official decisions default and ghost_chance=1.0; no new judge or paid features. Preserve existing streaming interface, model configuration and English patch.",
+    "Hosted native E2E, tests, immutable Build, canonical Kamal Deploy and Runtime Verify; no new release workflow."
+  ],
+  "exclusions": [
+    "No changes to GPoint Points, payments, subscriptions, financial data, credentials, provider models, paid features, external traffic or unrelated infrastructure. No manual SQL downgrade or extra workflow."
+  ],
+  "risk_contracts": {
+    "database_migration": {
+      "allowed_paths": [
+        ".github/workflows/gpoint-release.yml",
+        ".release-authorizations/gpoint-eros-v34-20261227-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/README.md",
+        "services/eros-engine/eros-production-model-config.toml",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/upstream.sha",
+        "tests/test_eros_native_database.py",
+        "tests/test_eros_native_database_workflow.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "bf2de1811ff0ecb9d46ddf5d08d73e726646c731",
+      "required_gates": [
+        "Verify exact live Eros v3.3.2 SQLx 0,104–109, then exact official v3.4 folded baseline and 110,111 only.",
+        "Verified Eros-only encrypted backup, isolated restore and stock migration rehearsal before live Apply; snapshot previous config and preserve old image.",
+        "Replace removed legacy mode with official decisions default and ghost_chance=1.0; no new judge or paid features. Preserve existing streaming interface, model configuration and English patch.",
+        "Hosted native E2E, tests, immutable Build, canonical Kamal Deploy and Runtime Verify; no new release workflow."
+      ],
+      "backup_plan": "Canonical encrypted dedicated Eros backup, verified isolated restore and stock v3.4 rehearsal before live Apply; preserve old image/config.",
+      "rollback_plan": "No SQL downgrade or unfolding. Stop on failure; use verified Eros-only backup and matching old image/config through authorized canonical recovery. Never restore GPoint or AGATA.",
+      "stop_conditions": [
+        "Unexpected baseline, checksums, image, failed backup or rehearsal, concurrent release, ambiguous Apply, or failed required gate.",
+        "Any change outside Eros migration and required release support."
+      ],
+      "risk_description": "Approved Eros-only native migrations 0110 and 0111, exact ledger fold support and removal of obsolete legacy mode; preserve canonical gates and stop on ambiguity.",
+      "production_database_baselines": [
+        {
+          "database": "eros",
+          "upstream_sha": "64a81b0c9f26ca5a48ff9cc015c4ab70543498f1",
+          "sqlx_versions": [
+            0,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109
+          ],
+          "head": 109,
+          "successful": 7,
+          "failed": 0,
+          "history_sha256": "c688b9f8a94e4098740d85053d0052f99cf362a580d766c88d5e27deb2f667fc"
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "Eros SQLx",
+          "upstream_version": "3.4",
+          "upstream_sha": "d164ced0509e2ade0c9086d80ec78bcbee4cb6b9",
+          "head": 111,
+          "history_sha256": "03ddf00973d65e3f45ba5ae06f4bbd142a4729fbba19ab5d2f89863a659e4704"
+        }
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".github/workflows/gpoint-release.yml",
+        ".release-authorizations/gpoint-eros-v34-20261227-001.json",
+        "scripts/eros-native-database.py",
+        "scripts/eros-world-writer.py",
+        "services/eros-engine/MIGRATION_AUDIT.md",
+        "services/eros-engine/README.md",
+        "services/eros-engine/eros-production-model-config.toml",
+        "services/eros-engine/patches/README.md",
+        "services/eros-engine/upstream.sha",
+        "tests/test_eros_native_database.py",
+        "tests/test_eros_native_database_workflow.py"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "bf2de1811ff0ecb9d46ddf5d08d73e726646c731",
+      "required_gates": [
+        "Verify exact live Eros v3.3.2 SQLx 0,104–109, then exact official v3.4 folded baseline and 110,111 only.",
+        "Verified Eros-only encrypted backup, isolated restore and stock migration rehearsal before live Apply; snapshot previous config and preserve old image.",
+        "Replace removed legacy mode with official decisions default and ghost_chance=1.0; no new judge or paid features. Preserve existing streaming interface, model configuration and English patch.",
+        "Hosted native E2E, tests, immutable Build, canonical Kamal Deploy and Runtime Verify; no new release workflow."
+      ],
+      "backup_plan": "Canonical encrypted dedicated Eros backup, verified isolated restore and stock v3.4 rehearsal before live Apply; preserve old image/config.",
+      "rollback_plan": "No SQL downgrade or unfolding. Stop on failure; use verified Eros-only backup and matching old image/config through authorized canonical recovery. Never restore GPoint or AGATA.",
+      "stop_conditions": [
+        "Unexpected baseline, checksums, image, failed backup or rehearsal, concurrent release, ambiguous Apply, or failed required gate.",
+        "Any change outside Eros migration and required release support."
+      ],
+      "risk_description": "Approved Eros-only native migrations 0110 and 0111, exact ledger fold support and removal of obsolete legacy mode; preserve canonical gates and stop on ambiguity."
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "0a3738a8c4b66d58bdbd7c306d6ba53d6f21118a70e5c01a4091136eb01735aa"
+}
