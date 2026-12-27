@@ -165,6 +165,26 @@ test('chat request rejects sampling temperatures the Mac Worker cannot honor', a
   }, secret, now), /eros_chat_request_invalid/);
 });
 
+test('only the exact native views audit marker accepts view extraction sampling', async () => {
+  const views = '11111111-1111-1111-1111-111111111115';
+  const body = {
+    model: 'gpoint-codex',
+    messages: [{ role: 'system', content: 'Synthetic view extraction.' }, { role: 'user', content: 'I prefer concise replies.' }],
+    temperature: 0.2, max_tokens: 4096,
+  };
+  const parsed = await parseBridgeRequest({ ...body, user: views }, secret, now);
+  assert.equal(parsed.identity, undefined);
+  assert.equal(parsed.systemAuditUser, views);
+  assert.equal(parsed.temperature, 0.2);
+  assert.equal(workerChatCompletionRequest(parsed).temperature, 0.2);
+  for (const user of [undefined, '11111111-1111-1111-1111-111111111111',
+    '11111111-1111-1111-1111-111111111116', await identity()]) {
+    await assert.rejects(parseBridgeRequest({ ...body, user }, secret, now));
+  }
+  await assert.rejects(parseBridgeRequest({ ...body, user: views, temperature: 0.4 }, secret, now));
+  await assert.rejects(parseBridgeRequest({ ...body, user: '11111111-1111-1111-1111-111111111116', temperature: 1 }, secret, now));
+});
+
 test('synthetic embedding contract requires its exact fixture model and 512-dimensional vectors', () => {
   const request = parseErosEmbeddingRequest({
     model: 'gpoint-test-embedding', input: ['Привет', 'память'], dimensions: 512,

@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, ran
 import { BadRequestException, Body, Controller, Get, Headers, Header, HttpException, OnModuleDestroy, OnModuleInit, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { PrismaClient, type Prisma } from '@prisma/client';
-import { buildChatCompletionSse, buildOpenAiEmbeddingResponse, deriveBridgeInferenceIdentity, isExpectedErosWorkerJobIdentity, parseBridgeRequest, parseErosEmbeddingRequest, signBridgeIdentity, workerChatCompletionRequest, type ParsedErosBridgeRequest } from './eros-worker-contract.js';
+import { buildChatCompletionSse, buildOpenAiEmbeddingResponse, deriveBridgeInferenceIdentity, EROS_VIEW_EXTRACTION_AUDIT_USER, isExpectedErosWorkerJobIdentity, parseBridgeRequest, parseErosEmbeddingRequest, signBridgeIdentity, workerChatCompletionRequest, type ParsedErosBridgeRequest } from './eros-worker-contract.js';
 import { isAllowedSyntheticEmbeddingEndpoint, isDisposableSyntheticLocalTest } from './eros-network-policy.js';
 import { erosIdentityFor, exactErosPilotPair, isGpointOwnedErosMode } from './eros-adapter.js';
 
@@ -69,6 +69,7 @@ function encryptQueueRequest(request: ParsedErosBridgeRequest, identity: ErosQue
       max_tokens: request.maxTokens,
       temperature: request.temperature,
       ...(request.identity ? { bridge_identity: request.identity } : {}),
+      ...(request.systemAuditUser ? { user: request.systemAuditUser } : {}),
     }), 'utf8'),
     cipher.final(),
   ]);
@@ -148,6 +149,7 @@ async function withWorkerTenant<T>(operation: (tx: WorkerTx) => Promise<T>): Pro
 function requestFingerprint(request: ParsedErosBridgeRequest): string {
   return createHmac('sha256', queueEncryptionKey()).update(JSON.stringify({
     model: request.model, messages: request.messages, max_tokens: request.maxTokens, temperature: request.temperature,
+    ...(request.systemAuditUser === EROS_VIEW_EXTRACTION_AUDIT_USER ? { system_audit_user: request.systemAuditUser } : {}),
   })).digest('hex');
 }
 
@@ -158,7 +160,8 @@ function systemTaskIdentity(request: ParsedErosBridgeRequest, tenantId: string) 
   const hex = bytes.toString('hex');
   return {
     tenantId,
-    userId: '00000000-0000-4000-8000-000000000001',
+    userId: request.systemAuditUser === EROS_VIEW_EXTRACTION_AUDIT_USER
+      ? request.systemAuditUser : '00000000-0000-4000-8000-000000000001',
     creatorId: '00000000-0000-4000-8000-000000000004',
     sessionId: '00000000-0000-4000-8000-000000000002',
     instanceId: '00000000-0000-4000-8000-000000000003',

@@ -179,6 +179,7 @@ test('GPOINT claim refreshes queued Eros identity after token expiry and complet
   })).digest('hex');
   const chatIdentity = deriveBridgeInferenceIdentity(bridgeIdentity, requestFingerprint);
   let createdJobId: string | undefined;
+  let viewsJobId: string | undefined;
   try {
     const erosGateway = new ErosWorkerGatewayController();
     const internalGateway = erosGateway as unknown as {
@@ -251,10 +252,32 @@ test('GPOINT claim refreshes queued Eros identity after token expiry and complet
       async readCompletedJob(jobId: string) { return this.readJob(jobId); }
     }
     assert.equal((await new TestErosReader().readCompletedJob(createdJob.id))?.response_text, 'synthetic reply');
+
+    const viewsAudit = '11111111-1111-1111-1111-111111111115';
+    const viewsRequest = await parseBridgeRequest({
+      model: 'gpoint-codex', user: viewsAudit, temperature: 0.2, max_tokens: 4096,
+      messages: [{ role: 'system', content: 'Synthetic view extraction.' },
+        { role: 'user', content: 'I prefer concise replies.' }],
+    }, new TextEncoder().encode(signingSecret));
+    const viewsJob = await internalGateway.createOrReadJob(viewsRequest);
+    viewsJobId = viewsJob.id;
+    assert.equal(viewsJob.job_type, 'SYSTEM_COMPLETION');
+    assert.equal(viewsJob.user_id, viewsAudit);
+    assert.equal(JSON.stringify(viewsJob.request).includes(viewsAudit), false, 'audit marker stays encrypted');
+    const viewClaim = (await controller.claim({ authorization: `Bearer ${process.env.GPOINT_EROS_WORKER_TOKEN}` })).job;
+    assert.ok(viewClaim);
+    assert.equal(viewClaim.id, viewsJob.id);
+    assert.deepEqual(viewClaim.request, workerChatCompletionRequest(viewsRequest));
+    assert.deepEqual(await controller.complete(
+      { authorization: `Bearer ${process.env.GPOINT_EROS_WORKER_TOKEN}` },
+      { job_id: viewClaim.id, lease_token: viewClaim.leaseToken, text: '{"ops":[]}', model: 'codex-default', purpose: 'eros_chat_completion' },
+    ), { completed: true });
+    assert.equal((await new TestErosReader().readCompletedJob(viewsJob.id))?.response_text, '{"ops":[]}');
   } finally {
     if (createdJobId) await prisma.$transaction(async (tx) => {
       await tx.$queryRawUnsafe("SELECT set_config('app.tenant_id', $1, true)", tenantId);
       await tx.$executeRawUnsafe('DELETE FROM engine.eros_inference_jobs WHERE id = $1::uuid', createdJobId);
+      if (viewsJobId) await tx.$executeRawUnsafe('DELETE FROM engine.eros_inference_jobs WHERE id = $1::uuid', viewsJobId);
     });
     await prisma.$disconnect();
     if (prior.token === undefined) delete process.env.GPOINT_EROS_WORKER_TOKEN; else process.env.GPOINT_EROS_WORKER_TOKEN = prior.token;

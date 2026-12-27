@@ -8,6 +8,8 @@ const MAX_REPLY_CHARS = 4_096;
 const BRIDGE_TOKEN_PREFIX = 'g1';
 const BRIDGE_TOKEN_DOMAIN = 'gpoint-eros-provider-identity-v1';
 const EROS_SYSTEM_AUDIT_USER = '11111111-1111-1111-1111-111111111111';
+export const EROS_VIEW_EXTRACTION_AUDIT_USER = '11111111-1111-1111-1111-111111111115';
+type ErosSystemAuditUser = typeof EROS_SYSTEM_AUDIT_USER | typeof EROS_VIEW_EXTRACTION_AUDIT_USER;
 
 export interface ErosBridgeIdentity {
   tenantId: string;
@@ -42,6 +44,7 @@ export interface ErosBridgeMessage {
 
 export interface ParsedErosBridgeRequest {
   identity?: ErosBridgeIdentity;
+  systemAuditUser?: ErosSystemAuditUser;
   model: string;
   messages: ErosBridgeMessage[];
   maxTokens: number;
@@ -179,6 +182,8 @@ export async function parseBridgeRequest(value: unknown, secret: Uint8Array, now
   const rawMessages = value.messages;
   const maxTokens = value.max_tokens ?? 1024;
   const temperature = value.temperature ?? 1;
+  const systemAuditUser = value.user === EROS_SYSTEM_AUDIT_USER || value.user === EROS_VIEW_EXTRACTION_AUDIT_USER
+    ? value.user : undefined;
   // OpenAI chat-completions defaults to non-streaming. Eros's non-stream
   // requests omit this false-valued field on the wire; defaulting to true
   // makes the bridge return SSE where callers expect a JSON completion.
@@ -186,7 +191,8 @@ export async function parseBridgeRequest(value: unknown, secret: Uint8Array, now
   if (typeof model !== 'string' || !/^[A-Za-z0-9._:@/-]{1,128}$/.test(model) ||
       !Array.isArray(rawMessages) || rawMessages.length < 1 || rawMessages.length > MAX_MESSAGES ||
       typeof maxTokens !== 'number' || !Number.isSafeInteger(maxTokens) || maxTokens < 1 || maxTokens > MAX_REPLY_CHARS ||
-      typeof temperature !== 'number' || !Number.isFinite(temperature) || temperature !== 1 ||
+      typeof temperature !== 'number' || !Number.isFinite(temperature) ||
+      temperature !== (systemAuditUser === EROS_VIEW_EXTRACTION_AUDIT_USER ? 0.2 : 1) ||
       typeof stream !== 'boolean' || ('user' in value && typeof value.user !== 'string')) {
     throw new Error('eros_chat_request_invalid');
   }
@@ -201,10 +207,10 @@ export async function parseBridgeRequest(value: unknown, secret: Uint8Array, now
     if (total > MAX_TOTAL_CHARS) throw new Error('eros_chat_request_invalid');
     return { role: message.role as ErosBridgeMessage['role'], content: message.content };
   });
-  const identity = typeof value.user === 'string' && value.user !== EROS_SYSTEM_AUDIT_USER
+  const identity = typeof value.user === 'string' && !systemAuditUser
     ? await verifyBridgeIdentity(value.user, secret, nowSeconds)
     : undefined;
-  return { identity, model, messages, maxTokens, temperature, stream };
+  return { identity, ...(systemAuditUser ? { systemAuditUser } : {}), model, messages, maxTokens, temperature, stream };
 }
 
 export function buildChatCompletionSse(input: { id: string; model: string; text: string; created?: number }): string {
