@@ -68,3 +68,16 @@ class CacheBoundaryTest(unittest.TestCase):
         removals = [i for i, args in enumerate(calls) if args[:2] == ('image', 'rm')]
         self.assertTrue(removals)
         self.assertTrue(all(i > proof and calls[i][2] == '--no-prune' and '--force' not in calls[i] for i in removals))
+
+    def test_release_helper_is_registered_without_widening_runtime_scope(self):
+        root = Path(__file__).parents[1]
+        spec = importlib.util.spec_from_file_location('release_intent', root / 'scripts/native_release_intent.py')
+        intent = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(intent)
+        path = 'scripts/gpoint-image-cache-recovery.py'
+        self.assertEqual(intent._component_paths(path), set())
+        self.assertTrue(intent._known_non_runtime_path(path))
+        self.assertFalse(intent._known_non_runtime_path('scripts/gpoint-image-cache-recovery-other.py'))
+        documentation = (root / 'docs/release/automation.md').read_text()
+        audit = documentation.split('<!-- ME62_HELPER_AUDIT_START -->', 1)[1].split('<!-- ME62_HELPER_AUDIT_END -->', 1)[0]
+        self.assertIn(f'| `{path}` |', audit)

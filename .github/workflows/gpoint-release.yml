@@ -350,6 +350,7 @@ jobs:
           tests/test_docker_dependency_manifests.py
           tests/test_prepush_runner.py
           tests/test_release_scope_consistency.py
+          tests/test_gpoint_image_cache_recovery.py
           tests/test_ci_integration_scope.py
           tests/test_release_routing_matrix.py
           tests/test_backup_install_script.py
@@ -1182,7 +1183,7 @@ jobs:
       # One-shot recovery for the owner-approved failed release 52102193513.
       # Never run cache removal on unrelated releases or rollback.
       - name: Recover GPoint image cache capacity before database changes
-        if: inputs.mode != 'rollback' && github.event_name == 'push' && github.event.before == '877e7a410077255a4c1d0af0a3f6b49a67a7fb28'
+        if: inputs.mode != 'rollback' && github.event_name == 'push' && github.event.before == 'df5aec7943d2050a4aff411d7e015a7edab4971f'
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APP_DIGEST: ${{ needs.build.outputs.app_digest }}
