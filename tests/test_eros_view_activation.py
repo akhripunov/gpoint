@@ -62,6 +62,25 @@ class ViewActivationTests(unittest.TestCase):
         self.assertEqual(self.invoke(ENABLED, ENABLED, run), "UNCHANGED")
         run.assert_not_called()
 
+    def test_native_config_logging_precedes_success_marker(self):
+        # Eros v3.4 initializes tracing to stdout and logs the config load.
+        output = ('2026-12-27T09:32:20Z INFO eros_engine_llm::model_config: '
+                  'model_config: loaded path=/etc/eros-engine/model_config.toml\n'
+                  'cursor set to now for 12 users\n')
+        run = Mock(return_value=subprocess.CompletedProcess([], 0, output, ''))
+        self.assertEqual(self.invoke(DISABLED, ENABLED, run), 'INITIALIZED')
+
+    def test_native_result_must_have_one_terminal_success_marker_and_zero_exit(self):
+        cases = [(1, 'cursor set to now for 12 users\n'),
+                 (0, 'model_config: loaded\n'),
+                 (0, 'cursor set to now for 12 users\nerror after cursor\n'),
+                 (0, 'cursor set to now for 12 users\ncursor set to now for 12 users\n')]
+        for code, output in cases:
+            with self.subTest(code=code, output=output):
+                run = Mock(return_value=subprocess.CompletedProcess([], code, output, ''))
+                with self.assertRaisesRegex(RuntimeError, 'native_skip_history_failed'):
+                    self.invoke(DISABLED, ENABLED, run)
+
     def test_invalid_identity_and_failed_command_stop(self):
         run = Mock()
         with self.assertRaisesRegex(ValueError, "config_digest_mismatch"):

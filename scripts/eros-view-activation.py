@@ -11,6 +11,22 @@ from pathlib import Path
 CURRENT = Path("/opt/gpoint/env/eros-production-model-config.toml")
 ENGINE_CONFIG = "/etc/eros-engine/model_config.toml"
 ENGINE_ENV = "/opt/gpoint/env/eros-engine.env"
+CURSOR_SUCCESS = re.compile(r"cursor set to now for [0-9]+ users")
+
+
+class CursorCommandError(RuntimeError):
+    """Only fixed categories and the process exit code may enter release logs."""
+
+
+def verify_cursor_result(result):
+    if result.returncode != 0:
+        raise CursorCommandError(f"native_skip_history_failed exit_code={result.returncode}")
+    # Eros v3.4's tracing subscriber emits config-load INFO to stdout before
+    # the CLI's final println. The terminal success line is the contract.
+    lines = result.stdout.rstrip().splitlines()
+    markers = [line for line in lines if CURSOR_SUCCESS.fullmatch(line)]
+    if not lines or len(markers) != 1 or lines[-1] != markers[0]:
+        raise CursorCommandError("native_skip_history_failed invalid_success_marker")
 
 
 def has_views(config):
@@ -52,8 +68,7 @@ def initialize(stage, expected, image, run=subprocess.run):
         "--volume", f"{stage}:{ENGINE_CONFIG}:ro", image,
         "backfill-views", "--skip-history",
     ], capture_output=True, text=True, timeout=600, check=False)
-    if result.returncode or not re.fullmatch(r"cursor set to now for [0-9]+ users\s*", result.stdout):
-        raise RuntimeError("native_skip_history_failed")
+    verify_cursor_result(result)
     return "INITIALIZED"
 
 
@@ -62,6 +77,10 @@ if __name__ == "__main__":
         if len(sys.argv) != 4:
             raise ValueError("invalid_arguments")
         print("EROS_VIEW_CURSOR=" + initialize(Path(sys.argv[1]), sys.argv[2], sys.argv[3]))
+    except CursorCommandError as error:
+        # Defined above from a numeric exit code or a fixed category only.
+        print("EROS_VIEW_CURSOR=FAIL reason=" + str(error), file=sys.stderr)
+        sys.exit(1)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         # Never print config contents, environment, subprocess output or DSNs.
         print("EROS_VIEW_CURSOR=FAIL reason=" + type(error).__name__, file=sys.stderr)
