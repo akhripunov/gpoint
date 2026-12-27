@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { createErosEngineClient, ErosAdapterError, erosGenomeCardFor, erosIdentityFor } from '../../apps/api/src/eros-adapter.ts';
+import { createErosEngineClient, ErosAdapterError, erosGenomeCardFor, erosIdentityFor, isSyntheticErosPair } from '../../apps/api/src/eros-adapter.ts';
 
 const requireApi = createRequire(new URL('../../apps/api/package.json', import.meta.url));
 const { PrismaClient } = requireApi('@prisma/client');
@@ -97,9 +97,9 @@ async function assertStockGenomeWriteIdempotency() {
   assert.match(expected ?? '', /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   const client = createErosEngineClient(process.env);
   assert.ok(client);
-  assert.equal(await client.createGenome(expected, erosGenomeCardFor('Synthetic Eros Persona')), expected);
+  assert.equal(await client.createGenome(expected, erosGenomeCardFor('Eros Test Persona')), expected);
   console.log('LOCAL_E2E_STOCK_GENOME_POST_IDEMPOTENCY=PASS exact_uuid=YES');
-  const original = erosGenomeCardFor('Synthetic Eros Persona');
+  const original = erosGenomeCardFor('Eros Test Persona');
   const upgraded = { ...original, data: { ...original.data, art_metadata: { empathy: false, avoidant: false, cooking: true, setting: ['wizard_school', 'ancient'], species: 'angel', reading: 'love', fighting: 'dislike', camping: 'love', lucky: false, water: 'love' } } };
   assert.equal(upgraded.spec_version, '1.7.3');
   assert.equal(await client.updateGenome(expected, upgraded), expected);
@@ -133,7 +133,7 @@ async function connectSyntheticTelegramChannelAndProvisionGenome() {
     const method = url.pathname.split('/').at(-1);
     const requestBody = JSON.parse(String(init?.body ?? '{}'));
     let result;
-    if (method === 'getChat') result = { id: Number(telegramChatId), type: 'channel', title: 'Synthetic Eros Persona', username: 'eros_test_persona' };
+    if (method === 'getChat') result = { id: Number(telegramChatId), type: 'channel', title: 'Eros Test Persona', username: 'eros_test_persona' };
     else if (method === 'getMe') result = { id: 900000099 };
     else if (method === 'getChatMember' && String(requestBody.user_id) === '900000001') result = { status: 'administrator', can_manage_chat: true };
     else if (method === 'getChatMember') result = { status: 'administrator', can_post_messages: true };
@@ -145,14 +145,14 @@ async function connectSyntheticTelegramChannelAndProvisionGenome() {
     const controller = new TelegramChannelVerificationController();
     await db.creator.create({
       data: {
-        id: '20000000-0000-4000-8000-000000000002', displayName: 'Synthetic Eros Persona', slug: 'eros-test-persona',
+        id: '20000000-0000-4000-8000-000000000002', displayName: 'Eros Test Persona', slug: 'eros-test-initial',
         profile: { create: { status: 'DRAFT', bio: 'Synthetic local E2E persona', tagsJson: '[]' } },
         owners: { create: { userId } },
       },
     });
     const result = await controller.myChatMember({ 'x-telegram-webhook-secret': process.env.TELEGRAM_WEBHOOK_SECRET }, {
       updateId: 900000002, from: { id: 900000001 },
-      chat: { id: telegramChatId, type: 'channel', title: 'Synthetic Eros Persona', username: 'eros_test_persona' },
+      chat: { id: telegramChatId, type: 'channel', title: 'Eros Test Persona', username: 'eros_test_persona' },
       old_chat_member: { status: 'left' },
       new_chat_member: { status: 'administrator', can_post_messages: true, can_manage_chat: true },
     });
@@ -196,7 +196,11 @@ async function connectSyntheticTelegramChannelAndProvisionGenome() {
     }
     const owner = await db.creatorOwner.findFirst({ where: { userId }, include: { creator: { include: { profile: true } } } });
     assert.ok(owner?.creator, 'verified channel connection creates and owns the Creator');
-    assert.equal(owner.creator.slug, 'synthetic-eros-persona', 'first channel connection assigns the channel-title slug');
+    assert.equal(owner.creator.slug, 'eros-test-persona', 'first channel connection assigns the channel-title slug');
+    const syntheticUser = await db.user.findUnique({ where: { id: userId }, select: { telegramUsername: true } });
+    assert.ok(syntheticUser && isSyntheticErosPair(syntheticUser, {
+      slug: owner.creator.slug, profileStatus: owner.creator.profile?.status ?? '',
+    }), 'connected fixture must satisfy the unchanged synthetic chat security policy');
     assert.match(owner.creator.profile.erosGenomeId, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     creator = owner.creatorId;
     process.env.EROS_TEST_EXPECTED_GENOME_ID = owner.creator.profile.erosGenomeId;

@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { channelSlug } from '../../apps/api/src/telegram-channel-slug.ts';
 import {
   validateDockerEndpoint,
   validateErosImageInspection,
@@ -428,7 +429,7 @@ test('the local fixture provisions through the stock genome-write API and verifi
   assert.match(runner, /LOCAL_E2E_GPOINT_GENOME_MAPPING=PASS/);
   assert.match(compose, /GENOME_WRITE_SECRET: \$\{EROS_TEST_GENOME_WRITE_SECRET/);
   assert.match(compose, /EROS_GENOME_WRITE_SECRET: \$\{EROS_TEST_GENOME_WRITE_SECRET/);
-  assert.match(e2e, /createGenome\(expected, erosGenomeCardFor\('Synthetic Eros Persona'\)\)/);
+  assert.match(e2e, /createGenome\(expected, erosGenomeCardFor\('Eros Test Persona'\)\)/);
   assert.match(e2e, /TelegramChannelVerificationController/);
   assert.match(e2e, /myChatMember/);
   assert.match(e2e, /LOCAL_E2E_TELEGRAM_CHANNEL_CONNECT=PASS/);
@@ -750,4 +751,16 @@ test('release E2E reuses built Core and a pinned Worker base without Docker buil
   for (const line of runner.split('\n').filter(line => /^compose (?:--profile worker )?up /.test(line))) {
     assert.match(line, /--no-build/);
   }
+});
+
+
+test('connected synthetic channel title retains the guarded Eros test slug', () => {
+  const runner = readFileSync(new URL('local-test-e2e.mjs', directory), 'utf8');
+  const titles = [...runner.matchAll(/title: '([^']+)', username: 'eros_test_persona'/g)].map(match => match[1]);
+  assert.equal(titles.length, 2, 'both Telegram metadata paths use the same fixture');
+  assert.equal(titles[0], titles[1]);
+  const slug = channelSlug(titles[0]);
+  assert.match(slug, /^eros-test-[a-z0-9-]{2,48}$/i);
+  assert.ok(runner.includes("owner.creator.slug, '" + slug + "'"), 'E2E checks the actual assigned slug');
+  assert.match(runner, /isSyntheticErosPair\(syntheticUser,/);
 });
