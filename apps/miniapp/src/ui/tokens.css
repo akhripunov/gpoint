@@ -929,6 +929,16 @@ body{background:radial-gradient(ellipse 500px 370px at 100% 54%,rgba(112,61,41,.
 .model-profile-album-cell{display:block;min-width:0;min-height:0;overflow:hidden}
 .model-profile-album-mark{position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;gap:4px;padding:4px 6px;border-radius:6px;background:rgba(9,9,10,.78);color:#fff;font:600 11px/15px Inter,system-ui,sans-serif;pointer-events:none}
 .model-profile .model-profile-video-mark{position:absolute;top:5px;right:5px;display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:6px;background:rgba(9,9,10,.78);color:#fff;font:600 10px/13px Inter,system-ui,sans-serif}
+/* Profile grid follows the portrait media proportions used by the profile gallery. */
+.model-profile .model-profile-content-grid{--profile-grid-gutter:16px;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:2px!important;margin-inline:calc(-1 * var(--profile-grid-gutter))!important}
+.model-profile .model-profile-content-grid .model-profile-tile{aspect-ratio:3/4!important;border:0;border-radius:0!important}
+.model-profile .model-profile-content-grid .model-profile-tile-media,.model-profile .model-profile-content-grid .model-profile-album-preview{display:block;width:100%;height:100%}
+.model-profile .model-profile-content-grid .model-profile-album-cell{width:100%;height:100%}
+.model-profile .model-profile-content-grid .model-profile-album-cell:not(:first-child){display:none}
+.model-profile .model-profile-content-grid :is(.model-profile-album-mark,.model-profile-video-mark){top:6px;right:6px;padding:2px;border:0;background:transparent;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+.model-profile .model-profile-content-grid :is(.model-profile-album-count,.model-profile-video-label){display:none}
+.model-profile .model-profile-content-grid .model-profile-tile:focus-visible{outline:2px solid var(--gpoint-accent-primary);outline-offset:-2px}
+@media(max-width:380px){.model-profile-screen .model-profile-content-grid{--profile-grid-gutter:12px}}
 .model-profile .model-profile-content-list{grid-template-columns:1fr!important;gap:9px!important}
 .model-profile .model-profile-content-list .model-profile-tile{aspect-ratio:1.4!important}
 .model-profile-about{margin:18px 0 8px;padding:12px 14px;border:1px solid rgba(205,199,196,.2);border-radius:14px;background:linear-gradient(135deg,#121214,#0b0c0e);color:#d2ced0}

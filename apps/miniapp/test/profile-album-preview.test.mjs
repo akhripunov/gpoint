@@ -40,3 +40,16 @@ test('album previews show up to four items while retaining the total count', () 
     assert.match(html, new RegExp(`aria-label="Creator · ${count} media items"`));
   }
 });
+
+test('profile tiles retain accessible media labels when grid captions are hidden', () => {
+  const video = renderToStaticMarkup(createElement(ModelProfileTile, {
+    src: '/video.mp4', kind: 'VIDEO', name: 'Creator', href: '/reel/1',
+  }));
+  assert.match(video, /aria-label="Creator reel"/);
+  assert.match(video, /class="model-profile-video-label">Reel</);
+  const album = renderToStaticMarkup(createElement(ModelProfileTile, {
+    src: '/image.jpg', name: 'Creator', mediaCount: 3, href: '/post/1',
+  }));
+  assert.match(album, /aria-label="Creator · 3 media items"/);
+  assert.match(album, /class="model-profile-album-count">3</);
+});

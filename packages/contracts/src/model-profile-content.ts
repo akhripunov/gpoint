@@ -17,7 +17,7 @@ export function ModelProfileTile({ src, kind, name, caption, href, children, pre
     if (!src) media = h('p', null, caption || 'Post');
     else if (kind === 'VIDEO') media = h('span', { className: 'model-profile-tile-media' },
       h('video', { src, muted: true, playsInline: true, preload: 'metadata', onLoadedMetadata:(e:React.SyntheticEvent<HTMLVideoElement>)=>{ const video=e.currentTarget; if(Number.isFinite(video.duration) && video.duration>0.1) video.currentTime=0.1; }, 'aria-label': caption || name + ' reel' }),
-      h('span', { className: 'model-profile-video-mark', 'aria-hidden': true }, h(Play, { size: 13, fill: 'currentColor' }), 'Reel'));
+      h('span', { className: 'model-profile-video-mark', 'aria-hidden': true }, h(Play, { size: 13, fill: 'currentColor' }), h('span', { className: 'model-profile-video-label' }, 'Reel')));
     else media = h('img', { src, alt: caption || name + ' post', loading: 'lazy' });
   }
   const props = { className: 'model-profile-tile' + (!src ? ' model-profile-text-tile' : '') };
@@ -31,7 +31,7 @@ export function ModelProfileTile({ src, kind, name, caption, href, children, pre
   const content = mediaCount > 1 ? h(Fragment, null, preview, h('span', {
     className: 'model-profile-album-mark',
     'aria-label': mediaCountLabel ?? `${mediaCount} media items`,
-  }, h(Layers2, { size: 15, 'aria-hidden': true }), mediaCount)) : media;
+  }, h(Layers2, { size: 15, 'aria-hidden': true }), h('span', { className: 'model-profile-album-count' }, mediaCount))) : media;
   const label = mediaCount > 1 ? `${name} · ${mediaCountLabel ?? `${mediaCount} media items`}` : undefined;
   return href ? h('a', { ...props, href, 'aria-label': label }, content)
     : onOpen ? h('button', { ...props, type: 'button', onClick: onOpen, 'aria-label': label }, content)
