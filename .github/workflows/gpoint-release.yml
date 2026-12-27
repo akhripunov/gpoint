@@ -1180,12 +1180,14 @@ jobs:
             echo "prisma_migrations=$prisma_migrations"
             echo "prisma_checksums=$prisma_checksums"
           } >> "$GITHUB_OUTPUT"
-      # One-shot recovery for the owner-approved failed release 52102193513.
+      # One-shot scoped retirement for the owner-approved failed release 52106306200.
       # Never run cache removal on unrelated releases or rollback.
       - name: Recover GPoint image cache capacity before database changes
-        if: inputs.mode != 'rollback' && github.event_name == 'push' && github.event.before == 'df5aec7943d2050a4aff411d7e015a7edab4971f'
+        if: inputs.mode != 'rollback' && github.event_name == 'push' && github.event.before == 'ff7fa5bde886ed2e853a82f39158a8d872a10111'
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASELINE_ROLE_INVENTORY: ${{ steps.topology.outputs.GPOINT_BASELINE_ROLE_INVENTORY }}
+          PROTECTED_SUCCESS_REVISIONS: "2d6b751f2465ad0069188b4ea2aa198d8cf390da,bf2de1811ff0ecb9d46ddf5d08d73e726646c731,da413888332725341cb394d8515d506633fb66a5,47c214220b0b3050f57055c6745229bd1b8510de,0546106ec54772c0b9b6891428c048d22f3d5091,d49df3caf11172f99cf06bc43d5e8fc80c5ef55b,ab7d41339da8838f7a18d8cbd3e82ffc607d679a,1ebefa748849a3ffedab73b7b9011d1e90e8afd9,511b609566a99cd079a0aed7db77ce071a3fd37a,b6e4789c218a42af0c99f44e4c15bcbe40d9b32e,bbb389252e5cc8d5fcb162564efe169e4c24af7b,9056db73babc8be423b34bde26a3f288bd488ba2,01c54d1a494a4b56cf3668e81998f146b27bde99,813afe0df07cfed3fe0ef61efcda29719794fb61,84499eb835ed8c4fdc73194b385ce79b30c1b003,13ef4462fb9cd3eba853256717dd8acb67e5de12,ff9d08089b9f9e06c5971dfe54c9cf7967dc2aa8,b31f104e8aa021adc51f129a54de582664fe4cb6,88eb8e1d3bcef27e61f9fe5bd47bf6cc1da3552c,c65fd273fe0a0632fe14d3705d521f8b38bc06b6,a147dce942dc25a948c29587c85ccdebb4b50575,6d7ace1426165099851162ce3c1f7ce9aa87cd11,67fa94237af93535908e2ccf531d304440f683de,bbce44290e4122eaf56d23e457ae96455105a9b1,806f9efa43da30ecd060da827271a9b13cf42d56"
           APP_DIGEST: ${{ needs.build.outputs.app_digest }}
           MINIAPP_DIGEST: ${{ needs.build.outputs.miniapp_digest }}
           EROS_DIGEST: ${{ needs.build.outputs.eros_digest }}
@@ -1194,6 +1196,9 @@ jobs:
           for digest in "$APP_DIGEST" "$MINIAPP_DIGEST" "$EROS_DIGEST"; do
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           done
+          baseline_b64="$(printf '%s' "$BASELINE_ROLE_INVENTORY" | base64 -w0)"
+          [[ "$baseline_b64" =~ ^[A-Za-z0-9+/=]+$ ]]
+          [[ "$PROTECTED_SUCCESS_REVISIONS" =~ ^[0-9a-f,]+$ ]]
           stage="/run/gpoint-image-cache-recovery-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" install -d -o root -g root -m 0700 "$stage"
           trap 'ssh -T "root@${GPOINT_PRODUCTION_HOST}" rm -rf -- "$stage"' EXIT
@@ -1202,7 +1207,8 @@ jobs:
           ssh -T "root@${GPOINT_PRODUCTION_HOST}" env DOCKER_CONFIG="$stage" python3 - \
             "ghcr.io/akhripunov/gpoint-runtime@$APP_DIGEST" \
             "ghcr.io/akhripunov/gpoint-miniapp@$MINIAPP_DIGEST" \
-            "ghcr.io/akhripunov/gpoint-eros@$EROS_DIGEST" < scripts/gpoint-image-cache-recovery.py
+            "ghcr.io/akhripunov/gpoint-eros@$EROS_DIGEST" --retired-containers \
+            "$baseline_b64" "$PROTECTED_SUCCESS_REVISIONS" < scripts/gpoint-image-cache-recovery.py
       - name: Verify Eros production prerequisites before any database mutation
         id: eros_prereq
         if: ((steps.component_plan.outputs.deploy_eros == 'true') && inputs.mode != 'rollback')
