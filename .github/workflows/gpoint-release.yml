@@ -1179,6 +1179,29 @@ jobs:
             echo "prisma_migrations=$prisma_migrations"
             echo "prisma_checksums=$prisma_checksums"
           } >> "$GITHUB_OUTPUT"
+      # One-shot recovery for the owner-approved failed release 52102193513.
+      # Never run cache removal on unrelated releases or rollback.
+      - name: Recover GPoint image cache capacity before database changes
+        if: inputs.mode != 'rollback' && github.event_name == 'push' && github.event.before == '877e7a410077255a4c1d0af0a3f6b49a67a7fb28'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_DIGEST: ${{ needs.build.outputs.app_digest }}
+          MINIAPP_DIGEST: ${{ needs.build.outputs.miniapp_digest }}
+          EROS_DIGEST: ${{ needs.build.outputs.eros_digest }}
+        run: |
+          set -euo pipefail
+          for digest in "$APP_DIGEST" "$MINIAPP_DIGEST" "$EROS_DIGEST"; do
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          done
+          stage="/run/gpoint-image-cache-recovery-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ssh -T "root@${GPOINT_PRODUCTION_HOST}" install -d -o root -g root -m 0700 "$stage"
+          trap 'ssh -T "root@${GPOINT_PRODUCTION_HOST}" rm -rf -- "$stage"' EXIT
+          printf '%s' "$GHCR_TOKEN" | ssh -T "root@${GPOINT_PRODUCTION_HOST}" \
+            "DOCKER_CONFIG='$stage' docker login ghcr.io --username '$GITHUB_ACTOR' --password-stdin" >/dev/null
+          ssh -T "root@${GPOINT_PRODUCTION_HOST}" env DOCKER_CONFIG="$stage" python3 - \
+            "ghcr.io/akhripunov/gpoint-runtime@$APP_DIGEST" \
+            "ghcr.io/akhripunov/gpoint-miniapp@$MINIAPP_DIGEST" \
+            "ghcr.io/akhripunov/gpoint-eros@$EROS_DIGEST" < scripts/gpoint-image-cache-recovery.py
       - name: Verify Eros production prerequisites before any database mutation
         id: eros_prereq
         if: ((steps.component_plan.outputs.deploy_eros == 'true') && inputs.mode != 'rollback')
