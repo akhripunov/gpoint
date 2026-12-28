@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "amendment_id": "e2e-copy-20261228-001",
+  "project": "gpoint",
+  "authorization_id": "gpoint-me83-content-filters-20261228-001",
+  "source_instruction_identifier": "OWNER_ME83_CONTENT_FILTERS_RELEASE_20261228",
+  "owner_decision": "OWNER requested release of both Creator Content changes. The failed hosted E2E requires updating the two acceptance-test files to assert the approved UI; no runtime behavior or release gates are changed.",
+  "original_authorization_record_blob_sha": "e0e6178084c18f2ec6dd204be119cb584aa3253f",
+  "scope_additions": [
+    {
+      "path": "tests/e2e/helpers.ts",
+      "source_commit_sha": "f6338441ccc39329fc6f610597e719b868209ca4",
+      "patch_sha256": "86ef09fce903f48c0d18f12e2f640adcda5291abde106c1b88aee38b495b4373",
+      "result_file_sha256": "2b09480c4bface341ec9c80e694273d2a7056fd0ab2fe5fd65da3addcb79d764",
+      "result_blob_sha": "de147bdb3e6c0ae46b1db344c99a21798a793682"
+    },
+    {
+      "path": "tests/e2e/happy-path.spec.ts",
+      "source_commit_sha": "f6338441ccc39329fc6f610597e719b868209ca4",
+      "patch_sha256": "50836c7ac38a8a032e45c899c3352e516ccdfa01ea2e2e999bb881eca30330ad",
+      "result_file_sha256": "430e174efb9ca34fd0e55b876e752d4ff092c6a356c0049ca002c821ee28c61d",
+      "result_blob_sha": "eba64ca3a3759fe4f2e3d89d1ec7c953ea1cd505"
+    }
+  ],
+  "amendment_commitment_sha256": "3bfffb0b91e50cb7f9fe83e2a482536988c8af76b495ab1a0f6984b57b5db572"
+}
