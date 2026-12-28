@@ -49,3 +49,21 @@ reconciliation. Check the actual Telegram topic or message before changing
 state. Never blindly resend or create another topic. When changing the
 support group, reconcile open tickets from the previous group before moving
 them. No automatic cross-group delivery is performed.
+
+## Owner bot report
+
+The existing GPoint bot accepts `/admin` in a private chat. The API checks the
+authenticated bot's webhook secret and the exact numeric Telegram sender ID
+against `GPOINT_ADMIN_REPORT_OWNER_TELEGRAM_ID` in the API environment. Missing
+or malformed configuration disables access. Other users and groups receive no
+report. Set the value through the normal protected environment configuration
+during an authorized release. Never commit the ID or webhook secret.
+
+The report uses Moscow calendar days. User and model visits use the last
+recorded authenticated visit, with models counted through their OWNER account.
+Model totals include approved non-test profiles. Dialogs are distinct sessions
+with recorded committed Points or revenue events plus legacy user-message
+archives. Native sessions without those records are not included. Trial
+conversion counts distinct users whose first recorded trial began at least
+72 hours ago and who have a non-refunded production subscription period.
+Payments today count confirmed Stars charges, including charges later refunded.

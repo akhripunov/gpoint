@@ -6,6 +6,7 @@ test('production bot internal endpoints require HTTPS and fixed path', () => {
   assert.equal(telegramInternalUrl('update', { baseUrl: 'http://api:3000/internal/telegram/update', production: true }), null);
   assert.equal(telegramInternalUrl('update', { baseUrl: 'https://api.example.test/api/internal/telegram/update', production: true })?.href, 'https://api.example.test/api/internal/telegram/update');
   assert.equal(telegramInternalUrl('codex-approve', { baseUrl: 'https://api.example.test/api/internal/telegram/update', production: true })?.href, 'https://api.example.test/api/auth/codex/telegram/codex-approve');
+  assert.equal(telegramInternalUrl('admin-summary', { baseUrl: 'https://api.example.test/api/internal/telegram/update', production: true })?.href, 'https://api.example.test/api/internal/telegram/admin-summary');
   assert.equal(telegramInternalUrl('chat-shared', { baseUrl: 'https://api.example.test/api/internal/telegram/update', production: true })?.href, 'https://api.example.test/api/internal/telegram/chat-shared');
   assert.equal(telegramInternalUrl('my-chat-member', { baseUrl: 'https://api.example.test/api/internal/telegram/update', production: true })?.href, 'https://api.example.test/api/internal/telegram/my-chat-member');
   assert.equal(telegramInternalUrl('stars/pre-checkout', { baseUrl: 'https://api.example.test/api/internal/telegram/update', production: true })?.href, 'https://api.example.test/api/telegram-stars/internal/pre-checkout');

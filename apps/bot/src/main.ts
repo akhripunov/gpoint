@@ -53,6 +53,27 @@ if (!token) {
     .then(() => console.info('[GPoint] Telegram Mini App menu button synchronized', { releaseShaPresent: Boolean(releaseSha) }))
     .catch(error => console.error('[GPoint] Telegram Mini App menu button sync failed', { reason: error instanceof Error ? error.message : 'UNKNOWN' }));
 
+  bot.command('admin', async ctx => {
+    if (ctx.chat.type !== 'private' || !ctx.from || ctx.chat.id !== ctx.from.id || !webhookSecret) return;
+    const url = telegramInternalUrl('admin-summary', { baseUrl: process.env.GPOINT_INGEST_URL, production });
+    if (!url) return;
+    try {
+      const response = await fetch(url, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+        headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': webhookSecret },
+        body: JSON.stringify({ telegramUserId: String(ctx.from.id) }),
+      });
+      // Unauthorized users receive no response, including in groups.
+      if (response.status === 404 || response.status === 401) return;
+      if (response.status === 503) { await ctx.reply('Сводка временно недоступна. Попробуйте позже.'); return; }
+      if (!response.ok) throw new Error('ADMIN_REPORT_UNAVAILABLE');
+      const result = await response.json() as { text?: unknown };
+      if (typeof result.text === 'string' && result.text.length <= 4096) await ctx.reply(result.text);
+    } catch {
+      console.error('[GPoint] admin report unavailable');
+    }
+  });
+
   bot.command('start', async ctx => {
     const payload = typeof ctx.match === 'string' ? ctx.match.trim() : '';
     if (payload.startsWith('codex_')) {
