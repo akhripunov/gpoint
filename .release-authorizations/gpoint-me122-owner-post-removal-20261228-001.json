@@ -1,0 +1,122 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me122-owner-post-removal-20261228-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME122_RELEASE_20261228",
+  "owner_task_reference": "OWNER requested deletion restricted to the supplied owner account, then requested deployment of the prepared ME-122 candidate. Approval of the final SHA including this risk contract is required before publication.",
+  "task": "Release owner-only post removal with durable audit and reimport protection.",
+  "production_baseline_sha": "f4ec6b408933b2f8cfabe982b209e7189425771f",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me122-owner-post-removal-20261228-001.json",
+    "apps/api/package.json",
+    "apps/api/src/creator-platform.ts",
+    "apps/api/src/main.ts",
+    "apps/api/src/owner-post-removal.ts",
+    "apps/api/src/smart-import-processor.ts",
+    "apps/api/src/smart-import-queue.ts",
+    "apps/api/src/telegram-ingestion.ts",
+    "apps/api/test/owner-post-removal.integration.test.ts",
+    "apps/api/test/owner-post-removal.test.ts",
+    "apps/miniapp/src/api/client.ts",
+    "apps/miniapp/src/i18n/ru.json",
+    "apps/miniapp/src/post-card.tsx",
+    "tests/browser-smoke/miniapp-mocks.ts",
+    "tests/browser-smoke/owner-post-removal.spec.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact production baseline, full scoped diff, clean checkout, hosted Tests, immutable Build/GHCR, protected Deploy and Runtime Verify.",
+    "Verify only the single configured OWNER can remove posts; unauthenticated and other accounts fail closed. Verify audit, idempotency, hidden public views and reimport denial.",
+    "Verify existing GPoint and Telegram originals, health and financial data are preserved; no schema or secret changes."
+  ],
+  "exclusions": [
+    "No changes to credentials, general admin roles, payments, Eros, database schema, or unrelated features. Telegram originals remain unchanged."
+  ],
+  "risk_contracts": {
+    "security": {
+      "allowed_paths": [
+        "apps/api/package.json",
+        "apps/api/src/creator-platform.ts",
+        "apps/api/src/main.ts",
+        "apps/api/src/owner-post-removal.ts",
+        "apps/api/src/smart-import-processor.ts",
+        "apps/api/src/smart-import-queue.ts",
+        "apps/api/src/telegram-ingestion.ts",
+        "apps/api/test/owner-post-removal.integration.test.ts",
+        "apps/api/test/owner-post-removal.test.ts",
+        "apps/miniapp/src/api/client.ts",
+        "apps/miniapp/src/i18n/ru.json",
+        "apps/miniapp/src/post-card.tsx",
+        "tests/browser-smoke/miniapp-mocks.ts",
+        "tests/browser-smoke/owner-post-removal.spec.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "f4ec6b408933b2f8cfabe982b209e7189425771f",
+      "risk_description": "Introduce a privileged post-removal endpoint restricted to the single existing configured OWNER, with server-side session verification and durable audit. No broad admin grants or secret changes.",
+      "required_gates": [
+        "Verify exact production baseline, full scoped diff, clean checkout, hosted Tests, immutable Build/GHCR, protected Deploy and Runtime Verify.",
+        "Verify only the single configured OWNER can remove posts; unauthenticated and other accounts fail closed. Verify audit, idempotency, hidden public views and reimport denial.",
+        "Verify existing GPoint and Telegram originals, health and financial data are preserved; no schema or secret changes."
+      ],
+      "backup_plan": "Preserve verified prior immutable Core and Mini App image digests and configuration; use canonical backup safeguards. No schema changes.",
+      "rollback_plan": "Use canonical protected rollback to verified prior compatible Core/Mini App images and configuration; reconcile actual runtime first and retain moderation audit and hidden posts.",
+      "stop_conditions": [
+        "Stop on owner identity mismatch, access leakage, unexpected baseline or scope, failed mandatory gates, concurrent release or ambiguous Apply.",
+        "Stop if removed posts become public again or rollback would expose removed posts; reconcile before recovery."
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me122-owner-post-removal-20261228-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "f4ec6b408933b2f8cfabe982b209e7189425771f",
+      "risk_description": "Authorization metadata only; no workflow, host, or infrastructure changes.",
+      "required_gates": [
+        "Verify exact production baseline, full scoped diff, clean checkout, hosted Tests, immutable Build/GHCR, protected Deploy and Runtime Verify.",
+        "Verify only the single configured OWNER can remove posts; unauthenticated and other accounts fail closed. Verify audit, idempotency, hidden public views and reimport denial.",
+        "Verify existing GPoint and Telegram originals, health and financial data are preserved; no schema or secret changes."
+      ],
+      "backup_plan": "Preserve verified prior immutable Core and Mini App image digests and configuration; use canonical backup safeguards. No schema changes.",
+      "rollback_plan": "Use canonical protected rollback to verified prior compatible Core/Mini App images and configuration; reconcile actual runtime first and retain moderation audit and hidden posts.",
+      "stop_conditions": [
+        "Stop on owner identity mismatch, access leakage, unexpected baseline or scope, failed mandatory gates, concurrent release or ambiguous Apply.",
+        "Stop if removed posts become public again or rollback would expose removed posts; reconcile before recovery."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "e8b78c9b6ea4af029bfe8ef040f5a3f7cc98f2fb0d1d2a1acd1daaea3055f0f8"
+}
