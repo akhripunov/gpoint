@@ -5,7 +5,7 @@ import { translateFor, resolveLanguage, setLanguage, tr, formatNumber, formatDat
 
 test('automatic detection and manual preference precedence', () => {
   assert.deepEqual(supportedLanguages, ['en', 'ru']);
-  assert.equal(resolveLanguage(null, 'ru-RU', 'ru-RU'), 'ru');
+  assert.equal(resolveLanguage(null, 'ru-RU'), 'ru');
   assert.equal(resolveLanguage(null, 'de'), 'en');
   assert.equal(resolveLanguage('en', 'ru'), 'en');
   assert.equal(resolveLanguage('ru', 'en'), 'ru');
@@ -37,16 +37,17 @@ test('import removal actions and errors follow the selected language', () => {
 test('age gate follows Telegram and preserves explicit language preference', () => {
   const key = 'Confirm that you are at least 18. This is self-attestation, not document verification.';
   assert.equal(translateFor(resolveLanguage(null, 'en'), key), key);
-  assert.match(translateFor(resolveLanguage(null, 'ru', 'ru'), key), /^Подтвердите/);
+  assert.match(translateFor(resolveLanguage(null, 'ru'), key), /^Подтвердите/);
   assert.equal(translateFor(resolveLanguage('en', 'ru'), 'I am 18+'), 'I am 18+');
   assert.equal(translateFor(resolveLanguage('ru', 'en'), 'I am 18+'), 'Мне 18+');
   assert.equal(translateFor(resolveLanguage(null, 'de'), 'I am 18+'), 'I am 18+');
 });
 
-test('automatic language resolves Telegram and device disagreement while respecting manual choice', () => {
-  for (const [telegram, device, expected] of [
-    ['ru', 'ru', 'ru'], ['en', 'en', 'en'], ['ru', 'en-US', 'en'], ['en', 'ru-RU', 'en']
-  ]) assert.equal(resolveLanguage(null, telegram, device), expected);
-  assert.equal(resolveLanguage('ru', 'en', 'en'), 'ru');
-  assert.equal(resolveLanguage('en', 'ru', 'ru'), 'en');
+test('automatic language uses only the current Telegram code, with English as fallback', () => {
+  for (const [telegram, expected] of [
+    ['ru', 'ru'], ['ru-RU', 'ru'], ['en-US', 'en'], ['es', 'en'], [undefined, 'en'], [null, 'en']
+  ]) assert.equal(resolveLanguage(null, telegram), expected);
+  assert.equal(resolveLanguage('ru', 'en'), 'ru');
+  assert.equal(resolveLanguage('en', 'ru'), 'en');
+  assert.equal(resolveLanguage('ru', undefined), 'ru');
 });

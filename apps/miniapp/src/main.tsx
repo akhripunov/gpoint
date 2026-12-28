@@ -8,7 +8,7 @@ import { PostCard } from "./post-card";
 import { shouldRetryFeed, feedRetryDelay } from "./feed-retry.js";
 import { ChannelConnection } from "./channel-connection";
 import { NativeChannelRecovery, SavedChannelRecovery } from "./saved-channel-recovery";
-import { translateFor, tr, resolveLanguage, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
+import { translateFor, tr, resolveLanguage, getTelegramLanguageCode, setLanguage, getLanguage, type AppLanguage, type LanguagePreference, supportedLanguages } from "./i18n";
 import { updateAppLanguage } from "./api/client";
 import "./boot-diagnostics";
 import { installTelegramViewport } from "./telegram-viewport.js";
@@ -1135,11 +1135,11 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   const [chatSlug, setChatSlug] = useState(initialMessagesRoute?.screen === "chat" ? initialMessagesRoute.slug : window.history.state?.profileOrigin === "chat" && initialRoute.screen === "profile" ? initialRoute.handle : "");
   const user = initialUser;
   const [language, setUiLanguage] = useState<AppLanguage>(() => {
-    const lang = resolveLanguage(initialUser?.appLanguage, (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? initialUser?.languageCode);
+    const lang = resolveLanguage(initialUser?.appLanguage, getTelegramLanguageCode());
     setLanguage(lang); return lang;
   });
   const [languagePreference, setLanguagePreference] = useState<LanguagePreference>(initialUser?.appLanguage ?? null);
-  const telegramLanguage = (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? initialUser?.languageCode;
+  const telegramLanguage = getTelegramLanguageCode();
   const changeLanguage = async (lang: LanguagePreference) => {
     const previous = getLanguage();
     const previousPreference = languagePreference;
@@ -1541,7 +1541,7 @@ function AuthenticatedApp() {
     auth()
       .then((authenticatedUser) => {
         markBootStage("AUTH_SUCCESS", { creatorProfileStatus: "unknown", channelStatus: "unknown" });
-        const resolvedLanguage = resolveLanguage(authenticatedUser?.appLanguage, (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.language_code ?? authenticatedUser?.languageCode);
+        const resolvedLanguage = resolveLanguage(authenticatedUser?.appLanguage, getTelegramLanguageCode());
         setLanguage(resolvedLanguage);
         setGateLanguage(resolvedLanguage);
         setUser(authenticatedUser);
