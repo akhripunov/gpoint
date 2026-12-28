@@ -1078,7 +1078,7 @@ function CreatorContentManager({ onSettings }: { onSettings: () => void }) {
 
   return <section className="imported-content" aria-label={tr("Imported Content")}>
     <header className="imported-content-heading"><p>{tr("Posts and reels imported from Telegram.")}</p></header>
-    <div className="imported-content-stats" role="group" aria-label={tr("Filter imported content")}>
+    <div className="imported-content-stats" role="group" aria-label={tr("Imported content totals")}>
       {([["ALL", "Total imported", stats?.totalImported], ["POSTS", "Posts", stats?.posts], ["REELS", "Reels", stats?.reels], ["ATTENTION", "Needs attention", stats?.attention]] as const).map(([value, label, total]) =>
         <button key={value} type="button" className={`imported-content-stat${filter === value ? " is-active" : ""}`} aria-pressed={filter === value} aria-label={tr(label)} onClick={() => setFilter(value)}>
           <strong>{count(total)}</strong><span>{tr(label)}</span>
