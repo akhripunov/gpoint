@@ -1164,11 +1164,27 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
   );
   const [referralReturn, setReferralReturn] = useState<{ screen: Screen; accountView: "profile" | "creator" }>({ screen: "account", accountView: "profile" });
   const pageRef = useRef<HTMLElement>(null);
+  const logoNavigationPending = useRef(false);
+  const scrollFeedToTop = () => {
+    const page = pageRef.current;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    if (page && ["auto", "scroll"].includes(getComputedStyle(page).overflowY)) {
+      page.scrollTo({ top: 0, behavior });
+    } else {
+      window.scrollTo({ top: 0, behavior });
+    }
+  };
   useLayoutEffect(() => {
     if (screen === "account" || document.documentElement.matches(":is([data-telegram-fullscreen], [data-telegram-webview])")) {
       pageRef.current?.scrollTo({ top: 0, behavior: "instant" });
     }
   }, [screen, slug, accountView, linkedPostId]);
+  useLayoutEffect(() => {
+    if (logoNavigationPending.current && screen === "for-you" && !linkedPostId) {
+      logoNavigationPending.current = false;
+      scrollFeedToTop();
+    }
+  }, [screen, linkedPostId]);
   const initialStartHandle = modelHandleFromStartParam(launchStartParam);
   useEffect(() => {
     const post = launchStartParam?.match(/^post_([a-zA-Z0-9_-]{1,128})$/)?.[1];
@@ -1282,6 +1298,14 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     setLinkedPostId(null);
     setScreen("for-you");
   };
+  const openHomeFromLogo = () => {
+    if (screen === "for-you" && !linkedPostId) {
+      scrollFeedToTop();
+      return;
+    }
+    logoNavigationPending.current = true;
+    navigate("for-you");
+  };
   const openChatProfile = (handle: string) => {
     setSlug(handle);
     window.history.pushState({ gpoint: true, modelHandle: handle, profileOrigin: "chat" }, "", miniAppModelProfilePath(handle));
@@ -1327,7 +1351,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
       {creatorAccessQuery.isSuccess && !creatorAccessQuery.data?.creatorRegistered && <SavedChannelRecovery onConnected={finishSavedChannelRecovery} onAttention={showSavedChannelRecovery} />}
       {screen !== "chat" && screen !== "stars" && screen !== "invite-friends" && <GPointAppHeader
         className={`topbar${creatorWorkspace ? " creator-topbar" : ""}${messagesView ? " messages-root-header" : ""}`}
-        onHome={creatorWorkspace ? undefined : screen === "profile" ? backToFeed : () => navigate("for-you")}
+        onHome={openHomeFromLogo}
         logo={<GPointLogo variant="monogram" />}
         centered
       />}

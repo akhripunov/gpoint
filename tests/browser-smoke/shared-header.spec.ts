@@ -97,3 +97,42 @@ test("desktop Mini App uses the shared header background", async ({ page }) => {
   await expect(header).toHaveCSS("background-color", "rgb(5, 6, 7)");
   await expect(header).toHaveCSS("background-image", "none");
 });
+
+test("logo returns the Telegram feed to the top without reloading it", async ({ page }) => {
+  await installFullscreenMocks(page);
+  await page.goto("/");
+  const main = page.locator("main.page");
+  const logo = page.getByRole("button", { name: "GPoint home" });
+  await expect(page.getByRole("tab", { name: "For You" })).toBeVisible();
+  await main.evaluate(element => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "1600px";
+    element.appendChild(spacer);
+    element.scrollTop = 500;
+    (window as Window & { feedTestMarker?: boolean }).feedTestMarker = true;
+  });
+  await expect.poll(() => main.evaluate(el => el.scrollTop)).toBeGreaterThan(100);
+  await logo.click();
+  await expect.poll(() => main.evaluate(el => el.scrollTop)).toBe(0);
+  expect(await page.evaluate(() => (window as Window & { feedTestMarker?: boolean }).feedTestMarker)).toBe(true);
+  await page.getByRole("tab", { name: "Following" }).click();
+  await logo.click();
+  await expect(page.getByRole("tab", { name: "For You" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("logo returns the desktop document to the top with reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await installMiniAppBrowserMocks(page);
+  await page.goto("/");
+  await expect(page.getByRole("tab", { name: "For You" })).toBeVisible();
+  await page.locator("main.page").evaluate(element => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "1800px";
+    element.appendChild(spacer);
+    window.scrollTo(0, 500);
+  });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await page.getByRole("button", { name: "GPoint home" }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
