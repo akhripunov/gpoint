@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-language-resolution-20261228-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_LANGUAGE_RESOLUTION_RELEASE_20261228",
+  "owner_task_reference": "OWNER: «выкатывай» for the prepared Telegram language resolution scheme in ME-97. Local implementation reviewed at 86431ab388a69f6ae9c32e0735c62d756e449baa.",
+  "task": "Release the agreed manual preference, current Telegram language and English fallback order.",
+  "production_baseline_sha": "b5ff31d80462af5b31d709c62081126d35c0642c",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-language-resolution-20261228-001.json",
+    "apps/miniapp/src/i18n/index.ts",
+    "apps/miniapp/src/main.tsx",
+    "apps/miniapp/test/i18n.test.mjs",
+    "tests/e2e/i18n.spec.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Manual preference wins; automatic uses current Telegram language or English fallback.",
+    "Canonical hosted tests, protected Deploy and Runtime Verify pass."
+  ],
+  "exclusions": [
+    "No changes to payments, database, Eros, age eligibility, secrets or infrastructure behavior."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-language-resolution-20261228-001.json",
+        "apps/miniapp/src/i18n/index.ts",
+        "apps/miniapp/src/main.tsx",
+        "apps/miniapp/test/i18n.test.mjs",
+        "tests/e2e/i18n.spec.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "b5ff31d80462af5b31d709c62081126d35c0642c",
+      "risk_description": "Release authorization metadata, scoped client language resolution and tests. No infrastructure behavior changes.",
+      "required_gates": [
+        "Full diff within listed paths, clean candidate and exact production baseline.",
+        "Canonical hosted tests, immutable build, protected Deploy and Runtime Verify pass."
+      ],
+      "backup_plan": "Retain verified immutable rollback images and existing canonical backup safeguards. No database changes.",
+      "rollback_plan": "Use protected canonical rollback to verified prior images after read-only runtime reconciliation.",
+      "stop_conditions": [
+        "Baseline or scope drift, failed mandatory gate, ambiguous deployment or unexpected migration."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "state": "ACTIVE",
+  "owner_task_commitment_sha256": "6cfcd1c633db3367aadb50966637d1cf11f7a67a949f0b7e7329a028e8e15494"
+}
