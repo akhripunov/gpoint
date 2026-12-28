@@ -817,5 +817,9 @@
   "Access ended": "Доступ закончился",
   "Points details": "Информация о Points",
   "All plans include messaging during your access period. Invite friends to earn extra free access.": "Все тарифы включают переписку в течение срока доступа. Приглашайте друзей, чтобы получить дополнительное бесплатное время.",
-  "{remaining} / {limit} daily": "{remaining} / {limit} в день"
+  "{remaining} / {limit} daily": "{remaining} / {limit} в день",
+  "Delete post": "Удалить пост",
+  "Delete post?": "Удалить пост?",
+  "Post deleted": "Пост удалён",
+  "This removes the post from GPoint and the website. The original Telegram post will stay unchanged.": "Пост исчезнет из GPoint и с сайта. Оригинал в Telegram останется без изменений."
 }

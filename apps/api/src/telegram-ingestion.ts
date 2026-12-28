@@ -1,3 +1,4 @@
+import { lockPost, ownerRemovedPost } from './owner-post-removal.js';
 import { smartImportEnabled } from './smart-import-ai.js';
 import { enqueueSmartImport, supportedMedia } from './smart-import-queue.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -94,6 +95,10 @@ export class TelegramIngestionService {
     const data = { creatorId: channel.creatorId, type: staged.kind, caption: sanitized.text || null, sanitizedText: sanitized.text || null, sourceText: raw || null, sourceLanguage: 'und', source: 'TELEGRAM_CHANNEL', telegramChannelId: channel.id, telegramSourceChatId: chatId, telegramSourceUsername: channel.username, telegramMessageId: message.message_id, telegramMediaGroupId: message.media_group_id ?? null, telegramPublishedAt: message.date ? new Date(message.date * 1000) : null, telegramEditedAt: message.edit_date ? new Date(message.edit_date * 1000) : (isEdit ? new Date() : null), safetyClassification: safety.classification, safetyReason: safety.reason ?? null, ingestStatus: 'PENDING_MODERATION', status, publishedAt };
     const result = await withConnectedChannel(channel, async (tx, current) => {
       const currentPost = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: chatId, telegramMessageId: message.message_id } });
+      if (currentPost) {
+        await lockPost(tx, currentPost.id);
+        if (await ownerRemovedPost(tx, currentPost.id)) return { status: 'IGNORED', reason: 'owner-removed' };
+      }
       if (currentPost && !isEdit) return { status: 'DUPLICATE', postId: currentPost.id };
       if (currentPost?.telegramEditedAt && (!isEdit || (message.edit_date && currentPost.telegramEditedAt.getTime() > message.edit_date * 1000))) return { status: 'IGNORED', reason: 'stale-edit' };
       const asset = staged ? await tx.mediaAsset.update({ where: { id: staged.id, status: 'UPLOADING' }, data: {

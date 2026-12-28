@@ -214,3 +214,6 @@ export type CreatorReferralSummary = { available: boolean; link: string | null; 
   history: CreatorReferralHistoryPage['items']; historyNextCursor?: string | null; creators: { id: string; displayName: string }[] };
 export const creatorReferralSummary = () => request<CreatorReferralSummary>('/creator/me/referrals');
 export const creatorReferralHistory = (cursor?: string) => request<CreatorReferralHistoryPage>('/creator/me/referrals/history' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+
+export const ownerPostRemovalAccess = () => request<{allowed:boolean}>('/owner/post-removal/access');
+export const ownerRemovePost = (id:string) => request<{removed:boolean}>(`/owner/post-removal/${encodeURIComponent(id)}`, {method:'POST'});

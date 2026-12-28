@@ -1,3 +1,4 @@
+import { lockPost, ownerRemovedPost } from './owner-post-removal.js';
 import { createHash } from 'node:crypto';
 import type { TelegramChannelPost } from './telegram-ingestion.js';
 /** Local screening before any external request. Unmatched text is not proof
@@ -45,6 +46,12 @@ export async function enqueueSmartImport(db: any, m: TelegramChannelPost, edited
     await tx.$queryRaw`SELECT "id" FROM "TelegramChannel" WHERE "id" = ${channel.id} FOR UPDATE`;
     const current = await tx.telegramChannel.findUnique({ where: { id: channel.id } });
     if (!current || current.status !== 'CONNECTED' || current.telegramChatId !== String(m.chat.id)) return { status: 'IGNORED' };
+    const post = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: String(m.chat.id),
+      ...(m.media_group_id ? { telegramMediaGroupId: m.media_group_id } : { telegramMessageId: m.message_id }) }, select: { id: true } });
+    if (post) {
+      await lockPost(tx, post.id);
+      if (await ownerRemovedPost(tx, post.id)) return { status: 'IGNORED' };
+    }
     const key = { channelId: channel.id, chatId: String(m.chat.id), messageId: m.message_id, version };
     const existing = await tx.smartImportJob.findUnique({ where: { channelId_chatId_messageId_version: key } });
     if (existing) return { status: 'DUPLICATE' };

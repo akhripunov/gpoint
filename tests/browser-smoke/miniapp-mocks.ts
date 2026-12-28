@@ -88,7 +88,8 @@ export async function installMiniAppBrowserMocks(
     const items = Array.from({ length: 12 }, (_, index) => modelPost(index + 1));
     let data: unknown;
     let status = 200;
-    if (apiPath === "/auth/browser") {
+    if (apiPath === "/owner/post-removal/access") data = { allowed: false };
+    else if (apiPath === "/auth/browser") {
       if (options.browserAuthDelayMs) await new Promise((resolve) => setTimeout(resolve, options.browserAuthDelayMs));
       data = { accessToken: "browser-smoke-token" };
     }

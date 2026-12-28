@@ -1,3 +1,4 @@
+import { lockPost, ownerRemovedPost } from './owner-post-removal.js';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID, createHash } from 'node:crypto';
 import { SmartImportAnalysisError, SmartImportAnalyzer, smartImportEnabled } from './smart-import-ai.js';
@@ -272,6 +273,10 @@ export async function processSmartImport(id: string, deps: {
       const first = messages[0];
       const existing = await tx.post.findFirst({ where: { telegramChannelId: channel.id, telegramSourceChatId: initial.chatId,
         ...(initial.groupId ? { telegramMediaGroupId: initial.groupId } : { telegramMessageId: first.message_id }) }, include: { media: true } });
+      if (existing) {
+        await lockPost(tx, existing.id);
+        if (await ownerRemovedPost(tx, existing.id)) return null;
+      }
       const kinds = new Set(selected.map(m => m.mime));
       const data = { creatorId: channel.creatorId, source: 'TELEGRAM_CHANNEL', telegramChannelId: channel.id, telegramPublicationMode: current.publicationMode, telegramSourceChatId: initial.chatId,
         telegramSourceUsername: channel.username, telegramMessageId: first.message_id, telegramMediaGroupId: initial.groupId,

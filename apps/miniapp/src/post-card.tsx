@@ -1,11 +1,11 @@
 import { PostCardFrame, PostCommentPrompt, postMediaClassName } from "../../../packages/contracts/src/post-card-frame.js";
 import React, { useEffect, useRef, useState } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BlurHashImage } from "./blurhash-image";
-import { Heart, MessageCircle, Send, MoreHorizontal, EyeOff, UserRoundX, Flag, Share2, Link2 } from "lucide-react";
+import { Heart, MessageCircle, Send, MoreHorizontal, EyeOff, UserRoundX, Flag, Share2, Link2, Trash2 } from "lucide-react";
 import { AvatarImage, GPointDrawer, GPointMenu, useGPointToast } from "./ui";
 import { tr, getLanguage } from "./i18n";
-import { addPostComment, deletePostComment, postComments, reportContent, likePost, unlikePost, follow, setPreference, mediaUrl, engagement } from "./api/client";
+import { addPostComment, deletePostComment, postComments, reportContent, likePost, unlikePost, follow, setPreference, mediaUrl, engagement, ownerPostRemovalAccess, ownerRemovePost } from "./api/client";
 
 export function postLink(id: string) { return `https://t.me/gpointappbot?startapp=post_${encodeURIComponent(id)}`; }
 async function copyLink(id: string) { await navigator.clipboard.writeText(postLink(id)); }
@@ -76,6 +76,17 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
   const [count,setCount] = useState(post.commentsCount ?? 0);
   const [following,setFollowing] = useState(!!post.following);
   const [reportOpen,setReportOpen] = useState(false);
+  const [removeOpen,setRemoveOpen] = useState(false);
+  const [removed,setRemoved] = useState(false);
+  const removalAccess = useQuery({queryKey:["owner-post-removal-access"], queryFn:ownerPostRemovalAccess, staleTime:60_000, retry:false});
+  const removePost = useMutation({mutationFn:() => ownerRemovePost(post.id),
+    onSuccess:() => {
+      setRemoveOpen(false); setRemoved(true); toast.success(tr("Post deleted"));
+      void qc.invalidateQueries({predicate:q => ["feed","reels","posts","creator","linked-post","explore"].includes(String(q.queryKey[0]))});
+    },
+    onError:() => toast.error(tr("Something went wrong"))
+  });
+  useEffect(() => { setRemoved(false); setRemoveOpen(false); }, [post.id]);
   useEffect(() => {setLiked(!!post.likedByMe);setLikes(post.likesCount ?? 0);setCount(post.commentsCount ?? 0);setFollowing(!!post.following);}, [post.id,post.likedByMe,post.likesCount,post.commentsCount,post.following]);
   useEffect(() => { if (mode) void engagement(post.isReel ? "REEL_IMPRESSION" : "POST_IMPRESSION",post.isReel ? "REEL" : "POST",post.id, mode === "for-you" ? "FOR_YOU" : "FOLLOWING").catch(() => undefined); }, [post.id, post.isReel, mode]);
   const like = useMutation({mutationFn:(next:boolean) => next ? likePost(post.id) : unlikePost(post.id),
@@ -95,6 +106,7 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
       void navigator.share({url:postLink(post.id)}).catch((error:Error) => { if(error.name !== "AbortError") copy(); });
     } else copy();
   };
+  if (removed) return null;
   return <PostCardFrame label={`Post by ${post.creator?.displayName ?? "Creator"}`} header={<>
       <button type="button" className="post-creator" onClick={() => open?.(post.creator)} disabled={!open}>
         <AvatarImage src={post.creator?.avatarUrl} name={post.creator?.displayName ?? "Creator"} imageClassName="avatar tiny" fallbackClassName="avatar tiny" fallbackLength={2}/>
@@ -102,7 +114,8 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
       </button>
       {open && <button type="button" className="post-follow" disabled={followAction.isPending} onClick={() => followAction.mutate()}>{tr(following ? "Following" : "Follow")}</button>}
       <GPointMenu trigger={<button type="button" className="post-icon" aria-label={tr("Post actions")}><MoreHorizontal size={24}/></button>}
-        items={[{label:"Not interested",icon:<EyeOff size={19}/>,onSelect:() => preference.mutate(false)},{label:"Hide creator",icon:<UserRoundX size={19}/>,onSelect:() => preference.mutate(true)},{label:"Report",icon:<Flag size={19}/>,onSelect:() => setReportOpen(true)}]}/>
+        items={[{label:"Not interested",icon:<EyeOff size={19}/>,onSelect:() => preference.mutate(false)},{label:"Hide creator",icon:<UserRoundX size={19}/>,onSelect:() => preference.mutate(true)},{label:"Report",icon:<Flag size={19}/>,onSelect:() => setReportOpen(true)},
+          ...(removalAccess.data?.allowed ? [{label:"Delete post",icon:<Trash2 size={19}/>,destructive:true,onSelect:() => setRemoveOpen(true)}] : [])]}/>
     </>} media={<div className={postMediaClassName(post.media?.length ?? 0)}>
     {post.media?.map((m:any) => <div className="post-media" key={m.id}>{m.kind === "VIDEO"
       ? post.isReel && mode
@@ -118,6 +131,13 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
         items={[{label:"Share",icon:<Share2 size={19}/>,onSelect:share},{label:"Copy link",icon:<Link2 size={19}/>,onSelect:copy}]}/>
     </>} caption={<p className="post-caption" onClick={() => open?.(post.creator)}><strong>{post.creator?.displayName}</strong> {post.caption}</p>} footer={<><GPointDrawer title="Comments" className="post-comments-sheet" trigger={<PostCommentPrompt label={tr("Add a comment")}/>}>
       <PostComments id={post.id} onCount={delta => setCount((n: number) => Math.max(0,n+delta))}/>
+    </GPointDrawer>
+    <GPointDrawer title="Delete post?" open={removeOpen} onOpenChange={setRemoveOpen}>
+      <p>{tr("This removes the post from GPoint and the website. The original Telegram post will stay unchanged.")}</p>
+      <div className="gpoint-dialog-actions">
+        <button type="button" className="gpoint-dialog-button" onClick={() => setRemoveOpen(false)}>{tr("Cancel")}</button>
+        <button type="button" className="gpoint-dialog-button danger-confirm" disabled={removePost.isPending} onClick={() => removePost.mutate()}>{tr("Delete post")}</button>
+      </div>
     </GPointDrawer>
     <GPointDrawer title="Report post" className="post-report-sheet" open={reportOpen} onOpenChange={setReportOpen}>
       <div className="post-report-reasons">{(["SPAM","SAFETY","PRIVACY","OTHER"] as const).map(reason => <button type="button" key={reason} disabled={report.isPending} onClick={() => report.mutate(reason)}>{tr(({SPAM:"Spam",SAFETY:"Safety concern",PRIVACY:"Privacy concern",OTHER:"Other"} as const)[reason])}</button>)}</div>
