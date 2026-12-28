@@ -77,3 +77,10 @@ query parameters. Captions use a current saved English translation when
 available and otherwise retain the original text. No translation job is started.
 Public canonical URLs and sitemap entries omit language parameters. The Mini App
 keeps its existing localization. Both surfaces use the approved GPoint monogram.
+
+The GPoint GA4 web stream uses measurement ID `G-D2Y27GLKS3` (property
+`254085585`). The Core API deployment supplies it through
+`GPOINT_GA4_MEASUREMENT_ID`. Follow and Message emit the existing consent-gated
+`telegram_follow_click` and `telegram_message_click` events. Verify these in
+GA4 after the authorized release. The legacy synthetic profile is excluded from
+public web routes and sitemap alongside profiles marked `isTestPersona`.

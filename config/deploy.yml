@@ -53,6 +53,7 @@ servers:
         GPOINT_WEB_TELEGRAM_LOGIN_ENABLED: "true"
         GPOINT_PAYMENT_SUPPORT_URL: "https://t.me/gpointhelpbot"
         GPOINT_PAYMENT_TERMS_URL: "https://gpoint.one/api/payment-help/terms"
+        GPOINT_GA4_MEASUREMENT_ID: "G-D2Y27GLKS3"
     options:
       # Explicit empty Docker values override stale entries in production.env.
       env:

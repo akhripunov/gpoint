@@ -98,3 +98,15 @@ test('shared likes and comments across sessions and reels',async()=>{
   assert.ok(!(await call('/showcase/comments/'+postId)).body.items.some((c:any)=>c.id===wc.body.id));
   assert.equal((await call('/me',web)).status,403);
 });
+
+// Legacy synthetic data can have the default isTestPersona value.
+test('synthetic profiles and their posts are absent from public routes and sitemap',async()=>{
+  const c=await db.creator.create({data:{slug:'me36-synthetic-acb376ba',displayName:'Synthetic fixture',profile:{create:{status:'APPROVED'}}}});
+  try {
+    const p=await db.post.create({data:{creatorId:c.id,type:'TEXT',status:'PUBLISHED',caption:'Fixture',publishedAt:new Date()}});
+    const xml=await (await fetch(base+'/showcase/sitemap.xml')).text();
+    assert.ok(!xml.includes(c.slug));assert.ok(!xml.includes(p.id));
+    assert.equal((await call('/showcase/data?kind=model&id='+c.slug)).status,404);
+    assert.equal((await call('/showcase/data?kind=post&id='+p.id)).status,404);
+  } finally { await db.post.deleteMany({where:{creatorId:c.id}});await db.creatorProfile.deleteMany({where:{creatorId:c.id}});await db.creator.delete({where:{id:c.id}}); }
+});
