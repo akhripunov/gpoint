@@ -1,0 +1,116 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me121-owner-admin-20261228-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME121_ADMIN_RELEASE_20261228",
+  "owner_task_reference": "OWNER approved creation of ME-121 and deployment of the /admin summary restricted to the supplied OWNER account in the current conversation.",
+  "task": "Release the private Telegram /admin aggregate summary for the single verified OWNER.",
+  "production_baseline_sha": "93c3667da98694a6e210f44c0bcbd3b2859e3d02",
+  "candidate_selection_rule": "CURRENT_MAIN_WITHIN_APPROVED_TASK_SCOPE",
+  "allowed_paths": [
+    "apps/api/package.json",
+    "apps/api/src/main.ts",
+    "apps/api/src/telegram-admin-report.ts",
+    "apps/api/test/telegram-admin-report.test.ts",
+    "apps/bot/src/main.ts",
+    "apps/bot/src/telegram-api-url.d.ts",
+    "apps/bot/test/telegram-api-url.test.mjs",
+    "docs/TELEGRAM_SUPPORT.md",
+    ".release-authorizations/gpoint-me121-owner-admin-20261228-001.json"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact production baseline and scoped candidate, canonical hosted tests, immutable build, protected deploy and Runtime Verify.",
+    "Verify exact single configured OWNER identity, private chat only, fail closed for absent or multiple owners, and aggregate-only output."
+  ],
+  "exclusions": [
+    "No public analytics, personal data in Git, secret changes, migrations, payments, Eros, or unrelated features."
+  ],
+  "risk_contracts": {
+    "security": {
+      "allowed_paths": [
+        "apps/api/package.json",
+        "apps/api/src/main.ts",
+        "apps/api/src/telegram-admin-report.ts",
+        "apps/api/test/telegram-admin-report.test.ts",
+        "apps/bot/src/main.ts",
+        "apps/bot/src/telegram-api-url.d.ts",
+        "apps/bot/test/telegram-api-url.test.mjs",
+        "docs/TELEGRAM_SUPPORT.md"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "93c3667da98694a6e210f44c0bcbd3b2859e3d02",
+      "risk_description": "Add an owner-only Telegram aggregate report. OWNER explicitly requested access restricted to the supplied account. Resolve the existing single configured OWNER identity without changing credentials or exposing personal IDs.",
+      "required_gates": [
+        "Verify exact production baseline and scoped candidate, canonical hosted tests, immutable build, protected deploy and Runtime Verify.",
+        "Verify exact single configured OWNER identity, private chat only, fail closed for absent or multiple owners, and aggregate-only output."
+      ],
+      "backup_plan": "Retain verified prior immutable Core images and configuration; no database or secret changes.",
+      "rollback_plan": "Use canonical protected rollback to the prior compatible Core image and verify runtime.",
+      "stop_conditions": [
+        "Stop on identity mismatch, access leakage, scope or baseline drift, failed gates, or ambiguous apply."
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me121-owner-admin-20261228-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "93c3667da98694a6e210f44c0bcbd3b2859e3d02",
+      "risk_description": "Authorization metadata only. No release workflow or infrastructure changes.",
+      "required_gates": [
+        "Verify exact production baseline and scoped candidate, canonical hosted tests, immutable build, protected deploy and Runtime Verify.",
+        "Verify exact single configured OWNER identity, private chat only, fail closed for absent or multiple owners, and aggregate-only output."
+      ],
+      "backup_plan": "Retain verified prior immutable Core images and configuration; no database or secret changes.",
+      "rollback_plan": "Use canonical protected rollback to the prior compatible Core image and verify runtime.",
+      "stop_conditions": [
+        "Stop on identity mismatch, access leakage, scope or baseline drift, failed gates, or ambiguous apply."
+      ]
+    }
+  },
+  "preauthorized_commits": [
+    "aa3fc2ec953f6af808a5280c1d80243a6c3d556c"
+  ],
+  "preauthorized_paths": [
+    "apps/api/package.json",
+    "apps/api/src/main.ts",
+    "apps/api/src/telegram-admin-report.ts",
+    "apps/api/test/telegram-admin-report.test.ts",
+    "apps/bot/src/main.ts",
+    "apps/bot/src/telegram-api-url.d.ts",
+    "apps/bot/test/telegram-api-url.test.mjs",
+    "docs/TELEGRAM_SUPPORT.md"
+  ],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "5665422121d2f3d2d5f83dfaa706ee0bbef651aa0c4ddadef280a3e72f3f2540"
+}
