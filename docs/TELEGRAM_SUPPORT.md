@@ -54,10 +54,11 @@ them. No automatic cross-group delivery is performed.
 
 The existing GPoint bot accepts `/admin` in a private chat. The API checks the
 authenticated bot's webhook secret and the exact numeric Telegram sender ID
-against `GPOINT_ADMIN_REPORT_OWNER_TELEGRAM_ID` in the API environment. Missing
-or malformed configuration disables access. Other users and groups receive no
-report. Set the value through the normal protected environment configuration
-during an authorized release. Never commit the ID or webhook secret.
+against the Telegram ID of the single existing GPoint OWNER account configured
+in `GPOINT_CODEX_OWNER_USER_IDS`. Missing, malformed or multiple owner entries
+disable access. Other users and groups receive no report. This shares the
+existing OWNER identity configuration, so any future change to that configuration
+also changes report ownership. Never commit personal IDs or webhook secrets.
 
 The report uses Moscow calendar days. User and model visits use the last
 recorded authenticated visit, with models counted through their OWNER account.

@@ -1,25 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adminReportAllowed, validAdminReportSecret, reportDayStart, formatAdminReport, TelegramAdminReportController } from '../src/telegram-admin-report.js';
+import { adminReportAllowed, singleAdminOwnerId, validAdminReportSecret, reportDayStart, formatAdminReport, TelegramAdminReportController } from '../src/telegram-admin-report.js';
 
 test('admin access requires one exact numeric owner and a valid internal secret', async () => {
   for (const [id, configured] of [['123', undefined], ['123', ''], ['123', '123,456'], ['456', '123'], [123, '123'], ['0123', '0123']] as const)
     assert.equal(adminReportAllowed(id, configured), false);
   assert.equal(adminReportAllowed('123', '123'), true);
+  assert.equal(singleAdminOwnerId('owner_1'), 'owner_1');
+  for (const value of [undefined, '', 'owner_1,owner_2', 'bad id']) assert.equal(singleAdminOwnerId(value), null);
   assert.equal(validAdminReportSecret('secret', 'secret'), true);
   assert.equal(validAdminReportSecret('secreu', 'secret'), false);
   assert.equal(validAdminReportSecret(undefined, undefined), false);
   const oldSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
-  const oldOwner = process.env.GPOINT_ADMIN_REPORT_OWNER_TELEGRAM_ID;
+  const oldOwner = process.env.GPOINT_CODEX_OWNER_USER_IDS;
   try {
     process.env.TELEGRAM_WEBHOOK_SECRET = 'test-secret';
-    process.env.GPOINT_ADMIN_REPORT_OWNER_TELEGRAM_ID = '123';
+    process.env.GPOINT_CODEX_OWNER_USER_IDS = '';
     const controller = new TelegramAdminReportController();
     await assert.rejects(controller.summary({}, { telegramUserId: '123' }), { status: 401 });
     await assert.rejects(controller.summary({ 'x-telegram-webhook-secret': 'test-secret' }, { telegramUserId: '456' }), { status: 404 });
   } finally {
     if (oldSecret === undefined) delete process.env.TELEGRAM_WEBHOOK_SECRET; else process.env.TELEGRAM_WEBHOOK_SECRET = oldSecret;
-    if (oldOwner === undefined) delete process.env.GPOINT_ADMIN_REPORT_OWNER_TELEGRAM_ID; else process.env.GPOINT_ADMIN_REPORT_OWNER_TELEGRAM_ID = oldOwner;
+    if (oldOwner === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = oldOwner;
   }
 });
 

@@ -10,6 +10,12 @@ export function adminReportAllowed(id: unknown, configured: string | undefined):
     typeof configured === 'string' && /^[1-9]\d{0,15}$/.test(configured) && id === configured;
 }
 
+// The existing OWNER configuration contains GPoint user IDs, not Telegram IDs.
+export function singleAdminOwnerId(configured: string | undefined): string | null {
+  const values = (configured ?? '').split(',').map(value => value.trim()).filter(Boolean);
+  return values.length === 1 && /^[A-Za-z0-9_-]{1,64}$/.test(values[0]) ? values[0] : null;
+}
+
 export function validAdminReportSecret(value: string | undefined, expected: string | undefined) {
   if (!value || !expected) return false;
   const a = Buffer.from(value), b = Buffer.from(expected);
@@ -117,7 +123,12 @@ export class TelegramAdminReportController {
   @Post('admin-summary')
   async summary(@Headers() headers: Record<string, string | undefined>, @Body() body: { telegramUserId?: unknown }) {
     if (!validAdminReportSecret(headers['x-telegram-webhook-secret'], process.env.TELEGRAM_WEBHOOK_SECRET)) throw new UnauthorizedException();
-    if (!adminReportAllowed(body?.telegramUserId, process.env.GPOINT_ADMIN_REPORT_OWNER_TELEGRAM_ID)) throw new NotFoundException();
+    const ownerId = singleAdminOwnerId(process.env.GPOINT_CODEX_OWNER_USER_IDS);
+    if (!ownerId || typeof body?.telegramUserId !== 'string' || !/^[1-9]\d{0,15}$/.test(body.telegramUserId)) throw new NotFoundException();
+    let owner: { telegramUserId: bigint } | null;
+    try { owner = await db.user.findUnique({ where: { id: ownerId }, select: { telegramUserId: true } }); }
+    catch { throw new ServiceUnavailableException(); }
+    if (!adminReportAllowed(body.telegramUserId, owner?.telegramUserId.toString())) throw new NotFoundException();
     try { return { text: formatAdminReport(await loadAdminReport()) }; }
     catch { throw new ServiceUnavailableException(); }
   }
