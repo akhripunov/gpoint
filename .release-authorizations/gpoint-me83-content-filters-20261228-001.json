@@ -1,0 +1,70 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me83-content-filters-20261228-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME83_CONTENT_FILTERS_RELEASE_20261228",
+  "owner_task_reference": "OWNER explicitly requested deployment of both previously prepared Imported Content heading and counter-filter changes in the current conversation.",
+  "task": "Release Creator Dashboard Content heading simplification and interactive counters with compact status selection.",
+  "production_baseline_sha": "fa9bef6e215ff194fd539a88b47a9fc1a5d4ad24",
+  "candidate_selection_rule": "CURRENT_MAIN_WITHIN_APPROVED_TASK_SCOPE",
+  "allowed_paths": [
+    "apps/miniapp/src/platform-ui.tsx",
+    "apps/miniapp/src/style.css",
+    "apps/miniapp/src/i18n/en.json",
+    "apps/miniapp/src/i18n/ru.json",
+    "tests/browser-smoke/creator-imported-content.spec.ts",
+    ".release-authorizations/gpoint-me83-content-filters-20261228-001.json"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact production baseline and scoped candidate, Mini App tests and browser checks, hosted tests, immutable build, protected Deploy and Runtime Verify.",
+    "Verify the heading is removed, counter selection filters content, status selection remains available and bottom navigation is unchanged."
+  ],
+  "exclusions": [
+    "No backend, data, access, payment, secrets, infrastructure or navigation changes."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me83-content-filters-20261228-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "fa9bef6e215ff194fd539a88b47a9fc1a5d4ad24",
+      "risk_description": "Authorization metadata only. No workflow or infrastructure changes.",
+      "required_gates": [
+        "Verify exact production baseline and scoped candidate, Mini App tests and browser checks, hosted tests, immutable build, protected Deploy and Runtime Verify.",
+        "Verify the heading is removed, counter selection filters content, status selection remains available and bottom navigation is unchanged."
+      ],
+      "backup_plan": "Retain verified prior immutable Mini App image and configuration. No database changes.",
+      "rollback_plan": "Use canonical protected rollback to the prior compatible Mini App image and verify runtime.",
+      "stop_conditions": [
+        "Stop on scope or baseline drift, failed gates, or ambiguous deployment."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "73b376e056fdeef6f9c16438f72c7a34ba692ac7380b19c1d681a8501980f95d"
+}
