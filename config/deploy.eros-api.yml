@@ -51,6 +51,7 @@ servers:
         GPOINT_MY_AI_TEST_CHAT_TOTAL_DAILY_LIMIT: "200"
         GPOINT_MY_AI_TEST_CHAT_WORLD_ENROLLMENT: "false"
         GPOINT_WEB_TELEGRAM_LOGIN_ENABLED: "true"
+        GPOINT_GA4_MEASUREMENT_ID: "G-D2Y27GLKS3"
         GPOINT_PAYMENT_SUPPORT_URL: "https://t.me/gpointhelpbot"
         GPOINT_PAYMENT_TERMS_URL: "https://gpoint.one/api/payment-help/terms"
     options:

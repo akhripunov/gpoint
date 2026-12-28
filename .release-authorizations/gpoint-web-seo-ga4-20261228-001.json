@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-web-seo-ga4-20261228-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "PREPARE_ONLY",
+  "source_instruction_identifier": "OWNER_WEB_SEO_GA4_20261228",
+  "owner_task_reference": "OWNER requested release and approved the GA4 production configuration risk. Final SHA approval pending because the active Core configuration also requires the same setting.",
+  "task": "Prepare the scoped web SEO exclusion and GA4 measurement configuration in both existing Core API variants.",
+  "production_baseline_sha": "e5e5babc40b50215cd7e6c07a9dc4b0203289c69",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    "apps/api/src/web-showcase.ts",
+    "apps/api/test/web-showcase.integration.test.ts",
+    "config/deploy.yml",
+    "config/deploy.eros-api.yml",
+    "docs/product/WEB_PUBLIC_SHOWCASE.md",
+    ".release-authorizations/gpoint-web-seo-ga4-20261228-001.json"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Both existing Core API configurations supply the GPoint GA4 measurement ID.",
+    "Legacy synthetic profile and posts excluded from public web routes and sitemap; existing visibility rules retained.",
+    "Canonical hosted tests, protected Deploy and Runtime Verify pass; verify GA4 delivery with consent."
+  ],
+  "exclusions": [
+    "No changes to database, migrations, secrets, payments, Eros, Mini App, Telegram authentication, or access rules."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        "config/deploy.yml",
+        "config/deploy.eros-api.yml",
+        ".release-authorizations/gpoint-web-seo-ga4-20261228-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "e5e5babc40b50215cd7e6c07a9dc4b0203289c69",
+      "risk_description": "Set the public GA4 measurement ID in both existing Core API Kamal configurations. Analytics remains consent-gated. No credentials or infrastructure topology changes.",
+      "required_gates": [
+        "Verify exact SHA, full scope, live baseline and OWNER approval.",
+        "Run canonical hosted Tests, immutable Build, protected Deploy and Runtime Verify.",
+        "Verify Core health, public routes, sitemap and consent-gated analytics."
+      ],
+      "backup_plan": "Retain verified prior immutable images and protected configuration preimage; preserve database and existing backup safeguards.",
+      "rollback_plan": "Reconcile live runtime and use protected Kamal rollback to verified prior compatible images and configuration; no database downgrade.",
+      "stop_conditions": [
+        "Scope or baseline drift, failed mandatory gate, unexpected migration, ambiguous Apply or unrelated component changes."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "DRAFT",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "86dbd59791acf251716f8edfbd965b1130ca139af5e5e27faebd8cefb08251f9"
+}
