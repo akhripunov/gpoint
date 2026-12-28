@@ -1254,3 +1254,10 @@ body:has(.my-ai-test-chat) .gpoint-bottom-nav{display:none!important}
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Keep the entry-language control clear of Telegram and device safe areas. */
+.age-assurance-gate:has(.age-gate-language){position:relative;padding-top:max(76px,calc(env(safe-area-inset-top,0px) + 60px));padding-bottom:max(28px,env(safe-area-inset-bottom,0px))}
+.age-gate-language{position:absolute;top:max(12px,env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px))}
+.age-gate-language .gpoint-select-field{margin:0;display:block}
+.age-gate-language-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.age-gate-language .gpoint-select-trigger{width:auto;min-width:112px;min-height:44px;gap:8px;padding:0 12px;border-color:rgba(232,178,166,.28);border-radius:999px;background:#141417;color:#f1c3b8;font:600 14px/1 Inter,system-ui,sans-serif}
+.age-gate-language .gpoint-select-trigger svg{display:block;flex:none}

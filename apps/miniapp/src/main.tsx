@@ -2,6 +2,7 @@ import { ChannelSelectionOwner, clearChannelSelectionHint, readChannelSelectionH
 import { ModelProfileContentHeading, ModelProfileGrid, ModelProfileTile, ModelProfileSwitcher, ModelProfileAbout } from "../../../packages/contracts/src/model-profile-content.js";
 import { ReelCard } from "./reel-card";
 import { ProfileGPointMenu, ProfileSettingsRow } from "./profile-settings-row";
+import { SelectField } from "./ui/components";
 import { ModelProfileHeader } from "../../../packages/contracts/src/model-profile-header.js";
 import { PostCard } from "./post-card";
 import { shouldRetryFeed, feedRetryDelay } from "./feed-retry.js";
@@ -1495,6 +1496,26 @@ function AuthenticatedApp() {
   const [gateLanguage, setGateLanguage] = useState<AppLanguage>("en");
   const gateTr = (key: string) => translateFor(gateLanguage, key);
   const [user, setUser] = useState<any>(null);
+  const [gateLanguageSaving, setGateLanguageSaving] = useState(false);
+  const [gateLanguageError, setGateLanguageError] = useState(false);
+  const changeGateLanguage = async (language: AppLanguage) => {
+    if (language === gateLanguage || gateLanguageSaving) return;
+    const previous = gateLanguage;
+    setGateLanguage(language);
+    setLanguage(language);
+    setGateLanguageSaving(true);
+    setGateLanguageError(false);
+    try {
+      const result = await updateAppLanguage(language);
+      setUser((current: any) => ({ ...current, ...result }));
+    } catch {
+      setGateLanguage(previous);
+      setLanguage(previous);
+      setGateLanguageError(true);
+    } finally {
+      setGateLanguageSaving(false);
+    }
+  };
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [ageState, setAgeState] = useState<"loading" | "required" | "ready" | "failed">("loading");
   const [ageSubmitting, setAgeSubmitting] = useState(false);
@@ -1545,6 +1566,16 @@ function AuthenticatedApp() {
     const requiresAge = ageState === "required";
     const notice = policyNotice && !policyNotice.accepted ? policyNotice : null;
     return <main className="age-assurance-gate" role="main">
+      {requiresAge && <div className="age-gate-language">
+        <SelectField label={gateTr("App language")} value={gateLanguage} disabled={gateLanguageSaving}
+          labelClassName="age-gate-language-label"
+          options={supportedLanguages.map(language => ({ value: language, label: languageName(language) }))}
+          onChange={value => {
+            const language = supportedLanguages.find(item => item === value);
+            if (language) void changeGateLanguage(language);
+          }} />
+      </div>}
+      {gateLanguageError && <p role="alert">{gateTr("Could not save language. Please try again.")}</p>}
       <p className="eyebrow">{notice ? gateTr("GPOINT · TERMS & PRIVACY") : gateTr("AGE ASSURANCE")}</p><h1>{gateTr("Continue to GPoint")}</h1>
       {requiresAge && <p>{gateTr("Confirm that you are at least 18. This is self-attestation, not document verification.")}</p>}
       {notice && <><p>{gateTr("You are chatting with an AI character acting on behalf of its creator. The creator may read their character conversations. History is stored in EROS. See the privacy policy for details.")}</p>
