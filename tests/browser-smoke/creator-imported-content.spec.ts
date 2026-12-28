@@ -40,7 +40,12 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
       contentRequests++;
       const filter = url.searchParams.get("filter");
       const cursor = url.searchParams.get("cursor");
-      let result = empty ? [] : filter === "POSTS" ? [items[0], items[2]] : filter === "REELS" ? [items[1]] : items;
+      let result = empty ? [] : filter === "POSTS" ? items.filter(item => item.type === "POST")
+        : filter === "REELS" ? items.filter(item => item.type === "REEL")
+        : filter === "HIDDEN" ? items.filter(item => item.status === "HIDDEN")
+        : filter === "PUBLISHED" ? items.filter(item => item.status === "PUBLISHED")
+        : filter === "PROCESSING" ? items.filter(item => ["QUEUED", "RETRY"].includes(item.status))
+        : filter === "ATTENTION" ? items.filter(item => item.status === "REVIEW") : items;
       if (cursor === "older") result = [{ id: "post-older", type: "POST", caption: "An older imported channel post", status: "PUBLISHED", publishedAt: "2026-12-08T11:00:00.000Z", telegramUrl: null, media: [] }];
       result = result.map((item) => hidden.has(item.id) ? { ...item, status: "HIDDEN" } : item);
       await route.fulfill({ json: { stats: empty ? { totalImported: 0, posts: 0, reels: 0 } : stats, items: result, nextCursor: !empty && !cursor && filter !== "REELS" ? "older" : null } });
@@ -56,9 +61,11 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   await page.route("http://127.0.0.1:5389/media/assets/**", async (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='#49332e'/><circle cx='16' cy='12' r='7' fill='#e8b2a6'/></svg>" }));
 
   const dashboard = await openContent(page);
-  await expect(page.getByRole("heading", { name: "Imported Content" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Imported Content" })).toHaveCount(0);
   await expect(page.getByText("Posts and reels imported from Telegram.")).toBeVisible();
-  await expect(page.getByText("Total imported")).toBeVisible();
+  await expect(page.locator(".imported-content-stats").getByRole("button", { name: "Total imported", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".imported-content-filters")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Status" })).toBeVisible();
   await expect(page.getByText("4", { exact: true })).toBeVisible();
   await expect(page.getByText("3", { exact: true })).toBeVisible();
   await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
@@ -74,17 +81,25 @@ test("Imported Content V2 filters, paginates, hides locally and fits mobile dash
   await expect(page.locator(".imported-content-card").getByText("Not published", { exact: true })).toBeVisible();
   await page.screenshot({ path: join(screenshotDir, "imported-content-all-390.png"), fullPage: true });
 
-  await page.locator(".imported-content-filters").getByRole("button", { name: "Posts", exact: true }).click();
+  await page.locator(".imported-content-stats").getByRole("button", { name: "Posts", exact: true }).click();
+  await expect(page.locator(".imported-content-stats").getByRole("button", { name: "Posts", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Behind the scenes at the studio")).toHaveCount(0);
   await expect(page.getByText("4", { exact: true })).toBeVisible();
   await page.screenshot({ path: join(screenshotDir, "imported-content-posts-390.png"), fullPage: true });
 
-  await page.locator(".imported-content-filters").getByRole("button", { name: "Reels", exact: true }).click();
+  await page.locator(".imported-content-stats").getByRole("button", { name: "Reels", exact: true }).click();
   await expect(page.getByText("Behind the scenes at the studio")).toBeVisible();
   await expect(page.getByText("A new photo from the Telegram channel")).toHaveCount(0);
   await page.screenshot({ path: join(screenshotDir, "imported-content-reels-390.png"), fullPage: true });
 
-  await page.locator(".imported-content-filters").getByRole("button", { name: "All", exact: true }).click();
+  await page.locator(".imported-content-stats").getByRole("button", { name: "Needs attention", exact: true }).click();
+  await expect(page.locator(".imported-content-stats").getByRole("button", { name: "Needs attention", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("combobox", { name: "Status" }).click();
+  await page.getByRole("option", { name: "Hidden", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Status" })).toContainText("Hidden");
+  await expect(page.getByText("An older hidden post")).toBeVisible();
+  await expect(page.getByText("A new photo from the Telegram channel")).toHaveCount(0);
+  await page.locator(".imported-content-stats").getByRole("button", { name: "Total imported", exact: true }).click();
   await expect(page.getByRole("button", { name: "Load more" })).toBeVisible();
   await page.getByRole("button", { name: "Load more" }).click();
   await expect(page.getByText("An older imported channel post")).toBeVisible();

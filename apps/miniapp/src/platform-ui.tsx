@@ -1077,20 +1077,20 @@ function CreatorContentManager({ onSettings }: { onSettings: () => void }) {
   const count = (value: number | undefined) => typeof value === "number" ? new Intl.NumberFormat(getLanguage()).format(value) : content.isError ? "—" : "…";
 
   return <section className="imported-content" aria-label={tr("Imported Content")}>
-    <header className="imported-content-heading"><h2>{tr("Imported Content")}</h2><p>{tr("Posts and reels imported from Telegram.")}</p></header>
-    <div className="imported-content-stats" aria-label={tr("Imported content totals")}>
-      <div className="imported-content-stat is-total"><strong>{count(stats?.totalImported)}</strong><span>{tr("Total imported")}</span></div>
-      <div className="imported-content-stat"><strong>{count(stats?.posts)}</strong><span>{tr("Posts")}</span></div>
-      <div className="imported-content-stat"><strong>{count(stats?.reels)}</strong><span>{tr("Reels")}</span></div>
-      <div className="imported-content-stat"><strong>{count(stats?.attention)}</strong><span>{tr("Needs attention")}</span></div>
+    <header className="imported-content-heading"><p>{tr("Posts and reels imported from Telegram.")}</p></header>
+    <div className="imported-content-stats" role="group" aria-label={tr("Filter imported content")}>
+      {([["ALL", "Total imported", stats?.totalImported], ["POSTS", "Posts", stats?.posts], ["REELS", "Reels", stats?.reels], ["ATTENTION", "Needs attention", stats?.attention]] as const).map(([value, label, total]) =>
+        <button key={value} type="button" className={`imported-content-stat${filter === value ? " is-active" : ""}`} aria-pressed={filter === value} aria-label={tr(label)} onClick={() => setFilter(value)}>
+          <strong>{count(total)}</strong><span>{tr(label)}</span>
+        </button>)}
     </div>
-    <div className="imported-content-filters" role="group" aria-label={tr("Filter imported content")}>
-      {([["ALL", "All"], ["PUBLISHED", "Published"], ["PROCESSING", "In progress"], ["ATTENTION", "Needs attention"], ["HIDDEN", "Hidden"], ["POSTS", "Posts"], ["REELS", "Reels"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? "is-active" : ""} onClick={() => setFilter(value)}>{tr(label)}</button>)}
-    </div>
+    <SelectField className="imported-content-status" label="Status" value={filter === "PUBLISHED" || filter === "PROCESSING" || filter === "HIDDEN" ? filter : "ALL"}
+      options={[{ value: "ALL", label: "All statuses" }, { value: "PUBLISHED", label: "Published" }, { value: "PROCESSING", label: "In progress" }, { value: "HIDDEN", label: "Hidden" }]}
+      onChange={(value) => { if (value === "ALL" || value === "PUBLISHED" || value === "PROCESSING" || value === "HIDDEN") setFilter(value); }} />
 
     {content.isLoading && <div className="imported-content-list" aria-label={tr("Loading imported content")} role="status">{Array.from({ length: 5 }, (_, index) => <div className="imported-content-skeleton" key={index}><span /><div><i /><i /></div></div>)}</div>}
     {content.isError && <div className="imported-content-state" role="alert"><FileText size={23} /><strong>{tr("Content is temporarily unavailable")}</strong><p>{tr("Try again in a moment.")}</p><button type="button" onClick={() => void content.refetch()}>{tr("Retry")}</button></div>}
-    {!content.isLoading && !content.isError && items.length === 0 && <div className="imported-content-state"><FileText size={23} /><strong>{stats?.totalImported === 0 ? tr("No imported content yet.") : `No ${filter === "POSTS" ? "posts" : "reels"} to show.`}</strong><p>{stats?.totalImported === 0 ? tr("Received Telegram posts will appear here.") : tr("Try another filter to see more content.")}</p></div>}
+    {!content.isLoading && !content.isError && items.length === 0 && <div className="imported-content-state"><FileText size={23} /><strong>{stats?.totalImported === 0 ? tr("No imported content yet.") : tr("No matching content.")}</strong><p>{stats?.totalImported === 0 ? tr("Received Telegram posts will appear here.") : tr("Try another filter to see more content.")}</p></div>}
     {!content.isLoading && !content.isError && items.length > 0 && <div className="imported-content-list">
       {groups.map((group, index) => <section className="imported-content-day" key={group.label + ":" + index} aria-label={group.label}><h3>{tr(group.label)}</h3>{group.items.map((item) => {
         const status = importedContentStatus(item.status);
