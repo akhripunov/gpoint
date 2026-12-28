@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-age-language-20261228-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_AGE_LANGUAGE_RELEASE_20261228",
+  "owner_task_reference": "OWNER: «ок выкатывай» after approval of the Base UI Select language picker on the age screen.",
+  "task": "Release the prepared age-screen language selector, translations and scoped UI test.",
+  "production_baseline_sha": "8a04d198c7dc6aa57e0f1b85260023f13b7d30c1",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-age-language-20261228-001.json",
+    "apps/miniapp/src/main.tsx",
+    "apps/miniapp/src/ui/tokens.css",
+    "apps/miniapp/src/i18n/en.json",
+    "apps/miniapp/src/i18n/ru.json",
+    "tests/e2e/age-assurance.spec.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Language picker uses the existing Base UI Select and persists supported language choices.",
+    "Canonical hosted tests, protected Deploy and Runtime Verify pass."
+  ],
+  "exclusions": [
+    "No changes to age eligibility, payments, financial rules, Eros, database, secrets or infrastructure behavior."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-age-language-20261228-001.json",
+        "apps/miniapp/src/main.tsx",
+        "apps/miniapp/src/ui/tokens.css",
+        "apps/miniapp/src/i18n/en.json",
+        "apps/miniapp/src/i18n/ru.json",
+        "tests/e2e/age-assurance.spec.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "8a04d198c7dc6aa57e0f1b85260023f13b7d30c1",
+      "risk_description": "Release authorization metadata and scoped application UI, translations and E2E test only.",
+      "required_gates": [
+        "Full diff within listed paths, clean candidate and exact production baseline.",
+        "Canonical hosted tests, immutable build, protected Deploy and Runtime Verify pass."
+      ],
+      "backup_plan": "Retain verified immutable rollback images and existing canonical backup safeguards. No database changes.",
+      "rollback_plan": "Use protected canonical rollback to verified prior images after read-only runtime reconciliation.",
+      "stop_conditions": [
+        "Baseline or scope drift, failed mandatory gate, ambiguous deployment or unexpected migration."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "state": "ACTIVE",
+  "owner_task_commitment_sha256": "beca075a604ac7c9390f6b484577e71114b8183bb0ad351c8018842a80960d14"
+}
