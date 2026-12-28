@@ -4,9 +4,9 @@
   "environment": "production",
   "authorization_id": "gpoint-web-seo-ga4-20261228-001",
   "authorization_mode": "EXACT_SHA",
-  "owner_instruction_scope": "PREPARE_ONLY",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
   "source_instruction_identifier": "OWNER_WEB_SEO_GA4_20261228",
-  "owner_task_reference": "OWNER requested release and approved the GA4 production configuration risk. Final SHA approval pending because the active Core configuration also requires the same setting.",
+  "owner_task_reference": "OWNER explicitly approved exact prepared SHA 8d875705d0c88320e555ed39c217073abfad3fb2 for GPoint web SEO/GA4, including GA4 in both Core Kamal configurations, in the current release conversation: «да выкатывай». This metadata-only commit records that approval.",
   "task": "Prepare the scoped web SEO exclusion and GA4 measurement configuration in both existing Core API variants.",
   "production_baseline_sha": "e5e5babc40b50215cd7e6c07a9dc4b0203289c69",
   "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
@@ -67,8 +67,8 @@
   },
   "preauthorized_commits": [],
   "preauthorized_paths": [],
-  "state": "DRAFT",
+  "state": "ACTIVE",
   "revoked": false,
   "consumed": false,
-  "owner_task_commitment_sha256": "86dbd59791acf251716f8edfbd965b1130ca139af5e5e27faebd8cefb08251f9"
+  "owner_task_commitment_sha256": "e16e40591a86e7069570362745f079079fa59e9c8c4611fccd0ded8f53e2ff95"
 }
