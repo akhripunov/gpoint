@@ -57,7 +57,7 @@ function ConversationList({ onOpen }: { onOpen: (item: CreatorInboxMessageDTO) =
   const canLoadMore = Boolean(inbox.data?.nextCursor || older.hasNextPage);
 
   return <section className="creator-messages gpoint-chat-layout" aria-label={tr("Creator messages")}>
-    <header className="creator-messages-heading"><div><p className="eyebrow">{tr("CREATOR INBOX")}</p><h2>{tr("Messages")}</h2><p>{tr("Read-only conversations with your audience")}</p></div></header>
+    <header className="creator-messages-heading"><p>{tr("View conversations between your AI and subscribers.")}</p></header>
     <label className="creator-messages-search"><Search size={18} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search subscribers…")} aria-label={tr("Search subscribers")} /></label>
     {inbox.isLoading ? <div className="creator-messages-state" role="status">{tr("Loading conversations…")}</div>
       : isAccessClosed(inbox.error) ? <div className="creator-messages-state" role="status"><h3>{tr("Creator messages are not available yet")}</h3><p>{tr("Access will open after the service privacy policy is approved.")}</p></div>

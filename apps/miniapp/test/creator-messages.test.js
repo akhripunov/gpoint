@@ -80,3 +80,11 @@ test('revoked or unauthorized creator history is hidden even when an older page 
   assert.match(ui, /if \(accessClosed\) return \[\]/);
   assert.match(ui, /setAccessRevoked\(true\)/);
 });
+
+test('Creator Messages shows the concise description above search', async () => {
+  const ui = await readFile(join(root, 'src', 'creator-messages-ui.tsx'), 'utf8');
+  const heading = ui.match(/<header className="creator-messages-heading">([\s\S]*?)<\/header>/)?.[1] ?? '';
+  assert.match(heading, /View conversations between your AI and subscribers\./);
+  assert.doesNotMatch(heading, /CREATOR INBOX|<h2>/);
+  assert.ok(ui.indexOf('creator-messages-heading') < ui.indexOf('creator-messages-search'));
+});
