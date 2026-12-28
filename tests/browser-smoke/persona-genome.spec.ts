@@ -79,7 +79,7 @@ async function openMyAi(page: Page) {
   await page.goto('/creator/dashboard');
   await expect(page.getByRole('region', { name: 'Creator Dashboard' })).toBeVisible();
   await page.getByRole('tab', { name: 'My AI', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Personalize your AI' })).toBeVisible();
+  await expect(page.getByText('Customize how your AI talks to subscribers.', { exact: true })).toBeVisible();
 }
 
 async function captureResponsiveLayout(page: Page, name: string) {

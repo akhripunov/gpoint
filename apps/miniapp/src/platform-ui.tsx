@@ -1515,9 +1515,7 @@ function CreatorMyAiPanel({ creatorId, creatorName, avatarUrl, onDirtyChange, on
 
   return <section className="dashboard-section creator-my-ai" aria-label={tr("My AI personalization")}>
     <header className="creator-my-ai-heading">
-      <SectionEyebrow>{tr("MY AI")}</SectionEyebrow>
-      <h2>{tr("Personalize your AI")}</h2>
-      <p>{tr("Help your AI get to know you and communicate in your style.")}</p>
+      <p>{tr("Customize how your AI talks to subscribers.")}</p>
     </header>
     <section className="creator-my-ai-test-card" aria-label={tr("Test your AI")}>
       <span className="creator-my-ai-test-icon"><MessageCircle size={20} aria-hidden="true" /></span>
