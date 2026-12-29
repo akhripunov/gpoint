@@ -1,0 +1,131 @@
+import { createHash } from 'node:crypto';
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { AWARENESS_VERSION, awarenessSourceVersion, insertPrecomputedAwareness, parseVisualDescriptions } from './content-awareness.js';
+import { SmartImportAnalyzer, SmartImportAnalysisError, smartImportEnabled } from './smart-import-ai.js';
+import { channelHasImportConsent } from './smart-import-consent.js';
+import { smartImportAuthorEvidence } from './smart-import-evidence.js';
+import { deepSeekImageSafetyConfigured } from './smart-import-processor.js';
+import { smartImportAnalysisBranch } from './smart-import-diagnostics.js';
+import { imagePreview, videoFullFrames } from './smart-import-media.js';
+import { mediaStorageForProvider } from './media-storage.js';
+import { settleImportCall } from './smart-import-budget.js';
+
+// A single OWNER-scoped historical batch. A changed publication set requires a new review.
+const MANIFEST = '8007211bb74d52315302108ec322343ec693f976abd7ca11d3c95cc503d66c0b';
+const TASK = 'ME-124-content-awareness-v1';
+export const BACKFILL_CAP = 0.30;
+export const CALL_RESERVE = 0.045;
+const EVENT = 'SMART_IMPORT_AI_COST';
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+type Row = { postId: string; mediaAssetId: string; media: { storageKey: string } };
+export function me124Manifest(rows: Row[]) {
+  const manifest = rows.map(r => [r.postId, r.mediaAssetId, sha(JSON.stringify([r.mediaAssetId, r.media.storageKey]))])
+    .sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b), 'en'));
+  return sha(JSON.stringify(manifest));
+}
+export function me124BudgetAllows(spent: number, dailySpent: number, daily: number, max: number) {
+  return [spent, dailySpent, daily, max].every(Number.isFinite) && spent >= 0 && dailySpent >= 0
+    && max >= CALL_RESERVE && spent + CALL_RESERVE <= BACKFILL_CAP && dailySpent + CALL_RESERVE <= daily;
+}
+// Restrict only this task's request to the documented low-price ZDR route.
+// One input context (1,048,576 tokens) at $0.04/M plus 3,000 output at $0.60/M
+// is below the reservation. No per-request or image charges are allowed.
+export function me124CappedFetch(fetcher: typeof fetch): typeof fetch {
+  return async (url, init) => {
+    if (url !== 'https://openrouter.ai/api/v1/chat/completions' || typeof init?.body !== 'string') throw Error('invalid route');
+    const body = JSON.parse(init.body);
+    if (body.model !== 'deepseek/deepseek-v4.1-flash-1214' || body.provider?.only?.length !== 1
+      || body.provider.only[0] !== 'fireworks' || body.provider.zdr !== true
+      || body.provider.allow_fallbacks !== false || body.max_tokens !== 3000) throw Error('invalid route');
+    body.provider.max_price = { prompt: 0.04, completion: 0.60, request: 0, image: 0 };
+    return fetcher(url, { ...init, body: JSON.stringify(body) });
+  };
+}
+async function liveScope(db: Prisma.TransactionClient) {
+  const creator = await db.creator.findUnique({ where: { slug: 'kristina' }, include: { profile: true, telegramChannel: true } });
+  if (!creator || creator.profile?.status !== 'APPROVED' || !creator.telegramChannel || creator.telegramChannel.importPaused)
+    throw Error('scope unavailable');
+  const channel = creator.telegramChannel;
+  if (!await channelHasImportConsent(db, channel, true) || !(await smartImportAuthorEvidence(db, creator.id)).adult
+    || await channelHasImportConsent(db, channel, true, true)) throw Error('scope authorization changed');
+  const posts = await db.post.findMany({ where: { creatorId: creator.id, status: 'PUBLISHED' }, include: { media: { include: { media: true, awareness: true } } } });
+  if (posts.length !== 7 || posts.some(p => p.source !== 'TELEGRAM_CHANNEL' || p.telegramChannelId !== channel.id
+    || p.telegramSourceChatId !== channel.telegramChatId)) throw Error('publication scope changed');
+  const rows = posts.flatMap(p => p.media);
+  if (rows.length !== 9 || rows.filter(r => r.media.kind === 'IMAGE').length !== 8
+    || rows.filter(r => r.media.kind === 'VIDEO').length !== 1
+    || rows.some(r => r.media.creatorId !== creator.id || r.media.status !== 'READY')
+    || me124Manifest(rows) !== MANIFEST) throw Error('media scope changed');
+  return { creatorId: creator.id, rows };
+}
+async function reserve(db: PrismaClient, key: string, daily: number, max: number) {
+  return db.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(684319215)`;
+    await liveScope(tx);
+    const previous = await tx.productEvent.findFirst({ where: { eventType: EVENT, entityType: TASK, entityId: key } });
+    if (previous) throw Error('previous attempt requires review');
+    const day = new Date().toISOString().slice(0, 10);
+    const all = await tx.productEvent.findMany({ where: { eventType: EVENT, OR: [
+      { entityType: TASK }, { createdAt: { gte: new Date(day + 'T00:00:00Z') } }
+    ] }, select: { entityType: true, metadataJson: true, createdAt: true } });
+    const legacy = await tx.smartImportJob.findMany({ where: { usage: { path: ['day'], equals: day } }, select: { usage: true } });
+    const amount = (e: typeof all[number]) => Number((e.metadataJson as any)?.reserved ?? NaN);
+    const spent = all.filter(e => e.entityType === TASK).reduce((n,e) => n + amount(e), 0);
+    const today = all.filter(e => e.createdAt.toISOString().slice(0,10) === day).reduce((n,e) => n + amount(e), 0)
+      + legacy.reduce((n,e) => n + ((e.usage as any)?.ledger ? 0 : Number((e.usage as any)?.reserved ?? 0)), 0);
+    if (!me124BudgetAllows(spent, today, daily, max)) throw Error('budget exhausted');
+    return (await tx.productEvent.create({ data: { eventType: EVENT, entityType: TASK, entityId: key,
+      metadataJson: { day, reserved: CALL_RESERVE, state: 'RESERVED' } } })).id;
+  }, { timeout: 15000 });
+}
+/** Runs once on the existing Smart Import scheduler after an approved deployment.
+ * Unknown/failed attempts remain reserved or settled and are never retried automatically.
+ */
+export async function runMe124Backfill(db: PrismaClient) {
+  if (process.env.NODE_ENV !== 'production' || !smartImportEnabled() || !deepSeekImageSafetyConfigured()) return;
+  if (process.env.GPOINT_IMPORT_MODEL !== 'deepseek/deepseek-v4.1-flash-1214'
+    || process.env.GPOINT_IMPORT_PROVIDER !== 'fireworks') throw Error('route changed');
+  const daily = Number(process.env.GPOINT_IMPORT_DAILY_BUDGET_USD);
+  const max = Number(process.env.GPOINT_IMPORT_MAX_CALL_USD);
+  if (!me124BudgetAllows(0, 0, daily, max)) throw Error('budget unavailable');
+  const scope = await liveScope(db);
+  const analyzer = new SmartImportAnalyzer(process.env, me124CappedFetch(fetch));
+  for (const row of scope.rows) {
+    if (row.awareness.length) continue;
+    const bytes = await mediaStorageForProvider(row.media.storageProvider).readBytes(row.media.storageKey);
+    const frames = row.media.kind === 'VIDEO' ? await videoFullFrames(bytes) : [await imagePreview(bytes)];
+    // Identical frames need only one analysis; all distinct decoded frames remain covered.
+    const distinct = [...new Map(frames.map(f => [sha(f.toString('base64')), f])).values()];
+    const descriptions: { description: string; keywords: string[] }[] = [];
+    for (let i = 0; i < distinct.length; i += 12) {
+      const batch = distinct.slice(i, i + 12);
+      const ids = batch.map((_, j) => String(i + j));
+      const key = sha(JSON.stringify([TASK, row.postId, row.mediaAssetId, awarenessSourceVersion(row.mediaAssetId, row.media.storageKey), i]));
+      const event = await reserve(db, key, daily, max);
+      let result: Awaited<ReturnType<SmartImportAnalyzer['analyze']>>;
+      try { result = await analyzer.analyze(batch, '', ids, row.media.kind === 'VIDEO', true, true); }
+      catch (error) {
+        if (error instanceof SmartImportAnalysisError && error.costUsd !== undefined)
+          await db.$transaction(tx => settleImportCall(tx, event, error.costUsd!));
+        throw Error('analysis requires review');
+      }
+      const within = await db.$transaction(tx => settleImportCall(tx, event, result.costUsd));
+      if (!within || smartImportAnalysisBranch(result.analysis, false) !== 'batch-accepted') throw Error('analysis requires review');
+      const parsed = parseVisualDescriptions(result.descriptions, ids);
+      if (parsed.length !== ids.length) throw Error('descriptions require review');
+      descriptions.push(...parsed);
+    }
+    const description = [...new Set(descriptions.map(d => d.description))].join(' ').slice(0, 400).trim();
+    const keywords = [...new Set(descriptions.flatMap(d => d.keywords))].slice(0, 20);
+    const inserted = await db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(684319215)`;
+      const live = await liveScope(tx);
+      if (live.creatorId !== scope.creatorId) throw Error('scope changed');
+      return insertPrecomputedAwareness(tx, { creatorId: scope.creatorId, postId: row.postId, mediaAssetId: row.mediaAssetId,
+        sourceVersion: awarenessSourceVersion(row.mediaAssetId, row.media.storageKey), description, keywords,
+        analyzerVersion: AWARENESS_VERSION });
+    });
+    if (!inserted) throw Error('insert requires review');
+  }
+  console.info('ME124_BACKFILL_COMPLETE');
+}

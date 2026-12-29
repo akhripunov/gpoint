@@ -10,6 +10,7 @@ import { eligibleMessage, importVersion } from './smart-import-queue.js';
 import { contentPolicyV3 } from './content-policy/index.js';
 import { canRetrySmartImportForPolicy, matchesStoredSmartImportVersion } from './smart-import-diagnostics.js';
 import { cleanupTelegramStaging } from './telegram-media-cleanup.js';
+import { runMe124Backfill } from './content-awareness-me124-backfill.js';
 const db = new PrismaClient();
 export function startSmartImportScheduler() {
   const cleanup = () => {
@@ -18,6 +19,7 @@ export function startSmartImportScheduler() {
   };
   cleanup(); const cleanupTimer = setInterval(cleanup, 3600_000); cleanupTimer.unref();
   if (!smartImportEnabled()) return;
+  void runMe124Backfill(db).catch(() => console.warn('ME124_BACKFILL_STOPPED_REVIEW_REQUIRED'));
   const run = () => void scheduleSmartImport(db).catch(() => console.warn('SMART_IMPORT_SCHEDULER_UNAVAILABLE'));
   run(); const timer = setInterval(run, 5000); timer.unref();
 }
