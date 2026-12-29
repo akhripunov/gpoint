@@ -82,14 +82,16 @@ export function MessagesInbox({ openChat, explore }: { openChat: (slug: string) 
   </section>;
 }
 
-type PendingMessage = { id: string; text: string; status: "sending" | "waiting" | "failed"; createdAt: number };
+type PendingMessage = { id: string; text: string; postId?: string; status: "sending" | "waiting" | "failed"; createdAt: number };
 type DisplayMessage = ChatMessageDTO & { status?: PendingMessage["status"] | "accepted" };
 
-type ModelChatProps = { slug: string; back: () => void; openProfile: (slug: string) => void; active?: boolean; fromProfile?: boolean; onInviteFriends?: () => void; showTrialEndedPreview?: boolean };
+type ModelChatProps = { slug: string; postId?: string; back: () => void; openProfile: (slug: string) => void; active?: boolean; fromProfile?: boolean; onInviteFriends?: () => void; showTrialEndedPreview?: boolean };
 export function ModelChat(props: ModelChatProps) { return <ModelChatContent key={props.slug} {...props} />; }
-function ModelChatContent({ slug, back, openProfile, active = true, fromProfile = false, onInviteFriends = () => undefined, showTrialEndedPreview = false }: ModelChatProps) {
+function ModelChatContent({ slug, postId, back, openProfile, active = true, fromProfile = false, onInviteFriends = () => undefined, showTrialEndedPreview = false }: ModelChatProps) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PendingMessage[]>([]);
+  const [discussionPostId, setDiscussionPostId] = useState(postId);
+  useEffect(() => { setDiscussionPostId(postId); }, [postId]);
   const [ageRequired, setAgeRequired] = useState(false);
   const [providerUnavailable, setProviderUnavailable] = useState(false);
   const access = useUserAccess(true);
@@ -158,8 +160,9 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
     return () => { controller.abort(); clearInterval(timer); };
   }, [active, visible, creatorId, hasHistory, state.data?.enabled, queryClient]);
   const send = useMutation({
-    mutationFn: ({ id, text }: { id: string; text: string }) => sendCreatorMessage(creatorId!, { clientMessageId: id, text }),
+    mutationFn: ({ id, text, postId }: { id: string; text: string; postId?: string }) => sendCreatorMessage(creatorId!, { clientMessageId: id, text, postId }),
     onSuccess: (result, variables) => {
+      if (variables.postId && result.status === "completed") setDiscussionPostId(undefined);
       void queryClient.invalidateQueries({ queryKey: ['user-access'] });
       const key = ["creator-messages", creatorId];
       if (result.status === "pending" || !result.response) {
@@ -259,14 +262,14 @@ function ModelChatContent({ slug, back, openProfile, active = true, fromProfile 
     const text = value.trim();
     if (!text || text.length > 4000 || !canSend) return;
     const id = crypto.randomUUID();
-    setPending((all) => [...all, { id, text, status: "sending", createdAt: Date.now() }]);
+    setPending((all) => [...all, { id, text, postId: discussionPostId, status: "sending", createdAt: Date.now() }]);
     setProviderUnavailable(false);
-    send.mutate({ id, text });
+    send.mutate({ id, text, postId: discussionPostId });
   };
   const retry = (item: PendingMessage) => {
     if (!ageBlocked && !send.isPending) {
       setPending((all) => all.map((candidate) => candidate.id === item.id ? { ...candidate, status: "sending" } : candidate));
-      send.mutate({ id: item.id, text: item.text });
+      send.mutate({ id: item.id, text: item.text, postId: item.postId });
     }
   };
   const runtimeMessages = displayItems.map((item): ThreadMessageLike => ({

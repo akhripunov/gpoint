@@ -1,3 +1,4 @@
+import { contentTrait, refersToPreviousAwareness, retrieveContentAwareness } from './content-awareness.js';
 import { giftPurchaseEnvironment } from './gift-policy.js';
 import { revenueEnabled, stageRevenueExchange, completeRevenueExchange } from './creator-revenue.js';
 import { PRO_PLAN } from './premium-plans.js';
@@ -9,7 +10,7 @@ import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { publicCreator } from './core-v2.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
-import { resolveSession, resolveVerifiedTelegramProductionSession, resolveVerifiedTelegramTestSession } from './session.js';
+import { isWebSession, resolveSession, resolveVerifiedTelegramProductionSession, resolveVerifiedTelegramTestSession } from './session.js';
 import { productionMonetizationConfigured, telegramIdentityFingerprint } from './monetization-environment.js';
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
 import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserIds, parseCodexTestCreatorIds, resolveCodexMessageSession, resolveCodexTestPersonaManagementSession } from './codex-chat-auth.js';
@@ -83,7 +84,7 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
   id: string; displayName: string;
   profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null; isTestPersona?: boolean } | null;
 }, clientMessageId: string, text: string, trackReferral = false, verifiedRevenueUser = false,
-  points?: { dispatch: (erosUserId: string, sessionId: string) => Promise<void>; complete: (responseId: string) => Promise<void> }) {
+  points?: { dispatch: (erosUserId: string, sessionId: string) => Promise<void>; complete: (responseId: string) => Promise<void> }, postId?: string, web = false) {
   const { identity, session } = await prepareErosChat(userId, creator);
   const eros = createErosEngineClient();
   if (!eros) throw new ErosAdapterError('eros_disabled');
@@ -91,9 +92,19 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
   const revenueTracked = verifiedRevenueUser && trackReferral && revenueEnabled() && !creator.profile?.isTestPersona &&
     await stageRevenueExchange(prisma, userId, creatorId, session.sessionId, clientMessageId);
   if (points) await points.dispatch(identity.userId, session.sessionId);
+  // Retrieval failures must not block an ordinary conversation or change billing.
+  const previous = await prisma.contentAwarenessConversation.findUnique({ where: { userId_creatorId: { userId, creatorId } } }).catch(() => null);
+  const context = await retrieveContentAwareness(prisma, { creatorId, text, postId, web,
+    previousPostId: refersToPreviousAwareness(text) ? previous?.postId : undefined }).catch(() => []);
+  const trait = contentTrait(context);
   const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text, {
     creatorId: identity.creatorId, instanceId: identity.relationshipId,
-  });
+  }, trait ? { contentTrait: trait } : {});
+  if (context.length) await prisma.contentAwarenessConversation.upsert({
+    where: { userId_creatorId: { userId, creatorId } },
+    create: { userId, creatorId, postId: context[0].postId },
+    update: { postId: context[0].postId }
+  }).catch(() => undefined);
   if (points) await points.complete(response.id);
   // Keep the existing relationship index ordered by recent activity; message bodies stay in Eros.
   await erosRelationshipStore.saveInstanceId(userId, creatorId, identity.relationshipId);
@@ -432,12 +443,13 @@ export class MessagesController {
   async send(
     @Param('creatorId') creatorId: string,
     @Headers() headers: Record<string, string | undefined>,
-    @Body() body: { clientMessageId?: unknown; text?: unknown },
+    @Body() body: { clientMessageId?: unknown; text?: unknown; postId?: unknown },
     @Req() request?: { method?: string; url?: string },
   ) {
     const auth = await authenticatedMessageUser(headers, creatorId, 'send', request?.method ?? 'POST', request?.url ?? `/messages/creator/${encodeURIComponent(creatorId)}`);
     const { userId, testPersonaManagement } = auth;
     if (typeof body?.clientMessageId !== 'string' || !UUID_PATTERN.test(body.clientMessageId) || typeof body.text !== 'string') throw new BadRequestException({ code: 'invalid_message' });
+    if (body.postId !== undefined && (typeof body.postId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(body.postId))) throw new BadRequestException({ code: 'invalid_post_id' });
     const text = body.text.trim();
     if (!text || text.length > 4000) throw new BadRequestException({ code: 'invalid_message' });
     if (!sendLimiter.allow(`messages:${userId}`)) throw new HttpException({ code: 'RATE_LIMITED' }, 429);
@@ -496,7 +508,7 @@ export class MessagesController {
         } : undefined;
         let result;
         try {
-          result = await sendErosMessage(userId, creatorId, creator, clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona, verifiedRevenueUser, hooks);
+          result = await sendErosMessage(userId, creatorId, creator, clientMessageId, text, !testPersonaManagement && !creator.profile?.isTestPersona, verifiedRevenueUser, hooks, typeof body.postId === 'string' ? body.postId : undefined, isWebSession(token));
         } catch (error) {
           const rejected = error instanceof ErosAdapterError &&
             (['eros_request_invalid', 'eros_fallback_response'].includes(error.code) || [400, 401, 403, 404, 422].includes(error.status));

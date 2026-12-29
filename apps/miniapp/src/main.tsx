@@ -952,11 +952,11 @@ function TelegramStarsActivity({ back }: { back: () => void }) {
     </section>
   );
 }
-function LinkedPost({ id, open }: { id: string; open: (c: any) => void }) {
+function LinkedPost({ id, open, discuss }: { id: string; open: (c: any) => void; discuss:(c:any,id:string)=>void }) {
   const post = useQuery({ queryKey:["linked-post",id], queryFn:() => getFeedPost(id), retry:false });
   if (post.isLoading) return <p role="status">{tr("Loading…")}</p>;
   if (post.isError || !post.data) return <p role="alert">{tr("Post unavailable")}</p>;
-  return <PostCard post={post.data} open={open} prioritizeMedia />;
+  return <PostCard post={post.data} open={open} discuss={discuss} prioritizeMedia />;
 }
 
 function FeedTabs({
@@ -1003,9 +1003,11 @@ function FeedSkeleton() {
 function Feed({
   mode,
   open,
+  discuss,
   go,
 }: {
   mode: "for-you" | "following";
+  discuss: (c:any,id:string) => void;
   open: (c: any) => void;
   go: (screen: Screen) => void;
 }) {
@@ -1089,7 +1091,7 @@ function Feed({
     <section className="feed">
       <FeedTabs mode={mode} go={go} />
       {items.map((p: any, index: number) => (
-        <PostCard key={p.id} post={p} open={open} prioritizeMedia={index < 2} mode={mode} />
+        <PostCard key={p.id} post={p} open={open} discuss={discuss} prioritizeMedia={index < 2} mode={mode} />
       ))}
       {q.hasNextPage && <button ref={loadMoreRef} className="primary feed-load-more"
         disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
@@ -1281,6 +1283,10 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
     if (window.location.pathname !== path) window.history.pushState({ gpoint: true, modelHandle: handle, chatOrigin: origin }, "", path);
     setScreen("chat");
   };
+  const discussPost = (creator: any, postId: string) => {
+    openChat(creator.slug);
+    window.history.replaceState({ ...window.history.state, discussionPostId: postId }, "", window.location.href);
+  };
   const backFromChat = () => {
     if (window.history.state?.gpoint && window.history.state?.chatOrigin) {
       window.history.back();
@@ -1360,13 +1366,13 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
         {screen === "account" && accountView === "profile" && creatorModeAvailable && <ProfileModeSwitch active={accountView} onChange={changeAccountMode} />}
         {linkedPostId && screen === "for-you" ? <>
           {window.history.state?.fromModelProfile && <BackButton onClick={() => window.history.back()} />}
-          <LinkedPost id={linkedPostId} open={open} />
+          <LinkedPost id={linkedPostId} open={open} discuss={discussPost} />
         </> : null}
         {!linkedPostId && screen === "for-you" && (
-          <Feed mode="for-you" open={open} go={navigate} />
+          <Feed mode="for-you" open={open} discuss={discussPost} go={navigate} />
         )}{" "}
         {screen === "following" && (
-          <Feed mode="following" open={open} go={navigate} />
+          <Feed mode="following" open={open} discuss={discussPost} go={navigate} />
         )}{" "}
         {screen === "explore" && (
           <Explore tab={tab} setTab={setTab} open={open} />
@@ -1377,7 +1383,7 @@ function App({ initialUser, onUserUpdate }: { initialUser: any; onUserUpdate: (u
           </>
         )}{" "}
         {screen === "messages" && <Suspense fallback={<div className="empty" role="status">{tr("Loading messages…")}</div>}><MessagesInbox openChat={openChat} explore={() => navigate("explore")} /></Suspense>}{" "}
-        {(screen === "chat" || (screen === "profile" && window.history.state?.profileOrigin === "chat") || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><Suspense fallback={<div className="empty" role="status">{tr("Loading messages…")}</div>}><ModelChat slug={chatSlug} back={backFromChat} openProfile={openChatProfile} active={screen === "chat"} fromProfile={window.history.state?.chatOrigin === "profile"} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></Suspense></div>}{" "}
+        {(screen === "chat" || (screen === "profile" && window.history.state?.profileOrigin === "chat") || (screen === "invite-friends" && referralReturn.screen === "chat")) && <div className="retained-model-chat" hidden={screen !== "chat"}><Suspense fallback={<div className="empty" role="status">{tr("Loading messages…")}</div>}><ModelChat slug={chatSlug} postId={window.history.state?.discussionPostId} back={backFromChat} openProfile={openChatProfile} active={screen === "chat"} fromProfile={window.history.state?.chatOrigin === "profile"} onInviteFriends={() => openReferralScreen("chat")} showTrialEndedPreview={premiumPreview.trialEndedChat} /></Suspense></div>}{" "}
         {screen === "reels" && <RealReels open={clickReel} />}{" "}
         {screen === "account" &&
           (accountView === "creator" ? (

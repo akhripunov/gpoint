@@ -861,6 +861,7 @@ model PostMedia {
   sortOrder Int
   post Post @relation(fields: [postId], references: [id])
   media MediaAsset @relation(fields: [mediaAssetId], references: [id])
+  awareness ContentAwareness[]
   @@id([postId, mediaAssetId])
 }
 
@@ -1205,4 +1206,28 @@ model CreatorReferralCommission {
   reverses CreatorReferralCommission? @relation("CreatorReferralReversal", fields: [reversesId], references: [id], onDelete: Restrict)
   reversal CreatorReferralCommission? @relation("CreatorReferralReversal")
   @@index([attributionId], map: "CreatorReferralCommission_attribution_idx")
+}
+
+// Descriptions are derived metadata, never copies of the original media.
+model ContentAwareness {
+  postId String
+  mediaAssetId String
+  creatorId String
+  description String
+  keywords String[]
+  sourceVersion String
+  analyzerVersion String
+  generatedAt DateTime @default(now())
+  postMedia PostMedia @relation(fields: [postId, mediaAssetId], references: [postId, mediaAssetId], onDelete: Cascade)
+  @@id([postId, mediaAssetId])
+  @@index([creatorId, postId])
+}
+
+// A reference to the last discussed public post, revalidated on every lookup.
+model ContentAwarenessConversation {
+  userId String
+  creatorId String
+  postId String
+  updatedAt DateTime @updatedAt
+  @@id([userId, creatorId])
 }

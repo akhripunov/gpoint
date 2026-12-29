@@ -1,3 +1,4 @@
+import { AWARENESS_VERSION, awarenessSourceVersion, awarenessTerms, parseVisualDescriptions, type VisualDescription } from './content-awareness.js';
 import { lockPost, ownerRemovedPost } from './owner-post-removal.js';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID, createHash } from 'node:crypto';
@@ -129,6 +130,7 @@ export async function processSmartImport(id: string, deps: {
     if (checkpoint && checkpoint.planHash !== planHash) return finish('REVIEW','analysis-plan-changed');
     let offset = checkpoint?.offset ?? 0;
     let combined: ContentAnalysis | undefined = checkpoint?.analysis;
+    const descriptions: VisualDescription[] = parseVisualDescriptions(checkpoint?.descriptions, frameIds);
     const total = Math.max(1, Math.ceil(frames.length / 12));
     if (!Number.isInteger(offset) || offset < 0 || offset > total || (offset > 0 && !combined)) throw Error('invalid checkpoint');
     const analyzer = deps.analyze ?? new SmartImportAnalyzer().analyze.bind(new SmartImportAnalyzer());
@@ -155,7 +157,7 @@ export async function processSmartImport(id: string, deps: {
       if (!reservation) { const midnight = new Date(); midnight.setUTCHours(24, 0, 0, 0); return pause('budget-paused', Math.max(60000, midnight.getTime()-Date.now())); }
       const start = offset * 12;
       const batchText = offset === 0 ? sourceForAnalysis : '';
-      let response: { analysis: ContentAnalysis; costUsd: number };
+      let response: { analysis: ContentAnalysis; costUsd: number; descriptions?: VisualDescription[] };
       const saveDiagnostic = async (diagnostic: object) => {
         await db.$transaction(async tx => {
           const job = await tx.smartImportJob.findFirst({ where: { id: ids[0], state: 'PROCESSING', attempts: attempt } });
@@ -204,12 +206,13 @@ export async function processSmartImport(id: string, deps: {
           confidence: Math.min(combined.confidence, part.confidence),
           acceptedMediaIds: [...combined.acceptedMediaIds, ...part.acceptedMediaIds] };
       } else combined = part;
+      descriptions.push(...parseVisualDescriptions(response.descriptions, frameIds.slice(start, start+12)));
       offset++;
       // Clear the in-flight marker only after a validated response is durably checkpointed.
       const currentResult = await db.smartImportJob.findUniqueOrThrow({ where: { id: ids[0] }, select: { result: true } });
       const saved = await db.smartImportJob.updateMany({ where: { id: ids[0], state: 'PROCESSING', attempts: attempt, leaseUntil: { gt: new Date() } },
         data: { usage: { ledger: true, attempted: false }, result: { ...(currentResult.result as object ?? {}),
-          analysisCheckpoint: { planHash, offset, analysis: combined } } } });
+          analysisCheckpoint: { planHash, offset, analysis: combined, descriptions } } } });
       if (!saved.count) throw Error('import lease lost');
     }
     if (offset < total) return pause('analysis-checkpoint', 1000);
@@ -295,6 +298,15 @@ export async function processSmartImport(id: string, deps: {
           storageProvider: process.env.MEDIA_STORAGE_PROVIDER ?? 'local', storageKey: asset.key, mimeType: asset.mime, fileSize: asset.size,
           status: 'READY', ...asset.metadata } });
         await tx.postMedia.create({ data: { postId: post.id, mediaAssetId: a.id, sortOrder } });
+        // Descriptions are optional. Missing frames never change the moderation decision.
+        const frameSet = new Set(frameIds.filter(id => id.startsWith(selected[sortOrder].message.message_id + ':')));
+        const scenes = descriptions.filter(d => frameSet.has(d.mediaId));
+        const description = [...new Set(scenes.map(d => d.description))].join(' ').slice(0, 1200);
+        const keywords = [...new Set([...scenes.flatMap(d => d.keywords), ...awarenessTerms(description + ' ' + scenes.flatMap(d => d.keywords).join(' '))])].slice(0, 80);
+        if (description && keywords.length) await tx.contentAwareness.create({ data: {
+          postId: post.id, mediaAssetId: a.id, creatorId: channel.creatorId, description, keywords,
+          sourceVersion: awarenessSourceVersion(a.id, asset.key), analyzerVersion: AWARENESS_VERSION
+        } });
       }
       await tx.postTranslation.deleteMany({ where: { postId: post.id } });
       if (analysis.englishText) await tx.postTranslation.create({ data: { postId: post.id, language: 'en', text: analysis.englishText,

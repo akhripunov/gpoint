@@ -683,7 +683,7 @@ export class ErosEngineClient {
     clientMessageId: string,
     content: string,
     identity?: { creatorId: string; instanceId: string },
-    options: { memoryScope?: ErosMemoryScope; worldEnrollment?: boolean } = {},
+    options: { memoryScope?: ErosMemoryScope; worldEnrollment?: boolean; contentTrait?: { tag: string; text: string } } = {},
   ): Promise<{ id: string; text: string }> {
     if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(sessionId) || !UUID_PATTERN.test(clientMessageId) || !content.trim() || content.length > 4_000) {
       throw new ErosAdapterError('eros_request_invalid', 400);
@@ -693,6 +693,9 @@ export class ErosEngineClient {
       throw new ErosAdapterError('eros_worker_identity_unavailable');
     }
     if (options.memoryScope !== undefined && !isErosMemoryScope(options.memoryScope)) throw new ErosAdapterError('eros_memory_scope_invalid', 400);
+    if (options.contentTrait && (options.contentTrait.tag !== 'gpoint_content_context' ||
+      options.contentTrait.text.length < 1 || options.contentTrait.text.length > 2000 ||
+      /[\x00-\x1f\x7f]/.test(options.contentTrait.text))) throw new ErosAdapterError('eros_request_invalid', 400);
     const bridgeIdentity = signBridgeIdentity({
       tenantId: this.workerTenantId,
       userId,
@@ -716,7 +719,7 @@ export class ErosEngineClient {
         content,
         client_msg_id: clientMessageId,
         ...(options.memoryScope === undefined ? {} : { memory_scope: options.memoryScope }),
-        prompt_traits: GPOINT_EROS_RESPONSE_PROMPT_TRAITS,
+        prompt_traits: options.contentTrait ? [...GPOINT_EROS_RESPONSE_PROMPT_TRAITS, options.contentTrait] : GPOINT_EROS_RESPONSE_PROMPT_TRAITS,
         audit: { user: bridgeIdentity },
       }, 'text/event-stream');
     if (!response.body) throw new ErosAdapterError('eros_response_invalid');
@@ -754,6 +757,7 @@ export class ErosEngineClient {
         truncatedAttempt = event.truncated === true;
         if (event.ghost_fallback === true) throw new ErosAdapterError('eros_fallback_response');
       } else if (event.type === 'final') {
+        if (options.contentTrait && (!Array.isArray(event.prompt_injected) || !event.prompt_injected.includes('gpoint_content_context'))) console.warn('EROS_CONTENT_TRAIT_NOT_INJECTED');
         if (!sawDone) throw new ErosAdapterError('eros_response_invalid');
         sawFinal = true;
       }

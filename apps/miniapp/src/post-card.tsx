@@ -68,7 +68,7 @@ export function PostComments({ id, onCount }: { id: string; onCount: (delta: num
   </div>;
 }
 
-export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:any;open?:(creator:any)=>void;prioritizeMedia?:boolean;mode?:"for-you"|"following"}) {
+export function PostCard({ post, open, discuss, prioritizeMedia = false, mode }: {post:any;open?:(creator:any)=>void;discuss?:(creator:any,postId:string)=>void;prioritizeMedia?:boolean;mode?:"for-you"|"following"}) {
   const qc = useQueryClient();
   const toast = useGPointToast();
   const [liked,setLiked] = useState(!!post.likedByMe);
@@ -114,7 +114,7 @@ export function PostCard({ post, open, prioritizeMedia = false, mode }: {post:an
       </button>
       {open && <button type="button" className="post-follow" disabled={followAction.isPending} onClick={() => followAction.mutate()}>{tr(following ? "Following" : "Follow")}</button>}
       <GPointMenu trigger={<button type="button" className="post-icon" aria-label={tr("Post actions")}><MoreHorizontal size={24}/></button>}
-        items={[{label:"Not interested",icon:<EyeOff size={19}/>,onSelect:() => preference.mutate(false)},{label:"Hide creator",icon:<UserRoundX size={19}/>,onSelect:() => preference.mutate(true)},{label:"Report",icon:<Flag size={19}/>,onSelect:() => setReportOpen(true)},
+        items={[...(discuss ? [{label:tr("Discuss with model"),icon:<MessageCircle size={19}/>,onSelect:() => discuss(post.creator,post.id)}] : []),{label:"Not interested",icon:<EyeOff size={19}/>,onSelect:() => preference.mutate(false)},{label:"Hide creator",icon:<UserRoundX size={19}/>,onSelect:() => preference.mutate(true)},{label:"Report",icon:<Flag size={19}/>,onSelect:() => setReportOpen(true)},
           ...(removalAccess.data?.allowed ? [{label:"Delete post",icon:<Trash2 size={19}/>,destructive:true,onSelect:() => setRemoveOpen(true)}] : [])]}/>
     </>} media={<div className={postMediaClassName(post.media?.length ?? 0)}>
     {post.media?.map((m:any) => <div className="post-media" key={m.id}>{m.kind === "VIDEO"
