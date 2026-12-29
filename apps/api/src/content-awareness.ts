@@ -4,6 +4,27 @@ import { webVisiblePost, telegramMediaPost } from './telegram-publication-visibi
 
 export const AWARENESS_VERSION = 'deepseek-visual-v1';
 export type VisualDescription = { mediaId: string; description: string; keywords: string[] };
+// Structural diagnostics only. Never retain provider text or media in the ledger.
+export function visualDescriptionIssues(value: unknown, ids: readonly string[]): Record<string, number> {
+  const issues: Record<string, number> = {};
+  const add = (code: string) => { issues[code] = (issues[code] ?? 0) + 1; };
+  if (!Array.isArray(value)) { add('descriptions-not-array'); return issues; }
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== 'object') { add('description-not-object'); continue; }
+    const { mediaId, description, keywords } = item;
+    if (typeof mediaId !== 'string' || !ids.includes(mediaId)) { add('unknown-media-id'); continue; }
+    if (seen.has(mediaId)) { add('duplicate-media-id'); continue; }
+    if (!parseVisualDescriptions([item], [mediaId]).length) {
+      if (typeof description !== 'string' || !/^[a-zA-Z0-9 ,.'-]{1,400}$/.test(description)) add('invalid-description');
+      if (!Array.isArray(keywords) || keywords.length > 20 || keywords.some(k => typeof k !== 'string' || !/^[a-zA-Z][a-zA-Z -]{0,39}$/.test(k))) add('invalid-keywords');
+      continue;
+    }
+    seen.add(mediaId);
+  }
+  for (const id of ids) if (!seen.has(id)) add('missing-valid-media-description');
+  return issues;
+}
 export function parseVisualDescriptions(value: unknown, ids: readonly string[]): VisualDescription[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();

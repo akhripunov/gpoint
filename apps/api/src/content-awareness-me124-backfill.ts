@@ -84,6 +84,16 @@ async function reserve(db: PrismaClient, key: string, daily: number, max: number
       metadataJson: { day, reserved: CALL_RESERVE, state: 'RESERVED' } } })).id;
   }, { timeout: 15000 });
 }
+// Keep only bounded, application-defined diagnostic codes. The event's hashed
+// entityId already binds the attempt to the asset and batch.
+export async function me124RecordReview(tx: Prisma.TransactionClient, eventId: string, reason: string, issues?: Record<string, number>) {
+  const event = await tx.productEvent.findUniqueOrThrow({ where: { id: eventId } });
+  if (event.eventType !== EVENT || event.entityType !== TASK) throw Error('invalid review event');
+  await tx.productEvent.update({ where: { id: eventId }, data: {
+    metadataJson: { ...(event.metadataJson as Prisma.JsonObject), reviewReason: reason,
+      ...(issues ? { descriptionIssues: issues } : {}) }
+  } });
+}
 /** The canonical release publishes this status only after Runtime Verify.
  * Public GitHub evidence is read without credentials. A missing or ambiguous
  * status never authorizes processing.
@@ -163,17 +173,31 @@ export async function runMe124Backfill(db: PrismaClient) {
       let result: Awaited<ReturnType<SmartImportAnalyzer['analyze']>>;
       try { result = await analyzer.analyze(batch, '', ids, row.media.kind === 'VIDEO', true, true); }
       catch (error) {
-        if (!(error instanceof SmartImportAnalysisError) || error.costUsd === undefined) throw Error('analysis outcome unknown');
-        const within = await db.$transaction(tx => settleImportCall(tx, event, error.costUsd!));
+        const reason = error instanceof SmartImportAnalysisError ? error.code : 'analysis-outcome-unknown';
+        if (!(error instanceof SmartImportAnalysisError) || error.costUsd === undefined) {
+          await db.$transaction(tx => me124RecordReview(tx, event, reason));
+          throw Error('analysis outcome unknown');
+        }
+        const within = await db.$transaction(async tx => {
+          const ok = await settleImportCall(tx, event, error.costUsd!);
+          await me124RecordReview(tx, event, reason);
+          return ok;
+        });
         if (!within) throw Error('cost exceeded reservation');
         console.warn('ME124_BACKFILL_ASSET_REVIEW ' + error.code);
         needsReview = true;
         break;
       }
-      const within = await db.$transaction(tx => settleImportCall(tx, event, result.costUsd));
-      if (!within) throw Error('cost exceeded reservation');
       const branch = smartImportAnalysisBranch(result.analysis, false);
       const parsed = parseVisualDescriptions(result.descriptions, ids);
+      const within = await db.$transaction(async tx => {
+        const ok = await settleImportCall(tx, event, result.costUsd);
+        if (branch !== 'batch-accepted' || parsed.length !== ids.length) {
+          await me124RecordReview(tx, event, branch !== 'batch-accepted' ? branch : 'descriptions-incomplete', result.descriptionIssues);
+        }
+        return ok;
+      });
+      if (!within) throw Error('cost exceeded reservation');
       if (branch !== 'batch-accepted' || parsed.length !== ids.length) {
         console.warn('ME124_BACKFILL_ASSET_REVIEW ' + (branch !== 'batch-accepted' ? branch : 'descriptions-incomplete'));
         needsReview = true;

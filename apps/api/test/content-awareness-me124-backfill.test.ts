@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BACKFILL_CAP, CALL_RESERVE, me124BudgetAllows, me124CappedFetch, me124Manifest, me124BatchKey, me124LedgerSettled, me124VerifiedRelease, runMe124Backfill } from '../src/content-awareness-me124-backfill.js';
+import { BACKFILL_CAP, CALL_RESERVE, me124BudgetAllows, me124CappedFetch, me124Manifest, me124BatchKey, me124LedgerSettled, me124VerifiedRelease, me124RecordReview, runMe124Backfill } from '../src/content-awareness-me124-backfill.js';
+
+test('ME-124 review preserves the settled budget and binds safe reasons to the attempt', async () => {
+  let update: any;
+  const tx = { productEvent: {
+    findUniqueOrThrow: async () => ({ eventType:'SMART_IMPORT_AI_COST', entityType:'ME-124-content-awareness-v1',
+      metadataJson:{ state:'SETTLED', actual:0.01, reserved:0.01 } }),
+    update: async (args: unknown) => { update = args; }
+  } };
+  await me124RecordReview(tx as any, 'event', 'descriptions-incomplete', { 'invalid-keywords':1 });
+  assert.deepEqual(update.data.metadataJson, { state:'SETTLED', actual:0.01, reserved:0.01,
+    reviewReason:'descriptions-incomplete', descriptionIssues:{ 'invalid-keywords':1 } });
+  assert.equal(update.where.id, 'event');
+});
 
 test('ME-124 scope is stable under ordering and bound to the exact media source', () => {
   const a = { postId: 'p1', mediaAssetId: 'a1', media: { storageKey: 'key1' } };

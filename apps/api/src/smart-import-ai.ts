@@ -1,4 +1,4 @@
-import { parseVisualDescriptions, type VisualDescription } from './content-awareness.js';
+import { parseVisualDescriptions, visualDescriptionIssues, type VisualDescription } from './content-awareness.js';
 import { createHash } from 'node:crypto';
 import { buildContentPolicyPrompt, contentPolicyV3, validateThematicAnalysis, type ContentAnalysis } from './content-policy/index.js';
 
@@ -31,7 +31,7 @@ export function smartImportScope(env: NodeJS.ProcessEnv = process.env) {
 export class SmartImportAnalyzer {
   constructor(private env: NodeJS.ProcessEnv = process.env, private fetcher: typeof fetch = fetch) {}
   async analyze(images: readonly Buffer[], sourceText: string, mediaIds: string[], video: boolean, ordinaryOnly = false, broadChannelRights = false,
-    onFingerprint?: (fingerprint: SmartImportRequestFingerprint) => void | Promise<void>): Promise<{ analysis: ContentAnalysis; costUsd: number; descriptions?: VisualDescription[] }> {
+    onFingerprint?: (fingerprint: SmartImportRequestFingerprint) => void | Promise<void>): Promise<{ analysis: ContentAnalysis; costUsd: number; descriptions?: VisualDescription[]; descriptionIssues?: Record<string, number> }> {
     const { GPOINT_IMPORT_MODEL: model, GPOINT_IMPORT_PROVIDER: provider } = this.env;
     const key = this.env.GPOINT_IMPORT_OPENROUTER_KEY || this.env.OPENROUTER_API_KEY;
     if (!key || this.env.GPOINT_IMPORT_STRICT_ZDR_CONFIRMED !== 'true' || model !== 'deepseek/deepseek-v4.1-flash-1214'
@@ -70,8 +70,9 @@ export class SmartImportAnalyzer {
     try {
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('invalid content analysis');
       const { contentDescriptions, ...safety } = value as Record<string, unknown>;
-      return { analysis: validateThematicAnalysis(safety, { mediaIds, sourceText }), costUsd,
-        descriptions: parseVisualDescriptions(contentDescriptions, mediaIds) };
+      const descriptions = parseVisualDescriptions(contentDescriptions, mediaIds);
+      return { analysis: validateThematicAnalysis(safety, { mediaIds, sourceText }), costUsd, descriptions,
+        ...(descriptions.length !== mediaIds.length ? { descriptionIssues: visualDescriptionIssues(contentDescriptions, mediaIds) } : {}) };
     }
     catch (error) {
       const code = error instanceof Error ? error.message : '';
