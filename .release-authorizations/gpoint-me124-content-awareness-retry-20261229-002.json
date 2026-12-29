@@ -1,0 +1,140 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me124-content-awareness-retry-20261229-002",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME124_RETRY_B7771174_20261229",
+  "owner_task_reference": "OWNER explicitly approved publication and canonical release of b7771174ed7c1dafb7b643b75f948c43aecb3c53 after the two assertion-only fixes. This metadata-only commit records approval. Combined historical and Dialogue Lab ceiling $0.50; no Voyage or duplicate processing.",
+  "task": "Release corrected ME-124 Content Awareness V1 candidate after failed hosted assertions.",
+  "production_baseline_sha": "cec3ee7a64621c0d6a336b41ada3426b8d5aa2fc",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me124-content-awareness-20261229-001.json",
+    "apps/api/package.json",
+    "apps/api/src/content-awareness.ts",
+    "apps/api/src/eros-adapter.ts",
+    "apps/api/src/messages.ts",
+    "apps/api/src/smart-import-ai.ts",
+    "apps/api/src/smart-import-processor.ts",
+    "apps/api/test/content-awareness.integration.test.ts",
+    "apps/api/test/content-awareness.test.ts",
+    "apps/miniapp/src/api/client.ts",
+    "apps/miniapp/src/main.tsx",
+    "apps/miniapp/src/messages-ui.tsx",
+    "apps/miniapp/src/post-card.tsx",
+    "docs/product/CONTENT_AWARENESS_V1.md",
+    "packages/db/prisma/migrations/20261229100000_content_awareness/migration.sql",
+    "packages/db/prisma/production-approved-migrations.json",
+    "packages/db/prisma/schema.prisma",
+    "services/eros-engine/local-e2e.test.mjs",
+    "tests/test_eros_pilot_no_agata_transfer.py",
+    ".release-authorizations/gpoint-me124-content-awareness-retry-20261229-002.json"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Exact baseline and complete scope match; 55 successful migrations, no failed or unfinished migrations; exact approved migration checksum.",
+    "All canonical hosted tests, immutable build, protected Deploy and Runtime Verify pass.",
+    "Fresh encrypted backup and verified restore, migration rehearsal and compatibility checks before Apply.",
+    "Verify Content Awareness metadata, scoped retrieval and existing Eros context path without changing Eros."
+  ],
+  "exclusions": [
+    "No Eros engine, model, provider, financial, Points or payment changes. No Voyage. No unapproved paid calls."
+  ],
+  "risk_contracts": {
+    "database_migration": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-content-awareness-retry-20261229-002.json",
+        "packages/db/prisma/migrations/20261229100000_content_awareness/migration.sql",
+        "packages/db/prisma/schema.prisma",
+        "packages/db/prisma/production-approved-migrations.json",
+        ".release-authorizations/gpoint-me124-content-awareness-20261229-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "cec3ee7a64621c0d6a336b41ada3426b8d5aa2fc",
+      "risk_description": "Additive Content Awareness metadata migration and exact production allowlist entry; no financial or existing content changes. OWNER approved fresh backup, restore verification and rehearsal.",
+      "required_gates": [
+        "Exact baseline and complete scope match; 55 successful migrations, no failed or unfinished migrations; exact approved migration checksum.",
+        "All canonical hosted tests, immutable build, protected Deploy and Runtime Verify pass.",
+        "Fresh encrypted backup and verified restore, migration rehearsal and compatibility checks before Apply.",
+        "Verify Content Awareness metadata, scoped retrieval and existing Eros context path without changing Eros."
+      ],
+      "backup_plan": "Canonical protected encrypted PostgreSQL backup and verified restoration before applying the approved migration; rehearse on isolated PostgreSQL.",
+      "rollback_plan": "Stop on uncertain Apply or runtime. Preserve applied schema and financial data; use canonical recovery and compatible previous immutable images. No database downgrade or stale whole-database restore over live writes.",
+      "stop_conditions": [
+        "Baseline, migration history, checksum or scope differs.",
+        "Backup, restore verification, rehearsal, hosted gate or runtime verification fails or is ambiguous.",
+        "Any operation outside approved scope or combined historical/Dialogue Lab spend would reach $0.50."
+      ],
+      "production_database_baselines": [
+        {
+          "database": "gpoint",
+          "prisma_head": "20261225150000_points_allowances",
+          "successful_migration_count": 55,
+          "head_sha256": "8a415167ab909456afbede8e8feab7c8913e17aa01f02a163a6e7e3bfb27d745",
+          "unfinished_or_failed_migrations": 0,
+          "full_history_and_checksums": "Canonical live preflight must match the candidate prefix exactly."
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "GPoint Prisma",
+          "target_head": "20261229100000_content_awareness",
+          "target_migration": "packages/db/prisma/migrations/20261229100000_content_awareness/migration.sql",
+          "target_sha256": "e7a66c75d220f676255e600d7b2fe8163ece1eca39492da578f08d07b1fc9220"
+        }
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-content-awareness-retry-20261229-002.json",
+        "packages/db/prisma/production-approved-migrations.json",
+        ".release-authorizations/gpoint-me124-content-awareness-20261229-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "cec3ee7a64621c0d6a336b41ada3426b8d5aa2fc",
+      "risk_description": "Authorization metadata and approved migration allowlist only; no release workflow behavior change.",
+      "required_gates": [
+        "Exact baseline and complete scope match; 55 successful migrations, no failed or unfinished migrations; exact approved migration checksum.",
+        "All canonical hosted tests, immutable build, protected Deploy and Runtime Verify pass.",
+        "Fresh encrypted backup and verified restore, migration rehearsal and compatibility checks before Apply.",
+        "Verify Content Awareness metadata, scoped retrieval and existing Eros context path without changing Eros."
+      ],
+      "backup_plan": "Canonical protected encrypted PostgreSQL backup and verified restoration before applying the approved migration; rehearse on isolated PostgreSQL.",
+      "rollback_plan": "Stop on uncertain Apply or runtime. Preserve applied schema and financial data; use canonical recovery and compatible previous immutable images. No database downgrade or stale whole-database restore over live writes.",
+      "stop_conditions": [
+        "Baseline, migration history, checksum or scope differs.",
+        "Backup, restore verification, rehearsal, hosted gate or runtime verification fails or is ambiguous.",
+        "Any operation outside approved scope or combined historical/Dialogue Lab spend would reach $0.50."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "ebc494bec9630f86ea4a5b6c6e6866e645f0aa3dd8e00a39c0fbda0d183c85ae"
+}
