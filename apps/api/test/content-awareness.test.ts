@@ -34,6 +34,23 @@ test('description diagnostics retain structural reasons without provider text', 
   assert.deepEqual(visualDescriptionIssues(null, ['a']), { 'descriptions-not-array':1 });
 });
 
+test('optional visual formatting is normalized without inventing media or accepting unsafe text', () => {
+  const raw = [
+    { mediaId:0, description:'  A woman’s jacket – outdoors.  ', keywords:[' jacket ', ' outdoors '] },
+    { mediaId:'1', description:'A blue “dress” (indoors).', keywords:['blue','dress'] },
+    { mediaId:2, description:'bad\ninput', keywords:[] },
+    { mediaId:99, description:'Other', keywords:[] }
+  ];
+  assert.deepEqual(parseVisualDescriptions(raw, ['0','1','2']), [
+    { mediaId:'0', description:"A woman's jacket - outdoors.", keywords:['jacket','outdoors'] },
+    { mediaId:'1', description:'A blue "dress" (indoors).', keywords:['blue','dress'] }
+  ]);
+  assert.deepEqual(visualDescriptionIssues(raw, ['0','1','2']), {
+    'invalid-description':1, 'unknown-media-id':1, 'missing-valid-media-description':1
+  });
+  assert.deepEqual(parseVisualDescriptions([{mediaId:0.5, description:'Scene', keywords:[]}], ['0']), []);
+});
+
 test('Smart Import retains the safety verdict if optional descriptions are malformed', async () => {
   const safety = { decision:'IMPORT', mediaCategory:'PERSON_PHOTO', acceptedMediaIds:['a'], rejectedMediaIds:[],
     reasonCode:'OK', scopeAssessment:'ORDINARY', confidence:.99, sourceLanguage:'und', cleanedText:'', englishText:'',
@@ -50,6 +67,27 @@ test('Smart Import retains the safety verdict if optional descriptions are malfo
   assert.deepEqual(result.analysis, safety);
   assert.deepEqual(result.descriptions, []);
   assert.deepEqual(result.descriptionIssues, { 'descriptions-not-array':1 });
+});
+
+test('Smart Import accepts normalized description formatting while keeping safety IDs strict', async () => {
+  const safety = { decision:'IMPORT', mediaCategory:'PERSON_PHOTO', acceptedMediaIds:['0'], rejectedMediaIds:[],
+    reasonCode:'OK', scopeAssessment:'ORDINARY', confidence:.99, sourceLanguage:'und', cleanedText:'', englishText:'',
+    safetyFlags:[], safetyAssessment:'SAFE' };
+  const env = { GPOINT_IMPORT_MODEL:'deepseek/deepseek-v4.1-flash-1214',
+    GPOINT_IMPORT_PROVIDER:'fireworks', GPOINT_IMPORT_STRICT_ZDR_CONFIRMED:'true', GPOINT_IMPORT_OPENROUTER_KEY:'test' };
+  const make = (acceptedMediaIds: unknown[]) => new SmartImportAnalyzer(env, async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.provider.zdr, true);
+    assert.equal(body.provider.allow_fallbacks, false);
+    assert.match(body.messages[0].content, /Copy each actual mediaId as a JSON string/);
+    return Response.json({ choices:[{finish_reason:'stop',message:{content:JSON.stringify({
+      ...safety, acceptedMediaIds, contentDescriptions:[{mediaId:0, description:'A blue “dress” – indoors.', keywords:[' blue ','dress']}]
+    })}}], usage:{cost:0.001} });
+  });
+  const result = await make(['0']).analyze([Buffer.from('synthetic')], '', ['0'], false);
+  assert.equal(result.descriptions?.[0].mediaId, '0');
+  assert.equal(result.descriptions?.[0].description, 'A blue "dress" - indoors.');
+  await assert.rejects(make([0]).analyze([Buffer.from('synthetic')], '', ['0'], false), /analysis-invalid-media/);
 });
 
 test('Eros receives original message and a bounded native trait and reports injection', async () => {

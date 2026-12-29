@@ -4,19 +4,34 @@ import { webVisiblePost, telegramMediaPost } from './telegram-publication-visibi
 
 export const AWARENESS_VERSION = 'deepseek-visual-v1';
 export type VisualDescription = { mediaId: string; description: string; keywords: string[] };
+// Normalize harmless JSON formatting differences only for optional descriptions.
+// Safety decisions and their media partitions still use the strict validator.
+function normalizeVisualItem(item: unknown): Record<string, unknown> | null {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+  const { mediaId, description, keywords } = item as Record<string, unknown>;
+  const normalizeText = (s: string) => s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\u00a0/g, ' ').trim();
+  return {
+    mediaId: typeof mediaId === 'number' && Number.isSafeInteger(mediaId) && mediaId >= 0 ? String(mediaId) : mediaId,
+    description: typeof description === 'string' ? normalizeText(description) : description,
+    keywords: Array.isArray(keywords) ? keywords.map(k => typeof k === 'string' ? normalizeText(k) : k) : keywords
+  };
+}
+const validDescription = (s: unknown): s is string => typeof s === 'string' && /^[a-zA-Z0-9 ,.'":;!?()-]{1,400}$/.test(s);
 // Structural diagnostics only. Never retain provider text or media in the ledger.
 export function visualDescriptionIssues(value: unknown, ids: readonly string[]): Record<string, number> {
   const issues: Record<string, number> = {};
   const add = (code: string) => { issues[code] = (issues[code] ?? 0) + 1; };
   if (!Array.isArray(value)) { add('descriptions-not-array'); return issues; }
   const seen = new Set<string>();
-  for (const item of value) {
-    if (!item || typeof item !== 'object') { add('description-not-object'); continue; }
+  for (const raw of value) {
+    const item = normalizeVisualItem(raw);
+    if (!item) { add('description-not-object'); continue; }
     const { mediaId, description, keywords } = item;
     if (typeof mediaId !== 'string' || !ids.includes(mediaId)) { add('unknown-media-id'); continue; }
     if (seen.has(mediaId)) { add('duplicate-media-id'); continue; }
     if (!parseVisualDescriptions([item], [mediaId]).length) {
-      if (typeof description !== 'string' || !/^[a-zA-Z0-9 ,.'-]{1,400}$/.test(description)) add('invalid-description');
+      if (!validDescription(description)) add('invalid-description');
       if (!Array.isArray(keywords) || keywords.length > 20 || keywords.some(k => typeof k !== 'string' || !/^[a-zA-Z][a-zA-Z -]{0,39}$/.test(k))) add('invalid-keywords');
       continue;
     }
@@ -29,11 +44,12 @@ export function parseVisualDescriptions(value: unknown, ids: readonly string[]):
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   const result: VisualDescription[] = [];
-  for (const item of value) {
-    if (!item || typeof item !== 'object') continue;
+  for (const raw of value) {
+    const item = normalizeVisualItem(raw);
+    if (!item) continue;
     const { mediaId, description, keywords } = item;
     if (typeof mediaId !== 'string' || !ids.includes(mediaId) || seen.has(mediaId)
-      || typeof description !== 'string' || !/^[a-zA-Z0-9 ,.'-]{1,400}$/.test(description)
+      || !validDescription(description)
       || !Array.isArray(keywords) || keywords.length > 20
       || keywords.some(k => typeof k !== 'string' || !/^[a-zA-Z][a-zA-Z -]{0,39}$/.test(k))) continue;
     seen.add(mediaId);
