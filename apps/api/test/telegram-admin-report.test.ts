@@ -28,7 +28,14 @@ test('admin access requires one exact numeric owner and a valid internal secret'
 test('Moscow day and empty conversion are explicit', () => {
   assert.equal(reportDayStart(new Date('2026-12-28T20:59:59Z')).toISOString(), '2026-12-27T21:00:00.000Z');
   assert.equal(reportDayStart(new Date('2026-12-28T21:00:00Z')).toISOString(), '2026-12-28T21:00:00.000Z');
-  const r = { users: 10n, newUsers: 1n, activeUsers: 3n, models: 2n, activeModels: 1n, trials: 1n, trialCohort: 0n, converted: 0n, dialogs: 5n, activeDialogs: 2n, plus: 1n, premium: 0n, paymentsToday: 1n };
-  assert.match(formatAdminReport(r), /0 из 0 \(—\)/);
-  assert.match(formatAdminReport({ ...r, trialCohort: 4n, converted: 1n }), /25%/);
+  const r = { users: 10n, newUsers: 1n, activeUsers: 3n, models: 2n, newModels: 1n, activeModels: 1n, trials: 0n, trialUsers: 0n, converted: 0n, dialogs: 5n, activeDialogs: 2n, plus: 1n, premium: 0n, paymentsToday: 1n };
+  assert.match(formatAdminReport(r), /Конверсия — —/);
+  const report = formatAdminReport({ ...r, trials: 2n, trialUsers: 4n, converted: 1n }, new Date('2026-12-29T04:21:00Z'));
+  assert.match(report, /29 декабря · 07:21 МСК/);
+  assert.match(report, /👥 <b>Аудитория<\/b>/);
+  assert.match(report, /Модели — 2\nЗаходили сегодня — 1\nНовых сегодня — 1/);
+  assert.match(report, /Получили триал — 4\nАктивных триалов — 2\nПерешли на оплату — 1/);
+  assert.match(report, /<b>Конверсия — 25%<\/b>/);
+  assert.match(report, /💬 <b>Диалоги<\/b>/);
+  assert.match(report, /⭐ <b>Подписки и платежи<\/b>/);
 });

@@ -29,25 +29,43 @@ export function reportDayStart(now: Date): Date {
 }
 
 export type AdminReport = {
-  users: bigint; newUsers: bigint; activeUsers: bigint; models: bigint; activeModels: bigint;
-  trials: bigint; trialCohort: bigint; converted: bigint;
+  users: bigint; newUsers: bigint; activeUsers: bigint; models: bigint; newModels: bigint; activeModels: bigint;
+  trials: bigint; trialUsers: bigint; converted: bigint;
   dialogs: bigint; activeDialogs: bigint; plus: bigint; premium: bigint; paymentsToday: bigint;
 };
 
-export function formatAdminReport(r: AdminReport): string {
+export function formatAdminReport(r: AdminReport, now = new Date()): string {
   const n = (v: bigint) => v.toLocaleString('ru-RU');
-  const conversion = r.trialCohort > 0n ? (Number(r.converted) / Number(r.trialCohort) * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%' : '—';
+  const conversion = r.trialUsers > 0n ? (Number(r.converted) / Number(r.trialUsers) * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%' : '—';
+  const date = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long' }).format(now);
+  const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
   return [
-    'GPoint · Сводка',
-    'Пользователи · ' + n(r.users) + ' / ' + n(r.activeUsers) + ' заходили сегодня (новых ' + n(r.newUsers) + ')',
-    'Модели · ' + n(r.models) + ' / ' + n(r.activeModels) + ' заходили сегодня',
-    'Активный триал · ' + n(r.trials),
-    'Триал → оплата · ' + n(r.converted) + ' из ' + n(r.trialCohort) + ' (' + conversion + ')',
-    'Диалоги · ' + n(r.dialogs) + ' / ' + n(r.activeDialogs) + ' сегодня',
-    'Активные · Plus ' + n(r.plus) + ' / Premium ' + n(r.premium),
-    'Платежи сегодня · ' + n(r.paymentsToday),
+    '📊 <b>GPoint · Сводка</b>',
+    date + ' · ' + time + ' МСК',
     '',
-    'Дни по Москве. Диалоги по сохранённым событиям. Конверсия по триалам старше 72 часов.',
+    '👥 <b>Аудитория</b>',
+    'Пользователи — ' + n(r.users),
+    'Заходили сегодня — ' + n(r.activeUsers),
+    'Новых сегодня — ' + n(r.newUsers),
+    '',
+    'Модели — ' + n(r.models),
+    'Заходили сегодня — ' + n(r.activeModels),
+    'Новых сегодня — ' + n(r.newModels),
+    '',
+    '🎟 <b>Бесплатный период</b>',
+    'Получили триал — ' + n(r.trialUsers),
+    'Активных триалов — ' + n(r.trials),
+    'Перешли на оплату — ' + n(r.converted),
+    '<b>Конверсия — ' + conversion + '</b>',
+    '',
+    '💬 <b>Диалоги</b>',
+    'Всего — ' + n(r.dialogs),
+    'Сегодня — ' + n(r.activeDialogs),
+    '',
+    '⭐ <b>Подписки и платежи</b>',
+    'Plus — ' + n(r.plus),
+    'Premium — ' + n(r.premium),
+    'Платежей сегодня — ' + n(r.paymentsToday),
   ].join('\n');
 }
 
@@ -65,8 +83,6 @@ export async function loadAdminReport(now = new Date()): Promise<AdminReport> {
       FROM "AccessRewardLedger" l JOIN real_users u ON u.id = l."userId"
       WHERE l."entryType" IN ('INITIAL_TRIAL_GRANTED', 'PUBLIC_LAUNCH_TRIAL_GRANTED')
       GROUP BY l."userId"
-    ), cohort AS (
-      SELECT "userId", started FROM trials WHERE started <= ${now}::timestamp - interval '72 hours'
     ), paid_periods AS (
       SELECT s."userId", s."planVersion", p."startsAt", p."endsAt"
       FROM "PremiumSubscriptionPeriod" p JOIN "PremiumSubscription" s ON s.id = p."subscriptionId"
@@ -92,6 +108,7 @@ export async function loadAdminReport(now = new Date()): Promise<AdminReport> {
       (SELECT count(*) FROM real_users WHERE "createdAt" >= ${day}::timestamp AND "createdAt" <= ${now}::timestamp) AS "newUsers",
       (SELECT count(*) FROM real_users WHERE "lastSeenAt" >= ${day}::timestamp AND "lastSeenAt" <= ${now}::timestamp) AS "activeUsers",
       (SELECT count(*) FROM real_models) AS models,
+      (SELECT count(*) FROM real_models WHERE "createdAt" >= ${day}::timestamp AND "createdAt" <= ${now}::timestamp) AS "newModels",
       (SELECT count(*) FROM real_models m WHERE EXISTS (
         SELECT 1 FROM "CreatorOwner" o JOIN real_users u ON u.id = o."userId"
         WHERE o."creatorId" = m.id AND o.role = 'OWNER' AND u."lastSeenAt" >= ${day}::timestamp
@@ -102,8 +119,8 @@ export async function loadAdminReport(now = new Date()): Promise<AdminReport> {
           AND p."startsAt" <= ${now}::timestamp AND p."endsAt" > ${now}::timestamp)
         AND greatest(0, e."freeSeconds" - floor(greatest(0, extract(epoch FROM
           (${now}::timestamp - greatest(e."accountedAt", coalesce(e."subscriptionEndsAt", e."accountedAt"))))))) > e."referralSeconds") AS trials,
-      (SELECT count(*) FROM cohort) AS "trialCohort",
-      (SELECT count(*) FROM cohort c WHERE EXISTS (SELECT 1 FROM paid_periods p
+      (SELECT count(*) FROM trials) AS "trialUsers",
+      (SELECT count(*) FROM trials c WHERE EXISTS (SELECT 1 FROM paid_periods p
         WHERE p."userId" = c."userId" AND p."startsAt" >= c.started AND p."startsAt" <= ${now}::timestamp)) AS converted,
       (SELECT count(DISTINCT id) FROM dialog_events) AS dialogs,
       (SELECT count(DISTINCT id) FROM dialog_events WHERE at >= ${day}::timestamp AND at <= ${now}::timestamp) AS "activeDialogs",
@@ -129,7 +146,7 @@ export class TelegramAdminReportController {
     try { owner = await db.user.findUnique({ where: { id: ownerId }, select: { telegramUserId: true } }); }
     catch { throw new ServiceUnavailableException(); }
     if (!adminReportAllowed(body.telegramUserId, owner?.telegramUserId.toString())) throw new NotFoundException();
-    try { return { text: formatAdminReport(await loadAdminReport()) }; }
+    try { return { text: formatAdminReport(await loadAdminReport()), parseMode: 'HTML' }; }
     catch { throw new ServiceUnavailableException(); }
   }
 }

@@ -67,8 +67,10 @@ if (!token) {
       if (response.status === 404 || response.status === 401) return;
       if (response.status === 503) { await ctx.reply('Сводка временно недоступна. Попробуйте позже.'); return; }
       if (!response.ok) throw new Error('ADMIN_REPORT_UNAVAILABLE');
-      const result = await response.json() as { text?: unknown };
-      if (typeof result.text === 'string' && result.text.length <= 4096) await ctx.reply(result.text);
+      const result = await response.json() as { text?: unknown; parseMode?: unknown };
+      if (typeof result.text === 'string' && result.text.length <= 4096) {
+        await ctx.reply(result.text, result.parseMode === 'HTML' ? { parse_mode: 'HTML' } : undefined);
+      }
     } catch {
       console.error('[GPoint] admin report unavailable');
     }
