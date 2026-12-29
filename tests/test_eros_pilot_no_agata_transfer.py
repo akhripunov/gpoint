@@ -139,7 +139,8 @@ def test_gpoint_messages_never_reuses_legacy_agata_jurisdiction():
     # Points hooks must preserve the authenticated Eros call and its tracking flags.
     assert re.search(
         r"result = await sendErosMessage\(userId, creatorId, creator, clientMessageId, text,"
-        r" !testPersonaManagement && !creator\.profile\?\.isTestPersona, verifiedRevenueUser, hooks\);",
+        r" !testPersonaManagement && !creator\.profile\?\.isTestPersona, verifiedRevenueUser, hooks, "
+        r"typeof body\.postId === 'string' \? body\.postId : undefined, isWebSession\(token\)\);",
         send,
     )
     assert "const clientMessageId = body.clientMessageId;" in send

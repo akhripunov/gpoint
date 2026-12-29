@@ -224,7 +224,7 @@ test('Ordinary GPoint dialogue leaves memory to Eros; only owner-scoped syntheti
   assert.match(adapter, /options\.forceNew \? \{ \.\.\.body, force_new: true \} : body/);
   assert.match(adapter, /client\.startSession\(identity\.userId, genomeId, mappedInstanceId \?\? undefined\)/);
   assert.doesNotMatch(messages, /memory_scope|memoryScope|force_new|forceNew/);
-  assert.match(messages, /await eros\.sendMessage\(identity\.userId, session\.sessionId, clientMessageId, text, \{\s*creatorId: identity\.creatorId, instanceId: identity\.relationshipId,\s*\}\)/);
+  assert.match(messages, /await eros\.sendMessage\(identity\.userId, session\.sessionId, clientMessageId, text, \{\s*creatorId: identity\.creatorId, instanceId: identity\.relationshipId,\s*\}, trait \? \{ contentTrait: trait \} : \{\}\)/);
   assert.match(subscribers, /memoryScope === undefined \? undefined : \{ memoryScope \}/);
   assert.match(subscribers, /await loadOwnedSubscriber\(db, ownerUserId, creatorId, subscriberId\)/);
   assert.match(subscribers, /status: 'DRAFT', isTestPersona: true/);
