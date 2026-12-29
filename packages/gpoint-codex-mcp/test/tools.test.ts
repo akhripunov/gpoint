@@ -14,6 +14,17 @@ function fixture(responses: unknown[]) {
   return { tools: createCodexTools(api, keychain), values, calls };
 }
 
+test('Content Awareness preview uses the bound creator and never sends to ordinary messages', async () => {
+  const { tools, values, calls } = fixture([{ searchPostIds: ['post'], contentTraitInjected: true }]);
+  values.set('access-token', 'a'.repeat(43));
+  values.set('access-expiry', new Date(Date.now() + 600_000).toISOString());
+  values.set('creator-id', 'creator-1');
+  assert.deepEqual(await tools.sendContentAwarenessPreview('What did you wear?'), { searchPostIds: ['post'], contentTraitInjected: true });
+  assert.equal(calls[0].path, '/auth/codex/connection/creator-1/content-awareness-preview');
+  assert.equal(JSON.parse(String(calls[0].init?.body)).text, 'What did you wear?');
+  await assert.rejects(tools.sendContentAwarenessPreview(' '));
+});
+
 test('MCP connection persists device secret privately and surfaces only the short-lived Telegram link', async () => {
   const link = 'https://t.me/GPointBot?start=codex_' + 'T'.repeat(43);
   const { tools, values, calls } = fixture([{ deviceCode: 'x'.repeat(43), telegramLink: link, expiresIn: 300 }]);

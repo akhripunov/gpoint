@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import { erosIdentityFor, type ErosEngineClient, type ErosMemoryScope } from './eros-adapter.js';
 import { parseCodexOwnerUserIds } from './codex-chat-auth.js';
 import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
+import { contentTrait, refersToPreviousAwareness, retrieveContentAwareness } from './content-awareness.js';
 
 const SUBSCRIBER_SLOTS = ['A', 'B'] as const;
 export type CodexTestSubscriberSlot = typeof SUBSCRIBER_SLOTS[number];
@@ -16,6 +17,60 @@ type TestSubscriber = {
   creator: { profile: { erosGenomeId: string | null } | null };
 };
 type ErosTestClient = Pick<ErosEngineClient, 'startSession' | 'sendMessage' | 'sessions' | 'history'>;
+
+const ME124_SLOT = 'ME124_CONTENT_AWARENESS';
+const ME124_EVENT = 'ME124_CONTENT_AWARENESS_DIALOGUE';
+
+/** Private, task-scoped preview of the published creator using a separate
+ * synthetic subscriber. Existing A/B and ordinary owner conversations stay isolated.
+ */
+export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: ErosTestClient,
+  ownerUserId: string, creatorId: string, clientMessageId: string, text: string) {
+  if (!parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS).has(ownerUserId)) throw new UnauthorizedException();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientMessageId) || !text.trim() || text.length > 4000) {
+    throw new BadRequestException({ code: 'invalid_message' });
+  }
+  const creator = await db.creator.findFirst({ where: { id: creatorId, slug: 'kristina',
+    profile: { status: 'APPROVED', isTestPersona: false }, owners: { some: { userId: ownerUserId, role: 'OWNER' } } },
+    select: { profile: { select: { erosGenomeId: true } } } });
+  const genomeId = creator?.profile?.erosGenomeId;
+  if (!genomeId) throw new UnauthorizedException();
+  // Count every attempted turn, including failures and ambiguous outcomes.
+  const event = await db.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(684319216)`;
+    const count = await tx.productEvent.count({ where: { eventType: ME124_EVENT } });
+    const duplicate = await tx.productEvent.findFirst({ where: { eventType: ME124_EVENT, entityId: clientMessageId }, select: { id: true } });
+    if (count >= 20 || duplicate) throw new BadRequestException({ code: 'ME124_PREVIEW_LIMIT_OR_DUPLICATE' });
+    return tx.productEvent.create({ data: { eventType: ME124_EVENT, entityId: clientMessageId, creatorId, userId: ownerUserId,
+      metadataJson: { state: 'RESERVED' } }, select: { id: true } });
+  });
+  try {
+    const subscriber = await db.codexTestSubscriber.upsert({
+      where: { ownerUserId_creatorId_slot: { ownerUserId, creatorId, slot: ME124_SLOT } },
+      create: { ownerUserId, creatorId, slot: ME124_SLOT }, update: {}, select: { id: true, instanceId: true },
+    });
+    const identity = erosIdentityFor({ userId: subscriber.id, creatorId, testPersona: true });
+    const session = await eros.startSession(identity.userId, genomeId, subscriber.instanceId ?? undefined);
+    if (subscriber.instanceId && subscriber.instanceId !== session.instanceId) throw new BadRequestException({ code: 'eros_relationship_mismatch' });
+    if (!subscriber.instanceId) {
+      const saved = await db.codexTestSubscriber.updateMany({ where: { id: subscriber.id, ownerUserId, creatorId, instanceId: null }, data: { instanceId: session.instanceId } });
+      if (!saved.count) throw new BadRequestException({ code: 'eros_test_subscriber_instance_conflict' });
+    }
+    const previous = refersToPreviousAwareness(text) ? await db.contentAwarenessConversation.findUnique({ where: { userId_creatorId: { userId: identity.userId, creatorId } } }) : null;
+    const context = await retrieveContentAwareness(db, { creatorId, text, previousPostId: previous?.postId });
+    const trait = contentTrait(context);
+    const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text,
+      { creatorId: identity.creatorId, instanceId: session.instanceId }, { worldEnrollment: false, ...(trait ? { contentTrait: trait } : {}) });
+    if (context.length) await db.contentAwarenessConversation.upsert({ where: { userId_creatorId: { userId: identity.userId, creatorId } },
+      create: { userId: identity.userId, creatorId, postId: context[0].postId }, update: { postId: context[0].postId } });
+    await db.productEvent.update({ where: { id: event.id }, data: { metadataJson: { state: 'COMPLETED',
+      searchPostIds: context.map(item => item.postId), contentTraitInjected: response.contentTraitInjected === true } } });
+    return { response: { id: response.id, text: response.text }, searchPostIds: context.map(item => item.postId), contentTraitInjected: response.contentTraitInjected === true };
+  } catch (error) {
+    await db.productEvent.update({ where: { id: event.id }, data: { metadataJson: { state: 'FAILED_OR_UNKNOWN' } } });
+    throw error;
+  }
+}
 
 async function requireOwnedTestPersona(db: Pick<PrismaClient, 'creator'>, ownerUserId: string, creatorId: string) {
   if (!parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS).has(ownerUserId) ||

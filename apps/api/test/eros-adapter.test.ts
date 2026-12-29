@@ -870,6 +870,23 @@ test('test-chat reset uses the stock idempotent instance-session archive endpoin
   await assert.rejects(client.archiveSessions('not-an-eros-user', instanceId), /eros_identity_invalid/);
 });
 
+test('Content Awareness reports native final-frame injection, including absence', async () => {
+  const user = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
+  const session = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
+  const message = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc2';
+  let injected = true;
+  const client = new ErosEngineClient({ baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes', ...bridgeTestOptions,
+    fetchImpl: async () => new Response([
+      { type: 'meta', message_id: message, action_type: 'reply' }, { type: 'delta', content: 'A reply.' },
+      { type: 'done' }, { type: 'final', prompt_injected: injected ? ['gpoint_content_context'] : [] },
+    ].map(event => `data: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } }),
+  });
+  const options = { contentTrait: { tag: 'gpoint_content_context', text: 'A published photo.' }, worldEnrollment: false };
+  assert.equal((await client.sendMessage(user, session, message, 'What photo?', bridgeTestIdentity, options)).contentTraitInjected, true);
+  injected = false;
+  assert.equal((await client.sendMessage(user, session, message, 'What photo?', bridgeTestIdentity, options)).contentTraitInjected, false);
+});
+
 test('test-only memory scope is forwarded while ordinary Eros chat payloads stay unchanged', async () => {
   const userId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
   const sessionId = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';

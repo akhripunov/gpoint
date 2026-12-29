@@ -13,12 +13,27 @@ import { settleImportCall } from './smart-import-budget.js';
 // A single OWNER-scoped historical batch. A changed publication set requires a new review.
 const MANIFEST = '8007211bb74d52315302108ec322343ec693f976abd7ca11d3c95cc503d66c0b';
 const TASK = 'ME-124-content-awareness-v1';
+// Original batch-zero keys of the three settled, unrecorded ME-124 assets.
+// The manifest and live consent checks still bind these to the approved set.
+const RETRY_KEYS = new Set([
+  'd202ddcfffdb396ad8ae89d65815c563494aac3b938c47f59e1ad1c13edea115',
+  '12032f3c60753b2d7739a095dae2431a049f72570a824f3724473e86cab851ac',
+  '9abe5f06215b51beda6b5a96f94bc7a47c0f16e8c93ab433f69265cb7cbebdc4'
+]);
 export const BACKFILL_CAP = 0.30;
 export const CALL_RESERVE = 0.045;
 const EVENT = 'SMART_IMPORT_AI_COST';
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 export function me124BatchKey(postId: string, assetId: string, sourceVersion: string, offset: number) {
   return sha(JSON.stringify([TASK, postId, assetId, sourceVersion, offset]));
+}
+export function me124RetryKey(originalBatchKey: string) {
+  return sha(JSON.stringify([TASK, 'format-retry-v1', originalBatchKey]));
+}
+export function me124MayRetry(firstKey: string, previous: unknown, retryExists: boolean) {
+  const meta = previous as { state?: unknown; actual?: unknown } | null;
+  return RETRY_KEYS.has(firstKey) && meta?.state === 'SETTLED' && typeof meta.actual === 'number'
+    && Number.isFinite(meta.actual) && meta.actual >= 0 && !retryExists;
 }
 export function me124LedgerSettled(events: { metadataJson: unknown }[]) {
   return events.every(e => (e.metadataJson as any)?.state === 'SETTLED');
@@ -136,7 +151,8 @@ async function waitForMe124VerifiedRelease(sha: string) {
   return false;
 }
 /** Runs once on the existing Smart Import scheduler after verified deployment.
- * Unknown/failed attempts remain reserved or settled and are never retried automatically.
+ * Only the three explicitly selected settled attempts may be retried once.
+ * Unknown outcomes and interrupted retries remain blocked.
  */
 export async function runMe124Backfill(db: PrismaClient) {
   if (process.env.NODE_ENV !== 'production' || !smartImportEnabled() || !deepSeekImageSafetyConfigured()) return;
@@ -155,11 +171,11 @@ export async function runMe124Backfill(db: PrismaClient) {
     if (row.awareness.length) continue;
     const batchKey = (offset: number) => me124BatchKey(row.postId, row.mediaAssetId,
       awarenessSourceVersion(row.mediaAssetId, row.media.storageKey), offset);
-    // An earlier attempt without a saved description cannot be repeated safely.
-    if (await db.productEvent.findFirst({ where: { eventType: EVENT, entityType: TASK, entityId: batchKey(0) }, select: { id: true } })) {
-      review++;
-      continue;
-    }
+    const firstKey = batchKey(0);
+    const previous = await db.productEvent.findFirst({ where: { eventType: EVENT, entityType: TASK, entityId: firstKey }, select: { metadataJson: true } });
+    const retryExists = Boolean(await db.productEvent.findFirst({ where: { eventType: EVENT, entityType: TASK, entityId: me124RetryKey(firstKey) }, select: { id: true } }));
+    if (retryExists || (previous && !me124MayRetry(firstKey, previous.metadataJson, false))) { review++; continue; }
+    const requestKey = (offset: number) => previous ? me124RetryKey(batchKey(offset)) : batchKey(offset);
     const bytes = await mediaStorageForProvider(row.media.storageProvider).readBytes(row.media.storageKey);
     const frames = row.media.kind === 'VIDEO' ? await videoFullFrames(bytes) : [await imagePreview(bytes)];
     // Identical frames need only one analysis; all distinct decoded frames remain covered.
@@ -169,7 +185,7 @@ export async function runMe124Backfill(db: PrismaClient) {
     for (let i = 0; i < distinct.length; i += 12) {
       const batch = distinct.slice(i, i + 12);
       const ids = batch.map((_, j) => String(i + j));
-      const event = await reserve(db, batchKey(i), daily, max);
+      const event = await reserve(db, requestKey(i), daily, max);
       let result: Awaited<ReturnType<SmartImportAnalyzer['analyze']>>;
       try { result = await analyzer.analyze(batch, '', ids, row.media.kind === 'VIDEO', true, true); }
       catch (error) {

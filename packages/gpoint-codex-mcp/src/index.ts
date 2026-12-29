@@ -137,6 +137,15 @@ export function createCodexTools(api: Api, keychain: Keychain) {
       return `AGATA accepted message ${id}; its reply is still pending and was not correlated to this request. Run read_gpoint_history to see new messages.`;
       });
     },
+    sendContentAwarenessPreview(text: string) {
+      return enqueueSend(async () => {
+        if (!text.trim() || text.length > 4000) throw new Error('Message must contain 1–4000 characters.');
+        const { access, creatorId } = await getAccess();
+        return api.request(`/auth/codex/connection/${encodeURIComponent(creatorId)}/content-awareness-preview`, {
+          method: 'POST', headers: authorization(access), body: JSON.stringify({ clientMessageId: randomUUID(), text }),
+        });
+      });
+    },
     async disconnect() {
       const { access, creatorId } = await getAccess();
       await api.request(`/auth/codex/connection/${encodeURIComponent(creatorId)}/revoke`, { method: 'POST', headers: authorization(access) });
@@ -209,6 +218,7 @@ export function buildServer() {
   const tools = createCodexTools(api, macKeychain);
   const server = new McpServer({ name: 'gpoint-agata', version: '0.1.0' });
   server.registerTool('connect_gpoint', { description: 'Begin owner-authorized connection to one existing GPoint conversation using its GPoint creator slug and a one-time link to the existing Telegram bot.', inputSchema: z.object({ creatorSlug: z.string().min(1).max(64) }) }, async ({ creatorSlug }) => ({ content: [{ type: 'text', text: await tools.connect(creatorSlug) }] }));
+  server.registerTool('send_content_awareness_preview', { description: 'Send one private synthetic owner-preview turn for Kristina using the existing owner-authorized GPoint connection. Returns search IDs and native trait injection evidence. Does not send to subscriber chats.', inputSchema: z.object({ text: z.string().min(1).max(4000) }) }, async ({ text }) => ({ content: [{ type: 'text', text: JSON.stringify(await tools.sendContentAwarenessPreview(text)) }] }));
   server.registerTool('finish_gpoint_connection', { description: 'Complete the approved one-time GPoint connection and store capability tokens in macOS Keychain.', inputSchema: z.object({}) }, async () => ({ content: [{ type: 'text', text: await tools.finish() }] }));
   server.registerTool('read_gpoint_history', { description: 'Read the latest messages from the one owner-approved GPoint conversation.', inputSchema: z.object({ limit: z.number().int().min(1).max(100).default(50) }) }, async ({ limit }) => ({ content: [{ type: 'text', text: await tools.history(limit) }] }));
   server.registerTool('send_gpoint_message', { description: 'Send the owner’s exact text to AGATA through the existing GPoint message pipeline and return the exact AGATA response.', inputSchema: z.object({ text: z.string().min(1).max(4000) }) }, async ({ text }) => ({ content: [{ type: 'text', text: await tools.send(text) }] }));

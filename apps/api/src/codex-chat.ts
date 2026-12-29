@@ -6,7 +6,7 @@ import { hashCodexCredential, isCodexOwnerAllowed, isCodexRefreshOwnerCurrent, p
 import { isGpointMessageAgeEligible, loadGpointChatState } from './gpoint-chat-store.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 import { createCodexTestPersona, isCodexTestManagementAllowed, listCodexTestPersonas, ownsHiddenDraftTestPersona, type TestPersonaInput } from './codex-test-persona.js';
-import { ensureCodexTestSubscribers, readCodexTestSubscriberHistory, sendCodexTestSubscriberMessage, startCodexTestSubscriberSession } from './codex-test-subscriber.js';
+import { ensureCodexTestSubscribers, readCodexTestSubscriberHistory, sendCodexTestSubscriberMessage, startCodexTestSubscriberSession, sendMe124ContentAwarenessPreview } from './codex-test-subscriber.js';
 
 const prisma = new PrismaClient();
 const approvalLimiter = new FixedWindowRateLimiter(20, 60_000);
@@ -96,6 +96,25 @@ export async function approveCodexDeviceWithTelegram(
 
 @Controller('auth/codex')
 export class CodexChatController {
+  @Post('connection/:creatorId/content-awareness-preview') async contentAwarenessPreview(
+    @Param('creatorId') creatorId: string, @Headers() headers: Record<string, string | undefined>,
+    @Body() body: { clientMessageId?: unknown; text?: unknown },
+  ) {
+    const token = headers.authorization?.replace(/^Bearer\s+/i, '');
+    const scoped = await resolveCodexMessageSession(token, creatorId, 'send', {
+      now: Date.now, ownerUserIds: ownerIds(),
+      findByAccessTokenHash: async hash => {
+        const row = await prisma.codexChatConnection.findUnique({ where: { accessTokenHash: hash } });
+        return row ? { id: row.id, userId: row.userId, creatorId: row.creatorId, accessTokenHash: row.accessTokenHash, accessExpiresAt: row.accessExpiresAt, revokedAt: row.revokedAt } : null;
+      },
+      isCurrentCreatorOwner: async (userId, id) => Boolean(await prisma.creatorOwner.findFirst({ where: { userId, creatorId: id, role: 'OWNER' }, select: { creatorId: true } })),
+    });
+    if (!scoped) throw new UnauthorizedException();
+    if (typeof body?.text !== 'string' || typeof body.clientMessageId !== 'string') throw new BadRequestException({ code: 'invalid_message' });
+    if (!isGpointMessageAgeEligible(await loadGpointChatState(prisma, scoped.userId))) throw new UnauthorizedException();
+    return sendMe124ContentAwarenessPreview(prisma, this.testPersonaEros(), scoped.userId, creatorId, body.clientMessageId, body.text);
+  }
+
   private async testPersonaManagementOwner(headers: Record<string, string | undefined>) {
     const token = headers.authorization?.replace(/^Bearer\s+/i, '');
     if (!token) throw new UnauthorizedException();

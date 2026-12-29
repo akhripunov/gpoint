@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BACKFILL_CAP, CALL_RESERVE, me124BudgetAllows, me124CappedFetch, me124Manifest, me124BatchKey, me124LedgerSettled, me124VerifiedRelease, me124RecordReview, runMe124Backfill } from '../src/content-awareness-me124-backfill.js';
+import { BACKFILL_CAP, CALL_RESERVE, me124BudgetAllows, me124CappedFetch, me124Manifest, me124BatchKey, me124LedgerSettled, me124VerifiedRelease, me124RecordReview, me124MayRetry, me124RetryKey, runMe124Backfill } from '../src/content-awareness-me124-backfill.js';
+
+test('ME-124 retries only the three pinned settled attempts once', () => {
+  const key = '12032f3c60753b2d7739a095dae2431a049f72570a824f3724473e86cab851ac';
+  assert.equal(me124MayRetry(key, { state:'SETTLED', actual:0.001 }, false), true);
+  assert.equal(me124MayRetry(key, { state:'RESERVED' }, false), false);
+  assert.equal(me124MayRetry(key, { state:'SETTLED' }, false), false);
+  assert.equal(me124MayRetry(key, { state:'SETTLED', actual:0.001 }, true), false);
+  assert.equal(me124MayRetry('a'.repeat(64), { state:'SETTLED', actual:0.001 }, false), false);
+  assert.notEqual(me124RetryKey(key), key);
+  assert.equal(me124RetryKey(key), me124RetryKey(key));
+});
 
 test('ME-124 review preserves the settled budget and binds safe reasons to the attempt', async () => {
   let update: any;

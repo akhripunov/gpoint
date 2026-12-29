@@ -684,7 +684,7 @@ export class ErosEngineClient {
     content: string,
     identity?: { creatorId: string; instanceId: string },
     options: { memoryScope?: ErosMemoryScope; worldEnrollment?: boolean; contentTrait?: { tag: string; text: string } } = {},
-  ): Promise<{ id: string; text: string }> {
+  ): Promise<{ id: string; text: string; contentTraitInjected?: boolean }> {
     if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(sessionId) || !UUID_PATTERN.test(clientMessageId) || !content.trim() || content.length > 4_000) {
       throw new ErosAdapterError('eros_request_invalid', 400);
     }
@@ -733,6 +733,7 @@ export class ErosEngineClient {
     let text = '';
     let sawDone = false;
     let sawFinal = false;
+    let contentTraitInjected = false;
     let truncatedAttempt = false;
     let done = false;
     const acceptFrame = (frame: string) => {
@@ -757,6 +758,7 @@ export class ErosEngineClient {
         truncatedAttempt = event.truncated === true;
         if (event.ghost_fallback === true) throw new ErosAdapterError('eros_fallback_response');
       } else if (event.type === 'final') {
+        contentTraitInjected = Array.isArray(event.prompt_injected) && event.prompt_injected.includes('gpoint_content_context');
         if (options.contentTrait && (!Array.isArray(event.prompt_injected) || !event.prompt_injected.includes('gpoint_content_context'))) console.warn('EROS_CONTENT_TRAIT_NOT_INJECTED');
         if (!sawDone) throw new ErosAdapterError('eros_response_invalid');
         sawFinal = true;
@@ -790,7 +792,7 @@ export class ErosEngineClient {
     }
     const canonicalId = erosMessageUuid(messageId);
     if (!canonicalId) throw new ErosAdapterError('eros_response_invalid');
-    return { id: canonicalId, text };
+    return { id: canonicalId, text, ...(options.contentTrait ? { contentTraitInjected } : {}) };
   }
 
   async history(userId: string, sessionId: string, limit = 50, before?: string, around?: string): Promise<ErosHistoryPage> {
