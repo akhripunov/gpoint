@@ -1,0 +1,172 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me124-dialogue-preview-20261229-003",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME124_B21DF1ED_20261229",
+  "owner_task_reference": "OWNER explicitly authorized publication and canonical release of source b21df1edbd98e1e0852e0944d740f09cef159d65, historical analysis and 20 isolated Dialogue Lab scenarios within combined $0.50; metadata-only authorization record. Exact release head requires confirmation.",
+  "task": "ME-124 bounded retry and private published-creator preview",
+  "production_baseline_sha": "9b074e07397c1ee3b0a4556f10235a0d5243b6eb",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me124-dialogue-preview-20261229-003.json",
+    "apps/api/package.json",
+    "apps/api/src/codex-chat.ts",
+    "apps/api/src/codex-test-subscriber.ts",
+    "apps/api/src/content-awareness-me124-backfill.ts",
+    "apps/api/src/content-awareness.ts",
+    "apps/api/src/eros-adapter.ts",
+    "apps/api/src/smart-import-ai.ts",
+    "apps/api/test/content-awareness-me124-backfill.test.ts",
+    "apps/api/test/content-awareness.test.ts",
+    "apps/api/test/eros-adapter.test.ts",
+    "apps/api/test/me124-dialogue-preview.test.ts",
+    "packages/gpoint-codex-mcp/src/index.ts",
+    "packages/gpoint-codex-mcp/test/tools.test.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact production baseline and approved source SHA, complete scope and clean checkout.",
+    "Run canonical hosted tests, immutable builds, protected Deploy and Runtime Verify.",
+    "Verify owner, age and creator isolation; synthetic preview never sends ordinary Messages jobs.",
+    "After Runtime Verify retry only the three pinned settled media once; preserve six saved descriptions, strict ZDR and safety checks.",
+    "Before each of 20 private dialogue scenarios verify existing Eros cost accounting and remaining combined $0.50 budget; stop on uncertain usage."
+  ],
+  "exclusions": [
+    "No Eros engine, English patches, provider, Voyage, financial, payment, schema or release workflow changes.",
+    "No ordinary user chat, unscoped creator access or paid calls beyond the approved combined budget."
+  ],
+  "risk_contracts": {
+    "security": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-dialogue-preview-20261229-003.json",
+        "apps/api/package.json",
+        "apps/api/src/codex-chat.ts",
+        "apps/api/src/codex-test-subscriber.ts",
+        "apps/api/src/content-awareness-me124-backfill.ts",
+        "apps/api/src/content-awareness.ts",
+        "apps/api/src/eros-adapter.ts",
+        "apps/api/src/smart-import-ai.ts",
+        "apps/api/test/content-awareness-me124-backfill.test.ts",
+        "apps/api/test/content-awareness.test.ts",
+        "apps/api/test/eros-adapter.test.ts",
+        "apps/api/test/me124-dialogue-preview.test.ts",
+        "packages/gpoint-codex-mcp/src/index.ts",
+        "packages/gpoint-codex-mcp/test/tools.test.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "9b074e07397c1ee3b0a4556f10235a0d5243b6eb",
+      "risk_description": "Private existing Codex grant gains an owner- and age-scoped Kristina-only synthetic preview; no new credential or broad permission.",
+      "required_gates": [
+        "Verify exact production baseline and approved source SHA, complete scope and clean checkout.",
+        "Run canonical hosted tests, immutable builds, protected Deploy and Runtime Verify.",
+        "Verify owner, age and creator isolation; synthetic preview never sends ordinary Messages jobs.",
+        "After Runtime Verify retry only the three pinned settled media once; preserve six saved descriptions, strict ZDR and safety checks.",
+        "Before each of 20 private dialogue scenarios verify existing Eros cost accounting and remaining combined $0.50 budget; stop on uncertain usage."
+      ],
+      "backup_plan": "Retain verified prior immutable Core image and existing backup/recovery readiness; no schema or data migration.",
+      "rollback_plan": "Use canonical rollback to prior compatible Core image; preserve existing descriptions and financial records. Reconcile uncertain external charges before any retry.",
+      "stop_conditions": [
+        "Baseline or source scope drift, failed security, isolation, ZDR, artifact, health, or runtime gate.",
+        "Unknown or excessive cost, unresolved reservation, duplicate attempt, or combined spend reaching $0.50.",
+        "No Voyage, Eros engine, English patches, provider, financial or release workflow changes.",
+        "Ambiguous apply requires canonical recovery; preserve data and existing schema."
+      ]
+    },
+    "paid_traffic": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-dialogue-preview-20261229-003.json",
+        "apps/api/package.json",
+        "apps/api/src/codex-chat.ts",
+        "apps/api/src/codex-test-subscriber.ts",
+        "apps/api/src/content-awareness-me124-backfill.ts",
+        "apps/api/src/content-awareness.ts",
+        "apps/api/src/eros-adapter.ts",
+        "apps/api/src/smart-import-ai.ts",
+        "apps/api/test/content-awareness-me124-backfill.test.ts",
+        "apps/api/test/content-awareness.test.ts",
+        "apps/api/test/eros-adapter.test.ts",
+        "apps/api/test/me124-dialogue-preview.test.ts",
+        "packages/gpoint-codex-mcp/src/index.ts",
+        "packages/gpoint-codex-mcp/test/tools.test.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "9b074e07397c1ee3b0a4556f10235a0d5243b6eb",
+      "risk_description": "Only the three pinned historical media and up to 20 private dialogue attempts within the owner-approved $0.50 total. No advertising or provider changes.",
+      "required_gates": [
+        "Verify exact production baseline and approved source SHA, complete scope and clean checkout.",
+        "Run canonical hosted tests, immutable builds, protected Deploy and Runtime Verify.",
+        "Verify owner, age and creator isolation; synthetic preview never sends ordinary Messages jobs.",
+        "After Runtime Verify retry only the three pinned settled media once; preserve six saved descriptions, strict ZDR and safety checks.",
+        "Before each of 20 private dialogue scenarios verify existing Eros cost accounting and remaining combined $0.50 budget; stop on uncertain usage."
+      ],
+      "backup_plan": "Retain verified prior immutable Core image and existing backup/recovery readiness; no schema or data migration.",
+      "rollback_plan": "Use canonical rollback to prior compatible Core image; preserve existing descriptions and financial records. Reconcile uncertain external charges before any retry.",
+      "stop_conditions": [
+        "Baseline or source scope drift, failed security, isolation, ZDR, artifact, health, or runtime gate.",
+        "Unknown or excessive cost, unresolved reservation, duplicate attempt, or combined spend reaching $0.50.",
+        "No Voyage, Eros engine, English patches, provider, financial or release workflow changes.",
+        "Ambiguous apply requires canonical recovery; preserve data and existing schema."
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-dialogue-preview-20261229-003.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "9b074e07397c1ee3b0a4556f10235a0d5243b6eb",
+      "risk_description": "Authorization metadata only; no release workflow or infrastructure behavior changes.",
+      "required_gates": [
+        "Verify exact production baseline and approved source SHA, complete scope and clean checkout.",
+        "Run canonical hosted tests, immutable builds, protected Deploy and Runtime Verify.",
+        "Verify owner, age and creator isolation; synthetic preview never sends ordinary Messages jobs.",
+        "After Runtime Verify retry only the three pinned settled media once; preserve six saved descriptions, strict ZDR and safety checks.",
+        "Before each of 20 private dialogue scenarios verify existing Eros cost accounting and remaining combined $0.50 budget; stop on uncertain usage."
+      ],
+      "backup_plan": "Retain verified prior immutable Core image and existing backup/recovery readiness; no schema or data migration.",
+      "rollback_plan": "Use canonical rollback to prior compatible Core image; preserve existing descriptions and financial records. Reconcile uncertain external charges before any retry.",
+      "stop_conditions": [
+        "Baseline or source scope drift, failed security, isolation, ZDR, artifact, health, or runtime gate.",
+        "Unknown or excessive cost, unresolved reservation, duplicate attempt, or combined spend reaching $0.50.",
+        "No Voyage, Eros engine, English patches, provider, financial or release workflow changes.",
+        "Ambiguous apply requires canonical recovery; preserve data and existing schema."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "8192ec3804658e925a262df0cd8e150bccf311026ef850a1e5cb7c3717b274da"
+}
