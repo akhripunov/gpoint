@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BACKFILL_CAP, CALL_RESERVE, me124BudgetAllows, me124CappedFetch, me124Manifest, runMe124Backfill } from '../src/content-awareness-me124-backfill.js';
+import { BACKFILL_CAP, CALL_RESERVE, me124BudgetAllows, me124CappedFetch, me124Manifest, me124VerifiedRelease, runMe124Backfill } from '../src/content-awareness-me124-backfill.js';
 
 test('ME-124 scope is stable under ordering and bound to the exact media source', () => {
   const a = { postId: 'p1', mediaAssetId: 'a1', media: { storageKey: 'key1' } };
@@ -50,4 +50,23 @@ test('ME-124 never accesses a database outside production', async () => {
   } finally {
     if (old === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = old;
   }
+});
+
+test('ME-124 requires exact successful Runtime Verify evidence before any processing', async () => {
+  const sha = 'a'.repeat(40), manifest = 'b'.repeat(64);
+  const deployment = { id: 123, sha, environment:'production', task:'deploy',
+    production_environment:true, transient_environment:false, payload:{run_id:'456',attempt:'1'} };
+  const success = { state:'success', environment:'production', description:'Kamal success SHA '+sha+' manifest '+manifest,
+    log_url:'https://github.com/akhripunov/gpoint/actions/runs/456',
+    environment_url:'https://gpoint.one/#gpoint-manifest-sha256='+manifest+'&gpoint-core-source-sha='+sha };
+  const mock = (d: object, s: object): typeof fetch => async url =>
+    Response.json(String(url).includes('/statuses') ? [s] : [d]);
+  assert.equal(await me124VerifiedRelease(sha, mock(deployment, success)), true);
+  assert.equal(await me124VerifiedRelease(sha, mock(deployment, { ...success, state:'in_progress' })), false);
+  assert.equal(await me124VerifiedRelease(sha, mock(deployment, { ...success, state:'failure' })), false);
+  assert.equal(await me124VerifiedRelease(sha, mock(deployment, { ...success, environment_url:success.environment_url.replace(sha,'c'.repeat(40)) })), false);
+  assert.equal(await me124VerifiedRelease(sha, mock({ ...deployment, sha:'c'.repeat(40) }, success)), false);
+  assert.equal(await me124VerifiedRelease(sha, mock(deployment, { ...success, log_url:'https://example.com' })), false);
+  assert.equal(await me124VerifiedRelease(sha, async () => { throw Error('network'); }), false);
+  assert.equal(await me124VerifiedRelease('invalid', async () => { throw Error('unexpected'); }), false);
 });

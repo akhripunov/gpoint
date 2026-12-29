@@ -78,11 +78,53 @@ async function reserve(db: PrismaClient, key: string, daily: number, max: number
       metadataJson: { day, reserved: CALL_RESERVE, state: 'RESERVED' } } })).id;
   }, { timeout: 15000 });
 }
-/** Runs once on the existing Smart Import scheduler after an approved deployment.
+/** The canonical release publishes this status only after Runtime Verify.
+ * Public GitHub evidence is read without credentials. A missing or ambiguous
+ * status never authorizes processing.
+ */
+export async function me124VerifiedRelease(sha: string, fetcher: typeof fetch = fetch) {
+  if (!/^[0-9a-f]{40}$/.test(sha)) return false;
+  const get = async (path: string) => {
+    const response = await fetcher('https://api.github.com/repos/akhripunov/gpoint/' + path, {
+      redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' }
+    });
+    if (!response.ok) throw Error('release evidence unavailable');
+    return await response.json() as any;
+  };
+  try {
+    const deployments = await get('deployments?sha=' + sha + '&environment=production&per_page=20');
+    const deployment = Array.isArray(deployments) ? deployments[0] : null;
+    if (!deployment || !Number.isSafeInteger(deployment.id) || deployment.id <= 0 || deployment.sha !== sha
+      || deployment.environment !== 'production' || deployment.task !== 'deploy'
+      || deployment.production_environment !== true || deployment.transient_environment !== false
+      || !/^[1-9][0-9]*$/.test(String(deployment.payload?.run_id ?? ''))
+      || !/^[1-9][0-9]*$/.test(String(deployment.payload?.attempt ?? ''))) return false;
+    const statuses = await get('deployments/' + deployment.id + '/statuses?per_page=1');
+    const status = Array.isArray(statuses) ? statuses[0] : null;
+    const url = typeof status?.environment_url === 'string' ? status.environment_url.replace(/\\u0026/g, '&') : '';
+    const manifest = typeof status?.description === 'string'
+      ? status.description.match(new RegExp('^Kamal success SHA ' + sha + ' manifest ([0-9a-f]{64})$'))?.[1] : null;
+    return Boolean(status?.state === 'success' && status.environment === 'production' && manifest
+      && status.log_url === 'https://github.com/akhripunov/gpoint/actions/runs/' + deployment.payload.run_id
+      && url.startsWith('https://gpoint.one/#gpoint-manifest-sha256=' + manifest + '&')
+      && url.split('&').includes('gpoint-core-source-sha=' + sha));
+  } catch { return false; }
+}
+async function waitForMe124VerifiedRelease(sha: string) {
+  if (!/^[0-9a-f]{40}$/.test(sha)) return false;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (await me124VerifiedRelease(sha)) return true;
+    if (attempt < 19) await new Promise(resolve => setTimeout(resolve, Math.min(120000, 15000 * 2 ** attempt)));
+  }
+  return false;
+}
+/** Runs once on the existing Smart Import scheduler after verified deployment.
  * Unknown/failed attempts remain reserved or settled and are never retried automatically.
  */
 export async function runMe124Backfill(db: PrismaClient) {
   if (process.env.NODE_ENV !== 'production' || !smartImportEnabled() || !deepSeekImageSafetyConfigured()) return;
+  if (!await waitForMe124VerifiedRelease(process.env.RELEASE_SHA ?? '')) throw Error('verified release unavailable');
   if (process.env.GPOINT_IMPORT_MODEL !== 'deepseek/deepseek-v4.1-flash-1214'
     || process.env.GPOINT_IMPORT_PROVIDER !== 'fireworks') throw Error('route changed');
   const daily = Number(process.env.GPOINT_IMPORT_DAILY_BUDGET_USD);
