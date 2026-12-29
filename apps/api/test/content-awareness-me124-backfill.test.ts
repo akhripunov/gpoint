@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BACKFILL_CAP, CALL_RESERVE, me124BudgetAllows, me124CappedFetch, me124Manifest, me124VerifiedRelease, runMe124Backfill } from '../src/content-awareness-me124-backfill.js';
+import { BACKFILL_CAP, CALL_RESERVE, me124BudgetAllows, me124CappedFetch, me124Manifest, me124BatchKey, me124LedgerSettled, me124VerifiedRelease, runMe124Backfill } from '../src/content-awareness-me124-backfill.js';
 
 test('ME-124 scope is stable under ordering and bound to the exact media source', () => {
   const a = { postId: 'p1', mediaAssetId: 'a1', media: { storageKey: 'key1' } };
@@ -69,4 +69,14 @@ test('ME-124 requires exact successful Runtime Verify evidence before any proces
   assert.equal(await me124VerifiedRelease(sha, mock(deployment, { ...success, log_url:'https://example.com' })), false);
   assert.equal(await me124VerifiedRelease(sha, async () => { throw Error('network'); }), false);
   assert.equal(await me124VerifiedRelease('invalid', async () => { throw Error('unexpected'); }), false);
+});
+
+test('ME-124 binds retries to source and batch and stops on uncertain costs', () => {
+  const key = me124BatchKey('post', 'asset', 'source', 0);
+  assert.equal(key, me124BatchKey('post', 'asset', 'source', 0));
+  assert.notEqual(key, me124BatchKey('post', 'asset', 'source', 12));
+  assert.notEqual(key, me124BatchKey('post', 'asset', 'new-source', 0));
+  assert.equal(me124LedgerSettled([{metadataJson:{state:'SETTLED'}}]), true);
+  assert.equal(me124LedgerSettled([{metadataJson:{state:'RESERVED'}}]), false);
+  assert.equal(me124LedgerSettled([{metadataJson:null}]), false);
 });

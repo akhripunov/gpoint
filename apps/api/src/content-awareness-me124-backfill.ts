@@ -17,6 +17,12 @@ export const BACKFILL_CAP = 0.30;
 export const CALL_RESERVE = 0.045;
 const EVENT = 'SMART_IMPORT_AI_COST';
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+export function me124BatchKey(postId: string, assetId: string, sourceVersion: string, offset: number) {
+  return sha(JSON.stringify([TASK, postId, assetId, sourceVersion, offset]));
+}
+export function me124LedgerSettled(events: { metadataJson: unknown }[]) {
+  return events.every(e => (e.metadataJson as any)?.state === 'SETTLED');
+}
 type Row = { postId: string; mediaAssetId: string; media: { storageKey: string } };
 export function me124Manifest(rows: Row[]) {
   const manifest = rows.map(r => [r.postId, r.mediaAssetId, sha(JSON.stringify([r.mediaAssetId, r.media.storageKey]))])
@@ -131,32 +137,51 @@ export async function runMe124Backfill(db: PrismaClient) {
   const max = Number(process.env.GPOINT_IMPORT_MAX_CALL_USD);
   if (!me124BudgetAllows(0, 0, daily, max)) throw Error('budget unavailable');
   const scope = await liveScope(db);
+  const pending = await db.productEvent.findMany({ where: { eventType: EVENT, entityType: TASK }, select: { metadataJson: true } });
+  if (!me124LedgerSettled(pending)) throw Error('unresolved reservation');
   const analyzer = new SmartImportAnalyzer(process.env, me124CappedFetch(fetch));
+  let review = 0;
   for (const row of scope.rows) {
     if (row.awareness.length) continue;
+    const batchKey = (offset: number) => me124BatchKey(row.postId, row.mediaAssetId,
+      awarenessSourceVersion(row.mediaAssetId, row.media.storageKey), offset);
+    // An earlier attempt without a saved description cannot be repeated safely.
+    if (await db.productEvent.findFirst({ where: { eventType: EVENT, entityType: TASK, entityId: batchKey(0) }, select: { id: true } })) {
+      review++;
+      continue;
+    }
     const bytes = await mediaStorageForProvider(row.media.storageProvider).readBytes(row.media.storageKey);
     const frames = row.media.kind === 'VIDEO' ? await videoFullFrames(bytes) : [await imagePreview(bytes)];
     // Identical frames need only one analysis; all distinct decoded frames remain covered.
     const distinct = [...new Map(frames.map(f => [sha(f.toString('base64')), f])).values()];
     const descriptions: { description: string; keywords: string[] }[] = [];
+    let needsReview = false;
     for (let i = 0; i < distinct.length; i += 12) {
       const batch = distinct.slice(i, i + 12);
       const ids = batch.map((_, j) => String(i + j));
-      const key = sha(JSON.stringify([TASK, row.postId, row.mediaAssetId, awarenessSourceVersion(row.mediaAssetId, row.media.storageKey), i]));
-      const event = await reserve(db, key, daily, max);
+      const event = await reserve(db, batchKey(i), daily, max);
       let result: Awaited<ReturnType<SmartImportAnalyzer['analyze']>>;
       try { result = await analyzer.analyze(batch, '', ids, row.media.kind === 'VIDEO', true, true); }
       catch (error) {
-        if (error instanceof SmartImportAnalysisError && error.costUsd !== undefined)
-          await db.$transaction(tx => settleImportCall(tx, event, error.costUsd!));
-        throw Error('analysis requires review');
+        if (!(error instanceof SmartImportAnalysisError) || error.costUsd === undefined) throw Error('analysis outcome unknown');
+        const within = await db.$transaction(tx => settleImportCall(tx, event, error.costUsd!));
+        if (!within) throw Error('cost exceeded reservation');
+        console.warn('ME124_BACKFILL_ASSET_REVIEW ' + error.code);
+        needsReview = true;
+        break;
       }
       const within = await db.$transaction(tx => settleImportCall(tx, event, result.costUsd));
-      if (!within || smartImportAnalysisBranch(result.analysis, false) !== 'batch-accepted') throw Error('analysis requires review');
+      if (!within) throw Error('cost exceeded reservation');
+      const branch = smartImportAnalysisBranch(result.analysis, false);
       const parsed = parseVisualDescriptions(result.descriptions, ids);
-      if (parsed.length !== ids.length) throw Error('descriptions require review');
+      if (branch !== 'batch-accepted' || parsed.length !== ids.length) {
+        console.warn('ME124_BACKFILL_ASSET_REVIEW ' + (branch !== 'batch-accepted' ? branch : 'descriptions-incomplete'));
+        needsReview = true;
+        break;
+      }
       descriptions.push(...parsed);
     }
+    if (needsReview) { review++; continue; }
     const description = [...new Set(descriptions.map(d => d.description))].join(' ').slice(0, 400).trim();
     const keywords = [...new Set(descriptions.flatMap(d => d.keywords))].slice(0, 20);
     const inserted = await db.$transaction(async tx => {
@@ -169,5 +194,5 @@ export async function runMe124Backfill(db: PrismaClient) {
     });
     if (!inserted) throw Error('insert requires review');
   }
-  console.info('ME124_BACKFILL_COMPLETE');
+  console.info(review ? 'ME124_BACKFILL_PARTIAL review=' + review : 'ME124_BACKFILL_COMPLETE');
 }
