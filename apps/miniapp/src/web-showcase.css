@@ -88,5 +88,8 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
   .showcase-shell:has(.showcase-feed),.showcase-shell:has(.showcase-reels){grid-template-columns:minmax(0,1fr)}
   .showcase-shell:has(.showcase-feed)>.showcase-main,.showcase-shell:has(.showcase-reels)>.showcase-main{grid-column:1}
   .showcase-feed{max-width:min(590px,calc(100vw - 488px))}
-  .showcase-reels{max-width:min(440px,calc((100dvh - 48px) * .5625),calc(100vw - 488px))}
+  .showcase-main:has(.showcase-reels){padding:24px 0}
+  /* The viewer spans the page so wheel scrolling also works in the gutters. */
+  .showcase-reels{width:100%;max-width:none}
+  .showcase-reels .reel-card{width:min(440px,calc((100dvh - 48px) * .5625),calc(100vw - 488px));margin-inline:auto}
 }

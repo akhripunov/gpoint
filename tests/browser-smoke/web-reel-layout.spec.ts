@@ -39,6 +39,15 @@ for (const viewport of [{width:360,height:800},{width:390,height:844},{width:393
       await viewer.locator('summary').first().click();
       await expect(viewer.getByRole('button',{name:'Report'}).first()).toBeVisible();
       await viewer.locator('summary').first().click();
+      if (viewport.width >= 1100) {
+        // Scrolling beside the video should advance the viewer as well.
+        const cardBox = (await viewer.locator('.reel-card').first().boundingBox())!;
+        await page.mouse.move(cardBox.x - 20, cardBox.y + cardBox.height / 2);
+        await page.mouse.wheel(0, 900);
+        await expect.poll(() => viewer.evaluate((el:HTMLElement) => el.scrollTop)).toBeGreaterThan(0);
+        await page.mouse.wheel(0, -900);
+        await expect.poll(() => viewer.evaluate((el:HTMLElement) => el.scrollTop)).toBe(0);
+      }
       await viewer.evaluate((el:HTMLElement)=>el.scrollTo(0,el.clientHeight));
       await expect.poll(()=>videos.nth(1).evaluate((v:HTMLVideoElement)=>!v.paused)).toBe(true);
       await expect.poll(()=>videos.first().evaluate((v:HTMLVideoElement)=>v.paused)).toBe(true);
