@@ -4,6 +4,13 @@ export type WebAnalyticsEvent = 'telegram_follow_click' | 'telegram_message_clic
 
 const allowedSources = new Set(['google', 'bing', 'telegram', 'direct', 'newsletter', 'social']);
 const allowedMediums = new Set(['organic', 'cpc', 'referral', 'email', 'social', 'none']);
+const consentKey = 'gpoint.analytics.consent';
+export function readWebAnalyticsConsent(): 'granted'|'denied'|null {
+  try {
+    const value=localStorage.getItem(consentKey);
+    return value==='granted'||value==='denied' ? value : null;
+  } catch { return null; }
+}
 export function campaignAttribution(search: string) {
   const params = new URLSearchParams(search);
   const source = params.get('utm_source')?.toLowerCase();
@@ -13,7 +20,6 @@ export function campaignAttribution(search: string) {
 }
 
 export function startWebAnalytics(containerId: string | null, kind: string, search: string) {
-  const key = 'gpoint.analytics.consent';
   const layer = () => {
     const win = window as Window & { dataLayer?: Record<string, unknown>[] };
     return win.dataLayer ??= [];
@@ -30,7 +36,7 @@ export function startWebAnalytics(containerId: string | null, kind: string, sear
     pushArguments(..._args);
   }
   function emit(event: WebAnalyticsEvent, occurrence = '') {
-    if (!valid || localStorage.getItem(key) !== 'granted') return;
+    if (!valid || readWebAnalyticsConsent() !== 'granted') return;
     const dedupe = event + ':' + occurrence;
     const click=event==='telegram_follow_click'||event==='telegram_message_click';
     if (!click && seen.has(dedupe)) return;
@@ -41,7 +47,7 @@ export function startWebAnalytics(containerId: string | null, kind: string, sear
     else layer().push({event,...params});
   }
   function apply() {
-    if (!valid || localStorage.getItem(key) !== 'granted') return;
+    if (!valid || readWebAnalyticsConsent() !== 'granted') return;
     if (!loaded) {
       loaded = true;
       layer().push({ event: 'gpoint_analytics_consent', analytics_consent: 'granted' });
@@ -62,7 +68,8 @@ export function startWebAnalytics(containerId: string | null, kind: string, sear
     if (kind === 'reel') emit('reel_view');
   }
   function consent(granted: boolean) {
-    localStorage.setItem(key, granted ? 'granted' : 'denied');
+    try { localStorage.setItem(consentKey, granted ? 'granted' : 'denied'); }
+    catch { return; }
     if (!granted && loaded) {
       // GTM must also be configured to require analytics consent for its tags.
       layer().push({ event: 'gpoint_analytics_consent', analytics_consent: 'denied' });

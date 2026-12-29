@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
 import { verifyTelegramWebLogin } from '../src/telegram-web-login.js';
-import { safeJson, escapeHtml } from '../src/web-showcase.js';
+import { safeJson, escapeHtml, webPrivacyPolicyUrl } from '../src/web-showcase.js';
+
+test('web privacy policy links require HTTPS without credentials',()=>{
+  assert.equal(webPrivacyPolicyUrl({GPOINT_PRIVACY_URL:'https://gpoint.one/policy'}),'https://gpoint.one/policy');
+  for(const url of ['', 'http://example.com', 'javascript:alert(1)', 'https://user:pass@example.com'])
+    assert.equal(webPrivacyPolicyUrl({GPOINT_PRIVACY_URL:url}),null);
+});
 
 test('Telegram widget signature, freshness and field validation',()=>{
   const token='fixture-token', now=1700000000;

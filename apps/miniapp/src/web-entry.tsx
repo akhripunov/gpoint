@@ -2,7 +2,7 @@ import { CommentRow } from '../../../packages/contracts/src/comment-row.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { ShowcasePage, type ShowcaseData, type ShowcasePost } from '../../../packages/contracts/src/showcase.js';
-import { startWebAnalytics } from './web-analytics.js';
+import { readWebAnalyticsConsent, startWebAnalytics } from './web-analytics.js';
 import { BaseDialog } from './ui';
 import { TelegramLoginWidget } from './telegram-login-widget';
 import './style.css';
@@ -20,7 +20,21 @@ async function api<T>(url:string, init:RequestInit={}):Promise<T> {
 function WebApp() {
   const [data,setData]=useState(initial);
   const [analytics,setAnalytics]=useState<ReturnType<typeof startWebAnalytics>|null>(null);
-  useEffect(()=>{setAnalytics(startWebAnalytics(initial.analyticsContainerId,initial.kind,location.search));},[]);
+  const [analyticsOpen,setAnalyticsOpen]=useState(false);
+  useEffect(()=>{
+    setAnalytics(startWebAnalytics(initial.analyticsContainerId,initial.kind,location.search));
+    const manage=new URLSearchParams(location.search).get('analytics')==='preferences';
+    setAnalyticsOpen(Boolean(initial.analyticsContainerId) && (manage || !readWebAnalyticsConsent()));
+  },[]);
+  function chooseAnalytics(granted:boolean) {
+    analytics?.consent(granted);
+    setAnalyticsOpen(false);
+    const url=new URL(location.href);
+    if(url.searchParams.get('analytics')==='preferences') {
+      url.searchParams.delete('analytics');
+      history.replaceState(history.state,'',url);
+    }
+  }
   const [dialog,setDialog]=useState<'login'|'comments'|'age'|null>(null);
   const [pending,setPending]=useState<{p:ShowcasePost;action:'like'|'comment'|'report'}|null>(null);
   const [comments,setComments]=useState<Array<{id:string;name:string;text:string;createdAt:string;avatarUrl?:string|null;canDelete?:boolean}>>([]);
@@ -136,6 +150,16 @@ function WebApp() {
         })();
       },
       report:p=>void perform(p,'report')}}/>
+    <BaseDialog.Root open={analyticsOpen} onOpenChange={open=>{if(!open)chooseAnalytics(false);}}>
+      <BaseDialog.Portal><BaseDialog.Backdrop className="gpoint-dialog-backdrop"/>
+        <BaseDialog.Viewport className="gpoint-dialog-viewport"><BaseDialog.Popup className="gpoint-dialog-popup showcase-analytics-dialog">
+          <BaseDialog.Title className="gpoint-dialog-title">Website analytics</BaseDialog.Title>
+          <BaseDialog.Description className="gpoint-dialog-description">Google Analytics uses cookies to measure visits and interactions. You can continue using GPoint if you decline.</BaseDialog.Description>
+          {data.privacyPolicyUrl&&<a className="showcase-analytics-policy" href={data.privacyPolicyUrl} target="_blank" rel="noopener noreferrer">Privacy policy</a>}
+          <div className="showcase-analytics-actions"><button type="button" onClick={()=>chooseAnalytics(true)}>Allow</button><button type="button" onClick={()=>chooseAnalytics(false)}>Decline</button></div>
+        </BaseDialog.Popup></BaseDialog.Viewport>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
     {data.analyticsContainerId&&<details className="showcase-privacy"><summary>{'Analytics preferences'}</summary><button onClick={()=>analytics?.consent(true)}>{'Allow analytics'}</button> <button onClick={()=>analytics?.consent(false)}>{'Decline analytics'}</button></details>}
     <BaseDialog.Root open={!!dialog} onOpenChange={open=>{if(!open){setDialog(null);setError('');}}}>
       <BaseDialog.Portal><BaseDialog.Backdrop className="gpoint-dialog-backdrop"/><BaseDialog.Popup className="gpoint-dialog-popup showcase-dialog">

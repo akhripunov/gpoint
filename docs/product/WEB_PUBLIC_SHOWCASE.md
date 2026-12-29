@@ -39,8 +39,12 @@ there. No credentials or IDs need to be committed. A malformed configured ID
 disables analytics. The existing `GPOINT_GTM_CONTAINER_ID` remains supported
 when no GA4 ID is set. Only one loader is used.
 
-The existing privacy preferences control loading. No analytics script is
-loaded before consent. Events contain route categories and allowlisted campaign
+The first visit opens a compact Website analytics dialog. Allow and Decline are
+remembered in local storage, and no analytics script is loaded before consent.
+The dialog can be reopened at `https://gpoint.one/?analytics=preferences`.
+Add this link to the published privacy policy so visitors can revise their choice.
+The policy link in the dialog uses the configured `GPOINT_PRIVACY_URL` when present.
+Events contain route categories and allowlisted campaign
 source/medium only. Page location and referrer are sanitized. Follow and
 Message emit `telegram_follow_click` and `telegram_message_click` respectively.
 For GTM, require analytics consent, map these events and page_view to GA4,

@@ -30,11 +30,12 @@ for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
       let requests=0;
       await page.route('https://www.googletagmanager.com/**',route=>{requests++;return route.fulfill({contentType:'application/javascript',body:''});});
       await page.goto('/analytics-test?token=private');
-      await expect(page.getByRole('link',{name:'Follow in Telegram'})).toBeVisible();
+      await expect(page.getByRole('dialog',{name:'Website analytics'})).toBeVisible();
       expect(requests).toBe(0);
-      await page.getByText('Analytics preferences').click();
-      await page.getByRole('button',{name:'Allow analytics'}).click();
+      await page.getByRole('button',{name:'Allow',exact:true}).click();
       await expect.poll(()=>requests).toBe(1);
+      await expect(page.getByRole('dialog',{name:'Website analytics'})).toHaveCount(0);
+      await expect(page.getByRole('link',{name:'Follow in Telegram'})).toBeVisible();
       await page.evaluate(()=>document.addEventListener('click',e=>{if((e.target as Element).closest('a[href^="https://t.me/"]'))e.preventDefault();},true));
       await page.getByRole('link',{name:'Follow in Telegram'}).click();
       await page.getByRole('link',{name:'Message'}).click();
@@ -43,6 +44,13 @@ for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
       expect(events.filter(x=>x[0]==='telegram_follow_click')).toHaveLength(1);
       expect(events.filter(x=>x[0]==='telegram_message_click')).toHaveLength(1);
       expect(JSON.stringify(events)).not.toContain('private');
+      await page.goto('/analytics-test?analytics=preferences');
+      await expect(page.getByRole('dialog',{name:'Website analytics'})).toBeVisible();
+      await page.getByRole('button',{name:'Decline',exact:true}).click();
+      await expect.poll(()=>page.evaluate(()=>localStorage.getItem('gpoint.analytics.consent'))).toBe('denied');
+      await page.reload();
+      await expect(page.getByRole('dialog',{name:'Website analytics'})).toHaveCount(0);
+      await expect(page.getByText('Analytics preferences')).toHaveCount(0);
     });
     test('model profile offers Telegram follow, message and share', async ({page}) => {
       await page.route('**/model-profile-test', route=>route.fulfill({contentType:'text/html',body:

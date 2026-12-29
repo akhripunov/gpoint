@@ -21,6 +21,12 @@ export function analyticsId(env:NodeJS.ProcessEnv=process.env) {
   if (ga) return null;
   return gtm && /^GTM-[A-Z0-9]+$/.test(gtm) ? gtm : null;
 }
+export function webPrivacyPolicyUrl(env:NodeJS.ProcessEnv=process.env) {
+  try {
+    const url=new URL(env.GPOINT_PRIVACY_URL ?? env.GPOINT_CREATOR_MESSAGES_PRIVACY_URL ?? '');
+    return url.protocol==='https:' && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
 
 export const publicProfile = { status: 'APPROVED', isTestPersona: false };
 // Exclude the identified legacy synthetic profile even if its test flag is unset.
@@ -79,7 +85,7 @@ export class ShowcaseController {
       ...(cursor ? {cursor:{id:cursor},skip:1} : {})});
     if ((kind==='post'||kind==='reel') && !rows.length) throw new NotFoundException();
     const page=rows.slice(0,12);
-    return { kind:kind as ShowcaseData['kind'], id:id ?? null, lang:l, ...(kind==='model'?{profileTab:tab==='media'||tab==='reels'?tab:'posts'}:{}), analyticsContainerId:analyticsId(), loginEnabled:process.env.GPOINT_WEB_TELEGRAM_LOGIN_ENABLED === 'true' && Boolean(process.env.TELEGRAM_BOT_TOKEN) && !telegramStarsTestMode(), model, items:await Promise.all(page.map(p=>dto(p,l,uid))),
+    return { kind:kind as ShowcaseData['kind'], id:id ?? null, lang:l, ...(kind==='model'?{profileTab:tab==='media'||tab==='reels'?tab:'posts'}:{}), analyticsContainerId:analyticsId(), privacyPolicyUrl:webPrivacyPolicyUrl(), loginEnabled:process.env.GPOINT_WEB_TELEGRAM_LOGIN_ENABLED === 'true' && Boolean(process.env.TELEGRAM_BOT_TOKEN) && !telegramStarsTestMode(), model, items:await Promise.all(page.map(p=>dto(p,l,uid))),
       nextCursor:rows.length>12 ? page.at(-1)!.id : null };
   }
   @Get('comments/:id') async comments(@Param('id') id:string,@Query('cursor') cursor?:string,@Headers() headers?:Record<string,string|undefined>) {

@@ -16,6 +16,12 @@ body:has(#showcase){margin:0;padding:0;background:var(--gpoint-background-primar
 .showcase-feed .post-media video[data-src]{display:block;width:100%;height:auto;aspect-ratio:9/16;max-height:72vh;object-fit:cover;background:#050607}
 .showcase-reels .post-card{scroll-snap-align:start}
 .showcase-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20;max-width:min(440px,90vw);display:grid;gap:12px}
+.showcase-analytics-dialog{width:min(100%,400px);display:grid;gap:12px;padding:24px}
+.showcase-analytics-dialog .gpoint-dialog-description{margin:0}
+.showcase-analytics-policy{color:var(--gpoint-text-secondary);font-size:13px;width:fit-content}
+.showcase-analytics-actions{display:flex;gap:10px;margin-top:4px}
+.showcase-analytics-actions button{flex:1;min-height:44px;border:1px solid rgba(232,178,166,.55);border-radius:12px;background:#1a1b20;color:var(--gpoint-text-primary);font:600 15px/20px Inter,system-ui,sans-serif;cursor:pointer}
+.showcase-analytics-actions button:first-child{background:linear-gradient(110deg,#efb9ae,#d99491);color:#20191b}
 .showcase-dialog form{display:flex;gap:8px}
 @media(max-width:700px){
   .showcase-shell{display:block}

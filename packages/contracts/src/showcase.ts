@@ -9,7 +9,7 @@ import { PostCardFrame, PostCommentPrompt, postMediaClassName } from './post-car
 
 export type ShowcaseModel = { id:string; slug:string; displayName:string; bio:string|null; avatarUrl:string|null; postsCount?:number; reelsCount?:number; followersCount?:number; verified?:boolean; following?:boolean };
 export type ShowcasePost = { id:string; isReel:boolean; caption:string|null; publishedAt:string|null; likesCount:number; commentsCount:number; likedByMe:boolean; creator:ShowcaseModel; media:Array<{id:string;kind:string;width:number|null;height:number|null;readUrl:string;posterUrl?:string}> };
-export type ShowcaseData = { kind:'feed'|'reels'|'model'|'post'|'reel'; id:string|null; lang:string; profileTab?:'posts'|'media'|'reels'; loginEnabled:boolean; analyticsContainerId:string|null; model?:ShowcaseModel; items:ShowcasePost[]; nextCursor:string|null };
+export type ShowcaseData = { kind:'feed'|'reels'|'model'|'post'|'reel'; id:string|null; lang:string; profileTab?:'posts'|'media'|'reels'; loginEnabled:boolean; analyticsContainerId:string|null; privacyPolicyUrl?:string|null; model?:ShowcaseModel; items:ShowcasePost[]; nextCursor:string|null };
 const el = h;
 const path = (kind:string,id:string) => '/' + kind + '/' + encodeURIComponent(id);
 const w={feed:'Feed',reels:'Reels',message:'Message',more:'Load more',comments:'Comments',login:'Continue with Telegram',add:'Add a comment',send:'Send',empty:'Nothing published yet',like:'Like',close:'Close',share:'Share',error:'Something went wrong'};
