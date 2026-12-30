@@ -87,6 +87,8 @@ KNOWN_NON_RUNTIME_FILES = frozenset({
     "scripts/gpoint-scheduled-backup.py",
     "scripts/native_release_intent.py",
     "scripts/prepush.py",
+    # Explicit offline operator tool for the owner-only relationship backup.
+    "scripts/prepare-owner-test-reset-backup.py",
     "scripts/run-pinned-kamal.sh",
     "scripts/prisma_migration_checksums.py",
     "scripts/prisma_migration_release_plan.py",
