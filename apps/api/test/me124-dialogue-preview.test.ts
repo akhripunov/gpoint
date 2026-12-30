@@ -82,7 +82,7 @@ test('same-ID preview retries require a matching explicitly pre-dispatch failure
       let claimed = false;
       const events: any = f.tx.productEvent;
       f.db.codexTestSubscriber.findUnique = async () => null;
-      events.findFirst = async ({ where }: any) => where.eventType === 'OWNER_TEST_RELATIONSHIP_RESET_DONE' ? null : ({ id: 'existing', userId: owner, creatorId: 'creator', metadataJson: { state } });
+      events.findFirst = async () => ({ id: 'existing', userId: owner, creatorId: 'creator', metadataJson: { state } });
       events.update = async () => { claimed = true; return { id: 'existing' }; };
       const operation = sendMe124ContentAwarenessPreview(f.db as any, f.eros as any, 'owner', 'creator', requestId, 'white dress');
       if (accepted) await operation; else await assert.rejects(operation);
@@ -95,21 +95,34 @@ test('same-ID preview retries require a matching explicitly pre-dispatch failure
 });
 
 
-test('a completed owner reset scopes the twenty-attempt budget to its acceptance run', async () => {
+test('preview has a rolling per-pair rate limit independent of ordinary relationship reset', async () => {
   const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
   process.env.GPOINT_CODEX_OWNER_USER_IDS = 'owner';
   try {
     const f = fixture();
-    const resetAt = new Date('2026-12-30T17:00:00Z');
-    let counted: any;
     const events: any = f.tx.productEvent;
-    events.findFirst = async ({ where }: any) => where.eventType === 'OWNER_TEST_RELATIONSHIP_RESET_DONE' ? { createdAt: resetAt } : null;
-    events.count = async ({ where }: any) => { counted = where; return 19; };
+    const baseTime = Date.now();
+    const oldAttempts = Array.from({ length: 20 }, () => new Date(baseTime - 61_000));
+    let recentAttempts = 19;
+    events.findFirst = async ({ where }: any) => {
+      assert.equal(where.eventType, 'ME124_CONTENT_AWARENESS_DIALOGUE');
+      return null;
+    };
+    events.count = async ({ where }: any) => {
+      assert.equal(where.eventType, 'ME124_CONTENT_AWARENESS_DIALOGUE');
+      assert.equal(where.userId, 'owner');
+      assert.equal(where.creatorId, 'creator');
+      assert.ok(where.createdAt.gte.getTime() >= baseTime - 60_000);
+      return recentAttempts + oldAttempts.filter(t => t >= where.createdAt.gte).length;
+    };
     await sendMe124ContentAwarenessPreview(f.db as any, f.eros as any, 'owner', 'creator', requestId, 'white dress');
-    assert.deepEqual(counted, { eventType: 'ME124_CONTENT_AWARENESS_DIALOGUE', userId: 'owner', creatorId: 'creator', createdAt: { gte: resetAt } });
-    events.count = async () => 20;
-    await assert.rejects(sendMe124ContentAwarenessPreview(f.db as any, f.eros as any, 'owner', 'creator', requestId, 'white dress'));
-    assert.equal(f.sends.length, 1);
+    recentAttempts = 20;
+    await assert.rejects(sendMe124ContentAwarenessPreview(f.db as any, f.eros as any, 'owner', 'creator',
+      '00000000-0000-4000-8000-000000000002', 'white dress'));
+    recentAttempts = 0;
+    await sendMe124ContentAwarenessPreview(f.db as any, f.eros as any, 'owner', 'creator',
+      '00000000-0000-4000-8000-000000000003', 'white dress');
+    assert.equal(f.sends.length, 2);
   } finally {
     if (previous === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = previous;
   }
@@ -123,8 +136,7 @@ test('terminal preview ghosts reconcile the exact original ID without sending ag
     for (const status of ['ghosted', 'pending', 'answered'] as const) {
       const f = fixture();
       const events: any = f.tx.productEvent;
-      events.findFirst = async ({ where }: any) => where.eventType === 'OWNER_TEST_RELATIONSHIP_RESET_DONE'
-        ? null : ({ id: 'event', userId: 'owner', creatorId: 'creator', metadataJson: { state: 'FAILED_OR_UNKNOWN' } });
+      events.findFirst = async () => ({ id: 'event', userId: 'owner', creatorId: 'creator', metadataJson: { state: 'FAILED_OR_UNKNOWN' } });
       events.update = async (args: unknown) => { f.updates.push(args); return { id: 'event' }; };
       f.db.codexTestSubscriber.findUnique = async () => ({ id: 'synthetic', instanceId: 'instance' });
       f.eros.history = async () => ({ messages: [{ id: 'user-message', role: 'user', client_msg_id: requestId, turn: { status } }] });

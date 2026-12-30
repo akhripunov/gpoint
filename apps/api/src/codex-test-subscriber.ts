@@ -38,12 +38,11 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
   // Count every attempted turn, including failures and ambiguous outcomes.
   const event = await db.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(684319216)`;
-    // A completed OWNER reset starts a new, separately approved acceptance run.
-    // Without one, retain the original global limit.
-    const reset = await tx.productEvent.findFirst({ where: { eventType: 'OWNER_TEST_RELATIONSHIP_RESET_DONE',
-      userId: ownerUserId, creatorId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+    // Preview uses a separate synthetic subscriber. Its quota must not depend
+    // on archiving the owner's ordinary relationship. Bound the request rate,
+    // not the total number of turns across independently approved test runs.
     const count = await tx.productEvent.count({ where: { eventType: ME124_EVENT,
-      ...(reset ? { userId: ownerUserId, creatorId, createdAt: { gte: reset.createdAt } } : {}) } });
+      userId: ownerUserId, creatorId, createdAt: { gte: new Date(Date.now() - 60_000) } } });
     const duplicate = await tx.productEvent.findFirst({ where: { eventType: ME124_EVENT, entityId: clientMessageId } });
     if (duplicate) {
       const state = duplicate.metadataJson as { state?: string } | null;
