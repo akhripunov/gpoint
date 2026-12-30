@@ -132,7 +132,8 @@ export function createCodexTools(api: Api, keychain: Keychain) {
       if (!text.trim() || text.length > 4000) throw new Error('Message must contain 1–4000 characters.');
       const { access, creatorId } = await getAccess();
       const id = randomUUID();
-      const result = await api.request<{ status: string; response?: { text: string } }>(`/messages/creator/${encodeURIComponent(creatorId)}`, { method: 'POST', headers: authorization(access), body: JSON.stringify({ clientMessageId: id, text }) });
+      const result = await api.request<{ status: string; userMessageId?: string; response?: { text: string } }>(`/messages/creator/${encodeURIComponent(creatorId)}`, { method: 'POST', headers: authorization(access), body: JSON.stringify({ clientMessageId: id, text }) });
+      if (result.status === 'ghosted' && result.userMessageId === id) return `Message ${id} completed without a reply.`;
       if (result.status === 'completed' && result.response) return result.response.text;
       return `AGATA accepted message ${id}; its reply is still pending and was not correlated to this request. Run read_gpoint_history to see new messages.`;
       });

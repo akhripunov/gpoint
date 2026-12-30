@@ -46,3 +46,55 @@ test('public enforcement requires the approved Points policy and trial and paid 
   assert.equal(pointsPolicyApproved({ ...env, GPOINT_PREMIUM_ENFORCEMENT: 'false' }), false);
   assert.equal(pointsPolicyApproved({ ...env, GPOINT_PREMIUM_ENTITLEMENT: 'false' }), false);
 });
+
+test('settling a confirmed ghost releases daily and extra Points only once', async () => {
+  const { settlePoints } = await import('../src/points-store.js');
+  const row = { status: 'RESERVED', leaseToken: 'lease', dayKey: '2026-12-29', dailyAmount: 1,
+    allocations: [{ id: 'credit', amount: 2 }] };
+  let dailyReserved = 1, creditRemaining = 3, writes = 0;
+  const tx = {
+    async $queryRaw(parts: TemplateStringsArray) {
+      return parts.join('').includes('FROM "User"') ? [{ id: 'user' }] : [row];
+    },
+    async $executeRaw(parts: TemplateStringsArray, ...values: unknown[]) {
+      const sql = parts.join('');
+      writes++;
+      if (sql.includes('UPDATE "PointsDay"')) dailyReserved -= Number(values[0]);
+      else if (sql.includes('UPDATE "PointsCredit"')) creditRemaining += Number(values[0]);
+      else if (sql.includes('UPDATE "PointsReservation"')) row.status = String(values[0]);
+      else throw Error('Unexpected SQL');
+      return 1;
+    },
+  };
+  const db = { async $transaction<T>(fn: (arg: typeof tx) => Promise<T>) { return fn(tx); } };
+  const cast = db as unknown as Parameters<typeof settlePoints>[0];
+  assert.equal(await settlePoints(cast, 'user', 'message', { releaseToken: 'wrong' }), false);
+  assert.equal(await settlePoints(cast, 'user', 'message', { releaseToken: 'lease' }), true);
+  assert.equal(await settlePoints(cast, 'user', 'message', { releaseToken: 'lease' }), false);
+  assert.equal(row.status, 'RELEASED');
+  assert.equal(dailyReserved, 0);
+  assert.equal(creditRemaining, 5);
+  assert.equal(writes, 3);
+});
+
+test('a dispatched reservation cannot be reissued on retry', async () => {
+  const { reservePoints } = await import('../src/points-store.js');
+  const now = new Date('2026-12-29T12:00:00Z');
+  const row = { status: 'RELEASED', creatorId: 'creator', payloadHash: 'hash', leaseToken: null as string | null,
+    leaseUntil: null as Date | null, sessionId: 'session', erosUserId: 'eros-user' };
+  const tx = {
+    async $queryRaw(parts: TemplateStringsArray) {
+      return parts.join('').includes('FROM "User"') ? [{ id: 'user' }] : [row];
+    },
+    async $executeRaw() { throw Error('A retry must not reserve again'); },
+  };
+  const db = { async $transaction<T>(fn: (arg: typeof tx) => Promise<T>) { return fn(tx); } };
+  const cast = db as unknown as Parameters<typeof reservePoints>[0];
+  const input = { userId: 'user', creatorId: 'creator', clientMessageId: 'message', payloadHash: 'hash' };
+  assert.equal((await reservePoints(cast, input, now)).kind, 'reconcile');
+  row.status = 'RESERVED'; row.leaseToken = 'lease'; row.leaseUntil = new Date(now.getTime() - 1);
+  assert.equal((await reservePoints(cast, input, now)).kind, 'reconcile');
+  row.leaseUntil = new Date(now.getTime() + 1);
+  assert.equal((await reservePoints(cast, input, now)).kind, 'pending');
+  assert.equal((await reservePoints(cast, { ...input, payloadHash: 'other' }, now)).kind, 'conflict');
+});

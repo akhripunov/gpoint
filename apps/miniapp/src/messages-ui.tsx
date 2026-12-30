@@ -165,6 +165,12 @@ function ModelChatContent({ slug, postId, back, openProfile, active = true, from
       if (variables.postId && result.status === "completed") setDiscussionPostId(undefined);
       void queryClient.invalidateQueries({ queryKey: ['user-access'] });
       const key = ["creator-messages", creatorId];
+      if (result.status === "ghosted" && result.userMessageId === variables.id) {
+        setPending(all => all.filter(item => item.id !== variables.id));
+        void queryClient.invalidateQueries({ queryKey: key });
+        void queryClient.invalidateQueries({ queryKey: ["messages-inbox"] });
+        return;
+      }
       if (result.status === "pending" || !result.response) {
         setPending((all) => all.map((item) => item.id === variables.id ? { ...item, status: "waiting" } : item));
         void queryClient.invalidateQueries({ queryKey: key });

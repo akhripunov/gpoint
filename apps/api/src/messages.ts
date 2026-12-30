@@ -15,12 +15,13 @@ import { productionMonetizationConfigured, telegramIdentityFingerprint } from '.
 import { connectedTelegramChannelAvatarUrls } from './telegram-channel-avatars.js';
 import { isAllowedCodexMessageRequest, isCodexOwnerAllowed, parseCodexOwnerUserIds, parseCodexTestCreatorIds, resolveCodexMessageSession, resolveCodexTestPersonaManagementSession } from './codex-chat-auth.js';
 import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
-import { decodeErosCursor, encodeErosCursor, ErosAdapterError, createErosEngineClient, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isGpointOwnedErosMode, isGpointOwnedChatIdentity, isSyntheticErosPair, prepareErosRelationship, markErosAssistantMessagesRead, markErosAssistantMessagesReadThrough, erosInboxLastMessageSummary, unreadErosAssistantCounts, resolveErosRelationshipInstanceId, recordErosAssistantMessage, syncErosAssistantMessageStates, erosAssistantReadAtById } from './eros-adapter.js';
+import { decodeErosCursor, encodeErosCursor, ErosAdapterError, ErosGhostedError, confirmedErosGhost, createErosEngineClient, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isGpointOwnedErosMode, isGpointOwnedChatIdentity, isSyntheticErosPair, prepareErosRelationship, markErosAssistantMessagesRead, markErosAssistantMessagesReadThrough, erosInboxLastMessageSummary, unreadErosAssistantCounts, resolveErosRelationshipInstanceId, recordErosAssistantMessage, syncErosAssistantMessageStates, erosAssistantReadAtById } from './eros-adapter.js';
 import { creatorServiceNotice, acceptCreatorServiceNotice } from './creator-messages.js';
 import { withOptionalCreatorPolicyNotice } from './creator-policy-notice.js';
 import { isGpointMessageAgeEligible, loadGpointAgeAssurance, loadGpointChatState, recordGpointChatConsent, recordGpointSelfAttestation, revokeGpointChatConsent } from './gpoint-chat-store.js';
 import { authenticatedTelegramStarsTestUser, telegramStarsTestMode } from './telegram-stars.js';
 import { pointsPolicyApproved } from './points-policy.js';
+import { discardGhostedExchangeIntents } from './points-recovery.js';
 import { attachPointsSession, pointsPayloadHash, pointsReplay, reservePoints, settlePoints } from './points-store.js';
 
 const prisma = new PrismaClient();
@@ -84,7 +85,7 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
   id: string; displayName: string;
   profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null; isTestPersona?: boolean } | null;
 }, clientMessageId: string, text: string, trackReferral = false, verifiedRevenueUser = false,
-  points?: { dispatch: (erosUserId: string, sessionId: string) => Promise<void>; complete: (responseId: string) => Promise<void> }, postId?: string, web = false) {
+  points?: { dispatch: (erosUserId: string, sessionId: string) => Promise<void>; complete: (responseId: string) => Promise<void>; ghost: () => Promise<void> }, postId?: string, web = false) {
   const { identity, session } = await prepareErosChat(userId, creator);
   const eros = createErosEngineClient();
   if (!eros) throw new ErosAdapterError('eros_disabled');
@@ -97,9 +98,18 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
   const context = await retrieveContentAwareness(prisma, { creatorId, text, postId, web,
     previousPostId: refersToPreviousAwareness(text) ? previous?.postId : undefined }).catch(() => []);
   const trait = contentTrait(context) ?? noPublicationTrait(text, context, postId);
-  const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text, {
-    creatorId: identity.creatorId, instanceId: identity.relationshipId,
-  }, trait ? { contentTrait: trait } : {});
+  let response: Awaited<ReturnType<typeof eros.sendMessage>>;
+  try {
+    response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text, {
+      creatorId: identity.creatorId, instanceId: identity.relationshipId,
+    }, trait ? { contentTrait: trait } : {});
+  } catch (error) {
+    if (!(error instanceof ErosGhostedError) ||
+        !await confirmedErosGhost(eros, identity.userId, session.sessionId, clientMessageId)) throw error;
+    if (points) await points.ghost();
+    await discardGhostedExchangeIntents(prisma, userId, creatorId, session.sessionId, clientMessageId);
+    return { status: 'ghosted' as const, userMessageId: clientMessageId };
+  }
   if (context.length) await prisma.contentAwarenessConversation.upsert({
     where: { userId_creatorId: { userId, creatorId } },
     create: { userId, creatorId, postId: context[0].postId },
@@ -489,6 +499,15 @@ export class MessagesController {
         if (claim?.kind === 'limited') throw new HttpException({ code: 'POINTS_EXHAUSTED' }, 429);
         if (claim?.kind === 'conflict') throw new HttpException({ code: 'MESSAGE_ID_CONFLICT' }, 409);
         if (claim?.kind === 'pending') return pending;
+        if (claim?.kind === 'reconcile') {
+          const eros = createErosEngineClient();
+          if (!eros || !await confirmedErosGhost(eros, claim.erosUserId, claim.sessionId, clientMessageId)) return pending;
+          if (claim.status === 'RESERVED') {
+            if (!claim.token || !await settlePoints(prisma, userId, clientMessageId, { releaseToken: claim.token })) return pending;
+          }
+          await discardGhostedExchangeIntents(prisma, userId, creatorId, claim.sessionId, clientMessageId);
+          return { status: 'ghosted' as const, userMessageId: clientMessageId };
+        }
         if (claim?.kind === 'replay') {
           const replay = await pointsReplay(prisma, userId, clientMessageId);
           const eros = createErosEngineClient();
@@ -505,6 +524,9 @@ export class MessagesController {
             dispatched = true;
           },
           complete: async (responseId: string) => { await settlePoints(prisma, userId, clientMessageId, { responseId }); },
+          ghost: async () => {
+            if (!await settlePoints(prisma, userId, clientMessageId, { releaseToken: claim.token })) throw new ErosAdapterError('points_lease_lost');
+          },
         } : undefined;
         let result;
         try {

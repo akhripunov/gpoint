@@ -238,6 +238,10 @@ export function parseErosHistoryReaction(value: unknown): ErosHistoryReaction | 
   return { emoji, reacted_at };
 }
 
+export class ErosGhostedError extends ErosAdapterError {
+  constructor() { super('eros_ghosted'); }
+}
+
 export interface ErosHistoryMessage {
   id: string;
   role: string;
@@ -246,6 +250,25 @@ export interface ErosHistoryMessage {
   read_at?: string;
   client_msg_id?: string;
   reaction?: ErosHistoryReaction;
+  turn?: { status: 'pending' | 'answered' | 'ghosted' | 'failed'; mergedInto?: string };
+}
+
+/** A ghost is terminal only when Eros history identifies this exact unmerged user turn. */
+export async function confirmedErosGhost(
+  eros: Pick<ErosEngineClient, 'history'>, userId: string, sessionId: string, clientMessageId: string,
+): Promise<boolean> {
+  let before: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    let history: ErosHistoryPage;
+    try { history = await eros.history(userId, sessionId, 50, before); }
+    catch { throw new ErosAdapterError('eros_turn_unconfirmed'); }
+    const matches = history.messages.filter(m => m.role === 'user' && m.client_msg_id === clientMessageId);
+    if (matches.length) return matches.length === 1 && matches[0].turn?.status === 'ghosted' && !matches[0].turn.mergedInto;
+    const first = history.messages[0];
+    if (!first || history.messages.length < 50 || first.id === before) return false;
+    before = first.id;
+  }
+  return false;
 }
 
 export interface ErosHistoryPage {
@@ -735,6 +758,7 @@ export class ErosEngineClient {
     let sawFinal = false;
     let contentTraitInjected = false;
     let truncatedAttempt = false;
+    let ghostDone = false;
     let done = false;
     const acceptFrame = (frame: string) => {
       const payload = frame.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n');
@@ -746,6 +770,7 @@ export class ErosEngineClient {
         sawDone = false;
         sawFinal = false;
         truncatedAttempt = false;
+        ghostDone = false;
         if (typeof event.message_id === 'string') messageId = event.message_id;
         if (typeof event.action_type === 'string') actionType = event.action_type;
       } else if (event.type === 'delta' && typeof event.content === 'string') {
@@ -756,6 +781,7 @@ export class ErosEngineClient {
       } else if (event.type === 'done') {
         sawDone = true;
         truncatedAttempt = event.truncated === true;
+        ghostDone = actionType === 'ghost' && event.truncated === false && event.ghost_fallback === false;
         if (event.ghost_fallback === true) throw new ErosAdapterError('eros_fallback_response');
       } else if (event.type === 'final') {
         contentTraitInjected = Array.isArray(event.prompt_injected) && event.prompt_injected.includes('gpoint_content_context');
@@ -787,6 +813,7 @@ export class ErosEngineClient {
     } finally {
       reader.releaseLock();
     }
+    if (sawDone && sawFinal && ghostDone && !truncatedAttempt && !text.trim() && MESSAGE_ID_PATTERN.test(messageId)) throw new ErosGhostedError();
     if (!sawDone || !sawFinal || truncatedAttempt || !MESSAGE_ID_PATTERN.test(messageId) || actionType !== 'reply' || !text.trim()) {
       throw new ErosAdapterError('eros_response_invalid');
     }
@@ -830,6 +857,13 @@ export class ErosEngineClient {
           typeof message.content !== 'string' || typeof message.sent_at !== 'string' || !Number.isFinite(Date.parse(message.sent_at))) {
         throw new ErosAdapterError('eros_response_invalid');
       }
+      const rawTurn = message.turn && typeof message.turn === 'object' ? message.turn as Record<string, unknown> : null;
+      const turn = message.role === 'user' && rawTurn &&
+        ['pending', 'answered', 'ghosted', 'failed'].includes(String(rawTurn.status)) &&
+        (rawTurn.merged_into === undefined || rawTurn.merged_into === null ||
+          (typeof rawTurn.merged_into === 'string' && UUID_PATTERN.test(rawTurn.merged_into)))
+        ? { status: rawTurn.status as NonNullable<ErosHistoryMessage['turn']>['status'],
+            ...(typeof rawTurn.merged_into === 'string' ? { mergedInto: rawTurn.merged_into } : {}) } : undefined;
       const reaction = message.role === 'user' || message.role === 'assistant' ? parseErosHistoryReaction(message.reaction) : undefined;
       return {
         id: message.id,
@@ -838,6 +872,7 @@ export class ErosEngineClient {
         sent_at: message.sent_at,
         ...(typeof message.read_at === 'string' ? { read_at: message.read_at } : {}),
         ...(reaction ? { reaction } : {}),
+        ...(turn ? { turn } : {}),
         ...(typeof message.client_msg_id === 'string' && UUID_PATTERN.test(message.client_msg_id) ? { client_msg_id: message.client_msg_id } : {}),
       };
     });

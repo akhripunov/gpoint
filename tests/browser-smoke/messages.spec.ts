@@ -209,3 +209,23 @@ test("late native character reaction appears on the same persisted user bubble",
   await page.reload();
   await expect(bubble.getByRole('img', { name: 'Character reaction: ❤️' })).toBeVisible();
 });
+
+test("a confirmed ghost clears the local pending bubble and permits the next message", async ({ page }) => {
+  const sent: string[] = [];
+  await page.route("**/messages/creator/**", async route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON() as { clientMessageId: string; text: string };
+    sent.push(body.text);
+    await route.fulfill({ json: { status: "ghosted", userMessageId: body.clientMessageId } });
+  });
+  await page.goto("/messages/models_hub", { waitUntil: "domcontentloaded" });
+  const composer = page.getByRole("textbox", { name: "Message" });
+  await composer.fill("First ghost");
+  await composer.press("Enter");
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(page.locator(".chat-bubble.mine").filter({ hasText: "First ghost" })).toHaveCount(0);
+  await composer.fill("Second ghost");
+  await composer.press("Enter");
+  await expect.poll(() => sent).toEqual(["First ghost", "Second ghost"]);
+  await expect(page.locator(".chat-bubble.mine").filter({ hasText: "Second ghost" })).toHaveCount(0);
+});

@@ -7,7 +7,7 @@ import { createErosWorldEnrollment, enrollErosWorld, worldEnrollmentConnection }
 import { PrismaClient } from '@prisma/client';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { createErosEngineClient, decodeErosCursor, encodeErosCursor, ErosAdapterError, ErosEngineClient, erosGenomeCardFor, erosGenomeIdentityFor, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isSyntheticErosPair, markErosAssistantMessagesRead, markErosAssistantMessagesReadThrough, erosInboxLastMessageSummary, parseErosGenomeCard, prepareErosRelationship, recordErosAssistantMessage, resolveErosRelationshipInstanceId, syncErosAssistantMessageStates, unreadErosAssistantCounts, uuidV5 } from '../src/eros-adapter.js';
+import { createErosEngineClient, decodeErosCursor, encodeErosCursor, ErosAdapterError, ErosGhostedError, confirmedErosGhost, ErosEngineClient, erosGenomeCardFor, erosGenomeIdentityFor, erosIdentityFor, erosTestCreatorIds, isErosChatAllowed, isSyntheticErosPair, markErosAssistantMessagesRead, markErosAssistantMessagesReadThrough, erosInboxLastMessageSummary, parseErosGenomeCard, prepareErosRelationship, recordErosAssistantMessage, resolveErosRelationshipInstanceId, syncErosAssistantMessageStates, unreadErosAssistantCounts, uuidV5 } from '../src/eros-adapter.js';
 
 test('Creator genomes use a stable identity namespace and a non-invented stock card', () => {
   const genomeId = erosGenomeIdentityFor('creator_cuid_1');
@@ -1015,4 +1015,39 @@ test('read through an outgoing anchor leaves later incoming messages unread', as
   assert.equal(db.records.find(r => r.messageId === 'm_130'), undefined);
   assert.equal(db.records.find(r => r.messageId === 'm_131')?.readAt, null);
   assert.equal(db.records.filter(r => r.readAt !== null).length, 130);
+});
+
+
+test('native ghost requires a complete non-fallback stream and is not a fabricated reply', async () => {
+  const frames = [
+    { type: 'meta', message_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', action_type: 'ghost' },
+    { type: 'done', truncated: false, ghost_fallback: false },
+    { type: 'final' },
+  ];
+  const fetchImpl: typeof fetch = async () => new Response(frames.map(event => `data: ${JSON.stringify(event)}\n\n`).join(''));
+  const client = new ErosEngineClient({ baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes', ...bridgeTestOptions, fetchImpl });
+  await assert.rejects(client.sendMessage('7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0', '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1', '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc2', 'hello', bridgeTestIdentity), ErosGhostedError);
+  frames.pop();
+  await assert.rejects(client.sendMessage('7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0', '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1', '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc2', 'hello', bridgeTestIdentity), /eros_response_invalid/);
+});
+
+test('ghost confirmation requires the exact unmerged user turn; errors remain uncertain', async () => {
+  const user = { id: 'user-row', role: 'user', content: 'hello', sent_at: '2026-12-29T00:00:00Z', client_msg_id: 'client', turn: { status: 'ghosted' as const } };
+  const history = (message: typeof user) => ({ async history() { return { messages: [message], total: 1 }; } });
+  assert.equal(await confirmedErosGhost(history(user), 'u', 's', 'client'), true);
+  assert.equal(await confirmedErosGhost(history(user), 'u', 's', 'other'), false);
+  assert.equal(await confirmedErosGhost(history({ ...user, turn: { status: 'ghosted', mergedInto: 'other' } } as typeof user), 'u', 's', 'client'), false);
+  await assert.rejects(confirmedErosGhost({ async history() { throw Error('network'); } }, 'u', 's', 'client'), /eros_turn_unconfirmed/);
+  assert.equal(await confirmedErosGhost({ async history() { return { messages: [{ ...user, turn: { status: 'pending' } }], total: 1 }; } }, 'u', 's', 'client'), false);
+});
+
+test('history preserves only validated native turn states', async () => {
+  const base = { id: '01ARZ3NDEKTSV4RRFFQ69G5FAV', role: 'user', content: 'hello', sent_at: '2026-12-29T00:00:00Z' };
+  const fetchImpl: typeof fetch = async () => Response.json({ total: 3, messages: [
+    { ...base, turn: { status: 'ghosted' } }, { ...base, turn: { status: 'unknown' } },
+    { ...base, turn: { status: 'ghosted', merged_into: 'invalid' } },
+  ] });
+  const client = new ErosEngineClient({ baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes', fetchImpl });
+  const page = await client.history('7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0', '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1');
+  assert.deepEqual(page.messages.map(m => m.turn), [{ status: 'ghosted' }, undefined, undefined]);
 });

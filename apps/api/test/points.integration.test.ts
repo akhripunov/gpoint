@@ -87,6 +87,37 @@ test('daily and extra Points are atomic, idempotent, independent and tier-aware'
       ] }) } as unknown as NonNullable<Parameters<typeof recoverPoints>[1]>;
       await recoverPoints(db, history);
       assert.equal((await reservePoints(db, recoveryRequest)).kind, 'replay');
+
+      // A native ghost releases exactly once and cannot dispatch again on the same ID.
+      const ghostRequest = input();
+      const ghostClaim = await reservePoints(db, ghostRequest);
+      if (ghostClaim.kind !== 'reserved') throw Error('ghost reservation missing');
+      await attachPointsSession(db, user.id, ghostRequest.clientMessageId, ghostClaim.token, 'eros-user', 'session');
+      await db.$executeRaw`UPDATE "PointsReservation" SET "leaseUntil" = '2000-01-01'
+        WHERE "userId" = ${user.id} AND "clientMessageId" = ${ghostRequest.clientMessageId}`;
+      const ghostHistory = { history: async () => ({ total: 1, messages: [{
+        id: 'user', role: 'user', client_msg_id: ghostRequest.clientMessageId, content: 'synthetic',
+        sent_at: new Date().toISOString(), turn: { status: 'ghosted' },
+      }] }) } as unknown as NonNullable<Parameters<typeof recoverPoints>[1]>;
+      await recoverPoints(db, ghostHistory);
+      const afterGhost = await pointsSnapshot(db, user.id);
+      await recoverPoints(db, ghostHistory);
+      assert.deepEqual(await pointsSnapshot(db, user.id), afterGhost);
+      assert.equal(await settlePoints(db, user.id, ghostRequest.clientMessageId, { releaseToken: ghostClaim.token }), false);
+      assert.equal((await reservePoints(db, ghostRequest)).kind, 'reconcile');
+
+      // An unavailable upstream must leave the reservation untouched.
+      const uncertain = input();
+      const uncertainClaim = await reservePoints(db, uncertain);
+      if (uncertainClaim.kind !== 'reserved') throw Error('uncertain reservation missing');
+      await attachPointsSession(db, user.id, uncertain.clientMessageId, uncertainClaim.token, 'eros-user', 'session');
+      await db.$executeRaw`UPDATE "PointsReservation" SET "leaseUntil" = '2000-01-01'
+        WHERE "userId" = ${user.id} AND "clientMessageId" = ${uncertain.clientMessageId}`;
+      const unavailable = { history: async () => { throw Error('network'); } } as unknown as NonNullable<Parameters<typeof recoverPoints>[1]>;
+      await recoverPoints(db, unavailable);
+      assert.equal((await reservePoints(db, uncertain)).kind, 'reconcile');
+      assert.equal(await settlePoints(db, user.id, uncertain.clientMessageId, { releaseToken: uncertainClaim.token }), true);
+
     } finally {
       for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
       Object.assign(process.env, saved);

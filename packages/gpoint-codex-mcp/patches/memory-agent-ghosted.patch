@@ -1,0 +1,82 @@
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -19,7 +19,8 @@
+   | { status: 'completed'; text: string; clientMessageId: string; userMessageId: string; responseId: string }
+   | { status: 'completed'; text: string; clientMessageId: string; userMessageId: string; responseId: string; contentAwareness: true; searchPostIds: string[]; contentTraitInjected: boolean }
+   | { status: 'completed'; text: string; clientMessageId: string; userMessageId: string; responseId: string; subscriberId: string; slot: 'A' | 'B'; erosUserId: string; instanceId: string; sessionId: string }
+-  | { status: 'pending'; clientMessageId: string; creatorId: string };
++  | { status: 'pending'; clientMessageId: string; creatorId: string }
++  | { status: 'ghosted'; clientMessageId: string; userMessageId: string };
+
+ const MAX_AUTOMATIC_SCENARIO_TURNS = 20;
+ // Published Kristina, verified against the GPoint creator record. The grant
+@@ -504,6 +505,11 @@
+     } catch {
+       throw new Error(`Models Hub delivery is unresolved. The exact message and id remain in the running memory auth agent; do not send a replacement. Call resume_pending_gpoint_message to retry with the same id.`);
+     }
++    if (result.status === 'ghosted') {
++      if (result.userMessageId !== pending.clientMessageId) throw new Error('Uncorrelated ghost result; preserve the pending ID.');
++      await stateStore.delete(accounts.pendingMessage);
++      return { status: 'ghosted', clientMessageId: pending.clientMessageId, userMessageId: result.userMessageId };
++    }
+     if (result.status === 'pending') {
+       if (result.userMessageId && result.userMessageId !== pending.clientMessageId) {
+         throw new Error('GPoint returned a mismatched pending message id. The original remains pending; call resume_pending_gpoint_message.');
+@@ -522,7 +528,9 @@
+   const api: Api = { request: (path, init) => createApi(process.env.GPOINT_API_URL).request(path, init) };
+   const tools = createCodexTools(api, memoryAgentStore);
+   const server = new McpServer({ name: 'gpoint-dialogue-lab', version: '0.1.0' });
+-  const sendResult = (result: MessageResult) => result.status === 'completed'
++  const sendResult = (result: MessageResult) => result.status === 'ghosted'
++    ? { content: [{ type: 'text' as const, text: `Message ${result.clientMessageId} completed without a reply.` }] }
++    : result.status === 'completed'
+     ? { content: [
+       { type: 'text' as const, text: result.text },
+       { type: 'text' as const, text: 'contentAwareness' in result
+--- /dev/null
++++ b/test/ghosted.test.ts
+@@ -0,0 +1,44 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import { createCodexTools } from '../src/index.js';
++
++test('confirmed ghost clears only the matching pending message on resume', async () => {
++  const values = new Map<string, string>([['connection-credentials', JSON.stringify({
++    accessToken: 'a'.repeat(43), refreshToken: 'r'.repeat(43), creatorId: 'creator-1',
++    accessExpiresAt: new Date(Date.now() + 600000).toISOString(),
++    refreshExpiresAt: new Date(Date.now() + 90000000).toISOString(),
++  })]]);
++  const store = { async get(k: string) { return values.get(k) ?? null; },
++    async set(k: string, v: string) { values.set(k, v); }, async delete(k: string) { values.delete(k); } };
++  const ids: string[] = [];
++  const api = { async request<T>(_path: string, init?: RequestInit): Promise<T> {
++    const id = JSON.parse(String(init?.body)).clientMessageId as string;
++    ids.push(id);
++    return { status: ids.length === 1 ? 'pending' : 'ghosted', userMessageId: id } as T;
++  } };
++  const tools = createCodexTools(api, store);
++  assert.equal((await tools.send('hello')).status, 'pending');
++  assert.equal((await tools.resumePendingMessage()).status, 'ghosted');
++  assert.equal(ids[0], ids[1]);
++  assert.equal(values.has('pending-message'), false);
++});
++
++test('mismatched ghost and network errors preserve pending', async () => {
++  const values = new Map<string, string>([['connection-credentials', JSON.stringify({
++    accessToken: 'a'.repeat(43), refreshToken: 'r'.repeat(43), creatorId: 'creator-1',
++    accessExpiresAt: new Date(Date.now() + 600000).toISOString(),
++    refreshExpiresAt: new Date(Date.now() + 90000000).toISOString(),
++  })]]);
++  const store = { async get(k: string) { return values.get(k) ?? null; },
++    async set(k: string, v: string) { values.set(k, v); }, async delete(k: string) { values.delete(k); } };
++  let n = 0;
++  const api = { async request<T>(): Promise<T> {
++    if (++n === 1) return { status: 'ghosted', userMessageId: 'wrong' } as T;
++    throw Error('network');
++  } };
++  const tools = createCodexTools(api, store);
++  await assert.rejects(tools.send('hello'), /Uncorrelated ghost/);
++  assert.equal(values.has('pending-message'), true);
++  await assert.rejects(tools.resumePendingMessage(), /unresolved/);
++  assert.equal(values.has('pending-message'), true);
++});

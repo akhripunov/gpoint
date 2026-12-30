@@ -4,7 +4,7 @@ import { allocatePoints, POINTS_COSTS, POINTS_LIMITS, pointsRemaining, pointsWin
 import { PLUS_PLAN, PREMIUM_TIER_PLAN, PRO_PLAN } from './premium-plans.js';
 
 type Tx = Prisma.TransactionClient;
-type Reservation = { dayKey: string; dailyAmount: number; allocations: CreditAllocation[]; status: string; creatorId: string; payloadHash: string; leaseToken: string | null; leaseUntil: Date | null; responseId: string | null };
+type Reservation = { dayKey: string; dailyAmount: number; allocations: CreditAllocation[]; status: string; creatorId: string; payloadHash: string; leaseToken: string | null; leaseUntil: Date | null; responseId: string | null; sessionId: string | null; erosUserId: string | null };
 export const pointsPayloadHash = (text: string) => createHash('sha256').update(text).digest('hex');
 async function lockUser(tx: Tx, userId: string) {
   const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
@@ -19,7 +19,7 @@ async function tierAt(tx: Tx, userId: string, now: Date): Promise<PointsTier> {
   return !paid ? 'free' : paid.subscription.planVersion === PLUS_PLAN ? 'plus' : 'premium';
 }
 async function reservation(tx: Tx, userId: string, id: string) {
-  const rows = await tx.$queryRaw<Reservation[]>`SELECT "dayKey", "dailyAmount", allocations, status, "creatorId", "payloadHash", "leaseToken", "leaseUntil", "responseId"
+  const rows = await tx.$queryRaw<Reservation[]>`SELECT "dayKey", "dailyAmount", allocations, status, "creatorId", "payloadHash", "leaseToken", "leaseUntil", "responseId", "sessionId", "erosUserId"
     FROM "PointsReservation" WHERE "userId" = ${userId} AND "clientMessageId" = ${id}`;
   return rows[0] ?? null;
 }
@@ -44,6 +44,11 @@ export async function reservePoints(db: PrismaClient, input: { userId: string; c
     if (existing && (existing.creatorId !== creatorId || existing.payloadHash !== payloadHash)) return { kind: 'conflict' as const };
     if (existing?.status === 'COMMITTED') return { kind: 'replay' as const };
     if (existing?.status === 'RESERVED' && existing.leaseUntil && existing.leaseUntil > now) return { kind: 'pending' as const };
+    // A dispatched turn must be reconciled before any retry can dispatch again.
+    if (existing && ['RESERVED', 'RELEASED'].includes(existing.status) && existing.sessionId && existing.erosUserId) {
+      return { kind: 'reconcile' as const, status: existing.status, token: existing.leaseToken,
+        sessionId: existing.sessionId, erosUserId: existing.erosUserId };
+    }
     const token = randomUUID(), leaseUntil = new Date(now.getTime() + 15 * 60_000);
     if (existing?.status === 'RESERVED') {
       await tx.$executeRaw`UPDATE "PointsReservation" SET "leaseToken" = ${token}, "leaseUntil" = ${leaseUntil}, "updatedAt" = ${now}
