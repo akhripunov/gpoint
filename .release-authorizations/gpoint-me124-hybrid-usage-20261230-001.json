@@ -1,0 +1,305 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me124-hybrid-usage-20261230-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME124_HYBRID_USAGE_20261230",
+  "owner_task_reference": "Direct OWNER task ME-124: approve hybrid text plus Voyage 4 Lite without a daily monetary ceiling, retain actual usage accounting, verify privacy and connection, fix migration, release and conduct 20 Kristina dialogues within previously approved $0.50 test budget. No Eros, financial, MCP or workflow changes.",
+  "task": "ME-124 hybrid usage accounting and release",
+  "production_baseline_sha": "0c076c167857c6aa06cce0da109a3a628d27906e",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me124-hybrid-usage-20261230-001.json",
+    "apps/api/package.json",
+    "apps/api/src/codex-test-subscriber.ts",
+    "apps/api/src/content-awareness-search.ts",
+    "apps/api/src/content-awareness-voyage.ts",
+    "apps/api/src/content-awareness.ts",
+    "apps/api/src/main.ts",
+    "apps/api/src/messages.ts",
+    "apps/api/test/content-awareness-hybrid.benchmark.mjs",
+    "apps/api/test/content-awareness-load.mjs",
+    "apps/api/test/content-awareness-pg.integration.mjs",
+    "apps/api/test/content-awareness-search.benchmark.mjs",
+    "apps/api/test/content-awareness-voyage.test.ts",
+    "apps/api/test/content-awareness.test.ts",
+    "apps/api/test/fixtures/content-awareness-synthetic-calibration.json",
+    "apps/api/test/fixtures/content-awareness-synthetic-control.json",
+    "apps/api/test/fixtures/content-awareness-synthetic-final-control.json",
+    "config/deploy.yml",
+    "docs/content-awareness-hybrid.md",
+    "packages/db/prisma/migrations/20261230100000_content_awareness_hybrid/migration.sql",
+    "packages/db/prisma/production-approved-migrations.json",
+    "packages/db/prisma/schema.prisma"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence",
+    "provision_voyage_secret"
+  ],
+  "acceptance_criteria": [
+    "Exact production baseline, full scope, migration checksums and no unfinished migrations.",
+    "Canonical encrypted backup, verified restore and isolated migration rehearsal; hosted tests, protected Deploy and Runtime Verify.",
+    "Confirm Voyage account zero content retention, authorized data processing, scoped API credential and root-only env before activation.",
+    "Validate access isolation, abstention, unchanged Eros and financial logic; no historical media reanalysis.",
+    "Run 20 sequential real Kristina scenarios after release within the existing combined $0.50 test budget; stop on uncertain usage."
+  ],
+  "exclusions": [
+    "No Eros, English patches, Points, tariffs, payments, MCP, Dialogue Lab or release workflow changes. No new accounts or unverified privacy assertions. No repeat media analysis."
+  ],
+  "risk_contracts": {
+    "database_migration": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-hybrid-usage-20261230-001.json",
+        "packages/db/prisma/migrations/20261230100000_content_awareness_hybrid/migration.sql",
+        "packages/db/prisma/production-approved-migrations.json",
+        "packages/db/prisma/schema.prisma"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence",
+        "provision_voyage_secret"
+      ],
+      "baseline_sha": "0c076c167857c6aa06cce0da109a3a628d27906e",
+      "risk_description": "Unapplied additive pgvector index and usage ledger; exact checksum only.",
+      "required_gates": [
+        "Exact production baseline, full scope, migration checksums and no unfinished migrations.",
+        "Canonical encrypted backup, verified restore and isolated migration rehearsal; hosted tests, protected Deploy and Runtime Verify.",
+        "Confirm Voyage account zero content retention, authorized data processing, scoped API credential and root-only env before activation.",
+        "Validate access isolation, abstention, unchanged Eros and financial logic; no historical media reanalysis.",
+        "Run 20 sequential real Kristina scenarios after release within the existing combined $0.50 test budget; stop on uncertain usage."
+      ],
+      "backup_plan": "Canonical encrypted PostgreSQL backup and verified isolated restore before migration; preserve current immutable Core image and existing configuration.",
+      "rollback_plan": "Disable Content Awareness provider traffic and revert Core to compatible prior immutable image through canonical recovery. Preserve database and usage records; no downgrade or stale restore over live writes.",
+      "stop_conditions": [
+        "Unexpected baseline, checksum, scope, failed or ambiguous migration or runtime gate.",
+        "Unverified retention, unsafe credential scope, sensitive data exposure or unavailable access control.",
+        "Uncertain test spend or combined testing budget reached; no extra test calls."
+      ],
+      "production_database_baselines": [
+        {
+          "database": "gpoint",
+          "prisma_head": "20261229100000_content_awareness",
+          "successful_migration_count": 56,
+          "head_sha256": "e7a66c75d220f676255e600d7b2fe8163ece1eca39492da578f08d07b1fc9220",
+          "unfinished_or_failed_migrations": 0,
+          "full_history_and_checksums": "Canonical live preflight must match candidate prefix."
+        }
+      ],
+      "target_heads_and_digests": [
+        {
+          "system": "GPoint Prisma",
+          "target_head": "20261230100000_content_awareness_hybrid",
+          "target_migration": "packages/db/prisma/migrations/20261230100000_content_awareness_hybrid/migration.sql",
+          "target_sha256": "1bc26791b7bf5013dc81bc2809e2bb2f38d16a34383775030fcf0d28c36c9a59"
+        }
+      ]
+    },
+    "security": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-hybrid-usage-20261230-001.json",
+        "apps/api/package.json",
+        "apps/api/src/codex-test-subscriber.ts",
+        "apps/api/src/content-awareness-search.ts",
+        "apps/api/src/content-awareness-voyage.ts",
+        "apps/api/src/content-awareness.ts",
+        "apps/api/src/main.ts",
+        "apps/api/src/messages.ts",
+        "apps/api/test/content-awareness-hybrid.benchmark.mjs",
+        "apps/api/test/content-awareness-load.mjs",
+        "apps/api/test/content-awareness-pg.integration.mjs",
+        "apps/api/test/content-awareness-search.benchmark.mjs",
+        "apps/api/test/content-awareness-voyage.test.ts",
+        "apps/api/test/content-awareness.test.ts",
+        "apps/api/test/fixtures/content-awareness-synthetic-calibration.json",
+        "apps/api/test/fixtures/content-awareness-synthetic-control.json",
+        "apps/api/test/fixtures/content-awareness-synthetic-final-control.json",
+        "config/deploy.yml",
+        "docs/content-awareness-hybrid.md",
+        "packages/db/prisma/migrations/20261230100000_content_awareness_hybrid/migration.sql",
+        "packages/db/prisma/production-approved-migrations.json",
+        "packages/db/prisma/schema.prisma"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence",
+        "provision_voyage_secret"
+      ],
+      "baseline_sha": "0c076c167857c6aa06cce0da109a3a628d27906e",
+      "risk_description": "Preserve tenant and visibility checks, query minimization and native prompt-trait validation.",
+      "required_gates": [
+        "Exact production baseline, full scope, migration checksums and no unfinished migrations.",
+        "Canonical encrypted backup, verified restore and isolated migration rehearsal; hosted tests, protected Deploy and Runtime Verify.",
+        "Confirm Voyage account zero content retention, authorized data processing, scoped API credential and root-only env before activation.",
+        "Validate access isolation, abstention, unchanged Eros and financial logic; no historical media reanalysis.",
+        "Run 20 sequential real Kristina scenarios after release within the existing combined $0.50 test budget; stop on uncertain usage."
+      ],
+      "backup_plan": "Canonical encrypted PostgreSQL backup and verified isolated restore before migration; preserve current immutable Core image and existing configuration.",
+      "rollback_plan": "Disable Content Awareness provider traffic and revert Core to compatible prior immutable image through canonical recovery. Preserve database and usage records; no downgrade or stale restore over live writes.",
+      "stop_conditions": [
+        "Unexpected baseline, checksum, scope, failed or ambiguous migration or runtime gate.",
+        "Unverified retention, unsafe credential scope, sensitive data exposure or unavailable access control.",
+        "Uncertain test spend or combined testing budget reached; no extra test calls."
+      ]
+    },
+    "secrets": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-hybrid-usage-20261230-001.json",
+        "config/deploy.yml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence",
+        "provision_voyage_secret"
+      ],
+      "baseline_sha": "0c076c167857c6aa06cce0da109a3a628d27906e",
+      "risk_description": "Deliver only a scoped Voyage API credential to Core through a root-only existing Kamal env-file mechanism after account retention verification. No Eros credential or configuration changes.",
+      "required_gates": [
+        "Exact production baseline, full scope, migration checksums and no unfinished migrations.",
+        "Canonical encrypted backup, verified restore and isolated migration rehearsal; hosted tests, protected Deploy and Runtime Verify.",
+        "Confirm Voyage account zero content retention, authorized data processing, scoped API credential and root-only env before activation.",
+        "Validate access isolation, abstention, unchanged Eros and financial logic; no historical media reanalysis.",
+        "Run 20 sequential real Kristina scenarios after release within the existing combined $0.50 test budget; stop on uncertain usage."
+      ],
+      "backup_plan": "Canonical encrypted PostgreSQL backup and verified isolated restore before migration; preserve current immutable Core image and existing configuration.",
+      "rollback_plan": "Disable Content Awareness provider traffic and revert Core to compatible prior immutable image through canonical recovery. Preserve database and usage records; no downgrade or stale restore over live writes.",
+      "stop_conditions": [
+        "Unexpected baseline, checksum, scope, failed or ambiguous migration or runtime gate.",
+        "Unverified retention, unsafe credential scope, sensitive data exposure or unavailable access control.",
+        "Uncertain test spend or combined testing budget reached; no extra test calls."
+      ]
+    },
+    "paid_traffic": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-hybrid-usage-20261230-001.json",
+        "apps/api/package.json",
+        "apps/api/src/codex-test-subscriber.ts",
+        "apps/api/src/content-awareness-search.ts",
+        "apps/api/src/content-awareness-voyage.ts",
+        "apps/api/src/content-awareness.ts",
+        "apps/api/src/main.ts",
+        "apps/api/src/messages.ts",
+        "apps/api/test/content-awareness-hybrid.benchmark.mjs",
+        "apps/api/test/content-awareness-load.mjs",
+        "apps/api/test/content-awareness-pg.integration.mjs",
+        "apps/api/test/content-awareness-search.benchmark.mjs",
+        "apps/api/test/content-awareness-voyage.test.ts",
+        "apps/api/test/content-awareness.test.ts",
+        "apps/api/test/fixtures/content-awareness-synthetic-calibration.json",
+        "apps/api/test/fixtures/content-awareness-synthetic-control.json",
+        "apps/api/test/fixtures/content-awareness-synthetic-final-control.json",
+        "config/deploy.yml",
+        "docs/content-awareness-hybrid.md",
+        "packages/db/prisma/migrations/20261230100000_content_awareness_hybrid/migration.sql",
+        "packages/db/prisma/production-approved-migrations.json",
+        "packages/db/prisma/schema.prisma"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence",
+        "provision_voyage_secret"
+      ],
+      "baseline_sha": "0c076c167857c6aa06cce0da109a3a628d27906e",
+      "risk_description": "OWNER approves necessary Voyage 4 Lite queries and once-per-change indexing without a daily monetary ceiling. Record provider usage and estimated costs; preserve existing financial controls and $0.50 test budget.",
+      "required_gates": [
+        "Exact production baseline, full scope, migration checksums and no unfinished migrations.",
+        "Canonical encrypted backup, verified restore and isolated migration rehearsal; hosted tests, protected Deploy and Runtime Verify.",
+        "Confirm Voyage account zero content retention, authorized data processing, scoped API credential and root-only env before activation.",
+        "Validate access isolation, abstention, unchanged Eros and financial logic; no historical media reanalysis.",
+        "Run 20 sequential real Kristina scenarios after release within the existing combined $0.50 test budget; stop on uncertain usage."
+      ],
+      "backup_plan": "Canonical encrypted PostgreSQL backup and verified isolated restore before migration; preserve current immutable Core image and existing configuration.",
+      "rollback_plan": "Disable Content Awareness provider traffic and revert Core to compatible prior immutable image through canonical recovery. Preserve database and usage records; no downgrade or stale restore over live writes.",
+      "stop_conditions": [
+        "Unexpected baseline, checksum, scope, failed or ambiguous migration or runtime gate.",
+        "Unverified retention, unsafe credential scope, sensitive data exposure or unavailable access control.",
+        "Uncertain test spend or combined testing budget reached; no extra test calls."
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-hybrid-usage-20261230-001.json",
+        "config/deploy.yml",
+        "packages/db/prisma/production-approved-migrations.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence",
+        "provision_voyage_secret"
+      ],
+      "baseline_sha": "0c076c167857c6aa06cce0da109a3a628d27906e",
+      "risk_description": "Only exact migration allowlist, Core API env-file delivery and authorization metadata; no workflow changes.",
+      "required_gates": [
+        "Exact production baseline, full scope, migration checksums and no unfinished migrations.",
+        "Canonical encrypted backup, verified restore and isolated migration rehearsal; hosted tests, protected Deploy and Runtime Verify.",
+        "Confirm Voyage account zero content retention, authorized data processing, scoped API credential and root-only env before activation.",
+        "Validate access isolation, abstention, unchanged Eros and financial logic; no historical media reanalysis.",
+        "Run 20 sequential real Kristina scenarios after release within the existing combined $0.50 test budget; stop on uncertain usage."
+      ],
+      "backup_plan": "Canonical encrypted PostgreSQL backup and verified isolated restore before migration; preserve current immutable Core image and existing configuration.",
+      "rollback_plan": "Disable Content Awareness provider traffic and revert Core to compatible prior immutable image through canonical recovery. Preserve database and usage records; no downgrade or stale restore over live writes.",
+      "stop_conditions": [
+        "Unexpected baseline, checksum, scope, failed or ambiguous migration or runtime gate.",
+        "Unverified retention, unsafe credential scope, sensitive data exposure or unavailable access control.",
+        "Uncertain test spend or combined testing budget reached; no extra test calls."
+      ]
+    }
+  },
+  "preauthorized_commits": [
+    "6b2b2abcdc74c8f50a0a6140e1d877ac2c9156a5",
+    "5ea62b02751d15ec2a0f5ec59fcc643dd334de47",
+    "7254a52b3bc2ca455db41ce7adb353510d4a9980"
+  ],
+  "preauthorized_paths": [
+    "apps/api/package.json",
+    "apps/api/src/codex-test-subscriber.ts",
+    "apps/api/src/content-awareness-search.ts",
+    "apps/api/src/content-awareness-voyage.ts",
+    "apps/api/src/content-awareness.ts",
+    "apps/api/src/main.ts",
+    "apps/api/src/messages.ts",
+    "apps/api/test/content-awareness-hybrid.benchmark.mjs",
+    "apps/api/test/content-awareness-load.mjs",
+    "apps/api/test/content-awareness-pg.integration.mjs",
+    "apps/api/test/content-awareness-search.benchmark.mjs",
+    "apps/api/test/content-awareness-voyage.test.ts",
+    "apps/api/test/content-awareness.test.ts",
+    "apps/api/test/fixtures/content-awareness-synthetic-calibration.json",
+    "apps/api/test/fixtures/content-awareness-synthetic-control.json",
+    "apps/api/test/fixtures/content-awareness-synthetic-final-control.json",
+    "docs/content-awareness-hybrid.md",
+    "packages/db/prisma/migrations/20261230100000_content_awareness_hybrid/migration.sql",
+    "packages/db/prisma/production-approved-migrations.json",
+    "packages/db/prisma/schema.prisma"
+  ],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "389019dad10ec5f49618da773792296d09ae5823c31e62dad410c372d2323061"
+}
