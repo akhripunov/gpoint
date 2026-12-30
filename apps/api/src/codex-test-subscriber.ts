@@ -3,7 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import { erosIdentityFor, type ErosEngineClient, type ErosMemoryScope } from './eros-adapter.js';
 import { parseCodexOwnerUserIds } from './codex-chat-auth.js';
 import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
-import { contentTrait, refersToPreviousAwareness, retrieveContentAwareness } from './content-awareness.js';
+import { contentTrait, noPublicationTrait, refersToPreviousAwareness, retrieveContentAwareness } from './content-awareness.js';
 
 const SUBSCRIBER_SLOTS = ['A', 'B'] as const;
 export type CodexTestSubscriberSlot = typeof SUBSCRIBER_SLOTS[number];
@@ -58,7 +58,7 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
     }
     const previous = refersToPreviousAwareness(text) ? await db.contentAwarenessConversation.findUnique({ where: { userId_creatorId: { userId: identity.userId, creatorId } } }) : null;
     const context = await retrieveContentAwareness(db, { creatorId, text, previousPostId: previous?.postId });
-    const trait = contentTrait(context);
+    const trait = contentTrait(context) ?? noPublicationTrait(text, context);
     const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text,
       { creatorId: identity.creatorId, instanceId: session.instanceId }, { worldEnrollment: false, ...(trait ? { contentTrait: trait } : {}) });
     if (context.length) await db.contentAwarenessConversation.upsert({ where: { userId_creatorId: { userId: identity.userId, creatorId } },

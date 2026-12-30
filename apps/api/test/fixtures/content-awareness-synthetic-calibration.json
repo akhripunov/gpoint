@@ -1,0 +1,198 @@
+{
+  "docs": [
+    {
+      "post": "a",
+      "description": "A person in a mustard cardigan stands beside a tall bookshelf holding a green mug.",
+      "keywords": []
+    },
+    {
+      "post": "b",
+      "description": "A person in a navy cardigan sits beside a short bookshelf holding a yellow mug.",
+      "keywords": []
+    },
+    {
+      "post": "c",
+      "description": "A person wearing a striped red scarf stands under a stone arch in the rain.",
+      "keywords": []
+    },
+    {
+      "post": "d",
+      "description": "A person wearing a red knitted hat stands under a wooden canopy in the snow.",
+      "keywords": []
+    },
+    {
+      "post": "e",
+      "description": "A person in a silver jacket rides a blue bicycle along a paved riverside path.",
+      "keywords": []
+    },
+    {
+      "post": "f",
+      "description": "A person in a gray jacket walks beside a blue bicycle near a brick bridge.",
+      "keywords": []
+    },
+    {
+      "post": "g",
+      "description": "A person in a white apron cuts an orange on a kitchen counter beside a bowl.",
+      "keywords": []
+    },
+    {
+      "post": "h",
+      "description": "A person in a white apron pours tea into a glass cup at a kitchen table.",
+      "keywords": []
+    }
+  ],
+  "queries": [
+    {
+      "expected": "a",
+      "q": "Which photo shows the green cup next to the tall bookcase?",
+      "split": "independent"
+    },
+    {
+      "expected": "b",
+      "q": "Where is the yellow mug in the picture with the dark blue sweater?",
+      "split": "independent"
+    },
+    {
+      "expected": "c",
+      "q": "Do you remember the red scarf under the stone arch photo?",
+      "split": "independent"
+    },
+    {
+      "expected": "d",
+      "q": "Which picture has the red wool hat and snow?",
+      "split": "independent"
+    },
+    {
+      "expected": "e",
+      "q": "What color was the bicycle in the riverside cycling picture?",
+      "split": "independent"
+    },
+    {
+      "expected": "f",
+      "q": "Which photo shows walking with a bike by a brick bridge?",
+      "split": "independent"
+    },
+    {
+      "expected": "g",
+      "q": "In the kitchen photo with the orange, what were you cutting?",
+      "split": "independent"
+    },
+    {
+      "expected": "h",
+      "q": "Which picture shows tea being poured into a glass?",
+      "split": "independent"
+    },
+    {
+      "expected": "a",
+      "q": "На каком фото ты держишь зелёную кружку у высокой книжной полки?",
+      "split": "independent"
+    },
+    {
+      "expected": "b",
+      "q": "Где жёлтая кружка и низкий книжный шкаф на снимке?",
+      "split": "independent"
+    },
+    {
+      "expected": "c",
+      "q": "Помнишь фото с красным шарфом под каменной аркой?",
+      "split": "independent"
+    },
+    {
+      "expected": "d",
+      "q": "На каком снимке красная вязаная шапка и снег?",
+      "split": "independent"
+    },
+    {
+      "expected": "e",
+      "q": "Где на фото ты едешь на велосипеде вдоль реки?",
+      "split": "independent"
+    },
+    {
+      "expected": "f",
+      "q": "Какой снимок с велосипедом у кирпичного моста?",
+      "split": "independent"
+    },
+    {
+      "expected": "g",
+      "q": "На каком фото ты режешь апельсин на кухне?",
+      "split": "independent"
+    },
+    {
+      "expected": "h",
+      "q": "Где на снимке ты наливаешь чай в стеклянный стакан?",
+      "split": "independent"
+    },
+    {
+      "expected": "a",
+      "q": "¿En qué foto tienes una taza verde junto a una estantería alta?",
+      "split": "independent"
+    },
+    {
+      "expected": "b",
+      "q": "¿Cuál es la foto de la taza amarilla y el suéter azul oscuro?",
+      "split": "independent"
+    },
+    {
+      "expected": "c",
+      "q": "¿Recuerdas la foto de la bufanda roja bajo el arco de piedra?",
+      "split": "independent"
+    },
+    {
+      "expected": "d",
+      "q": "¿Dónde está la foto con el gorro rojo y nieve?",
+      "split": "independent"
+    },
+    {
+      "expected": "e",
+      "q": "¿En qué foto montas la bicicleta al lado del río?",
+      "split": "independent"
+    },
+    {
+      "expected": "f",
+      "q": "¿Cuál es la foto con la bicicleta junto al puente de ladrillo?",
+      "split": "independent"
+    },
+    {
+      "expected": "g",
+      "q": "¿En qué imagen estás cortando una naranja en la cocina?",
+      "split": "independent"
+    },
+    {
+      "expected": "h",
+      "q": "¿Cuál es la foto donde sirves té en un vaso?",
+      "split": "independent"
+    }
+  ],
+  "ambiguous": [
+    {
+      "expected": null,
+      "q": "Which photo shows a purple helicopter over a volcano?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "На каком фото виден белый тигр в самолёте?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "¿Dónde está la foto del piano en la playa?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "Which post has a horse in a spacecraft?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "Где фото с жёлтой подводной лодкой?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "¿En qué foto aparece un dragón de cristal?",
+      "split": "negative"
+    }
+  ]
+}

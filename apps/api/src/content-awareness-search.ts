@@ -42,6 +42,32 @@ const aliases: string[][] = [
   ['outside','outdoors','улица','улице','fuera'],
   ['sit','sitting','seated','сидит','сидишь','сидела','сидеть','sentada'],
   ['reclining','lying','лежишь','лежала','лежит','tumbada'],
+  ['yellow','yellowish','mustard','жёлтый','желтый','жёлтая','желтая','amarillo','amarilla'],
+  ['navy','azul marino'],
+  ['cardigan','sweater','jumper','кардиган','свитер','кофта','suéter','jersey'],
+  ['scarf','шарф','шарфом','шарфе','bufanda'],
+  ['hat','cap','шапка','шапкой','gorro','sombrero'],
+  ['bookcase','bookshelf','shelf','полка','полке','полкой','шкаф','стеллаж','estantería','librero'],
+  ['mug','cup','кружка','кружку','кружкой','чашка','чашке','taza'],
+  ['bicycle','bike','cycling','велосипед','велосипедом','велосипеде','bicicleta','bici'],
+  ['bridge','мост','моста','мосту','puente'],
+  ['tea','чай','чая','té'],
+  ['glass','стакан','стакане','стаканчик','vaso','cristal'],
+  ['orange','апельсин','апельсина','naranja'],
+  ['counter','countertop','столешница','столешнице','encimera'],
+  ['arch','арка','аркой','арки','arco'],
+  ['rain','rainy','дождь','дождем','дождя','lluvia'],
+  ['snow','snowy','снег','снегу','nieve'],
+  ['wood','wooden','дерево','деревянный','деревянной','madera'],
+  ['stone','каменный','каменной','камень','piedra'],
+  ['brick','кирпич','кирпичный','кирпичного','ladrillo'],
+  ['coat','пальто','abrigo'],
+  ['apron','фартук','фартуке','delantal'],
+  ['table','стол','столе','стола','mesa'],
+  ['bowl','миска','миске','cuenco'],
+  ['kitchen','кухня','кухне','cocina'],
+  ['river','река','реки','реке','río'],
+  ['raincoat','дождевик','impermeable'],
 ];
 // Strip Latin accents without changing Cyrillic letters such as й.
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/ё/g, 'е')
@@ -149,4 +175,54 @@ export function rankAwareness(rows: AwarenessDocument[], text: string, previousP
     if (prev) return [{...prev,score:1}];
   }
   return unique.slice(0,3);
+}
+
+// A weak nearest neighbour is not evidence that a publication exists.
+export function isPublicationQuestion(text: string) {
+  return /\b(?:photos?|photographs?|pictures?|pics?|images?|videos?|reels?|posts?|publications?|selfies?|frames?|shots?|snapshots?|portraits?|scenes?)\b|(?:фото|сним[\p{L}]*|кадр[\p{L}]*|изображени[\p{L}]*|видео|рилс|публикаци[\p{L}]*|пост[аеыу]?)|(?:\b(?:fotos?|fotograf[ií]as?|im[aá]gen(?:es)?|v[ií]deos?|publicaci[oó]n(?:es)?|retratos?|escenas?|publicaste|subiste)\b)/iu.test(text);
+}
+export function lexicalEvidence(description: string, keywords: string[], text: string) {
+  const query = searchTerms(text).filter(t => !['photo','video','picture','post','image','publication','selfie','wearing','wear'].includes(t));
+  if (!query.length) return false;
+  const terms = new Set(searchTerms(description + ' ' + keywords.join(' ')));
+  const hits = query.filter(t => terms.has(t)).length;
+  return hits / query.length >= .6 && (hits >= 2 || query.length === 1);
+}
+export function selectSemanticPosts(rows: {postId:string; mediaAssetId:string; similarity:number}[]) {
+  const best = new Map<string, typeof rows[number]>();
+  for (const row of rows) {
+    if (!Number.isFinite(row.similarity)) continue;
+    const prev = best.get(row.postId);
+    if (!prev || row.similarity > prev.similarity) best.set(row.postId,row);
+  }
+  const ranked = [...best.values()].sort((a,b) => b.similarity-a.similarity || a.postId.localeCompare(b.postId));
+  if (!ranked.length) return [];
+  const top = ranked[0].similarity, margin = ranked[1] ? top-ranked[1].similarity : 1;
+  // Lower absolute scores are accepted only with a substantial separation
+  // from every other post. Close, weak matches remain unverified.
+  if (!((top >= .48 && margin >= .02) || (ranked.length > 1 && top >= .40 && margin >= .10))) return [];
+  return ranked.filter(r => r.similarity >= (top < .48 ? top : .48) && top-r.similarity <= .06).slice(0,3);
+}
+
+// Implicit visual questions need at least two distinct visual clues. Ordinary
+// conversation and personal requests do not cause external embedding calls.
+export function needsSemanticLookup(text: string) {
+  const request = /\?|¿|\b(?:show|find|remember|recall|describe|muestra|busca|recuerdas)\b|(?:покажи|найди|помнишь|опиши|вспомни)/iu.test(text);
+  if (!request) return false;
+  if (/\b(?:my|mine|buy|price|shop|purchase|mi|mis|comprar)\b|(?:мой|моя|мою|мои|купить|цена)/iu.test(text)) return false;
+  if (isPublicationQuestion(text)) return true;
+  const clues = new Set(['dress','shirt','top','skirt','shoes','hat','glasses','bag','jeans','jacket','coat',
+    'cardigan','scarf','mug','bicycle','bridge','tea','glass','orange','counter','arch','rain','snow','wood',
+    'stone','brick','apron','table','bowl','kitchen','river','bed','bedroom','couch','cat','dog','poster','window',
+    'mirror','beach','pool','phone','tripod','hand','hair']);
+  return searchTerms(text).filter(t=>clues.has(t)).length >= 2;
+}
+export function exactLexicalMatch(rows: AwarenessDocument[], text: string) {
+  const query = searchTerms(text).filter(t => !['photo','video','picture','post','image','publication','selfie','wearing','wear'].includes(t));
+  if (query.length < 2) return false;
+  const matches = rows.filter(row => {
+    const terms = new Set(searchTerms(row.description + ' ' + row.keywords.join(' ')));
+    return query.every(t => terms.has(t));
+  });
+  return new Set(matches.map(r => r.postId)).size === 1;
 }

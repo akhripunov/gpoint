@@ -1,0 +1,248 @@
+{
+  "docs": [
+    {
+      "post": "a",
+      "description": "A person in a purple sweater waters a cactus on a sunny balcony.",
+      "keywords": []
+    },
+    {
+      "post": "b",
+      "description": "A person in a purple sweater repots a cactus at a kitchen sink.",
+      "keywords": []
+    },
+    {
+      "post": "c",
+      "description": "A person in a brown coat feeds a white rabbit beside a garden fence.",
+      "keywords": []
+    },
+    {
+      "post": "d",
+      "description": "A person in a brown coat holds a white rabbit inside a veterinary waiting room.",
+      "keywords": []
+    },
+    {
+      "post": "e",
+      "description": "A person in a striped green shirt plays a violin on a small stage.",
+      "keywords": []
+    },
+    {
+      "post": "f",
+      "description": "A person in a striped green shirt repairs a violin at a wooden workbench.",
+      "keywords": []
+    },
+    {
+      "post": "g",
+      "description": "A person wearing a yellow scarf photographs a lighthouse from a rocky beach.",
+      "keywords": []
+    },
+    {
+      "post": "h",
+      "description": "A person wearing a yellow scarf paints a lighthouse on a canvas indoors.",
+      "keywords": []
+    },
+    {
+      "post": "i",
+      "description": "A person in a blue hoodie puts a silver key into a red bicycle lock.",
+      "keywords": []
+    },
+    {
+      "post": "j",
+      "description": "A person in a blue hoodie hangs a silver key on a hook beside the front door.",
+      "keywords": []
+    }
+  ],
+  "queries": [
+    {
+      "expected": "a",
+      "q": "Which photo shows someone tending a cactus out on the balcony?",
+      "split": "control"
+    },
+    {
+      "expected": "a",
+      "q": "Где на фото ты поливаешь кактус на балконе?",
+      "split": "control"
+    },
+    {
+      "expected": "a",
+      "q": "¿En qué foto riegas un cactus en el balcón?",
+      "split": "control"
+    },
+    {
+      "expected": "b",
+      "q": "In which picture is the cactus being moved into a pot by the sink?",
+      "split": "control"
+    },
+    {
+      "expected": "b",
+      "q": "На каком снимке ты пересаживаешь кактус у раковины?",
+      "split": "control"
+    },
+    {
+      "expected": "b",
+      "q": "¿Cuál es la imagen donde trasplantas el cactus junto al fregadero?",
+      "split": "control"
+    },
+    {
+      "expected": "c",
+      "q": "Find the photo of the rabbit getting food by the garden fence.",
+      "split": "control"
+    },
+    {
+      "expected": "c",
+      "q": "Где ты кормишь белого кролика возле забора?",
+      "split": "control"
+    },
+    {
+      "expected": "c",
+      "q": "¿En qué foto alimentas al conejo blanco junto a la cerca?",
+      "split": "control"
+    },
+    {
+      "expected": "d",
+      "q": "Which picture has the rabbit in the veterinary waiting room?",
+      "split": "control"
+    },
+    {
+      "expected": "d",
+      "q": "На каком фото ты держишь кролика в ветеринарной клинике?",
+      "split": "control"
+    },
+    {
+      "expected": "d",
+      "q": "¿Dónde está la foto del conejo en la sala de espera veterinaria?",
+      "split": "control"
+    },
+    {
+      "expected": "e",
+      "q": "Which shot shows you playing violin on a stage?",
+      "split": "control"
+    },
+    {
+      "expected": "e",
+      "q": "На каком кадре ты играешь на скрипке на сцене?",
+      "split": "control"
+    },
+    {
+      "expected": "e",
+      "q": "¿Cuál es la foto en la que tocas el violín en un escenario?",
+      "split": "control"
+    },
+    {
+      "expected": "f",
+      "q": "Where is the picture of someone fixing a violin at a workbench?",
+      "split": "control"
+    },
+    {
+      "expected": "f",
+      "q": "Найди кадр, где чинят скрипку за верстаком.",
+      "split": "control"
+    },
+    {
+      "expected": "f",
+      "q": "¿En qué imagen estás reparando el violín en la mesa de trabajo?",
+      "split": "control"
+    },
+    {
+      "expected": "g",
+      "q": "Which photo shows a lighthouse being photographed from the beach?",
+      "split": "control"
+    },
+    {
+      "expected": "g",
+      "q": "Где на фото ты снимаешь маяк с каменистого пляжа?",
+      "split": "control"
+    },
+    {
+      "expected": "g",
+      "q": "¿En qué foto estás fotografiando un faro desde la playa?",
+      "split": "control"
+    },
+    {
+      "expected": "h",
+      "q": "Find the picture of the lighthouse being painted indoors.",
+      "split": "control"
+    },
+    {
+      "expected": "h",
+      "q": "На каком снимке ты рисуешь маяк на холсте?",
+      "split": "control"
+    },
+    {
+      "expected": "h",
+      "q": "¿Cuál es la imagen donde pintas el faro en un lienzo?",
+      "split": "control"
+    },
+    {
+      "expected": "i",
+      "q": "Which photo shows a key going into a bicycle lock?",
+      "split": "control"
+    },
+    {
+      "expected": "i",
+      "q": "Где на снимке ты вставляешь ключ в замок велосипеда?",
+      "split": "control"
+    },
+    {
+      "expected": "i",
+      "q": "¿En qué foto metes la llave en el candado de la bicicleta?",
+      "split": "control"
+    },
+    {
+      "expected": "j",
+      "q": "Which picture shows a key hanging by the front door?",
+      "split": "control"
+    },
+    {
+      "expected": "j",
+      "q": "На каком фото ключ висит на крючке у двери?",
+      "split": "control"
+    },
+    {
+      "expected": "j",
+      "q": "¿Dónde está la foto de la llave colgada junto a la puerta?",
+      "split": "control"
+    }
+  ],
+  "ambiguous": [
+    {
+      "expected": null,
+      "q": "Which photo shows an elephant in a swimming pool?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "На каком фото ты управляешь самолётом?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "¿En qué foto hay una serpiente en una caja?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "Find the image of a spaceship landing on Mars.",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "Где снимок с черным роялем в лесу?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "¿Cuál es la foto del delfín saltando?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "Which picture shows a football match?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "На каком фото виден верблюд в пустыне?",
+      "split": "negative"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { indexContentAwarenessTick } from './content-awareness-voyage.js';
 import { OwnerPostRemovalController } from './owner-post-removal.js';
 import { CreatorReferralController, recoverCreatorReferrals } from './creator-referrals.js';
 import { TelegramSupportController, startSupportRecovery } from './telegram-support.js';
@@ -144,6 +145,19 @@ export async function bootstrap(options: { isolatedMonetizationTest?: boolean } 
     recover();
     const timer = setInterval(recover, 60_000);
     timer.unref();
+    cleanup.push(async () => { clearInterval(timer); await db.$disconnect(); });
+  }
+  if (!options.isolatedMonetizationTest && process.env.GPOINT_CONTENT_VOYAGE_ENABLED === 'true') {
+    const db = new PrismaClient();
+    let running = false;
+    const run = () => {
+      if (running) return;
+      running = true;
+      void indexContentAwarenessTick(db).catch(() => console.warn('CONTENT_EMBEDDING_INDEX_FAILED'))
+        .finally(() => { running = false; });
+    };
+    run();
+    const timer = setInterval(run, 60_000); timer.unref();
     cleanup.push(async () => { clearInterval(timer); await db.$disconnect(); });
   }
   serving = true;

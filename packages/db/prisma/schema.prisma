@@ -1218,9 +1218,30 @@ model ContentAwareness {
   sourceVersion String
   analyzerVersion String
   generatedAt DateTime @default(now())
+  embedding ContentAwarenessEmbedding?
   postMedia PostMedia @relation(fields: [postId, mediaAssetId], references: [postId, mediaAssetId], onDelete: Cascade)
   @@id([postId, mediaAssetId])
   @@index([creatorId, postId])
+}
+
+// Derived search index, independent of Eros memory.
+model ContentAwarenessEmbedding {
+  postId String
+  mediaAssetId String
+  creatorId String
+  fingerprint String
+  embedding Unsupported("vector(512)")?
+  leaseToken String?
+  leaseUntil DateTime?
+  retryAfter DateTime?
+  updatedAt DateTime?
+  awareness ContentAwareness @relation(fields: [postId, mediaAssetId], references: [postId, mediaAssetId], onDelete: Cascade, onUpdate: Cascade)
+  @@id([postId, mediaAssetId])
+  @@index([creatorId], map: "ContentAwarenessEmbedding_creator_idx")
+}
+model ContentAwarenessEmbeddingBudget {
+  day DateTime @id @db.Date
+  reservedMicroUsd BigInt
 }
 
 // A reference to the last discussed public post, revalidated on every lookup.

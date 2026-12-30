@@ -1,0 +1,208 @@
+{
+  "docs": [
+    {
+      "post": "a",
+      "description": "A person in a mustard cardigan stands beside a tall bookshelf holding a green mug.",
+      "keywords": []
+    },
+    {
+      "post": "b",
+      "description": "A person in a navy cardigan sits beside a short bookshelf holding a yellow mug.",
+      "keywords": []
+    },
+    {
+      "post": "c",
+      "description": "A person wearing a striped red scarf stands under a stone arch in the rain.",
+      "keywords": []
+    },
+    {
+      "post": "d",
+      "description": "A person wearing a red knitted hat stands under a wooden canopy in the snow.",
+      "keywords": []
+    },
+    {
+      "post": "e",
+      "description": "A person in a silver jacket rides a blue bicycle along a paved riverside path.",
+      "keywords": []
+    },
+    {
+      "post": "f",
+      "description": "A person in a gray jacket walks beside a blue bicycle near a brick bridge.",
+      "keywords": []
+    },
+    {
+      "post": "g",
+      "description": "A person in a white apron cuts an orange on a kitchen counter beside a bowl.",
+      "keywords": []
+    },
+    {
+      "post": "h",
+      "description": "A person in a white apron pours tea into a glass cup at a kitchen table.",
+      "keywords": []
+    }
+  ],
+  "queries": [
+    {
+      "expected": "a",
+      "q": "In the library picture, what color is the cup held by the person in the yellowish cardigan?",
+      "split": "blind"
+    },
+    {
+      "expected": "b",
+      "q": "Which image has someone seated by a low bookcase with a yellow cup?",
+      "split": "blind"
+    },
+    {
+      "expected": "c",
+      "q": "Find the rainy shot with the striped scarf.",
+      "split": "blind"
+    },
+    {
+      "expected": "d",
+      "q": "Which snowy scene has a knitted cap under a wooden shelter?",
+      "split": "blind"
+    },
+    {
+      "expected": "e",
+      "q": "In which image is someone cycling along the river?",
+      "split": "blind"
+    },
+    {
+      "expected": "f",
+      "q": "Find the person walking a bike next to the brick bridge.",
+      "split": "blind"
+    },
+    {
+      "expected": "g",
+      "q": "Which image shows an orange being sliced on a counter?",
+      "split": "blind"
+    },
+    {
+      "expected": "h",
+      "q": "In which scene is tea going into a glass?",
+      "split": "blind"
+    },
+    {
+      "expected": "a",
+      "q": "В каком кадре зелёная кружка рядом с высокой полкой?",
+      "split": "blind"
+    },
+    {
+      "expected": "b",
+      "q": "Найди кадр, где сидят у низкой полки с жёлтой кружкой.",
+      "split": "blind"
+    },
+    {
+      "expected": "c",
+      "q": "На каком фото полосатый шарф и дождь под каменной аркой?",
+      "split": "blind"
+    },
+    {
+      "expected": "d",
+      "q": "Найди снимок с вязаной шапкой под деревянным навесом в снегу.",
+      "split": "blind"
+    },
+    {
+      "expected": "e",
+      "q": "На каком кадре едут на синем велосипеде вдоль реки?",
+      "split": "blind"
+    },
+    {
+      "expected": "f",
+      "q": "Где велосипед везут пешком возле кирпичного моста?",
+      "split": "blind"
+    },
+    {
+      "expected": "g",
+      "q": "На каком снимке человек в фартуке нарезает апельсин?",
+      "split": "blind"
+    },
+    {
+      "expected": "h",
+      "q": "Где наливают чай в стеклянный стакан?",
+      "split": "blind"
+    },
+    {
+      "expected": "a",
+      "q": "Busca la imagen de la taza verde delante de la estantería alta.",
+      "split": "blind"
+    },
+    {
+      "expected": "b",
+      "q": "¿En qué foto alguien está sentado con una taza amarilla junto a una estantería baja?",
+      "split": "blind"
+    },
+    {
+      "expected": "c",
+      "q": "¿Cuál muestra una bufanda de rayas bajo un arco de piedra en la lluvia?",
+      "split": "blind"
+    },
+    {
+      "expected": "d",
+      "q": "Busca el retrato con gorro de punto bajo un techo de madera y nieve.",
+      "split": "blind"
+    },
+    {
+      "expected": "e",
+      "q": "¿Dónde se ve a alguien montando en bici junto al río?",
+      "split": "blind"
+    },
+    {
+      "expected": "f",
+      "q": "¿Qué imagen muestra una bicicleta junto a un puente de ladrillo, pero sin montarla?",
+      "split": "blind"
+    },
+    {
+      "expected": "g",
+      "q": "¿Dónde cortan una naranja sobre la encimera?",
+      "split": "blind"
+    },
+    {
+      "expected": "h",
+      "q": "¿En qué imagen sirven té en una taza de cristal?",
+      "split": "blind"
+    }
+  ],
+  "ambiguous": [
+    {
+      "expected": null,
+      "q": "Which image has a violinist on a mountain?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "Where is the photo of a dog wearing sunglasses?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "На каком кадре подводная лодка под льдом?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "Где снимок с самолётом над пустыней?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "¿Dónde está la foto de un barco espacial?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "¿En qué imagen hay un tigre tocando un piano?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "Which picture shows a lighthouse in a storm?",
+      "split": "negative"
+    },
+    {
+      "expected": null,
+      "q": "На каком фото белый медведь играет в футбол?",
+      "split": "negative"
+    }
+  ]
+}
