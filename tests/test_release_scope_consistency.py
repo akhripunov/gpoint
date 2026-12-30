@@ -65,6 +65,16 @@ def test_local_mcp_and_response_policy_tests_do_not_select_runtime(tmp_path, pat
     assert scope["scope"] == "NONE"
 
 
+def test_owner_reset_memory_agent_patch_is_exactly_scoped_as_offline(tmp_path):
+    path = "packages/gpoint-codex-mcp/patches/memory-agent-owner-reset.patch"
+    assert intent._component_paths(path) == set()
+    assert intent._known_non_runtime_path(path)
+    assert not intent._known_non_runtime_path("packages/gpoint-codex-mcp/patches/memory-agent-owner-reset-other.patch")
+    assert not intent._known_non_runtime_path(path + ".bak")
+    repo, _baseline, candidate, inventory = _scope_repo(tmp_path, changed_paths=(path,))
+    assert intent.classify_component_scope(repo, candidate, inventory)["scope"] == "NONE"
+
+
 def test_owner_test_reset_backup_is_exactly_scoped_as_offline():
     path = "scripts/prepare-owner-test-reset-backup.py"
     assert intent._component_paths(path) == set()
