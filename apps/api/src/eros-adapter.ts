@@ -806,7 +806,7 @@ export class ErosEngineClient {
       } else if (event.type === 'done') {
         sawDone = true;
         truncatedAttempt = event.truncated === true;
-        ghostDone = actionType === 'ghost' && event.truncated === false && event.ghost_fallback === false;
+        ghostDone = actionType === 'ghost' && event.truncated === false && (event.ghost_fallback === undefined || event.ghost_fallback === false);
         if (event.ghost_fallback === true) throw new ErosAdapterError('eros_fallback_response');
       } else if (event.type === 'final') {
         contentTraitInjected = Array.isArray(event.prompt_injected) && event.prompt_injected.includes('gpoint_content_context');

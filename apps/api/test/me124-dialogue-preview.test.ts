@@ -17,7 +17,7 @@ function fixture(used = 0, owned = true) {
     codexTestSubscriber: { upsert: async () => ({ id: 'synthetic', instanceId: null }), findUnique: async () => null as { id: string; instanceId: string } | null, updateMany: async () => ({ count: 1 }) },
     contentAwareness: { findMany: async () => [{ postId: 'post', mediaAssetId: 'asset', sourceVersion: awarenessSourceVersion('asset', 'key'),
       description: 'white dress', keywords: ['white', 'dress'], postMedia: { media, post: { publishedAt: new Date('2026-12-01T00:00:00Z') } } }] },
-    contentAwarenessConversation: { upsert: async () => ({}) },
+    contentAwarenessConversation: { upsert: async () => ({}), findUnique: async () => null, deleteMany: async () => ({count:0}) },
     productEvent: { update: async (args: unknown) => { updates.push(args); } },
   };
   const eros = { sessions: async (_user: string) => [{ sessionId: 'session', instanceId: 'instance', channel: 'text' }],
@@ -145,5 +145,24 @@ test('terminal preview ghosts reconcile the exact original ID without sending ag
     assert.equal(f.updates.at(-1).data.metadataJson.state, 'GHOSTED');
   } finally {
     if (previous === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = previous;
+  }
+});
+
+test('preview clears a stale publication reference even when Eros ghosts', async () => {
+  const prior = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = 'owner';
+  try {
+    const f = fixture();
+    let cleared = false;
+    (f.db.contentAwarenessConversation as any).findUnique = async () => ({postId:'old-post'});
+    (f.db.contentAwarenessConversation as any).deleteMany = async ({where}:any) => {
+      assert.equal(where.postId,'old-post'); cleared = true; return {count:1};
+    };
+    f.eros.sendMessage = async () => { throw new ErosGhostedError(); };
+    const result = await sendMe124ContentAwarenessPreview(f.db as any,f.eros as any,'owner','creator',requestId,'Hello there');
+    assert.ok('status' in result && result.status === 'ghosted');
+    assert.equal(cleared,true);
+  } finally {
+    if (prior === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = prior;
   }
 });

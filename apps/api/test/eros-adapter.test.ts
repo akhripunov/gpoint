@@ -1051,3 +1051,24 @@ test('history preserves only validated native turn states', async () => {
   const page = await client.history('7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0', '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1');
   assert.deepEqual(page.messages.map(m => m.turn), [{ status: 'ghosted' }, undefined, undefined]);
 });
+
+test('native terminal ghost accepts omitted ghost_fallback without accepting incomplete or fallback frames', async () => {
+  const frames: Record<string, unknown>[] = [
+    { type:'meta', message_id:'01ARZ3NDEKTSV4RRFFQ69G5FAV', action_type:'ghost' },
+    { type:'done', truncated:false },
+    { type:'final' },
+  ];
+  const fetchImpl: typeof fetch = async () => new Response(frames.map(event => 'data: '+JSON.stringify(event)+'\n\n').join(''));
+  const client = new ErosEngineClient({baseUrl:'http://eros:8080',jwtSecret:'unit-test-eros-jwt-secret-at-least-32-bytes',...bridgeTestOptions,fetchImpl});
+  const send = () => client.sendMessage('7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0','7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1',
+    '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc2','hello',bridgeTestIdentity);
+  await assert.rejects(send(),ErosGhostedError);
+  frames[1].ghost_fallback = true;
+  await assert.rejects(send(),/eros_fallback_response/);
+  delete frames[1].ghost_fallback;
+  frames[1].truncated = true;
+  await assert.rejects(send(),/eros_response_invalid/);
+  frames[1].truncated = false;
+  frames.pop();
+  await assert.rejects(send(),/eros_response_invalid/);
+});

@@ -159,7 +159,7 @@ test('Smart Import accepts normalized description formatting while keeping safet
 
 test('Eros receives original message and a bounded native trait and reports injection', async () => {
   const id = (n:number) => '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc'+n;
-  const trait = contentTrait([{ description:'A person wears a white dress on a terrace.', keywords:['white','dress'], postId:'p', publishedAt:new Date('2026-12-01') }])!;
+  const trait = contentTrait([{ description:'A person wears a white dress on a terrace.', keywords:['white','dress'], postId:'p', kind:'IMAGE', caption:'Привет 🖤', publishedAt:new Date('2026-12-01') }])!;
   let sent: any;
   const client = new ErosEngineClient({ baseUrl:'http://eros:8080', jwtSecret:'unit-test-eros-jwt-secret-at-least-32-bytes',
     workerSigningSecret:'unit-test-worker-signing-secret-at-least-32-bytes', workerTenantId:id(5),
@@ -174,6 +174,11 @@ test('Eros receives original message and a bounded native trait and reports inje
   assert.equal(sent.content,'Tell me about the white dress');
   assert.equal(sent.prompt_traits.length,4);
   assert.deepEqual(sent.prompt_traits.at(-1),trait);
+  const actual = JSON.parse(sent.prompt_traits.at(-1).text.split(' \u005b')[1].replace(/^/, '['));
+  assert.equal(actual[0].caption,'Привет 🖤');
+  assert.equal(actual[0].kind,'IMAGE');
+  assert.equal(actual[0].postId,'p');
+  assert.match(actual[0].visual[0],/white dress/);
   assert.match(response.text,/white dress/);
   await assert.rejects(client.sendMessage(id(0),id(1),id(3),'test',{creatorId:id(2),instanceId:id(2)},
     {contentTrait:{tag:'bad',text:'bad'}}), /eros_request_invalid/);

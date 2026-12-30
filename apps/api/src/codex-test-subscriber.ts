@@ -101,8 +101,11 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
       if (!saved.count) throw new BadRequestException({ code: 'eros_test_subscriber_instance_conflict' });
     }
     activeSession = { userId: identity.userId, sessionId: session.sessionId };
-    const previous = refersToPreviousAwareness(text) ? await db.contentAwarenessConversation.findUnique({ where: { userId_creatorId: { userId: identity.userId, creatorId } } }) : null;
-    const context = await retrieveContentAwareness(db, { creatorId, text, previousPostId: previous?.postId });
+    const previous = await db.contentAwarenessConversation.findUnique({ where: { userId_creatorId: { userId: identity.userId, creatorId } } });
+    const context = await retrieveContentAwareness(db, { creatorId, text, previousPostId: refersToPreviousAwareness(text) ? previous?.postId : undefined });
+    if (previous && context[0]?.postId !== previous.postId) {
+      await db.contentAwarenessConversation.deleteMany({ where: { userId: identity.userId, creatorId, postId: previous.postId } });
+    }
     const trait = contentTrait(context) ?? noPublicationTrait(text, context);
     const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text,
       { creatorId: identity.creatorId, instanceId: session.instanceId }, { worldEnrollment: false, ...(trait ? { contentTrait: trait } : {}) });
