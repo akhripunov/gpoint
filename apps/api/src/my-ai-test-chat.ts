@@ -1,8 +1,12 @@
+import { archiveOwnerTestRelationship, isOwnerTestResetPair } from './owner-test-relationship-reset.js';
+import { isCodexOwnerAllowed, parseCodexOwnerUserIds } from './codex-chat-auth.js';
+import { isGpointOwnedErosMode, isGpointOwnedChatIdentity, isErosChatAllowed } from './eros-adapter.js';
+import { isGpointMessageAgeEligible, loadGpointChatState } from './gpoint-chat-store.js';
 import { uuidV5, erosGenomeIdentityFor } from './eros-adapter.js';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Body, Controller, Get, Headers, HttpException, NotFoundException, Param, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import { ErosAdapterError, createErosEngineClient, decodeErosCursor, encodeErosCursor } from './eros-adapter.js';
+import { ErosAdapterError, erosIdentityFor, createErosEngineClient, decodeErosCursor, encodeErosCursor } from './eros-adapter.js';
 import { erosGenomeNameNeedsSync } from './eros-genome-provisioning.js';
 import { loadGpointAgeAssurance } from './gpoint-chat-store.js';
 import { resolveSession } from './session.js';
@@ -394,6 +398,45 @@ export class MyAiTestChatController {
       if (error instanceof ErosAdapterError && error.code === 'eros_duplicate_failed') unavailable('MY_AI_TEST_CHAT_TURN_TERMINAL', 409);
       if (error instanceof HttpException) throw error;
       safeErosFailure(error);
+    }
+  }
+
+  // This route archives the ordinary relationship only for an explicitly opted-in
+  // OWNER pair. The existing synthetic Test Chat reset remains unchanged.
+  @Post('owner-relationship-reset')
+  async resetOwnerRelationship(@Headers() headers: Record<string, string | undefined>, @Param('creatorId') creatorId: string,
+    @Body() body: { requestId?: unknown; backupProof?: unknown }) {
+    const ownerUserId = userId(headers);
+    if (!myAiTestChatConfig().enabled ||
+        !isCodexOwnerAllowed(ownerUserId, parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS)) ||
+        !isOwnerTestResetPair({ ownerUserId, creatorId }, process.env.GPOINT_OWNER_TEST_RESET_PAIRS)) {
+      throw new NotFoundException({ code: 'OWNER_TEST_RESET_UNAVAILABLE' });
+    }
+    await eligibleCreator(ownerUserId, creatorId);
+    const creator = await prisma.creator.findFirst({ where: { id: creatorId,
+      profile: { status: 'APPROVED', isTestPersona: false }, owners: { some: { userId: ownerUserId, role: 'OWNER' } } }, select: { id: true } });
+    if (!creator || !isGpointOwnedErosMode() || !isGpointOwnedChatIdentity(ownerUserId, creatorId) ||
+        !isErosChatAllowed(ownerUserId, creatorId) ||
+        !isGpointMessageAgeEligible(await loadGpointChatState(prisma, ownerUserId)) ||
+        await prisma.gpointLegacyConversationFence.findFirst({ where: { userId: ownerUserId, creatorId }, select: { id: true } })) {
+      throw new UnauthorizedException();
+    }
+    if (typeof body?.requestId !== 'string' || !validUuid(body.requestId) || typeof body.backupProof !== 'string') {
+      throw new BadRequestException({ code: 'OWNER_TEST_RESET_INVALID' });
+    }
+    const mapping = await prisma.erosRelationshipMapping.findUnique({
+      where: { userId_creatorId: { userId: ownerUserId, creatorId } }, select: { instanceId: true },
+    });
+    if (!mapping) throw new NotFoundException({ code: 'OWNER_TEST_RESET_UNAVAILABLE' });
+    const eros = erosClient();
+    const identity = erosIdentityFor({ userId: ownerUserId, creatorId });
+    try {
+      return await archiveOwnerTestRelationship(prisma, eros, { ownerUserId, creatorId,
+        erosUserId: identity.userId, instanceId: mapping.instanceId }, body.requestId, body.backupProof,
+        process.env.EROS_JWT_SECRET ?? '');
+    } catch (error) {
+      if (error instanceof ErosAdapterError) safeErosFailure(error);
+      throw new HttpException({ code: 'OWNER_TEST_RESET_NOT_CONFIRMED' }, 409);
     }
   }
 

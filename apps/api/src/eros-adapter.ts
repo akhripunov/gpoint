@@ -649,6 +649,31 @@ export class ErosEngineClient {
     return { sessionId: value.session_id, instanceId: value.instance_id };
   }
 
+  /** Group sessions are excluded from the ordinary session list. */
+  async hasInstanceGroupMembership(userId: string, instanceId: string): Promise<boolean> {
+    if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(instanceId)) throw new ErosAdapterError('eros_identity_invalid', 400);
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}/v2/comp/groups`, {
+        method: 'GET', headers: { authorization: `Bearer ${await this.bearer(userId)}`, accept: 'application/json' },
+        redirect: 'error', signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch { throw new ErosAdapterError('eros_groups_unavailable', 503); }
+    if (!response.ok) throw new ErosAdapterError('eros_groups_unavailable', 503);
+    let data: { groups?: unknown };
+    try { data = await response.json() as { groups?: unknown }; } catch { throw new ErosAdapterError('eros_response_invalid'); }
+    if (!Array.isArray(data.groups) || data.groups.length > 500) throw new ErosAdapterError('eros_response_invalid');
+    let found = false;
+    for (const group of data.groups) {
+      if (!group || !Array.isArray(group.members) || group.members.length > 500) throw new ErosAdapterError('eros_response_invalid');
+      for (const member of group.members) {
+        if (!member || typeof member.instance_id !== 'string' || !UUID_PATTERN.test(member.instance_id)) throw new ErosAdapterError('eros_response_invalid');
+        if (member.instance_id === instanceId) found = true;
+      }
+    }
+    return found;
+  }
+
   /** Stock Eros soft-archives one instance's sessions; it does not erase transcripts. */
   async archiveSessions(userId: string, instanceId: string): Promise<void> {
     if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(instanceId)) throw new ErosAdapterError('eros_identity_invalid', 400);

@@ -199,3 +199,46 @@ remain enforced. Channel connection queues the existing Genome provisioning
 job; the UI waits for synchronization before checking chat availability.
 
 OWNER clarification — private preview uses the existing active age-policy eligibility without separate Terms/Privacy acceptance. This applies only to the owner's isolated test chat. Subscriber and Creator Messages policy checks remain unchanged.
+
+## OWNER-only published relationship reset
+
+The ordinary published relationship reset is disabled unless
+`GPOINT_OWNER_TEST_RESET_PAIRS` contains an exact JSON array of
+`{"ownerUserId":"…","creatorId":"…"}` pairs. The authenticated user must
+also be in the existing Codex owner allowlist, own the approved connected
+creator, and pass the existing age, identity and chat policy checks.
+The ordinary synthetic Test Chat reset remains separate and unchanged.
+
+The authenticated route is
+`POST /creator/me/personas/:creatorId/test-chat/owner-relationship-reset`
+with a UUID `requestId` and a signed `backupProof`. Verify the controller's
+route prefix when calling it through the API. No new MCP or UI is provided.
+The protected operator tool `scripts/prepare-owner-test-reset-backup.py`
+reuses the native encrypted Eros backup and isolated restore check. Supply
+the four exact IDs and the existing Core API EROS_JWT_SECRET through the
+protected process environment. Never print or copy the secret or proof into
+logs. The proof file is owner-readable only and expires after ten minutes.
+The backup includes the Eros database; follow the existing protected backup
+retention rules. The reset event records the prior GPoint content pointer.
+
+The stock archive preserves transcript rows and shared profile facts but
+deletes relationship memory, affinity, scene and scanner state. It can also
+end dates and remove group membership. The backup gate rejects active
+events, group membership and activity sessions, and the API checks live
+group membership and text session fingerprints before archiving. Native
+Eros has no restore API. Recovery of erased relationship state requires the
+existing protected backup/recovery procedure and separate authorization.
+A snapshot cannot rule out an external Eros operation started after backup.
+Run only during a quiescent window for the pair, with consistent allowlist
+configuration on all API replicas. Drain in-flight requests before enabling
+or changing the allowlist. Do not remove it while a reset is pending.
+
+The pair fence serializes ordinary GPoint sends with reset and checks
+outstanding Points reservations. An ambiguous send or archive remains fenced
+for reconciliation. Retry the same reset request ID and proof after an
+uncertain archive; a completed request cannot archive a later session.
+An uncertain archive with sessions still present returns `pending` and never
+dispatches a second archive. An expired proof can only reconcile an already
+archived relationship. Unresolved sends or archives require investigation of
+the existing Eros/Points state before any separately authorized recovery.
+No financial record is changed by the reset.

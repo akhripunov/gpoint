@@ -1,3 +1,4 @@
+import { withOwnerTestSend } from './owner-test-relationship-reset.js';
 import { contentTrait, noPublicationTrait, refersToPreviousAwareness, retrieveContentAwareness } from './content-awareness.js';
 import { giftPurchaseEnvironment } from './gift-policy.js';
 import { revenueEnabled, stageRevenueExchange, completeRevenueExchange } from './creator-revenue.js';
@@ -86,6 +87,8 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
   profile?: { bio?: string | null; tagsJson?: string | null; erosGenomeId?: string | null; isTestPersona?: boolean } | null;
 }, clientMessageId: string, text: string, trackReferral = false, verifiedRevenueUser = false,
   points?: { dispatch: (erosUserId: string, sessionId: string) => Promise<void>; complete: (responseId: string) => Promise<void>; ghost: () => Promise<void> }, postId?: string, web = false) {
+  return withOwnerTestSend(prisma, { ownerUserId: userId, creatorId }, async (dispatch) => {
+  dispatch();
   const { identity, session } = await prepareErosChat(userId, creator);
   const eros = createErosEngineClient();
   if (!eros) throw new ErosAdapterError('eros_disabled');
@@ -139,6 +142,7 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
   if (tracked) await finishReferralTracking(prisma, tracked, userId, clientMessageId, response.id);
   return { status: 'completed' as const, userMessageId: clientMessageId,
     response: { id: response.id, role: 'assistant' as const, text: response.text, occurredAt: new Date().toISOString(), incomingReadAt: null } };
+  });
 }
 
 async function findErosSession(userId: string, creatorId: string, testPersona = false): Promise<{ userId: string; sessionId: string } | null> {
