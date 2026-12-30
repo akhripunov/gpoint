@@ -38,18 +38,35 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
   // Count every attempted turn, including failures and ambiguous outcomes.
   const event = await db.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(684319216)`;
-    const count = await tx.productEvent.count({ where: { eventType: ME124_EVENT } });
-    const duplicate = await tx.productEvent.findFirst({ where: { eventType: ME124_EVENT, entityId: clientMessageId }, select: { id: true } });
-    if (count >= 20 || duplicate) throw new BadRequestException({ code: 'ME124_PREVIEW_LIMIT_OR_DUPLICATE' });
+    // A completed OWNER reset starts a new, separately approved acceptance run.
+    // Without one, retain the original global limit.
+    const reset = await tx.productEvent.findFirst({ where: { eventType: 'OWNER_TEST_RELATIONSHIP_RESET_DONE',
+      userId: ownerUserId, creatorId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+    const count = await tx.productEvent.count({ where: { eventType: ME124_EVENT,
+      ...(reset ? { userId: ownerUserId, creatorId, createdAt: { gte: reset.createdAt } } : {}) } });
+    const duplicate = await tx.productEvent.findFirst({ where: { eventType: ME124_EVENT, entityId: clientMessageId } });
+    if (duplicate) {
+      // Only an explicitly verified pre-dispatch failure may reuse the same ID.
+      const state = duplicate.metadataJson as { state?: string } | null;
+      if (duplicate.userId !== ownerUserId || duplicate.creatorId !== creatorId || state?.state !== 'FAILED_BEFORE_DISPATCH')
+        throw new BadRequestException({ code: 'ME124_PREVIEW_LIMIT_OR_DUPLICATE' });
+      await tx.productEvent.update({ where: { id: duplicate.id }, data: { metadataJson: { state: 'RESERVED' } } });
+      return { id: duplicate.id };
+    }
+    if (count >= 20) throw new BadRequestException({ code: 'ME124_PREVIEW_LIMIT_OR_DUPLICATE' });
     return tx.productEvent.create({ data: { eventType: ME124_EVENT, entityId: clientMessageId, creatorId, userId: ownerUserId,
       metadataJson: { state: 'RESERVED' } }, select: { id: true } });
   });
+  let dispatched = false;
   try {
     const subscriber = await db.codexTestSubscriber.upsert({
       where: { ownerUserId_creatorId_slot: { ownerUserId, creatorId, slot: ME124_SLOT } },
       create: { ownerUserId, creatorId, slot: ME124_SLOT }, update: {}, select: { id: true, instanceId: true },
     });
     const identity = erosIdentityFor({ userId: subscriber.id, creatorId, testPersona: true });
+    // Session creation can have external effects. Fence before calling Eros.
+    await db.productEvent.update({ where: { id: event.id }, data: { metadataJson: { state: 'DISPATCHED' } } });
+    dispatched = true;
     const session = await eros.startSession(identity.userId, genomeId, subscriber.instanceId ?? undefined);
     if (subscriber.instanceId && subscriber.instanceId !== session.instanceId) throw new BadRequestException({ code: 'eros_relationship_mismatch' });
     if (!subscriber.instanceId) {
@@ -67,7 +84,7 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
       searchPostIds: context.map(item => item.postId), contentTraitInjected: response.contentTraitInjected === true } } });
     return { response: { id: response.id, text: response.text }, searchPostIds: context.map(item => item.postId), contentTraitInjected: response.contentTraitInjected === true };
   } catch (error) {
-    await db.productEvent.update({ where: { id: event.id }, data: { metadataJson: { state: 'FAILED_OR_UNKNOWN' } } });
+    await db.productEvent.update({ where: { id: event.id }, data: { metadataJson: { state: dispatched ? 'FAILED_OR_UNKNOWN' : 'FAILED_BEFORE_DISPATCH' } } });
     throw error;
   }
 }

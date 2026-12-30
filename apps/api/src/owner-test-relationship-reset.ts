@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
-import type { ErosEngineClient, ErosSession } from './eros-adapter.js';
+import { confirmedErosGhost, type ErosEngineClient, type ErosSession } from './eros-adapter.js';
 
 type Pair = { ownerUserId: string; creatorId: string };
 type Scope = Pair & { erosUserId: string; instanceId: string };
@@ -72,15 +72,28 @@ const RESET_ABORTED = 'OWNER_TEST_RELATIONSHIP_RESET_ABORTED';
 const SEND_PENDING = 'OWNER_TEST_RELATIONSHIP_SEND_PENDING';
 const SEND_DONE = 'OWNER_TEST_RELATIONSHIP_SEND_DONE';
 
-export async function withOwnerTestSend<T>(db: PrismaClient, pair: Pair, operation: (dispatch: () => void) => Promise<T>): Promise<T> {
-  const marker = await beginOwnerTestSend(db, pair);
+type OwnerSendScope = { erosUserId: string; sessionId: string };
+type OwnerDispatch = (scope: OwnerSendScope) => Promise<void>;
+
+export async function withOwnerTestSend<T>(db: PrismaClient, pair: Pair,
+  operation: (dispatch: OwnerDispatch) => Promise<T>, clientMessageId?: string): Promise<T> {
+  const marker = await beginOwnerTestSend(db, pair, process.env.GPOINT_OWNER_TEST_RESET_PAIRS, clientMessageId);
   let dispatched = false;
   try {
-    const result = await operation(() => { dispatched = true; });
+    const result = await operation(async scope => {
+      if (marker) {
+        if (!clientMessageId || !UUID.test(clientMessageId) || !UUID.test(scope.erosUserId) || !UUID.test(scope.sessionId))
+          throw Error('OWNER_SEND_SCOPE_INVALID');
+        const bound = await db.productEvent.updateMany({ where: { id: marker, eventType: SEND_PENDING, entityId: clientMessageId },
+          data: { metadataJson: { state: 'DISPATCHED', ...scope } } });
+        if (bound.count !== 1) throw Error('OWNER_SEND_SCOPE_INVALID');
+      }
+      dispatched = true;
+    });
     await finishOwnerTestSend(db, marker);
     return result;
   } catch (error) {
-    // An uncertain external operation stays fenced. Local validation failures do not.
+    // Uncertain external operations remain fenced until exact-ID reconciliation.
     if (!dispatched) await finishOwnerTestSend(db, marker);
     throw error;
   }
@@ -90,15 +103,53 @@ async function lockPair(tx: any, pair: Pair) {
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'owner-test-relationship:' + pair.ownerUserId + ':' + pair.creatorId}, 0))::text`;
 }
 
+/** Resolve only old, exactly correlated terminal ghosts. Never mutate financial records. */
+export async function reconcileOwnerTestGhostSends(db: PrismaClient, eros: Pick<ErosEngineClient, 'sessions' | 'history'>,
+  scope: Scope, now = Date.now()) {
+  const pair = { ownerUserId: scope.ownerUserId, creatorId: scope.creatorId };
+  const rows = await db.productEvent.findMany({ where: { userId: pair.ownerUserId, creatorId: pair.creatorId,
+    eventType: SEND_PENDING, createdAt: { lte: new Date(now - 15 * 60_000) } } });
+  for (const row of rows) {
+    const meta = row.metadataJson as Record<string, unknown> | null;
+    const client = row.entityId;
+    if (!client || !UUID.test(client) || !meta || meta.state !== 'DISPATCHED' ||
+        meta.erosUserId !== scope.erosUserId || typeof meta.sessionId !== 'string' || !UUID.test(meta.sessionId)) continue;
+    const sessionId = meta.sessionId;
+    const sessions = await eros.sessions(scope.erosUserId);
+    if (!sessions.some(s => s.sessionId === sessionId && s.instanceId === scope.instanceId && s.channel === 'text') ||
+        !await confirmedErosGhost(eros, scope.erosUserId, sessionId, client)) continue;
+    await db.$transaction(async tx => {
+      await lockPair(tx, pair);
+      const current = await tx.productEvent.findFirst({ where: { id: row.id, userId: pair.ownerUserId,
+        creatorId: pair.creatorId, eventType: SEND_PENDING, entityId: client } });
+      const currentMeta = current?.metadataJson as Record<string, unknown> | null | undefined;
+      if (!current || currentMeta?.state !== 'DISPATCHED' || currentMeta.erosUserId !== scope.erosUserId ||
+          currentMeta.sessionId !== sessionId) return;
+      const reservation = await tx.pointsReservation.findUnique({ where: { userId_clientMessageId: {
+        userId: pair.ownerUserId, clientMessageId: client } } });
+      if (reservation && (reservation.status !== 'RELEASED' || reservation.responseId || reservation.leaseToken)) return;
+      const [referral, revenue, activity] = await Promise.all([
+        tx.referralExchangeIntent.count({ where: { userId: pair.ownerUserId, clientMessageId: client } }),
+        tx.creatorRevenueIntent.count({ where: { userId: pair.ownerUserId, clientMessageId: client } }),
+        tx.creatorRevenueActivity.count({ where: { userId: pair.ownerUserId, clientMessageId: client } }),
+      ]);
+      if (referral || revenue || activity) return;
+      await tx.productEvent.updateMany({ where: { id: row.id, eventType: SEND_PENDING, entityId: client },
+        data: { eventType: SEND_DONE, metadataJson: { ...currentMeta, state: 'RECONCILED_GHOST' } } });
+    });
+  }
+}
+
 /** Mark opted-in sends before any Eros I/O. Uncertain failures remain pending. */
-export async function beginOwnerTestSend(db: PrismaClient, pair: Pair, raw = process.env.GPOINT_OWNER_TEST_RESET_PAIRS): Promise<string | null> {
+export async function beginOwnerTestSend(db: PrismaClient, pair: Pair, raw = process.env.GPOINT_OWNER_TEST_RESET_PAIRS, clientMessageId?: string): Promise<string | null> {
   if (!raw) return null;
   return db.$transaction(async tx => {
     await lockPair(tx, pair);
     const resetting = await tx.productEvent.findFirst({ where: { userId: pair.ownerUserId, creatorId: pair.creatorId, eventType: RESET_PENDING }, select: { id: true } });
     if (resetting) throw Error('OWNER_TEST_RESET_PENDING');
     if (!isOwnerTestResetPair(pair, raw)) return null;
-    const event = await tx.productEvent.create({ data: { userId: pair.ownerUserId, creatorId: pair.creatorId, eventType: SEND_PENDING }, select: { id: true } });
+    if (clientMessageId !== undefined && !UUID.test(clientMessageId)) throw Error('OWNER_SEND_SCOPE_INVALID');
+    const event = await tx.productEvent.create({ data: { userId: pair.ownerUserId, creatorId: pair.creatorId, eventType: SEND_PENDING, ...(clientMessageId ? { entityId: clientMessageId } : {}) }, select: { id: true } });
     return event.id;
   });
 }

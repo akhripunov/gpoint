@@ -21,7 +21,7 @@ function fixture(used = 0, owned = true) {
   };
   const eros = { startSession: async () => ({ sessionId: 'session', instanceId: 'instance' }),
     sendMessage: async (...args: unknown[]) => { sends.push(args); return { id: 'reply', text: 'A white dress.', contentTraitInjected: true }; } };
-  return { db, eros, updates, sends };
+  return { db, eros, updates, sends, tx };
 }
 
 test('ME-124 preview is owner-scoped, uses synthetic identity and records native trait evidence', async () => {
@@ -35,12 +35,76 @@ test('ME-124 preview is owner-scoped, uses synthetic identity and records native
     assert.match(f.sends[0][0], /^[0-9a-f-]{36}$/);
     assert.equal(f.sends[0][5].contentTrait.tag, 'gpoint_content_context');
     assert.equal(f.sends[0][5].worldEnrollment, false);
-    assert.equal(f.updates[0].data.metadataJson.state, 'COMPLETED');
+    assert.equal(f.updates.at(-1).data.metadataJson.state, 'COMPLETED');
     for (const [owner, owned, used] of [['other', true, 0], ['owner', false, 0], ['owner', true, 20]] as const) {
       const bad = fixture(used, owned);
       await assert.rejects(sendMe124ContentAwarenessPreview(bad.db as any, bad.eros as any, owner, 'creator', requestId, 'white dress'));
       assert.equal(bad.sends.length, 0);
     }
+  } finally {
+    if (previous === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = previous;
+  }
+});
+
+
+test('preview records pre-dispatch failure and only permits an explicitly safe same-ID retry', async () => {
+  const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = 'owner';
+  try {
+    const f = fixture();
+    f.db.codexTestSubscriber.upsert = async () => { throw Error('slot constraint'); };
+    await assert.rejects(sendMe124ContentAwarenessPreview(f.db as any, f.eros as any, 'owner', 'creator', requestId, 'white dress'));
+    assert.equal(f.updates.at(-1).data.metadataJson.state, 'FAILED_BEFORE_DISPATCH');
+    assert.equal(f.sends.length, 0);
+    const g = fixture();
+    g.eros.startSession = async () => { throw Error('external uncertainty'); };
+    await assert.rejects(sendMe124ContentAwarenessPreview(g.db as any, g.eros as any, 'owner', 'creator', requestId, 'white dress'));
+    assert.equal(g.updates.at(-1).data.metadataJson.state, 'FAILED_OR_UNKNOWN');
+  } finally {
+    if (previous === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = previous;
+  }
+});
+
+
+test('same-ID preview retries require a matching explicitly pre-dispatch failure', async () => {
+  const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = 'owner';
+  try {
+    for (const [state, owner, accepted] of [
+      ['FAILED_BEFORE_DISPATCH', 'owner', true], ['FAILED_OR_UNKNOWN', 'owner', false],
+      ['FAILED_BEFORE_DISPATCH', 'other', false], ['COMPLETED', 'owner', false],
+    ] as const) {
+      const f = fixture(20);
+      let claimed = false;
+      const events: any = f.tx.productEvent;
+      events.findFirst = async ({ where }: any) => where.eventType === 'OWNER_TEST_RELATIONSHIP_RESET_DONE' ? null : ({ id: 'existing', userId: owner, creatorId: 'creator', metadataJson: { state } });
+      events.update = async () => { claimed = true; return { id: 'existing' }; };
+      const operation = sendMe124ContentAwarenessPreview(f.db as any, f.eros as any, 'owner', 'creator', requestId, 'white dress');
+      if (accepted) await operation; else await assert.rejects(operation);
+      assert.equal(claimed, accepted);
+      assert.equal(f.sends.length, accepted ? 1 : 0);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = previous;
+  }
+});
+
+
+test('a completed owner reset scopes the twenty-attempt budget to its acceptance run', async () => {
+  const previous = process.env.GPOINT_CODEX_OWNER_USER_IDS;
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = 'owner';
+  try {
+    const f = fixture();
+    const resetAt = new Date('2026-12-30T17:00:00Z');
+    let counted: any;
+    const events: any = f.tx.productEvent;
+    events.findFirst = async ({ where }: any) => where.eventType === 'OWNER_TEST_RELATIONSHIP_RESET_DONE' ? { createdAt: resetAt } : null;
+    events.count = async ({ where }: any) => { counted = where; return 19; };
+    await sendMe124ContentAwarenessPreview(f.db as any, f.eros as any, 'owner', 'creator', requestId, 'white dress');
+    assert.deepEqual(counted, { eventType: 'ME124_CONTENT_AWARENESS_DIALOGUE', userId: 'owner', creatorId: 'creator', createdAt: { gte: resetAt } });
+    events.count = async () => 20;
+    await assert.rejects(sendMe124ContentAwarenessPreview(f.db as any, f.eros as any, 'owner', 'creator', requestId, 'white dress'));
+    assert.equal(f.sends.length, 1);
   } finally {
     if (previous === undefined) delete process.env.GPOINT_CODEX_OWNER_USER_IDS; else process.env.GPOINT_CODEX_OWNER_USER_IDS = previous;
   }

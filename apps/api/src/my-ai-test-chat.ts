@@ -1,4 +1,4 @@
-import { archiveOwnerTestRelationship, isOwnerTestResetPair, verifyOwnerTestBackupProof } from './owner-test-relationship-reset.js';
+import { archiveOwnerTestRelationship, isOwnerTestResetPair, reconcileOwnerTestGhostSends, verifyOwnerTestBackupProof } from './owner-test-relationship-reset.js';
 import { hashCodexCredential, isCodexOwnerAllowed, parseCodexOwnerUserIds } from './codex-chat-auth.js';
 import { isGpointOwnedErosMode, isGpointOwnedChatIdentity, isErosChatAllowed } from './eros-adapter.js';
 import { isGpointMessageAgeEligible, loadGpointChatState } from './gpoint-chat-store.js';
@@ -461,6 +461,7 @@ export class MyAiTestChatController {
     const identity = erosIdentityFor({ userId: ownerUserId, creatorId });
     const scope = { ownerUserId, creatorId, erosUserId: identity.userId, instanceId: mapping.instanceId };
     if (claim) await claim(scope);
+    await reconcileOwnerTestGhostSends(prisma, eros, scope);
     try {
       return await archiveOwnerTestRelationship(prisma, eros, scope, body.requestId, body.backupProof,
         process.env.EROS_JWT_SECRET ?? '');

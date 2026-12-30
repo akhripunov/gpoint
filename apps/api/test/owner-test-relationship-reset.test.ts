@@ -151,7 +151,7 @@ test('local send errors release the fence while uncertain sends stay fenced', as
   process.env.GPOINT_OWNER_TEST_RESET_PAIRS = JSON.stringify([pair]);
   try {
     await assert.rejects(reset.withOwnerTestSend(f.db, pair, async () => { throw Error('local'); }), /local/);
-    await assert.rejects(reset.withOwnerTestSend(f.db, pair, async dispatch => { dispatch(); throw Error('unknown'); }), /unknown/);
+    await assert.rejects(reset.withOwnerTestSend(f.db, pair, async dispatch => { await dispatch({ erosUserId: scope.erosUserId, sessionId: scope.instanceId }); throw Error('unknown'); }, scope.erosUserId), /unknown/);
     await assert.rejects(reset.archiveOwnerTestRelationship(f.db, f.eros, scope, f.requestId, f.proof, secret, f.now), /PENDING/);
   } finally {
     if (previous === undefined) delete process.env.GPOINT_OWNER_TEST_RESET_PAIRS;
@@ -209,4 +209,29 @@ test('an uncertain archive with live sessions cannot be dispatched a second time
   const retry = await reset.archiveOwnerTestRelationship(f.db, f.eros, scope, f.requestId, f.proof, secret, f.now + 900_000);
   assert.equal(retry.status, 'pending');
   assert.equal(f.calls, 1);
+});
+
+
+test('only an exact terminal ghost with settled finances can release an old send fence', async () => {
+  const client = '44444444-4444-4444-8444-444444444444';
+  const sessionId = '55555555-5555-4555-8555-555555555555';
+  const row: any = { id: 'marker', entityId: client, metadataJson: { state: 'DISPATCHED', erosUserId: scope.erosUserId, sessionId } };
+  let status = 'RELEASED', turn: any = { status: 'ghosted' }, writes = 0;
+  const db: any = {
+    productEvent: { findMany: async () => [row], findFirst: async () => row,
+      updateMany: async ({ data }: any) => { writes++; Object.assign(row, data); return { count: 1 }; } },
+    pointsReservation: { findUnique: async () => ({ status, responseId: null, leaseToken: null }) },
+    referralExchangeIntent: { count: async () => 0 }, creatorRevenueIntent: { count: async () => 0 },
+    creatorRevenueActivity: { count: async () => 0 }, $queryRaw: async () => [],
+    $transaction: async (fn: any) => fn(db),
+  };
+  const eros: any = { sessions: async () => [{ sessionId, instanceId: scope.instanceId, channel: 'text' }],
+    history: async () => ({ messages: [{ role: 'user', client_msg_id: client, turn }] }) };
+  status = 'RESERVED';
+  await reset.reconcileOwnerTestGhostSends(db, eros, scope); assert.equal(writes, 0);
+  status = 'RELEASED'; turn = { status: 'ghosted', mergedInto: 'another' };
+  await reset.reconcileOwnerTestGhostSends(db, eros, scope); assert.equal(writes, 0);
+  turn = { status: 'ghosted' };
+  await reset.reconcileOwnerTestGhostSends(db, eros, scope); assert.equal(writes, 1);
+  assert.equal(row.metadataJson.state, 'RECONCILED_GHOST');
 });

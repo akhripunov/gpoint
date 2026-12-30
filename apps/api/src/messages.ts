@@ -88,10 +88,10 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
 }, clientMessageId: string, text: string, trackReferral = false, verifiedRevenueUser = false,
   points?: { dispatch: (erosUserId: string, sessionId: string) => Promise<void>; complete: (responseId: string) => Promise<void>; ghost: () => Promise<void> }, postId?: string, web = false) {
   return withOwnerTestSend(prisma, { ownerUserId: userId, creatorId }, async (dispatch) => {
-  dispatch();
   const { identity, session } = await prepareErosChat(userId, creator);
   const eros = createErosEngineClient();
   if (!eros) throw new ErosAdapterError('eros_disabled');
+  await dispatch({ erosUserId: identity.userId, sessionId: session.sessionId });
   const tracked = trackReferral && await beginReferralTracking(prisma, userId, identity.userId, session.sessionId, clientMessageId);
   const revenueTracked = verifiedRevenueUser && trackReferral && revenueEnabled() && !creator.profile?.isTestPersona &&
     await stageRevenueExchange(prisma, userId, creatorId, session.sessionId, clientMessageId);
@@ -142,7 +142,7 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
   if (tracked) await finishReferralTracking(prisma, tracked, userId, clientMessageId, response.id);
   return { status: 'completed' as const, userMessageId: clientMessageId,
     response: { id: response.id, role: 'assistant' as const, text: response.text, occurredAt: new Date().toISOString(), incomingReadAt: null } };
-  });
+  }, clientMessageId);
 }
 
 async function findErosSession(userId: string, creatorId: string, testPersona = false): Promise<{ userId: string; sessionId: string } | null> {
