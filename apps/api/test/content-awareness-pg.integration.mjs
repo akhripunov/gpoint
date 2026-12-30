@@ -36,25 +36,32 @@ try {
   const db = {
     $queryRawUnsafe: async (sql,...args) => (await pg.query(sql,args)).rows,
     $executeRawUnsafe: async (sql,...args) => (await pg.query(sql,args)).affectedRows,
+    $executeRaw: async (strings,...args) => {
+      let sql=strings[0]; for(let i=0;i<args.length;i++) sql += '$'+(i+1)+strings[i+1];
+      return (await pg.query(sql,args)).affectedRows;
+    },
     $queryRaw: async (strings,...args) => {
       let sql=strings[0]; for(let i=0;i<args.length;i++) sql += '$'+(i+1)+strings[i+1];
       return (await pg.query(sql,args)).rows;
     }
   };
   Object.assign(process.env,{GPOINT_CONTENT_VOYAGE_ENABLED:'true',GPOINT_CONTENT_VOYAGE_PRIVACY_CONFIRMED:'true',
-    GPOINT_CONTENT_VOYAGE_API_KEY:'synthetic-test-key',GPOINT_CONTENT_VOYAGE_DAILY_MICROUSD:'100',
-    GPOINT_CONTENT_VOYAGE_MAX_MICROUSD_PER_MILLION:'20000'});
+    GPOINT_CONTENT_VOYAGE_API_KEY:'synthetic-test-key'});
   const vector=Array.from({length:512},(_,i)=>i===0?1:0);
   let calls=0;
   globalThis.fetch=async (_url,opts)=>{
     calls++; const body=JSON.parse(opts.body);
     assert.equal(body.model,'voyage-4-lite');
-    return {ok:true,json:async()=>({data:body.input.map((_,index)=>({index,embedding:vector}))})};
+    return {ok:true,json:async()=>({usage:{total_tokens:42},data:body.input.map((_,index)=>({index,embedding:vector}))})};
   };
   await indexContentAwarenessTick(db);
   assert.equal(calls,1);
   await indexContentAwarenessTick(db);
   assert.equal(calls,1,'unchanged descriptions must not be reindexed');
+  await pg.exec(`UPDATE "ContentAwareness" SET keywords=ARRAY['updated'], "sourceVersion"="sourceVersion" || '-metadata' WHERE "postId"='p'`);
+  await indexContentAwarenessTick(db);
+  assert.equal(calls,1,'metadata changes must not reindex the same description');
+  await pg.exec(`UPDATE "ContentAwareness" SET "sourceVersion"=left("sourceVersion",length("sourceVersion")-9) WHERE "postId"='p'`);
   const v=await embedContentQuery(db,'Which photo has a black dress?');
   assert.ok(v); assert.equal(calls,2);
   assert.equal(await embedContentQuery(db,'Which photo has a black dress?'),v);
@@ -69,9 +76,13 @@ try {
   assert.equal((await semanticContentCandidates(db,'c',v)).length,0,'changed content must invalidate the vector');
   await indexContentAwarenessTick(db); assert.equal(calls,3);
   assert.equal((await semanticContentCandidates(db,'c',v)).length,1);
-  await pg.exec(`UPDATE "ContentAwarenessEmbeddingBudget" SET "reservedMicroUsd"=100`);
-  assert.equal(await embedContentQuery(db,'Which photo has a red jacket?'),null);
-  assert.equal(calls,3,'budget exhaustion must prevent provider calls');
+  const usage=(await pg.query('SELECT * FROM "ContentAwarenessEmbeddingUsage" ORDER BY kind')).rows;
+  assert.equal(usage.length,2);
+  assert.equal(Number(usage.reduce((n,r)=>n+BigInt(r.reportedTokens),0n)),126);
+  assert.equal(Number(usage.reduce((n,r)=>n+BigInt(r.unconfirmedRequests),0n)),0);
+  await pg.exec(`UPDATE "ContentAwarenessEmbeddingUsage" SET "estimatedNanoUsd"=999999999`);
+  assert.ok(await embedContentQuery(db,'Which photo has a red jacket?'));
+  assert.equal(calls,4,'usage totals never impose a daily spending cap');
   delete process.env.GPOINT_CONTENT_VOYAGE_PRIVACY_CONFIRMED;
   assert.equal(contentVoyagePolicy(),null);
   console.log('PGVECTOR_SQL_INTEGRATION=PASS');

@@ -1239,9 +1239,14 @@ model ContentAwarenessEmbedding {
   @@id([postId, mediaAssetId])
   @@index([creatorId], map: "ContentAwarenessEmbedding_creator_idx")
 }
-model ContentAwarenessEmbeddingBudget {
-  day DateTime @id @db.Date
-  reservedMicroUsd BigInt
+model ContentAwarenessEmbeddingUsage {
+  day DateTime @db.Date
+  kind String
+  requests BigInt @default(0)
+  unconfirmedRequests BigInt @default(0)
+  reportedTokens BigInt @default(0)
+  estimatedNanoUsd BigInt @default(0)
+  @@id([day, kind])
 }
 
 // A reference to the last discussed public post, revalidated on every lookup.

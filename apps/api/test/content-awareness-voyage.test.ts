@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { contentVoyagePolicy, embeddingReservation, minimizeContentQuery, vectorLiteral, queryCacheKey, sensitiveContentQuery } from '../src/content-awareness-voyage.js';
+import { contentVoyagePolicy, usageEstimateNanoUsd, minimizeContentQuery, vectorLiteral, queryCacheKey, sensitiveContentQuery } from '../src/content-awareness-voyage.js';
 import { isPublicationQuestion, needsSemanticLookup, lexicalEvidence, selectSemanticPosts } from '../src/content-awareness-search.js';
 import { contentTrait, noPublicationTrait } from '../src/content-awareness.js';
 
-test('provider requires explicit privacy, price, budget and scoped key', () => {
+test('provider requires privacy and scoped key but no daily monetary limit', () => {
   const env = { GPOINT_CONTENT_VOYAGE_ENABLED:'true', GPOINT_CONTENT_VOYAGE_PRIVACY_CONFIRMED:'true',
-    GPOINT_CONTENT_VOYAGE_API_KEY:'synthetic', GPOINT_CONTENT_VOYAGE_DAILY_MICROUSD:'100',
-    GPOINT_CONTENT_VOYAGE_MAX_MICROUSD_PER_MILLION:'20000' };
+    GPOINT_CONTENT_VOYAGE_API_KEY:'synthetic' };
   assert.ok(contentVoyagePolicy(env));
   for (const key of Object.keys(env)) assert.equal(contentVoyagePolicy({...env,[key]:''}),null);
-  assert.equal(contentVoyagePolicy({...env,GPOINT_CONTENT_VOYAGE_DAILY_MICROUSD:'-1'}),null);
+  assert.ok(contentVoyagePolicy({...env,GPOINT_CONTENT_VOYAGE_DAILY_MICROUSD:'0'}));
+  assert.equal(contentVoyagePolicy({...env,GPOINT_CONTENT_VOYAGE_MICROUSD_PER_MILLION:'-1'}),null);
   assert.equal(contentVoyagePolicy({...env,GPOINT_CONTENT_VOYAGE_PRIVACY_CONFIRMED:'false'}),null);
 });
 test('minimization strips direct identifiers, links and controls; cache keys do not expose text', () => {
@@ -18,8 +18,9 @@ test('minimization strips direct identifiers, links and controls; cache keys do 
   assert.equal(text,'Black dress? mail');
   assert.match(queryCacheKey(text),/^[a-f0-9]{64}$/);
   assert.equal(minimizeContentQuery('x'.repeat(500)).length,320);
-  assert.equal(embeddingReservation(['a'],20000),1);
-  assert.ok(embeddingReservation(['a'.repeat(1000)],20000) > 1);
+  assert.equal(usageEstimateNanoUsd(1000,20000),20000n);
+  assert.equal(usageEstimateNanoUsd(1,20000),20n);
+  assert.throws(()=>usageEstimateNanoUsd(-1,20000),/INVALID_CONTENT_USAGE/);
 });
 test('reject malformed or nonfinite vectors', () => {
   const vector=Array.from({length:512},(_,i)=>i === 0 ? 1 : 0);
@@ -55,12 +56,11 @@ test('unknown publications get a bounded native abstention trait', () => {
 test('hybrid retrieval revalidates the tenant and skips unnecessary provider calls', async () => {
   const { retrieveContentAwareness, awarenessSourceVersion } = await import('../src/content-awareness.js');
   const keys=['GPOINT_CONTENT_VOYAGE_ENABLED','GPOINT_CONTENT_VOYAGE_PRIVACY_CONFIRMED','GPOINT_CONTENT_VOYAGE_API_KEY',
-    'GPOINT_CONTENT_VOYAGE_DAILY_MICROUSD','GPOINT_CONTENT_VOYAGE_MAX_MICROUSD_PER_MILLION'];
+    'GPOINT_CONTENT_VOYAGE_MICROUSD_PER_MILLION'];
   const saved=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
   const originalFetch=globalThis.fetch;
   Object.assign(process.env,{GPOINT_CONTENT_VOYAGE_ENABLED:'true',GPOINT_CONTENT_VOYAGE_PRIVACY_CONFIRMED:'true',
-    GPOINT_CONTENT_VOYAGE_API_KEY:'synthetic',GPOINT_CONTENT_VOYAGE_DAILY_MICROUSD:'100',
-    GPOINT_CONTENT_VOYAGE_MAX_MICROUSD_PER_MILLION:'20000'});
+    GPOINT_CONTENT_VOYAGE_API_KEY:'synthetic'});
   const media={status:'READY',creatorId:'creator',storageKey:'key'};
   const row={postId:'p',mediaAssetId:'m',sourceVersion:awarenessSourceVersion('m','key'),
     description:'A person wears a red dress.',keywords:['red','dress'],postMedia:{media,post:{publishedAt:null}}};
@@ -69,7 +69,7 @@ test('hybrid retrieval revalidates the tenant and skips unnecessary provider cal
     calls++;
     const body=JSON.parse(String(init?.body));
     assert.equal(body.input_type,'query');
-    return {ok:true,json:async()=>({data:[{index:0,embedding:Array.from({length:512},(_,i)=>i===0?1:0)}]})} as Response;
+    return {ok:true,json:async()=>({usage:{total_tokens:42},data:[{index:0,embedding:Array.from({length:512},(_,i)=>i===0?1:0)}]})} as Response;
   };
   const db={
     contentAwareness:{findMany:async (args:any)=>{
@@ -78,6 +78,7 @@ test('hybrid retrieval revalidates the tenant and skips unnecessary provider cal
       return args.where.OR?.[0]?.mediaAssetId ? [row,{...row,postId:'foreign',postMedia:{...row.postMedia,media:{...media,creatorId:'other'}}}] : firstRows;
     }},
     $queryRaw:async()=>[{day:new Date()}],
+    $executeRaw:async()=>1,
     $queryRawUnsafe:async (sql:string)=>sql.includes('AS present') ? [{present:indexed}] :
       [{postId:'p',mediaAssetId:'m',similarity:.7}]
   } as never;

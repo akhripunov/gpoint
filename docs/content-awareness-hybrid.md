@@ -3,8 +3,9 @@
 ## Operation
 
 GPoint keeps English visual descriptions in PostgreSQL. The migration adds
-pgvector storage, a durable indexing queue, and a daily reservation ledger.
-A database trigger invalidates an embedding only when its source changes.
+pgvector storage, a durable indexing queue, and a usage ledger.
+A database trigger invalidates an embedding when its description or owner
+changes. Metadata-only updates do not reindex the same description.
 Existing rows are queued once. The existing API process claims bounded
 batches with leases. It never calls a provider inside a database trigger.
 The index is separate from Eros memory and Genome.
@@ -31,8 +32,7 @@ environment values in the existing API environment.
 - `GPOINT_CONTENT_VOYAGE_ENABLED=true`
 - `GPOINT_CONTENT_VOYAGE_PRIVACY_CONFIRMED=true`
 - `GPOINT_CONTENT_VOYAGE_API_KEY` provisioned through the approved secret mechanism
-- `GPOINT_CONTENT_VOYAGE_DAILY_MICROUSD` an approved positive daily ceiling
-- `GPOINT_CONTENT_VOYAGE_MAX_MICROUSD_PER_MILLION` a conservative approved price ceiling
+- `GPOINT_CONTENT_VOYAGE_MICROUSD_PER_MILLION` optional reporting rate in microdollars per million tokens, default 20000
 
 The privacy flag is an operator attestation, not automatic verification of
 the Voyage account. Confirm the provider's data retention settings,
@@ -48,11 +48,21 @@ free text. Do not enable until this residual risk is approved. Request bodies
 and provider credentials must not be logged. Query embeddings are cached
 in process for at most 60 seconds under a SHA-256 key.
 
-Reservations use a conservative UTF-8 byte bound and an explicit price
-ceiling. Failed or ambiguous calls retain their reservation. The ledger
-coordinates API instances and resets by UTC day. It is an application
-admission limit, not a provider billing guarantee. Test spending is tracked
-separately under the OWNER-approved ME-124 total.
+There is no separate daily monetary limit for Content Awareness. The UTC
+usage ledger records requests, provider-reported tokens and estimated cost at
+the configured reporting rate. Failed or unreported requests remain
+unconfirmed for reconciliation against the provider invoice. The estimate
+does not represent a billed amount. Existing general financial controls and
+the separately approved $0.50 ME-124 testing budget remain in force.
+
+Only the Core API receives the root-owned, mode-0600
+`/opt/gpoint/env/content-awareness-voyage.env` through the existing Kamal
+env-file mechanism. Provision it through an approved secret channel with a
+scoped API credential only after verifying the existing Voyage organization's
+opt-out and data-processing requirements. Do not copy the Eros-only key or
+assert privacy without evidence. Verify file ownership, permissions and
+required settings without printing values. Missing configuration blocks
+activation.
 
 ## Deployment and recovery
 
@@ -98,8 +108,8 @@ ten fictional descriptions, 30 relevant questions in English, Russian and
 Spanish, and eight negative controls. With the current implementation,
 text returned Top-1/Top-3 of 4/30, Voyage 26/30 and 27/30, and hybrid 27/30
 and 28/30. All three rejected the eight negative controls. Hybrid reaches
-90% Top-1 and 93.3% Top-3, below the 95% Top-3 target. Further representative
-evaluation is required before activation. These synthetic results cannot
+90% Top-1 and 93.3% Top-3, below the 95% Top-3 target. OWNER accepted these
+results for controlled practical testing. These synthetic results cannot
 establish actual Eros response quality.
 
 The local pgvector WASM test measured approximately 91 ms median at
@@ -112,7 +122,7 @@ Five isolated requests used synthetic inputs only and returned 1,810
 tokens in total. At the published $0.02 per million tokens, the incremental
 list-price estimate is $0.00003620 before any free allowance. This is not
 an account billing receipt. The approved $0.50 test budget remains separate
-from the production daily ceiling.
+from production usage accounting.
 
 For planning, at 100 tokens per description, indexing 10,000 and 100,000
 descriptions costs approximately $0.02 and $0.20 respectively at list

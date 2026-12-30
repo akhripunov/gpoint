@@ -4,24 +4,25 @@ import { awarenessSourceVersion, safeVisualDescription } from './content-awarene
 
 export const CONTENT_EMBEDDING_MODEL = 'voyage-4-lite';
 export const CONTENT_EMBEDDING_DIMENSIONS = 512;
-export type VoyagePolicy = { key: string; dailyMicroUsd: number; microUsdPerMillion: number };
-// No provider traffic until the data-processing policy and a conservative price
-// ceiling have been explicitly configured. The key must be scoped by the operator.
+export type VoyagePolicy = { key: string; microUsdPerMillion: number };
+// The rate is used for reporting only. There is no per-feature spending cap.
+export const DEFAULT_MICRO_USD_PER_MILLION = 20_000;
 export function contentVoyagePolicy(env: NodeJS.ProcessEnv = process.env): VoyagePolicy | null {
-  const positive = (s?: string) => s && /^[1-9]\d{0,8}$/.test(s) ? Number(s) : 0;
-  const dailyMicroUsd = positive(env.GPOINT_CONTENT_VOYAGE_DAILY_MICROUSD);
-  const microUsdPerMillion = positive(env.GPOINT_CONTENT_VOYAGE_MAX_MICROUSD_PER_MILLION);
+  const configuredRate = env.GPOINT_CONTENT_VOYAGE_MICROUSD_PER_MILLION;
+  const rate = configuredRate === undefined ? DEFAULT_MICRO_USD_PER_MILLION :
+    (/^[1-9]\d{0,8}$/.test(configuredRate) ? Number(configuredRate) : 0);
   const key = env.GPOINT_CONTENT_VOYAGE_API_KEY?.trim();
   return env.GPOINT_CONTENT_VOYAGE_ENABLED === 'true' &&
-    env.GPOINT_CONTENT_VOYAGE_PRIVACY_CONFIRMED === 'true' && key && dailyMicroUsd && microUsdPerMillion
-    ? { key, dailyMicroUsd, microUsdPerMillion } : null;
+    env.GPOINT_CONTENT_VOYAGE_PRIVACY_CONFIRMED === 'true' && key && rate
+    ? { key, microUsdPerMillion: rate } : null;
 }
-
-// A conservative byte bound, with per-input overhead, is reserved before every
-// request. Failed or ambiguous calls retain their reservation.
-export function embeddingReservation(inputs: string[], rate: number) {
-  const bytes = inputs.reduce((n, s) => n + Buffer.byteLength(s, 'utf8') + 16, 0);
-  return Math.max(1, Math.ceil(bytes * rate / 1_000_000));
+// Voyage reports tokens, not an invoice amount. Store the list-price estimate
+// in nanodollars so small calls do not round up to a microdollar each.
+export function usageEstimateNanoUsd(tokens: number, microUsdPerMillion: number): bigint {
+  if (!Number.isSafeInteger(tokens) || tokens < 0 ||
+      !Number.isSafeInteger(microUsdPerMillion) || microUsdPerMillion < 1)
+    throw new Error('INVALID_CONTENT_USAGE');
+  return (BigInt(tokens) * BigInt(microUsdPerMillion) + 999n) / 1000n;
 }
 export function vectorLiteral(values: unknown): string {
   if (!Array.isArray(values) || values.length !== CONTENT_EMBEDDING_DIMENSIONS ||
@@ -46,28 +47,41 @@ export function minimizeContentQuery(text: string): string {
 export function queryCacheKey(text: string) {
   return createHash('sha256').update(CONTENT_EMBEDDING_MODEL + '\0' + text).digest('hex');
 }
-async function reserve(db: PrismaClient, policy: VoyagePolicy, inputs: string[]) {
-  const amount = embeddingReservation(inputs, policy.microUsdPerMillion);
+// Record an attempt before sending. An interrupted or unreported request
+// remains unconfirmed for invoice reconciliation; it never creates a cap.
+async function recordAttempt(db: PrismaClient, kind: 'query' | 'document') {
   const rows = await db.$queryRaw<{ day: Date }[]> `
-    INSERT INTO "ContentAwarenessEmbeddingBudget" ("day", "reservedMicroUsd")
-    SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date, ${BigInt(amount)}
-    WHERE ${amount}::bigint <= ${policy.dailyMicroUsd}::bigint
-    ON CONFLICT ("day") DO UPDATE SET "reservedMicroUsd" =
-      "ContentAwarenessEmbeddingBudget"."reservedMicroUsd" + EXCLUDED."reservedMicroUsd"
-    WHERE "ContentAwarenessEmbeddingBudget"."reservedMicroUsd" + EXCLUDED."reservedMicroUsd" <= ${BigInt(policy.dailyMicroUsd)}
+    INSERT INTO "ContentAwarenessEmbeddingUsage" ("day", "kind", "requests", "unconfirmedRequests")
+    VALUES ((CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date, ${kind}, 1, 1)
+    ON CONFLICT ("day", "kind") DO UPDATE SET
+      "requests" = "ContentAwarenessEmbeddingUsage"."requests" + 1,
+      "unconfirmedRequests" = "ContentAwarenessEmbeddingUsage"."unconfirmedRequests" + 1
     RETURNING "day"`;
-  return rows.length === 1;
+  if (!rows[0]?.day) throw new Error('CONTENT_USAGE_DATE_UNAVAILABLE');
+  return rows[0].day;
+}
+async function recordUsage(db: PrismaClient, day: Date, kind: 'query' | 'document', tokens: number, rate: number) {
+  const cost = usageEstimateNanoUsd(tokens, rate);
+  await db.$executeRaw`
+    UPDATE "ContentAwarenessEmbeddingUsage" SET
+      "unconfirmedRequests" = "unconfirmedRequests" - 1,
+      "reportedTokens" = "reportedTokens" + ${BigInt(tokens)},
+      "estimatedNanoUsd" = "estimatedNanoUsd" + ${cost}
+    WHERE "day" = ${day}::date AND "kind" = ${kind} AND "unconfirmedRequests" > 0`;
 }
 async function embed(db: PrismaClient, policy: VoyagePolicy, inputs: string[], type: 'query' | 'document') {
   if (!inputs.length || inputs.length > 8 || inputs.some(x => !x || Buffer.byteLength(x) > 2048)) return null;
-  if (!await reserve(db, policy, inputs)) return null;
+  const day = await recordAttempt(db, type);
   const response = await fetch('https://api.voyageai.com/v1/embeddings', {
     method: 'POST', headers: { authorization: 'Bearer ' + policy.key, 'content-type': 'application/json' },
     redirect: 'error', body: JSON.stringify({ model: CONTENT_EMBEDDING_MODEL, input: inputs, input_type: type,
       output_dimension: CONTENT_EMBEDDING_DIMENSIONS }), signal: AbortSignal.timeout(type === 'query' ? 1500 : 8000)
   });
   if (!response.ok) return null;
-  const body = await response.json() as { data?: { index: number; embedding: unknown }[] };
+  const body = await response.json() as { data?: { index: number; embedding: unknown }[]; usage?: { total_tokens?: number } };
+  const tokens = body.usage?.total_tokens;
+  if (typeof tokens === 'number' && Number.isSafeInteger(tokens) && tokens >= 0)
+    await recordUsage(db, day, type, tokens, policy.microUsdPerMillion);
   if (!Array.isArray(body.data) || body.data.length !== inputs.length) return null;
   const sorted = [...body.data].sort((a,b) => a.index-b.index);
   if (sorted.some((x,i) => x.index !== i)) return null;
@@ -87,9 +101,9 @@ export async function embedContentQuery(db: PrismaClient, text: string): Promise
   return value;
 }
 
-// One durable lease per source row. Fingerprints include all embedded inputs and
-// model identity. A changed description is reindexed; stale vectors are never used.
-const fingerprint = `md5(jsonb_build_array(a.description, a.keywords, a."sourceVersion", a."creatorId", 'voyage-4-lite', 512)::text)`;
+// One durable lease per source row. Fingerprints include the embedded description, owner and
+// model identity. Metadata-only changes do not reindex a description.
+const fingerprint = `md5(jsonb_build_array(a.description, a."creatorId", 'voyage-4-lite', 512)::text)`;
 export async function indexContentAwarenessTick(db: PrismaClient): Promise<void> {
   const policy = contentVoyagePolicy();
   if (!policy) return;
