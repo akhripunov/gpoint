@@ -1,6 +1,6 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import type { PrismaClient } from '@prisma/client';
-import { erosIdentityFor, type ErosEngineClient, type ErosMemoryScope } from './eros-adapter.js';
+import { confirmedErosGhost, ErosGhostedError, erosIdentityFor, type ErosEngineClient, type ErosMemoryScope } from './eros-adapter.js';
 import { parseCodexOwnerUserIds } from './codex-chat-auth.js';
 import { ownsHiddenDraftTestPersona } from './codex-test-persona.js';
 import { contentTrait, noPublicationTrait, refersToPreviousAwareness, retrieveContentAwareness } from './content-awareness.js';
@@ -46,9 +46,13 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
       ...(reset ? { userId: ownerUserId, creatorId, createdAt: { gte: reset.createdAt } } : {}) } });
     const duplicate = await tx.productEvent.findFirst({ where: { eventType: ME124_EVENT, entityId: clientMessageId } });
     if (duplicate) {
-      // Only an explicitly verified pre-dispatch failure may reuse the same ID.
       const state = duplicate.metadataJson as { state?: string } | null;
-      if (duplicate.userId !== ownerUserId || duplicate.creatorId !== creatorId || state?.state !== 'FAILED_BEFORE_DISPATCH')
+      if (duplicate.userId !== ownerUserId || duplicate.creatorId !== creatorId)
+        throw new BadRequestException({ code: 'ME124_PREVIEW_LIMIT_OR_DUPLICATE' });
+      // An uncertain send can only be reconciled by reading an exact terminal ghost.
+      if (state?.state === 'FAILED_OR_UNKNOWN' || state?.state === 'GHOSTED')
+        return { id: duplicate.id, recoverGhost: true as const };
+      if (state?.state !== 'FAILED_BEFORE_DISPATCH')
         throw new BadRequestException({ code: 'ME124_PREVIEW_LIMIT_OR_DUPLICATE' });
       await tx.productEvent.update({ where: { id: duplicate.id }, data: { metadataJson: { state: 'RESERVED' } } });
       return { id: duplicate.id };
@@ -57,7 +61,30 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
     return tx.productEvent.create({ data: { eventType: ME124_EVENT, entityId: clientMessageId, creatorId, userId: ownerUserId,
       metadataJson: { state: 'RESERVED' } }, select: { id: true } });
   });
+  if ('recoverGhost' in event) {
+    const subscriber = await db.codexTestSubscriber.findUnique({ where: {
+      ownerUserId_creatorId_slot: { ownerUserId, creatorId, slot: ME124_SLOT } }, select: { id: true, instanceId: true } });
+    if (!subscriber?.instanceId) throw new BadRequestException({ code: 'ME124_PREVIEW_LIMIT_OR_DUPLICATE' });
+    const identity = erosIdentityFor({ userId: subscriber.id, creatorId, testPersona: true });
+    const sessions = (await eros.sessions(identity.userId)).filter(s => s.instanceId === subscriber.instanceId && s.channel === 'text');
+    if (!sessions.length || sessions.length > 20) throw new BadRequestException({ code: 'eros_turn_unconfirmed' });
+    const matches = [];
+    for (const session of sessions) {
+      if (await confirmedErosGhost(eros, identity.userId, session.sessionId, clientMessageId)) matches.push(session.sessionId);
+    }
+    if (matches.length !== 1) throw new BadRequestException({ code: 'eros_turn_unconfirmed' });
+    await db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(684319216)`;
+      const current = await tx.productEvent.findFirst({ where: { id: event.id, userId: ownerUserId, creatorId,
+        eventType: ME124_EVENT, entityId: clientMessageId } });
+      const state = (current?.metadataJson as { state?: string } | null)?.state;
+      if (state !== 'FAILED_OR_UNKNOWN' && state !== 'GHOSTED') throw new BadRequestException({ code: 'eros_turn_unconfirmed' });
+      await tx.productEvent.update({ where: { id: event.id }, data: { metadataJson: { state: 'GHOSTED' } } });
+    });
+    return { status: 'ghosted' as const, clientMessageId };
+  }
   let dispatched = false;
+  let activeSession: { userId: string; sessionId: string } | undefined;
   try {
     const subscriber = await db.codexTestSubscriber.upsert({
       where: { ownerUserId_creatorId_slot: { ownerUserId, creatorId, slot: ME124_SLOT } },
@@ -73,6 +100,7 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
       const saved = await db.codexTestSubscriber.updateMany({ where: { id: subscriber.id, ownerUserId, creatorId, instanceId: null }, data: { instanceId: session.instanceId } });
       if (!saved.count) throw new BadRequestException({ code: 'eros_test_subscriber_instance_conflict' });
     }
+    activeSession = { userId: identity.userId, sessionId: session.sessionId };
     const previous = refersToPreviousAwareness(text) ? await db.contentAwarenessConversation.findUnique({ where: { userId_creatorId: { userId: identity.userId, creatorId } } }) : null;
     const context = await retrieveContentAwareness(db, { creatorId, text, previousPostId: previous?.postId });
     const trait = contentTrait(context) ?? noPublicationTrait(text, context);
@@ -84,6 +112,15 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
       searchPostIds: context.map(item => item.postId), contentTraitInjected: response.contentTraitInjected === true } } });
     return { response: { id: response.id, text: response.text }, searchPostIds: context.map(item => item.postId), contentTraitInjected: response.contentTraitInjected === true };
   } catch (error) {
+    let terminalGhost = false;
+    if (error instanceof ErosGhostedError && activeSession) {
+      try { terminalGhost = await confirmedErosGhost(eros, activeSession.userId, activeSession.sessionId, clientMessageId); }
+      catch { /* Preserve an uncertain state when history cannot be verified. */ }
+    }
+    if (terminalGhost) {
+      await db.productEvent.update({ where: { id: event.id }, data: { metadataJson: { state: 'GHOSTED' } } });
+      return { status: 'ghosted' as const, clientMessageId };
+    }
     await db.productEvent.update({ where: { id: event.id }, data: { metadataJson: { state: dispatched ? 'FAILED_OR_UNKNOWN' : 'FAILED_BEFORE_DISPATCH' } } });
     throw error;
   }
