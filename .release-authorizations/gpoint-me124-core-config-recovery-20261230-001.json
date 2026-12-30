@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me124-core-config-recovery-20261230-001",
+  "authorization_mode": "TASK_SCOPED_AUTO",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME124_CORE_CONFIG_RECOVERY_20261230",
+  "owner_task_reference": "Direct OWNER approval in ME-124 to release the Core API env-file fix from source commit 9e32c4f24391046402792d2794094da822e18b56 and perform canonical recovery after partial Deploy.",
+  "task": "ME-124 Core API configuration recovery",
+  "production_baseline_sha": "a557a306e1068a4b961961cae45a729bbe3f28b9",
+  "candidate_selection_rule": "EXACT_CURRENT_MAIN_WITHIN_AUTHORIZED_SCOPE",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me124-core-config-recovery-20261230-001.json",
+    "config/deploy.eros-api.yml",
+    "tests/test_kamal_release_config.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact live Core SHA and Prisma head 20261230100000_content_awareness_hybrid, zero unfinished migrations, and actual partial-deploy topology.",
+    "Hosted tests and immutable builds, protected Kamal Deploy, Runtime Verify and public smoke.",
+    "Confirm Core API receives scoped Voyage configuration, privacy approval and index readiness; no Eros or financial changes."
+  ],
+  "exclusions": [
+    "No Eros settings, secret values, migrations, payments, release workflow or additional provider accounts. Twenty sequential real dialogues only after successful Runtime Verify within approved budget."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".release-authorizations/gpoint-me124-core-config-recovery-20261230-001.json",
+        "config/deploy.eros-api.yml"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "a557a306e1068a4b961961cae45a729bbe3f28b9",
+      "risk_description": "Only add the existing Content Awareness Voyage env-file to the Eros-enabled Core API deployment variant. No secret values or Eros configuration changes.",
+      "required_gates": [
+        "Verify exact live Core SHA and Prisma head 20261230100000_content_awareness_hybrid, zero unfinished migrations, and actual partial-deploy topology.",
+        "Hosted tests and immutable builds, protected Kamal Deploy, Runtime Verify and public smoke.",
+        "Confirm Core API receives scoped Voyage configuration, privacy approval and index readiness; no Eros or financial changes."
+      ],
+      "backup_plan": "Preserve verified fresh encrypted backup and previous immutable images; no database downgrade or repeated migration.",
+      "rollback_plan": "Use canonical compatible Core rollback with verified immutable image; preserve database and usage records.",
+      "stop_conditions": [
+        "Unexpected live baseline or migration state, failed identity or runtime gates, missing privacy or scoped credential, or any uncertain partial Apply."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [
+    "config/deploy.eros-api.yml",
+    "tests/test_kamal_release_config.py"
+  ],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "5cf34e636ea0d209ac38158d69555975b4f76b6429aa0ab616178fafc3d8fddc"
+}
