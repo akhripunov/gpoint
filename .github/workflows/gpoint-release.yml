@@ -219,6 +219,16 @@ jobs:
         env:
           NODE_ENV: 'test'
         run: pnpm --filter @gpoint/api exec node --import tsx --test test/user-referral.integration.test.ts test/premium-subscription.integration.test.ts test/premium-recovery.integration.test.ts test/smart-import.integration.test.ts test/telegram-ingestion.integration.test.ts
+      - name: Verify Points integration on isolated CI PostgreSQL
+        if: matrix.suite == 'workspace'
+        env:
+          NODE_ENV: 'test'
+        run: |
+          set -euo pipefail
+          createdb --maintenance-db="$DATABASE_URL" gpoint_points_test
+          export DATABASE_URL="${DATABASE_URL%/*}/gpoint_points_test"
+          pnpm --filter @gpoint/db exec prisma migrate deploy
+          pnpm --filter @gpoint/api exec node --import tsx --test test/points.integration.test.ts
       - name: Run workspace tests
         if: matrix.suite == 'workspace'
         run: pnpm -r --if-present test
