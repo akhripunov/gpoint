@@ -100,7 +100,7 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
   const previous = await prisma.contentAwarenessConversation.findUnique({ where: { userId_creatorId: { userId, creatorId } } }).catch(() => null);
   const context = await retrieveContentAwareness(prisma, { creatorId, text, postId, web,
     previousPostId: refersToPreviousAwareness(text) ? previous?.postId : undefined }).catch(() => []);
-  const trait = contentTrait(context) ?? noPublicationTrait(text, context, postId);
+  const trait = contentTrait(context, text) ?? noPublicationTrait(text, context, postId);
   // A new request, failed search or topic change must not leave the old post
   // available as the referent of a later pronoun, even if Eros ghosts.
   if (previous && context[0]?.postId !== previous.postId) {

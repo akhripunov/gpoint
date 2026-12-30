@@ -105,7 +105,7 @@ export async function sendMe124ContentAwarenessPreview(db: PrismaClient, eros: E
     if (previous && context[0]?.postId !== previous.postId) {
       await db.contentAwarenessConversation.deleteMany({ where: { userId: identity.userId, creatorId, postId: previous.postId } });
     }
-    const trait = contentTrait(context) ?? noPublicationTrait(text, context);
+    const trait = contentTrait(context, text) ?? noPublicationTrait(text, context);
     const response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text,
       { creatorId: identity.creatorId, instanceId: session.instanceId }, { worldEnrollment: false, ...(trait ? { contentTrait: trait } : {}) });
     if (context.length) await db.contentAwarenessConversation.upsert({ where: { userId_creatorId: { userId: identity.userId, creatorId } },

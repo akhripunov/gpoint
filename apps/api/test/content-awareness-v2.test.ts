@@ -56,6 +56,21 @@ test('a follow-up retrieves every distinct safe media description of the confirm
 test('an explicit topic switch does not refer to an old publication', () => {
   assert.equal(refersToPreviousAwareness("Let's leave the photos aside. What music do you like?"),false);
 });
+test('elliptical caption and location questions keep the selected publication', async () => {
+  for (const text of ['What does the caption say?', 'Where was the photo taken?']) {
+    assert.equal(refersToPreviousAwareness(text), true);
+    const rows = await retrieveContentAwareness(database(), {creatorId:'creator', text, previousPostId:'bed'});
+    assert.deepEqual([...new Set(rows.map(row => row.postId))], ['bed']);
+    assert.deepEqual(await retrieveContentAwareness(database(), {creatorId:'creator', text}), []);
+  }
+});
+test('location and media questions receive specific evidence instructions', () => {
+  const rows = [{postId:'bed', description:'Woman takes a selfie on a bed.', keywords:[], publishedAt:null, kind:'IMAGE', caption:'Hello'}];
+  assert.match(contentTrait(rows, 'Where was it taken?')!.text, /geographic location/);
+  assert.match(contentTrait(rows, 'Is it a photo or video?')!.text, /selected record kind/);
+  assert.match(contentTrait(rows, 'What does the caption say?')!.text, /label any translation/);
+  assert.match(noPublicationTrait('What does the caption say?', [])!.text, /earlier conversation/);
+});
 test('an explicit new content request overrides a vague pronoun', async () => {
   const rows = await retrieveContentAwareness(database(), {creatorId:'creator',text:'What is in your latest video?',previousPostId:'bed'});
   assert.equal(rows[0]?.postId,'latest-video');
