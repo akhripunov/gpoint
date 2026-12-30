@@ -1,9 +1,10 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { BadRequestException, Body, Controller, Get, Headers, HttpException, Param, Post, Req, UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { ErosAdapterError, createErosEngineClient, erosIdentityFor, isErosMemoryScope, isGpointOwnedChatIdentity, isGpointOwnedErosMode } from './eros-adapter.js';
 import { hashCodexCredential, isCodexOwnerAllowed, isCodexRefreshOwnerCurrent, parseCodexOwnerUserIds, parseCodexTestCreatorIds, parseCodexTrustedProxyIps, resolveCodexDeviceStartRateKey, resolveCodexMessageSession, resolveCodexTestPersonaManagementSession, validateTelegramCodexApproval, validTelegramWebhookSecret, CODEX_ACCESS_TTL_MS, CODEX_DEVICE_TTL_MS, CODEX_REFRESH_TTL_MS } from './codex-chat-auth.js';
 import { isGpointMessageAgeEligible, loadGpointChatState } from './gpoint-chat-store.js';
+import { isOwnerTestResetPair } from './owner-test-relationship-reset.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 import { createCodexTestPersona, isCodexTestManagementAllowed, listCodexTestPersonas, ownsHiddenDraftTestPersona, type TestPersonaInput } from './codex-test-persona.js';
 import { ensureCodexTestSubscribers, readCodexTestSubscriberHistory, sendCodexTestSubscriberMessage, startCodexTestSubscriberSession, sendMe124ContentAwarenessPreview } from './codex-test-subscriber.js';
@@ -46,7 +47,7 @@ export async function hasExistingErosCodexConversation(
 
 export async function approveCodexDeviceWithTelegram(
   headers: Record<string, string | undefined>,
-  body: { payload?: unknown; chat?: { id?: number | string; type?: string }; from?: { id?: number | string } },
+  body: { payload?: unknown; confirmation?: unknown; chat?: { id?: number | string; type?: string }; from?: { id?: number | string } },
   db: PrismaClient = prisma,
 ) {
   const expected = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -59,6 +60,27 @@ export async function approveCodexDeviceWithTelegram(
   if (!user || !isCodexOwnerAllowed(user.id, ownerIds())) throw new UnauthorizedException();
   const authorization = await db.codexDeviceAuthorization.findFirst({ where: { telegramChallengeHash: hashCodexCredential(payload), expiresAt: { gt: new Date() }, userId: null, consumedAt: null }, select: { id: true, creatorId: true, purpose: true } });
   if (!authorization) throw new UnauthorizedException();
+  if (authorization.purpose === 'OWNER_RELATIONSHIP_RESET') {
+    if (body.confirmation === 'OWNER_RELATIONSHIP_RESET_PREVIEW' && authorization.creatorId &&
+        isOwnerTestResetPair({ ownerUserId: user.id, creatorId: authorization.creatorId }, process.env.GPOINT_OWNER_TEST_RESET_PAIRS)) {
+      const bound = await db.codexDeviceAuthorization.findFirst({ where: { id: authorization.id,
+        sourceHash: hashCodexCredential('owner-reset:' + user.id), purpose: 'OWNER_RELATIONSHIP_RESET',
+        userId: null, consumedAt: null, expiresAt: { gt: new Date() } }, select: { creator: { select: { displayName: true } } } });
+      if (!bound?.creator) throw new UnauthorizedException();
+      return { approved: false, creatorName: bound.creator.displayName };
+    }
+    if (body.confirmation !== 'OWNER_RELATIONSHIP_RESET' || !authorization.creatorId ||
+        !isOwnerTestResetPair({ ownerUserId: user.id, creatorId: authorization.creatorId }, process.env.GPOINT_OWNER_TEST_RESET_PAIRS)) throw new UnauthorizedException();
+    const updated = await db.codexDeviceAuthorization.updateMany({
+      where: { id: authorization.id, purpose: 'OWNER_RELATIONSHIP_RESET', creatorId: authorization.creatorId,
+        sourceHash: hashCodexCredential('owner-reset:' + user.id), telegramChallengeHash: hashCodexCredential(payload),
+        expiresAt: { gt: new Date() }, userId: null, consumedAt: null },
+      data: { userId: user.id },
+    });
+    if (!updated.count) throw new UnauthorizedException();
+    return { approved: true };
+  }
+  if (body.confirmation !== undefined) throw new UnauthorizedException();
   if (authorization.purpose === 'TEST_PERSONA_MANAGEMENT') {
     if (authorization.creatorId !== null) throw new UnauthorizedException();
     const updated = await db.codexDeviceAuthorization.updateMany({
@@ -123,6 +145,38 @@ export class CodexChatController {
     return grant.userId;
   }
 
+  // A conversation grant can request a challenge, never approve or perform a reset.
+  @Post('connection/:creatorId/owner-reset/start') async startOwnerReset(
+    @Param('creatorId') creatorId: string, @Headers() headers: Record<string, string | undefined>,
+  ) {
+    const scoped = await resolveCodexMessageSession(headers.authorization?.replace(/^Bearer\s+/i, ''), creatorId, 'send', {
+      now: Date.now, ownerUserIds: ownerIds(),
+      findByAccessTokenHash: async hash => {
+        const row = await prisma.codexChatConnection.findUnique({ where: { accessTokenHash: hash } });
+        return row ? { id: row.id, userId: row.userId, creatorId: row.creatorId, accessTokenHash: row.accessTokenHash, accessExpiresAt: row.accessExpiresAt, revokedAt: row.revokedAt } : null;
+      },
+      isCurrentCreatorOwner: async (userId, id) => Boolean(await prisma.creatorOwner.findFirst({ where: { userId, creatorId: id, role: 'OWNER' }, select: { creatorId: true } })),
+    });
+    if (!scoped || !isOwnerTestResetPair({ ownerUserId: scoped.userId, creatorId }, process.env.GPOINT_OWNER_TEST_RESET_PAIRS)) throw new UnauthorizedException();
+    const botUsername = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '');
+    if (!botUsername || !/^[A-Za-z0-9_]{5,32}$/.test(botUsername)) throw new HttpException({ code: 'CODEX_AUTH_NOT_CONFIGURED' }, 503);
+    const id = randomUUID();
+    const telegramChallenge = challenge();
+    const sourceHash = hashCodexCredential('owner-reset:' + scoped.userId);
+    const now = Date.now();
+    const created = await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${sourceHash}, 0))`;
+      if (await tx.codexDeviceAuthorization.count({ where: { sourceHash, createdAt: { gte: new Date(now - 60_000) } } }) >= 10) return false;
+      await tx.codexDeviceAuthorization.create({ data: { id, deviceCodeHash: hashCodexCredential(secret()),
+        telegramChallengeHash: hashCodexCredential(telegramChallenge), creatorId, purpose: 'OWNER_RELATIONSHIP_RESET',
+        sourceHash, expiresAt: new Date(now + CODEX_DEVICE_TTL_MS) } });
+      return true;
+    });
+    if (!created) throw new HttpException({ code: 'RATE_LIMITED' }, 429);
+    return { requestId: id, telegramLink: `https://t.me/${botUsername}?start=codexreset_${telegramChallenge}`,
+      expiresIn: Math.floor(CODEX_DEVICE_TTL_MS / 1000), scope: 'OWNER_RELATIONSHIP_RESET' };
+  }
+
   @Post('device/start') async start(@Req() request: { ip?: string; headers?: Record<string, string | string[] | undefined> }, @Body() body: { creatorSlug?: unknown; testPersona?: unknown }) {
     const sourceIp = resolveCodexDeviceStartRateKey({ peerIp: request.ip, forwardedFor: typeof request.headers?.['x-forwarded-for'] === 'string' ? request.headers['x-forwarded-for'] as string : undefined }, { production: process.env.NODE_ENV === 'production', trustedProxyIps: parseCodexTrustedProxyIps(process.env.GPOINT_CODEX_DEVICE_START_TRUSTED_PROXY_IPS) });
     if (!sourceIp) throw new HttpException({ code: 'CODEX_AUTH_NOT_CONFIGURED' }, 503);
@@ -170,7 +224,7 @@ export class CodexChatController {
     return { deviceCode, telegramLink: `https://t.me/${botUsername}?start=codex_${telegramChallenge}`, expiresIn: Math.floor(CODEX_DEVICE_TTL_MS / 1000), scope: 'TEST_PERSONA_MANAGEMENT' as const };
   }
 
-  @Post('telegram/codex-approve') async telegramApprove(@Headers() headers: Record<string, string | undefined>, @Body() body: { payload?: unknown; chat?: { id?: number | string; type?: string }; from?: { id?: number | string } }) {
+  @Post('telegram/codex-approve') async telegramApprove(@Headers() headers: Record<string, string | undefined>, @Body() body: { payload?: unknown; confirmation?: unknown; chat?: { id?: number | string; type?: string }; from?: { id?: number | string } }) {
     return approveCodexDeviceWithTelegram(headers, body);
   }
 

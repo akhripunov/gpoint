@@ -2,7 +2,8 @@
 """Protected operator tool. Reuse the native encrypted Eros backup and restore gate.
 
 Run only on the authorized VPS with EROS_JWT_SECRET securely supplied in the
-process environment. No live database writes are performed by this tool.
+process environment. Optional execution submits the fresh proof directly to
+the protected GPoint API after separate Telegram approval.
 """
 import argparse
 import hashlib
@@ -13,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import time
+import urllib.request
 
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\Z", re.I)
@@ -53,7 +55,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("owner-user-id", "creator-id", "eros-user-id", "instance-id"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--execute-request-id", help="Execute an already Telegram-approved reset after backup verification")
     args = parser.parse_args()
+    if args.execute_request_id and not UUID.fullmatch(args.execute_request_id):
+        parser.error("invalid reset request ID")
     scope = [args.owner_user_id, args.creator_id, args.eros_user_id.lower(), args.instance_id.lower()]
     secret = os.environ.get("EROS_JWT_SECRET", "")
     if os.geteuid() != 0 or len(secret.encode()) < 32 or not all(ID.fullmatch(v) for v in scope[:2]) or not all(UUID.fullmatch(v) for v in scope[2:]):
@@ -86,6 +91,25 @@ def main():
         if int(time.time() * 1000) - created_ms > MAX_AGE_MS:
             raise ValueError("backup exceeds proof freshness window")
         proof = make_proof(scope, fp, digest, created_ms, secret)
+        if args.execute_request_id:
+            # Never expose the proof to the MCP, shell arguments or logs.
+            class NoRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    raise ValueError("reset endpoint redirect rejected")
+            url = ("https://gpoint.one/api/creator/me/personas/" + scope[1]
+                   + "/test-chat/owner-relationship-reset/execute")
+            request = urllib.request.Request(url, data=json.dumps({
+                "requestId": args.execute_request_id, "backupProof": proof
+            }).encode(), headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                with urllib.request.build_opener(NoRedirect()).open(request, timeout=300) as response:
+                    result = json.load(response)
+            except Exception:
+                raise SystemExit("RESET_NOT_CONFIRMED: inspect protected server state before retrying") from None
+            if result.get("status") != "completed":
+                raise SystemExit("RESET_NOT_CONFIRMED: inspect protected server state before retrying")
+            print(f"OWNER_TEST_BACKUP_RESTORE=PASS SHA256={digest} RESET=COMPLETED")
+            return
         output = native.BACKUP_DIR / f"owner-test-reset-{run_id}.proof"
         fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, "w") as stream:

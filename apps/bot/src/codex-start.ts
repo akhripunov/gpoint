@@ -3,7 +3,7 @@ import { telegramInternalUrl } from './telegram-api-url.js';
 type TelegramChat = { id?: number | string; type?: string } | undefined;
 type TelegramUser = { id?: number | string } | undefined;
 
-export async function forwardCodexStart(payload: string, chat: TelegramChat, from: TelegramUser, fetchImpl: typeof fetch = fetch): Promise<{ approved: boolean }> {
+export async function forwardCodexStart(payload: string, chat: TelegramChat, from: TelegramUser, fetchImpl: typeof fetch = fetch, resetAction?: 'confirm' | 'preview'): Promise<{ approved: boolean; creatorName?: string }> {
   const challenge = /^codex_([A-Za-z0-9_-]{43})$/.exec(payload);
   const senderId = typeof from?.id === 'number' || typeof from?.id === 'string' ? String(from.id) : '';
   const chatId = typeof chat?.id === 'number' || typeof chat?.id === 'string' ? String(chat.id) : '';
@@ -18,12 +18,12 @@ export async function forwardCodexStart(payload: string, chat: TelegramChat, fro
       method: 'POST',
       redirect: 'error',
       headers: { 'content-type': 'application/json', 'x-telegram-webhook-secret': webhookSecret },
-      body: JSON.stringify({ payload: challenge[1], chat: { id: chat!.id, type: chat!.type }, from: { id: from!.id } }),
+      body: JSON.stringify({ payload: challenge[1], ...(resetAction ? { confirmation: resetAction === 'confirm' ? 'OWNER_RELATIONSHIP_RESET' : 'OWNER_RELATIONSHIP_RESET_PREVIEW' } : {}), chat: { id: chat!.id, type: chat!.type }, from: { id: from!.id } }),
       signal: controller.signal,
     });
     if (!response.ok) return { approved: false };
-    const result = await response.json() as { approved?: unknown };
-    return { approved: result?.approved === true };
+    const result = await response.json() as { approved?: unknown; creatorName?: unknown };
+    return { approved: result?.approved === true, ...(resetAction === 'preview' && typeof result?.creatorName === 'string' ? { creatorName: result.creatorName.slice(0, 160) } : {}) };
   } catch {
     return { approved: false };
   } finally {

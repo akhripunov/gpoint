@@ -181,3 +181,52 @@ test('test-persona management grant can reach only an owner-owned hidden draft t
   assert.equal(await resolveCodexTestPersonaManagementSession('test-management-token', 'test-draft-1', { ...deps, findByAccessTokenHash: async () => ({ ...grant, revokedAt: new Date(now) }) }), null);
   assert.equal(await resolveCodexTestPersonaManagementSession('test-management-token', 'test-draft-1', { ...deps, findByAccessTokenHash: async () => ({ ...grant, accessExpiresAt: now }) }), null);
 });
+
+test('relationship reset Telegram approval requires explicit confirmation and the exact requesting owner', async () => {
+  const { approveCodexDeviceWithTelegram } = await import('../src/codex-chat.js');
+  const { hashCodexCredential } = await import('../src/codex-chat-auth.js');
+  const previous = { webhook: process.env.TELEGRAM_WEBHOOK_SECRET, owners: process.env.GPOINT_CODEX_OWNER_USER_IDS,
+    pairs: process.env.GPOINT_OWNER_TEST_RESET_PAIRS };
+  process.env.TELEGRAM_WEBHOOK_SECRET = 'test-webhook-secret';
+  process.env.GPOINT_CODEX_OWNER_USER_IDS = 'owner-1';
+  process.env.GPOINT_OWNER_TEST_RESET_PAIRS = JSON.stringify([{ ownerUserId: 'owner-1', creatorId: 'creator-1' }]);
+  let updates = 0;
+  let sourceMatches = true;
+  const db = {
+    user: { async findUnique() { return { id: 'owner-1' }; } },
+    codexDeviceAuthorization: {
+      async findFirst(args: any) {
+        if (args.select?.creator) {
+          assert.equal(args.where.sourceHash, hashCodexCredential('owner-reset:owner-1'));
+          return { creator: { displayName: 'Test creator' } };
+        }
+        return { id: 'request-1', creatorId: 'creator-1', purpose: 'OWNER_RELATIONSHIP_RESET' };
+      },
+      async updateMany(args: any) {
+        updates++;
+        assert.equal(args.where.sourceHash, hashCodexCredential('owner-reset:owner-1'));
+        assert.equal(args.where.consumedAt, null);
+        return { count: sourceMatches ? 1 : 0 };
+      },
+    },
+  };
+  const input = { payload: 'A'.repeat(43), chat: { id: 987654321, type: 'private' }, from: { id: 987654321 } };
+  const headers = { 'x-telegram-webhook-secret': 'test-webhook-secret' };
+  try {
+    await assert.rejects(approveCodexDeviceWithTelegram(headers, input, db as any));
+    assert.deepEqual(await approveCodexDeviceWithTelegram(headers, { ...input, confirmation: 'OWNER_RELATIONSHIP_RESET_PREVIEW' }, db as any),
+      { approved: false, creatorName: 'Test creator' });
+    assert.equal(updates, 0);
+    await assert.rejects(approveCodexDeviceWithTelegram({}, { ...input, confirmation: 'OWNER_RELATIONSHIP_RESET' }, db as any));
+    assert.deepEqual(await approveCodexDeviceWithTelegram(headers, { ...input, confirmation: 'OWNER_RELATIONSHIP_RESET' }, db as any), { approved: true });
+    sourceMatches = false;
+    await assert.rejects(approveCodexDeviceWithTelegram(headers, { ...input, confirmation: 'OWNER_RELATIONSHIP_RESET' }, db as any));
+    process.env.GPOINT_OWNER_TEST_RESET_PAIRS = '[]';
+    await assert.rejects(approveCodexDeviceWithTelegram(headers, { ...input, confirmation: 'OWNER_RELATIONSHIP_RESET' }, db as any));
+  } finally {
+    for (const [key, value] of Object.entries({ TELEGRAM_WEBHOOK_SECRET: previous.webhook,
+      GPOINT_CODEX_OWNER_USER_IDS: previous.owners, GPOINT_OWNER_TEST_RESET_PAIRS: previous.pairs })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
+});

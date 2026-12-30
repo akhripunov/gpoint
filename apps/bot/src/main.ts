@@ -78,6 +78,15 @@ if (!token) {
 
   bot.command('start', async ctx => {
     const payload = typeof ctx.match === 'string' ? ctx.match.trim() : '';
+    const reset = /^codexreset_([A-Za-z0-9_-]{43})$/.exec(payload);
+    if (reset) {
+      if (ctx.chat.type !== 'private' || !ctx.from || ctx.chat.id !== ctx.from.id) return;
+      const preview = await forwardCodexStart('codex_' + reset[1], ctx.chat, ctx.from, fetch, 'preview');
+      if (!preview.creatorName) { await ctx.reply('Reset request unavailable or expired.'); return; }
+      await ctx.reply('Confirm archiving your test conversation with ' + preview.creatorName + ' and resetting its relationship state? This does not change Points or publications.',
+        { reply_markup: new InlineKeyboard().text('Confirm relationship reset', 'reset_' + reset[1]) });
+      return;
+    }
     if (payload.startsWith('codex_')) {
       const result = await forwardCodexStart(payload, ctx.chat, ctx.from);
       await ctx.reply(result.approved
@@ -87,6 +96,18 @@ if (!token) {
     }
     if (ctx.chat.type !== 'private' || !ctx.from) return;
     await ctx.reply('Welcome to GPoint — More than a beautiful face.', { reply_markup: openKeyboard });
+  });
+
+  bot.callbackQuery(/^reset_([A-Za-z0-9_-]{43})$/, async ctx => {
+    const chat = ctx.callbackQuery.message?.chat;
+    const match = /^reset_([A-Za-z0-9_-]{43})$/.exec(ctx.callbackQuery.data);
+    if (!match || !chat || chat.type !== 'private' || chat.id !== ctx.from.id) {
+      await ctx.answerCallbackQuery({ text: 'Not authorized.' });
+      return;
+    }
+    const result = await forwardCodexStart('codex_' + match[1], chat, ctx.from, fetch, 'confirm');
+    await ctx.answerCallbackQuery({ text: result.approved ? 'Reset authorized.' : 'Authorization failed or expired.' });
+    if (result.approved) await ctx.editMessageText('Reset authorized. The protected backup and reset checks must complete before archiving.');
   });
 
   const forward = async (update: any) => {

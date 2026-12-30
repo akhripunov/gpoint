@@ -69,3 +69,20 @@ test('misconfigured ingest target and internal API failure return generic denial
     if (prior.secret === undefined) delete process.env.TELEGRAM_WEBHOOK_SECRET; else process.env.TELEGRAM_WEBHOOK_SECRET = prior.secret;
   }
 });
+
+test('reset confirmation is forwarded only when explicitly requested by the bot callback', async () => {
+  const prior = { url: process.env.GPOINT_INGEST_URL, secret: process.env.TELEGRAM_WEBHOOK_SECRET };
+  process.env.GPOINT_INGEST_URL = 'http://127.0.0.1:3000/internal/telegram/update';
+  process.env.TELEGRAM_WEBHOOK_SECRET = 'internal-test-secret';
+  try {
+    const forward = async (_url, init) => {
+      assert.equal(JSON.parse(init.body).confirmation, 'OWNER_RELATIONSHIP_RESET');
+      return { ok: true, json: async () => ({ approved: true }) };
+    };
+    assert.deepEqual(await forwardCodexStart('codex_' + 'A'.repeat(43), { id: 42, type: 'private' }, { id: 42 }, forward, 'confirm'), { approved: true });
+    assert.deepEqual(await forwardCodexStart('codex_' + 'A'.repeat(43), { id: 42, type: 'private' }, { id: 43 }, forward, 'confirm'), { approved: false });
+  } finally {
+    if (prior.url === undefined) delete process.env.GPOINT_INGEST_URL; else process.env.GPOINT_INGEST_URL = prior.url;
+    if (prior.secret === undefined) delete process.env.TELEGRAM_WEBHOOK_SECRET; else process.env.TELEGRAM_WEBHOOK_SECRET = prior.secret;
+  }
+});

@@ -1,5 +1,5 @@
-import { archiveOwnerTestRelationship, isOwnerTestResetPair } from './owner-test-relationship-reset.js';
-import { isCodexOwnerAllowed, parseCodexOwnerUserIds } from './codex-chat-auth.js';
+import { archiveOwnerTestRelationship, isOwnerTestResetPair, verifyOwnerTestBackupProof } from './owner-test-relationship-reset.js';
+import { hashCodexCredential, isCodexOwnerAllowed, parseCodexOwnerUserIds } from './codex-chat-auth.js';
 import { isGpointOwnedErosMode, isGpointOwnedChatIdentity, isErosChatAllowed } from './eros-adapter.js';
 import { isGpointMessageAgeEligible, loadGpointChatState } from './gpoint-chat-store.js';
 import { uuidV5, erosGenomeIdentityFor } from './eros-adapter.js';
@@ -406,7 +406,36 @@ export class MyAiTestChatController {
   @Post('owner-relationship-reset')
   async resetOwnerRelationship(@Headers() headers: Record<string, string | undefined>, @Param('creatorId') creatorId: string,
     @Body() body: { requestId?: unknown; backupProof?: unknown }) {
-    const ownerUserId = userId(headers);
+    return this.resetVerifiedOwnerRelationship(userId(headers), creatorId, body);
+  }
+
+  // The protected VPS backup operator submits the signed proof directly. No
+  // backup proof or signing key is returned to the MCP or Telegram.
+  @Post('owner-relationship-reset/execute')
+  async executeApprovedOwnerReset(@Param('creatorId') creatorId: string,
+    @Body() body: { requestId?: unknown; backupProof?: unknown }) {
+    if (typeof body?.requestId !== 'string' || !validUuid(body.requestId) || typeof body.backupProof !== 'string')
+      throw new BadRequestException({ code: 'OWNER_TEST_RESET_INVALID' });
+    const authorization = await prisma.codexDeviceAuthorization.findFirst({ where: {
+      id: body.requestId, creatorId, purpose: 'OWNER_RELATIONSHIP_RESET',
+      userId: { not: null }, consumedAt: null, expiresAt: { gt: new Date() },
+    } });
+    if (!authorization?.userId || authorization.sourceHash !== hashCodexCredential('owner-reset:' + authorization.userId))
+      throw new UnauthorizedException();
+    return this.resetVerifiedOwnerRelationship(authorization.userId, creatorId, body, async (scope) => {
+      // Validate the fresh proof before claiming the one-use approval.
+      verifyOwnerTestBackupProof(body.backupProof as string, scope, Date.now(), process.env.EROS_JWT_SECRET ?? '');
+      const claimed = await prisma.codexDeviceAuthorization.updateMany({ where: {
+        id: authorization.id, creatorId, userId: authorization.userId, purpose: 'OWNER_RELATIONSHIP_RESET',
+        consumedAt: null, expiresAt: { gt: new Date() },
+      }, data: { consumedAt: new Date() } });
+      if (!claimed.count) throw new UnauthorizedException();
+    });
+  }
+
+  private async resetVerifiedOwnerRelationship(ownerUserId: string, creatorId: string,
+    body: { requestId?: unknown; backupProof?: unknown },
+    claim?: (scope: { ownerUserId: string; creatorId: string; erosUserId: string; instanceId: string }) => Promise<void>) {
     if (!myAiTestChatConfig().enabled ||
         !isCodexOwnerAllowed(ownerUserId, parseCodexOwnerUserIds(process.env.GPOINT_CODEX_OWNER_USER_IDS)) ||
         !isOwnerTestResetPair({ ownerUserId, creatorId }, process.env.GPOINT_OWNER_TEST_RESET_PAIRS)) {
@@ -430,9 +459,10 @@ export class MyAiTestChatController {
     if (!mapping) throw new NotFoundException({ code: 'OWNER_TEST_RESET_UNAVAILABLE' });
     const eros = erosClient();
     const identity = erosIdentityFor({ userId: ownerUserId, creatorId });
+    const scope = { ownerUserId, creatorId, erosUserId: identity.userId, instanceId: mapping.instanceId };
+    if (claim) await claim(scope);
     try {
-      return await archiveOwnerTestRelationship(prisma, eros, { ownerUserId, creatorId,
-        erosUserId: identity.userId, instanceId: mapping.instanceId }, body.requestId, body.backupProof,
+      return await archiveOwnerTestRelationship(prisma, eros, scope, body.requestId, body.backupProof,
         process.env.EROS_JWT_SECRET ?? '');
     } catch (error) {
       if (error instanceof ErosAdapterError) safeErosFailure(error);
