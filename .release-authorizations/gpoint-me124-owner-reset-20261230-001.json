@@ -1,0 +1,113 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me124-owner-reset-20261230-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME124_RESET_CLASSIFIER_20261230",
+  "owner_task_reference": "OWNER approved candidate a596cea70c10a5af7497cc640703af7ef937c906 including the previously approved exact classifier change and requested hosted backup verification before Deploy. This metadata-only successor requires final exact-SHA approval.",
+  "task": "ME-124 guarded OWNER-only test relationship reset.",
+  "production_baseline_sha": "6d4f3c6e1e4d9a1974c20f1fd2ffa6263b27f17a",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".release-authorizations/gpoint-me124-owner-reset-20261230-001.json",
+    "apps/api/package.json",
+    "apps/api/src/eros-adapter.ts",
+    "apps/api/src/messages.ts",
+    "apps/api/src/my-ai-test-chat.ts",
+    "apps/api/src/owner-test-relationship-reset.ts",
+    "apps/api/test/owner-test-relationship-reset.integration.test.ts",
+    "apps/api/test/owner-test-relationship-reset.test.ts",
+    "docs/superpowers/specs/2026-12-11-my-ai-test-chat-v1-design.md",
+    "scripts/native_release_intent.py",
+    "scripts/prepare-owner-test-reset-backup.py",
+    "tests/test_release_scope_consistency.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "rollback",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact production baseline, clean scoped candidate, full hosted CI, immutable Build and Runtime Verify.",
+    "Require hosted backup and isolated restore verification before Deploy. Stop if evidence is missing.",
+    "Verify owner-only pair authorization, quiescence, backup proof, no duplicate Points effects and preservation of other users and financial data.",
+    "Verify the exact authorized pair is configured through the existing protected API environment and all other pairs remain denied."
+  ],
+  "exclusions": [
+    "No Eros, Voyage, prompts, model cards, payments, schema or unrelated release changes. No reset before verified backup and successful Runtime Verify."
+  ],
+  "risk_contracts": {
+    "security": {
+      "allowed_paths": [
+        "apps/api/package.json",
+        "apps/api/src/eros-adapter.ts",
+        "apps/api/src/messages.ts",
+        "apps/api/src/my-ai-test-chat.ts",
+        "apps/api/src/owner-test-relationship-reset.ts",
+        "apps/api/test/owner-test-relationship-reset.integration.test.ts",
+        "apps/api/test/owner-test-relationship-reset.test.ts"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "6d4f3c6e1e4d9a1974c20f1fd2ffa6263b27f17a",
+      "risk_description": "Introduce a privileged test-pair archive endpoint, fail closed for unapproved pairs and concurrent operations. Provision only the verified OWNER–Kristina pair in the existing protected API environment without changing credentials or other settings.",
+      "required_gates": [
+        "Verify exact production baseline, clean scoped candidate, full hosted CI, immutable Build and Runtime Verify.",
+        "Require hosted backup and isolated restore verification before Deploy. Stop if evidence is missing.",
+        "Verify owner-only pair authorization, quiescence, backup proof, no duplicate Points effects and preservation of other users and financial data."
+      ],
+      "backup_plan": "Require verified encrypted backup and isolated restore before Deploy and a fresh scoped backup proof before any relationship archive.",
+      "rollback_plan": "Use canonical compatible immutable image rollback. Preserve financial data and history. Recover archived relationship state only through separately authorized canonical recovery.",
+      "stop_conditions": [
+        "Stop on missing backup evidence, unexpected baseline or scope, failed security gates, ambiguous Apply, active operations or unresolved reserves."
+      ]
+    },
+    "release_infrastructure": {
+      "allowed_paths": [
+        "scripts/native_release_intent.py",
+        "scripts/prepare-owner-test-reset-backup.py",
+        ".release-authorizations/gpoint-me124-owner-reset-20261230-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "rollback",
+        "publish_evidence"
+      ],
+      "baseline_sha": "6d4f3c6e1e4d9a1974c20f1fd2ffa6263b27f17a",
+      "risk_description": "Classify only the exact offline backup script as non-runtime. Preserve unknown-path blocking; add authorization metadata only.",
+      "required_gates": [
+        "Verify exact production baseline, clean scoped candidate, full hosted CI, immutable Build and Runtime Verify.",
+        "Require hosted backup and isolated restore verification before Deploy. Stop if evidence is missing.",
+        "Verify owner-only pair authorization, quiescence, backup proof, no duplicate Points effects and preservation of other users and financial data."
+      ],
+      "backup_plan": "Require verified encrypted backup and isolated restore before Deploy and a fresh scoped backup proof before any relationship archive.",
+      "rollback_plan": "Use canonical compatible immutable image rollback. Preserve financial data and history. Recover archived relationship state only through separately authorized canonical recovery.",
+      "stop_conditions": [
+        "Stop on missing backup evidence, unexpected baseline or scope, failed security gates, ambiguous Apply, active operations or unresolved reserves."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "0c76f6683ff5e6788420ca65db891feee2002345b1e0429f66186a9703fa4137"
+}
