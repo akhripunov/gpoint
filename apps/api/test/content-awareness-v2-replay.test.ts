@@ -90,3 +90,65 @@ test('independent multilingual publication requests and unsupported subjects', a
     else process.env.GPOINT_CONTENT_VOYAGE_ENABLED = saved;
   }
 });
+
+test('English-first replay and independent English questions', async () => {
+  const saved = process.env.GPOINT_CONTENT_VOYAGE_ENABLED;
+  process.env.GPOINT_CONTENT_VOYAGE_ENABLED = 'false';
+  const replay: [string,string][] = [
+    ['What dress were you wearing in the mirror selfie where you touched your hair?','video'],
+    ['Which animal was printed on your camisole in the kitchen selfie?','kitchen'],
+    ['Was that print a single animal or a repeating pattern?','kitchen'],
+    ['What color was the dog in your bedroom photo?','red'],
+    ['What were you wearing in the selfie on the couch in the white top?','couch'],
+    ['What held the phone in the photo with the pink lace top and white ruffled skirt?','pink'],
+    ['Was that photo taken in your bedroom or somewhere else?','pink'],
+    ['What were you wearing in the bed selfie with your red hair?','bed'],
+    ['What color were the shorts in that bed selfie?','bed'],
+    ['What outfit did you wear in your latest reel?','video'],
+    ['Was your hair loose or tied up in that video?','video'],
+    ['Where did you take the selfie in the black top with thin straps?','black'],
+    ['What were you wearing in your most recent video?','video'],
+    ['Where were you in that video?','video'],
+    ['What else is in the background of that clip?','video'],
+    ['Tell me about the selfie in your cream-colored outfit.','cream'],
+    ['Which photo shows the white top with raised stripes?','couch'],
+  ];
+  const holdout: [string,string | undefined][] = [
+    ['Find the kitchen selfie with the cat on the white top.','kitchen'],
+    ['Which picture shows red hair while lying on a bed?','bed'],
+    ['Where is the black dog in the bedroom photo?','red'],
+    ['Show your most recent photo.','bed'],
+    ['What is in your latest video?','video'],
+    ['Which post has a phone on a tripod?','pink'],
+    ['Which picture has the white ribbed top on the couch?','couch'],
+    ['Find the photo with the cream sleeveless top.','cream'],
+    ['Where is the black spaghetti-strap top in your photos?','black'],
+    ['Which photo shows the pink lace bra and white ruffled skirt?','pink'],
+    ['Have you posted a photo skiing on a mountain?',undefined],
+    ['Which video shows you sailing a boat?',undefined],
+  ];
+  let previous: string | undefined;
+  let replayCorrect = 0, holdoutCorrect = 0;
+  const replayMisses: number[] = [];
+  try {
+    for (const [index,[q,expected]] of replay.entries()) {
+      const rows = await retrieveContentAwareness(db,{creatorId:'creator',text:q,
+        previousPostId:refersToPreviousAwareness(q) ? previous : undefined});
+      const actual = rows[0]?.postId;
+      if (actual === expected) replayCorrect++;
+      else replayMisses.push(index + 1);
+      previous = actual;
+    }
+    for (const [q,expected] of holdout) {
+      const rows = await retrieveContentAwareness(db,{creatorId:'creator',text:q});
+      if (rows[0]?.postId === expected) holdoutCorrect++;
+    }
+  } finally {
+    if (saved === undefined) delete process.env.GPOINT_CONTENT_VOYAGE_ENABLED;
+    else process.env.GPOINT_CONTENT_VOYAGE_ENABLED = saved;
+  }
+  console.log('ENGLISH_OFFLINE_REPLAY',JSON.stringify({replayCorrect,replayTotal:replay.length,
+    holdoutCorrect,holdoutTotal:holdout.length,replayMisses}));
+  assert.ok(replayCorrect / replay.length >= .9);
+  assert.ok(holdoutCorrect / holdout.length >= .9);
+});
