@@ -1263,3 +1263,14 @@ def test_ordinary_core_api_preserves_worker_proxy_alias_on_default_kamal_network
     hook = (ROOT / ".kamal/hooks/post-app-boot").read_text()
     assert "kamal:gpoint-core-api,gpoint_app:api,shared_internal:" in hook
 
+
+
+def test_content_awareness_voyage_env_is_loaded_by_both_core_api_deploy_variants():
+    for filename in ("deploy.yml", "deploy.eros-api.yml"):
+        config = yaml.safe_load((ROOT / "config" / filename).read_text())
+        servers = config["servers"]
+        path = "/opt/gpoint/env/content-awareness-voyage.env"
+        assert servers["api"]["options"]["env-file"].count(path) == 1
+        for role, server in servers.items():
+            if role != "api":
+                assert path not in server.get("options", {}).get("env-file", [])

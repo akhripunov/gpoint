@@ -68,6 +68,7 @@ servers:
         - /opt/gpoint/env/eros-api.env
         - /opt/gpoint/env/openrouter.env
         - /opt/gpoint/env/smart-import.env
+        - /opt/gpoint/env/content-awareness-voyage.env
         - /opt/gpoint/env/sensitive-detector.env
       volume: /opt/gpoint/layer7-staging/media:/data/media
     proxy:
