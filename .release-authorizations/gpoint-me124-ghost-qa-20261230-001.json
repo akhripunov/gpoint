@@ -1,0 +1,82 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me124-ghost-qa-20261230-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME124_GHOST_QA_RISK_20261230",
+  "owner_task_reference": "OWNER approved release of e4d5c1f45a2fa73d5badd52df6f194b99a26ff98 and subsequently approved the narrowly scoped release infrastructure risk contract for the PostgreSQL QA step. Final approval of the resulting metadata-only candidate SHA is still required.",
+  "task": "ME-124 confirmed ghost handling and mandatory isolated PostgreSQL QA.",
+  "production_baseline_sha": "45a88cb07b61ff027c848d47d5ba8bd4e49fc6e2",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".github/workflows/gpoint-release.yml",
+    ".release-authorizations/gpoint-me124-ghost-qa-20261230-001.json",
+    "apps/api/src/eros-adapter.ts",
+    "apps/api/src/messages.ts",
+    "apps/api/src/points-recovery.ts",
+    "apps/api/src/points-store.ts",
+    "apps/api/test/eros-adapter.test.ts",
+    "apps/api/test/points-policy.test.ts",
+    "apps/api/test/points.integration.test.ts",
+    "apps/miniapp/src/messages-ui.tsx",
+    "packages/contracts/src/index.ts",
+    "packages/gpoint-codex-mcp/patches/README.md",
+    "packages/gpoint-codex-mcp/patches/memory-agent-ghosted.patch",
+    "packages/gpoint-codex-mcp/src/index.ts",
+    "tests/browser-smoke/messages.spec.ts"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact production baseline and complete approved scope before publication and Apply.",
+    "Hosted isolated PostgreSQL Points integration QA must pass before Build and Deploy.",
+    "Canonical immutable Build, protected Deploy and Runtime Verify must pass.",
+    "Keep Eros, Voyage and production database schema unchanged. Do not recover existing reservations or run paid dialogues."
+  ],
+  "exclusions": [
+    "No Eros or Voyage changes, production schema changes, paid dialogues, or recovery of the existing reservation. No other workflow changes."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".github/workflows/gpoint-release.yml",
+        ".release-authorizations/gpoint-me124-ghost-qa-20261230-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "45a88cb07b61ff027c848d47d5ba8bd4e49fc6e2",
+      "risk_description": "Only add the isolated PostgreSQL Points integration test to the existing workspace QA job. Deploy remains dependent on successful Tests and Build; existing protections are unchanged.",
+      "required_gates": [
+        "Verify exact production baseline and complete approved scope before publication and Apply.",
+        "Hosted isolated PostgreSQL Points integration QA must pass before Build and Deploy.",
+        "Canonical immutable Build, protected Deploy and Runtime Verify must pass.",
+        "Keep Eros, Voyage and production database schema unchanged. Do not recover existing reservations or run paid dialogues."
+      ],
+      "backup_plan": "Preserve the existing canonical encrypted backup and verified restore safeguards and previous immutable images. No production DDL is authorized.",
+      "rollback_plan": "On failure before Apply retain current production. For runtime failure use canonical compatible immutable image rollback; preserve production database and financial records. No database downgrade.",
+      "stop_conditions": [
+        "Baseline or scope mismatch, hosted PostgreSQL QA, Build or Runtime Verify failure, or ambiguous/partial Apply. Stop and use canonical recovery for any uncertain Apply."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "e9806187e33cfe3045097d51fb42d983809d2e27124ce280db5387ff87dad448"
+}
