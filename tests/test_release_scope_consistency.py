@@ -52,6 +52,8 @@ def test_every_candidate_path_is_mapped_or_explicitly_non_runtime(candidate_path
 @pytest.mark.parametrize("path", [
     "packages/gpoint-codex-mcp/src/index.ts",
     "packages/gpoint-codex-mcp/test/tools.test.ts",
+    "packages/gpoint-codex-mcp/patches/README.md",
+    "packages/gpoint-codex-mcp/patches/memory-agent-ghosted.patch",
     "services/eros-engine/eros-language-contract.test.mjs",
 ])
 def test_local_mcp_and_response_policy_tests_do_not_select_runtime(tmp_path, path):
@@ -97,6 +99,9 @@ def test_design_evidence_and_local_transport_do_not_select_runtime(tmp_path, pat
     "design/golden/nested/unknown.png",
     "design/references/unknown.png",
     "scripts/unknown-runner.sh",
+    "packages/gpoint-codex-mcp/patches/unknown.patch",
+    "packages/gpoint-codex-mcp/patches/other.md",
+    "packages/gpoint-codex-mcp/patches/nested/memory-agent-ghosted.patch",
 ])
 def test_unrecognized_design_and_transport_paths_stay_fail_closed(tmp_path, path):
     assert not intent._known_non_runtime_path(path)

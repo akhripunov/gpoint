@@ -1,0 +1,87 @@
+{
+  "schema_version": 3,
+  "project": "gpoint",
+  "environment": "production",
+  "authorization_id": "gpoint-me124-mcp-scope-20261230-001",
+  "authorization_mode": "EXACT_SHA",
+  "owner_instruction_scope": "FULL_PRODUCTION_CYCLE",
+  "source_instruction_identifier": "OWNER_ME124_MCP_SCOPE_20261230",
+  "owner_task_reference": "OWNER approved the preceding ME-124 candidate and requested the exact two-file MCP non-runtime classification fix, regression tests and risk contract preparation. Final approval of the new exact SHA is required before publication or deployment.",
+  "task": "ME-124 MCP patch non-runtime classification correction.",
+  "production_baseline_sha": "45a88cb07b61ff027c848d47d5ba8bd4e49fc6e2",
+  "candidate_selection_rule": "OWNER_APPROVAL_OF_EXACT_SHA_REQUIRED",
+  "allowed_paths": [
+    ".github/workflows/gpoint-release.yml",
+    ".release-authorizations/gpoint-me124-ghost-qa-20261230-001.json",
+    ".release-authorizations/gpoint-me124-mcp-scope-20261230-001.json",
+    "apps/api/src/eros-adapter.ts",
+    "apps/api/src/messages.ts",
+    "apps/api/src/points-recovery.ts",
+    "apps/api/src/points-store.ts",
+    "apps/api/test/eros-adapter.test.ts",
+    "apps/api/test/points-policy.test.ts",
+    "apps/api/test/points.integration.test.ts",
+    "apps/miniapp/src/messages-ui.tsx",
+    "packages/contracts/src/index.ts",
+    "packages/gpoint-codex-mcp/patches/README.md",
+    "packages/gpoint-codex-mcp/patches/memory-agent-ghosted.patch",
+    "packages/gpoint-codex-mcp/src/index.ts",
+    "scripts/native_release_intent.py",
+    "tests/browser-smoke/messages.spec.ts",
+    "tests/test_release_scope_consistency.py"
+  ],
+  "allowed_operations": [
+    "integrate",
+    "prepare",
+    "preflight",
+    "deploy",
+    "verify",
+    "publish_evidence"
+  ],
+  "acceptance_criteria": [
+    "Verify exact production baseline, candidate SHA and cumulative scope before publication and Apply.",
+    "Run the full Python release checks and mandatory hosted PostgreSQL Points QA before Build and Deploy.",
+    "Require canonical immutable Build, protected Deploy and Runtime Verify; preserve all existing gates.",
+    "Keep Eros, Voyage and production database schema unchanged. Do not recover existing reservations or run paid dialogues."
+  ],
+  "exclusions": [
+    "No Ghost, Points, Eros, Voyage, PostgreSQL QA or production schema changes in this correction. No paid dialogues or reservation recovery. No publication before final OWNER approval."
+  ],
+  "risk_contracts": {
+    "release_infrastructure": {
+      "allowed_paths": [
+        ".github/workflows/gpoint-release.yml",
+        ".release-authorizations/gpoint-me124-ghost-qa-20261230-001.json",
+        "scripts/native_release_intent.py",
+        ".release-authorizations/gpoint-me124-mcp-scope-20261230-001.json"
+      ],
+      "allowed_operations": [
+        "integrate",
+        "prepare",
+        "preflight",
+        "deploy",
+        "verify",
+        "publish_evidence"
+      ],
+      "baseline_sha": "45a88cb07b61ff027c848d47d5ba8bd4e49fc6e2",
+      "risk_description": "Classify exactly two offline local MCP patch artifacts as non-runtime. Preserve fail-closed handling for all other paths and the previously approved PostgreSQL QA gate.",
+      "required_gates": [
+        "Verify exact production baseline, candidate SHA and cumulative scope before publication and Apply.",
+        "Run the full Python release checks and mandatory hosted PostgreSQL Points QA before Build and Deploy.",
+        "Require canonical immutable Build, protected Deploy and Runtime Verify; preserve all existing gates.",
+        "Keep Eros, Voyage and production database schema unchanged. Do not recover existing reservations or run paid dialogues."
+      ],
+      "backup_plan": "Preserve canonical encrypted backup and restore verification and prior immutable images. No production DDL authorized.",
+      "rollback_plan": "Before Apply retain current production. For runtime failure use canonical compatible immutable image rollback, preserving database and financial records. No database downgrade.",
+      "stop_conditions": [
+        "Stop on baseline or scope mismatch, mandatory test failure, or ambiguous/partial Apply. Use canonical recovery for uncertain Apply."
+      ]
+    }
+  },
+  "preauthorized_commits": [],
+  "preauthorized_paths": [],
+  "state": "ACTIVE",
+  "revoked": false,
+  "consumed": false,
+  "owner_task_commitment_sha256": "2e0df9218443c9d3595dd02046c4a84192d38ca99c8e6cc772eb0fbd1693c907"
+}

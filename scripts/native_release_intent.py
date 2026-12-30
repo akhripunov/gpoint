@@ -68,6 +68,9 @@ KNOWN_NON_RUNTIME_FILES = frozenset({
     "AGENTS.md",
     ".github/filters/native-release.json",
     "packages/db/prisma/production-approved-migrations.json",
+    # Offline Memory Agent patch instructions and patch data; never executed by GPoint.
+    "packages/gpoint-codex-mcp/patches/README.md",
+    "packages/gpoint-codex-mcp/patches/memory-agent-ghosted.patch",
     "scripts/check-kamal-configs.sh",
     "scripts/gpoint-vps-runner.sh",
     "scripts/gpoint-vps-runner.test.mjs",
