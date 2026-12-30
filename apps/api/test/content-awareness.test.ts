@@ -52,20 +52,22 @@ test('retrieval scopes visibility, rejects stale media and reuses a follow-up so
   const row = {postId:'p',mediaAssetId:'m',sourceVersion:awarenessSourceVersion('m','key'),
     description:'A person wears a white dress.',keywords:['white','dress'],
     postMedia:{media,post:{publishedAt:new Date('2026-12-01')}}};
-  let where: any;
+  const queries: any[] = [];
   const db = {contentAwareness:{findMany:async (args: any) => {
-    where = args.where;
+    queries.push(args.where);
     return [row,{...row,postId:'stale',sourceVersion:'changed'},
       {...row,postId:'foreign',postMedia:{...row.postMedia,media:{...media,creatorId:'other'}}}];
   }}} as never;
   const found = await retrieveContentAwareness(db,{creatorId:'creator',text:'¿Y ese vestido?',previousPostId:'p',web:true});
+  const where = queries[0];
   assert.deepEqual(found.map(r => r.postId),['p']);
   assert.equal(where.creatorId,'creator');
   assert.equal(where.postMedia.post.creatorId,'creator');
   assert.equal(where.postMedia.post.status,'PUBLISHED');
   assert.equal(where.postMedia.post.creator.profile.status,'APPROVED');
   assert.ok(where.postMedia.post.OR); // web publication visibility
-  assert.ok(where.OR);
+  assert.equal(where.postMedia.post.id,'p');
+  assert.deepEqual(queries[1].postId,{in:['p']});
   assert.equal(refersToPreviousAwareness('¿Y ese vestido?'),true);
 });
 

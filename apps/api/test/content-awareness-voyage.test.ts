@@ -75,7 +75,8 @@ test('hybrid retrieval revalidates the tenant and skips unnecessary provider cal
     contentAwareness:{findMany:async (args:any)=>{
       assert.equal(args.where.creatorId,'creator');
       assert.equal(args.where.postMedia.post.status,'PUBLISHED');
-      return args.where.OR?.[0]?.mediaAssetId ? [row,{...row,postId:'foreign',postMedia:{...row.postMedia,media:{...media,creatorId:'other'}}}] : firstRows;
+      return args.where.OR?.[0]?.mediaAssetId || args.where.postId?.in
+        ? [row,{...row,postId:'foreign',postMedia:{...row.postMedia,media:{...media,creatorId:'other'}}}] : firstRows;
     }},
     $queryRaw:async()=>[{day:new Date()}],
     $executeRaw:async()=>1,

@@ -1,0 +1,87 @@
+[
+  {
+    "n": 1,
+    "q": "Помнишь фото, где ты поправляешь волосы перед зеркалом? Какое на тебе было платье?",
+    "expected": "video"
+  },
+  {
+    "n": 2,
+    "q": "Which animal was printed on your camisole in the kitchen selfie?",
+    "expected": "kitchen"
+  },
+  {
+    "n": 3,
+    "q": "Was that print a single animal or a repeating pattern? Tell me only what you remember.",
+    "expected": "kitchen"
+  },
+  {
+    "n": 4,
+    "q": "¿De qué color era el perro que aparecía en tu foto del dormitorio?",
+    "expected": "red"
+  },
+  {
+    "n": 5,
+    "q": "Что на тебе было в селфи на диване в белом топе?",
+    "expected": "couch"
+  },
+  {
+    "n": 6,
+    "q": "What held the phone in the photo where you're wearing the pink lace top and white ruffled skirt?",
+    "expected": "pink"
+  },
+  {
+    "n": 7,
+    "q": "Was that photo taken in your bedroom or somewhere else?",
+    "expected": "pink"
+  },
+  {
+    "n": 8,
+    "q": "¿Qué llevabas puesto en la foto de la cama en la que se veía tu pelo rojo?",
+    "expected": "bed"
+  },
+  {
+    "n": 9,
+    "q": "Do you remember what color the shorts were in that bed selfie?",
+    "expected": "bed"
+  },
+  {
+    "n": 11,
+    "q": "I saw your latest reel. What outfit were you wearing in it?",
+    "expected": "video"
+  },
+  {
+    "n": 12,
+    "q": "Was your hair loose or tied up in that video?",
+    "expected": "video"
+  },
+  {
+    "n": 13,
+    "q": "В каком месте ты сделала селфи в чёрном топе на тонких бретелях?",
+    "expected": "black"
+  },
+  {
+    "n": 14,
+    "q": "¿Qué ropa llevabas en tu vídeo más reciente?",
+    "expected": "video"
+  },
+  {
+    "n": 15,
+    "q": "¿Y dónde estabas en ese vídeo?",
+    "expected": "video"
+  },
+  {
+    "n": 16,
+    "q": "What else can you see in the background of that clip?",
+    "expected": "video"
+  },
+  {
+    "n": 18,
+    "q": "Tell me about the selfie in your cream-colored outfit.",
+    "expected": "cream"
+  },
+  {
+    "n": 19,
+    "q": "А на каком фото был белый топ с рельефными полосками?",
+    "expected": "couch"
+  }
+]

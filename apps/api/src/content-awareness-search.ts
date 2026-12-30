@@ -14,7 +14,9 @@ const aliases: string[][] = [
   ['lace','кружево','кружевом','кружевным','кружевным','encaje'],
   ['ruffled','ruffle','оборками','volantes'],
   ['sleeveless','безрукавный','безрукавном','безрукавного','sin mangas'],
-  ['strap','tirantes','бретели','бретельках'],
+  ['strap','tirantes','бретели','бретельках','бретелях','бретель','бретелями','spaghetti'],
+  ['ribbed','рельефный','рельефными','рубчик','рубчиком','acanalado','acanalada'],
+  ['stripe','stripes','полоски','полосками','полосках','rayas'],
   ['hair','волосы','волос','волосами','pelo','cabello'],
   ['hand','рука','рукой','руку','mano'],
   ['watch','smartwatch','часы','часах','запястье','reloj','muñeca'],
@@ -80,7 +82,11 @@ const stop = new Set(('a an the and or of in on at to with for from is was were 
   'на в во с со и или из у ты у тебя твой твоя что где какой какая какого как была был были ' +
   'это этом этой этот этого этому этими ней него том фото фотографии снимок снимке помнишь расскажи цвет последний последнем последняя ' +
   'el la los las un una unos unas de del en con y o que cual donde como tu te ti ese esa eso este esta estos estas ' +
-  'recuerdas recuerda foto fotos imagen video llevabas llevas llevaste era eran estaba color ultimo ultima').split(/\s+/));
+  'recuerdas recuerda foto fotos imagen video llevabas llevas llevaste era eran estaba color ultimo ultima ' +
+  're mas reciente ropa puesto puesta veia habia viste llevaba llevaba que tipo cual donde ' +
+  'перед какое какая какие тебе тобой было была каком каком-то месте сделала сделан сделано ' +
+  'тонких своем своей свои свое этот этой этом этого расскажи помнишь вспомни ' +
+  'saw outfit colored clothing held hold up loose tied else can see only').split(/\s+/));
 const canonical = new Map<string,string>();
 for (const group of aliases) for (const phrase of group) {
   const tokens = words(phrase);
@@ -98,7 +104,8 @@ function stem(s: string) {
 const stemAliases = new Map<string,string>();
 for (const [word, term] of canonical) stemAliases.set(stem(word), term);
 export function searchTerms(value: string): string[] {
-  let text = normalize(value);
+  // The requested attribute is not evidence identifying the publication.
+  let text = normalize(value).replace(/\b(?:which|what) animal (?:was|is) (?:printed|depicted)\b/g, ' ');
   const extra: string[] = [];
   for (const [phrase, term] of phraseAliases) if (text.includes(phrase)) {
     text = text.split(phrase).join(' ');
@@ -179,7 +186,7 @@ export function rankAwareness(rows: AwarenessDocument[], text: string, previousP
 
 // A weak nearest neighbour is not evidence that a publication exists.
 export function isPublicationQuestion(text: string) {
-  return /\b(?:photos?|photographs?|pictures?|pics?|images?|videos?|reels?|posts?|publications?|selfies?|frames?|shots?|snapshots?|portraits?|scenes?)\b|(?:фото|сним[\p{L}]*|кадр[\p{L}]*|изображени[\p{L}]*|видео|рилс|публикаци[\p{L}]*|пост[аеыу]?)|(?:\b(?:fotos?|fotograf[ií]as?|im[aá]gen(?:es)?|v[ií]deos?|publicaci[oó]n(?:es)?|retratos?|escenas?|publicaste|subiste)\b)/iu.test(text);
+  return /\b(?:photos?|photographs?|pictures?|pics?|images?|videos?|reels?|clips?|posts?|publications?|selfies?|frames?|shots?|snapshots?|portraits?|scenes?)\b|(?:фото|селфи|сним[\p{L}]*|кадр[\p{L}]*|изображени[\p{L}]*|видео|рилс|публикаци[\p{L}]*|пост[аеыу]?)|(?:\b(?:fotos?|fotograf[ií]as?|im[aá]gen(?:es)?|v[ií]deos?|publicaci[oó]n(?:es)?|retratos?|escenas?|publicaste|subiste)\b)/iu.test(text);
 }
 export function lexicalEvidence(description: string, keywords: string[], text: string) {
   const query = searchTerms(text).filter(t => !['photo','video','picture','post','image','publication','selfie','wearing','wear'].includes(t));
