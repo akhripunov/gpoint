@@ -142,7 +142,8 @@ export function PremiumCard({ previewState, onInviteFriends, longTimerPreview = 
             {premium.data.status === 'ACTIVE' && <>
               {premium.data.renewalStatus !== 'UNKNOWN' && <button className="gpoint-button gpoint-button-secondary" type="button" disabled={action} onClick={() => void renewal(premium.data!.renewalStatus === 'ON')}>{tr(premium.data.renewalStatus === 'ON' ? 'Cancel renewal' : 'Resume renewal')}</button>}
             </>}
-            {premium.data.status === 'PENDING' && <p role="status">{tr("Payment pending")}</p>}
+            {premium.data.status === 'PENDING' && !(premium.data.plans?.some(plan => plan.purchaseAvailable) ?? premium.data.purchaseAvailable) &&
+              <p role="status">{tr("Payment pending")}</p>}
             {!premium.data.plans && premium.data.status !== 'ACTIVE' && premium.data.purchaseAvailable && premium.data.priceStars !== null && <button className="gpoint-button gpoint-button-primary" type="button" disabled={action} onClick={() => void subscribe('premium-monthly-v1')}>{tr("Subscribe")}</button>}
             {!premium.data.purchaseAvailable && premium.data.status !== 'ACTIVE' && <p>{tr("Purchasing is unavailable.")}</p>}
           </div>}

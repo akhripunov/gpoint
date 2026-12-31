@@ -88,3 +88,34 @@ test('Approved plans show exact Stars and prevent overlapping purchases', async 
   await card.getByRole('button', { name: 'Cancel renewal' }).click();
   await expect(card.getByRole('button', { name: 'Resume renewal' })).toBeVisible();
 });
+
+test('Closing an unpaid invoice leaves both plans available without a pending-payment warning', async ({ page }) => {
+  let accepted = false;
+  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'window.Telegram = { WebApp: { initData: "", initDataUnsafe: {}, ready() {}, openInvoice(url, callback) { callback("cancelled"); } } };'
+  }));
+  await page.route('**/premium/state', route => route.fulfill({ json: {
+    planVersion: 'premium-monthly-v1', priceStars: 499, purchaseAvailable: !accepted, status: 'PENDING',
+    plans: [
+      { id: 'premium-monthly-v1', name: 'GPoint Plus', priceStars: 499, dailyPoints: 50, purchaseAvailable: !accepted },
+      { id: 'gpoint-premium-monthly-v1', name: 'GPoint Premium', priceStars: 999, dailyPoints: 100, purchaseAvailable: !accepted }
+    ]
+  } }));
+  await page.route('**/premium/invoice', route => route.fulfill({ json: { invoiceUrl: 'https://t.me/$test', subscriptionId: 'fixture' } }));
+  await page.goto('/?e2eUserId=991234570');
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
+  const card = page.getByRole('region', { name: 'GPoint Premium' });
+  await card.getByRole('button', { name: 'Explore plans' }).click();
+  await card.getByRole('button', { name: 'Subscribe · 499 Stars' }).click();
+  await expect(card.getByText('Payment canceled.', { exact: true })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Subscribe · 499 Stars' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Subscribe · 999 Stars' })).toBeVisible();
+  await expect(card.getByText('Payment pending', { exact: true })).toHaveCount(0);
+  accepted = true;
+  await page.reload();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
+  await card.getByRole('button', { name: 'Explore plans' }).click();
+  await expect(card.getByText('Payment pending', { exact: true })).toBeVisible();
+  await expect(card.getByRole('button', { name: /Subscribe ·/ })).toHaveCount(0);
+});
