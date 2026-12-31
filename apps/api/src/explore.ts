@@ -1,5 +1,5 @@
 import { BadRequestException, Controller, Get, Headers, Query, UnauthorizedException } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import type { ExploreResponseDTO, ExploreTab } from '../../../packages/contracts/src/index.js';
 import { DISCOVERY_RANKING_CONFIG } from './discovery-ranking.js';
 import { rankForYouCandidates } from './feed-ranking.js';
@@ -9,6 +9,8 @@ import { exploreCreatorDto, exploreProfileMediaUrls } from './explore-dto.js';
 export { exploreCreatorDto } from './explore-dto.js';
 
 const prisma = new PrismaClient();
+// Test personas must remain usable by internal workflows without appearing in Explore.
+const publicDiscoveryFilter = `c.slug NOT LIKE 'me36-synthetic-%' AND c.slug NOT LIKE 'eros-test-%'`;
 const allowedTabs = new Set<ExploreTab>(['new', 'popular', 'trending', 'for-you']);
 const DEFAULT_LIMIT = DISCOVERY_RANKING_CONFIG.defaultLimit;
 const MAX_LIMIT = DISCOVERY_RANKING_CONFIG.maxLimit;
@@ -38,6 +40,7 @@ export async function queryExplore(tab: ExploreTab, limit = DEFAULT_LIMIT, curso
       FROM "Creator" c JOIN "CreatorProfile" cp ON cp."creatorId" = c.id AND cp.status = 'APPROVED'
       LEFT JOIN "TelegramChannel" tc ON tc."creatorId" = c.id AND tc.status = 'CONNECTED'
       LEFT JOIN "Follow" f ON f."creatorId" = c.id LEFT JOIN "ProductEvent" e ON e."creatorId" = c.id LEFT JOIN "VipOffer" v ON v."creatorId" = c.id
+      WHERE ${publicDiscoveryFilter}
       GROUP BY c.id, c.slug, c."displayName", cp.bio, cp."avatarMediaId", cp."coverMediaId", tc.title, tc.username, tc.description
     ) SELECT * FROM ranked ${cursorWhere} ORDER BY score DESC, id ASC LIMIT ${safeLimit + 1}`);
   const page = rows.slice(0, safeLimit);
@@ -90,7 +93,8 @@ export async function queryForYou(userId: string, limit = DEFAULT_LIMIT, cursorV
     LEFT JOIN global_events e ON e."creatorId" = c.id
     LEFT JOIN follows f ON f."creatorId" = c.id
     LEFT JOIN offers o ON o."creatorId" = c.id
-    LEFT JOIN user_events u ON u."creatorId" = c.id`;
+    LEFT JOIN user_events u ON u."creatorId" = c.id
+    WHERE ${Prisma.raw(publicDiscoveryFilter)}`;
   const ranked = rankForYouCandidates(candidates, blockedCreators, hiddenItems, Date.now(), cursor ? Infinity : safeLimit + 1);
   const diversified = ranked;
   const filtered = cursor ? diversified.filter(x => x.score < cursor.score || (x.score === cursor.score && x.id > cursor.id)) : diversified;
