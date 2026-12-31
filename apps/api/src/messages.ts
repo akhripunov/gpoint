@@ -305,6 +305,11 @@ async function authenticatedMessageUser(headers: Record<string, string | undefin
   throw new UnauthorizedException();
 }
 
+export function giftMessagePreview(giftName: string): string {
+  const name = giftName.trim();
+  return /(?:^|\s)gift$/i.test(name) ? name : `${name} gift`;
+}
+
 // A profile gift can arrive before the first Eros session exists.
 async function includeGiftConversations(userId: string, conversations: Awaited<ReturnType<typeof localErosConversations>>) {
   const state = await loadGpointChatState(prisma, userId);
@@ -329,7 +334,7 @@ async function includeGiftConversations(userId: string, conversations: Awaited<R
     if (previous && Date.parse(previous.lastMessageAt) >= at.getTime()) continue;
     const dto = await publicCreator(creator);
     byCreator.set(creator.id, { creator: messageThreadCreatorDto(dto, avatars.get(creator.id) ?? null),
-      lastMessagePreview: gift.reactionStatus === 'READY' && gift.reactionText ? gift.reactionText.slice(0, 240) : gift.giftName + ' gift',
+      lastMessagePreview: gift.reactionStatus === 'READY' && gift.reactionText ? gift.reactionText.slice(0, 240) : giftMessagePreview(gift.giftName),
       lastMessageRole: gift.reactionStatus === 'READY' && gift.reactionText ? 'assistant' : 'user',
       lastMessageAt: at.toISOString(), unreadCount: previous?.unreadCount ?? 0 });
   }

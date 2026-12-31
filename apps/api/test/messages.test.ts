@@ -2,8 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HttpException } from '@nestjs/common';
 import { ErosAdapterError } from '../src/eros-adapter.js';
-import { assertMessageAgeAssurance, mapErosError, MessagesController } from '../src/messages.js';
+import { assertMessageAgeAssurance, giftMessagePreview, mapErosError, MessagesController } from '../src/messages.js';
 import { createSession } from '../src/session.js';
+
+test('gift previews do not repeat the gift suffix', () => {
+  assert.equal(giftMessagePreview('Test gift'), 'Test gift');
+  assert.equal(giftMessagePreview('  Test GIFT  '), 'Test GIFT');
+  assert.equal(giftMessagePreview('Rose'), 'Rose gift');
+  assert.equal(giftMessagePreview('Regift'), 'Regift gift');
+});
 
 test('Eros failures map to stable public codes without exposing internal messages', () => {
   const unavailable = mapErosError(new Error('secret internal detail'));
