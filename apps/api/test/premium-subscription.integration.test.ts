@@ -36,6 +36,10 @@ test('purchase, duplicate, renewal, cancellation, refund preserve free access', 
   assert.equal(invoices.filter(x => x.status === 'fulfilled').length, 2);
   assert.equal(await db.premiumSubscription.count({ where: { userId: user.id } }), 1);
   const order = await db.premiumSubscription.findFirstOrThrow({ where: { userId: user.id } });
+  const resumed = await createPremiumInvoice(db, user.id, BigInt(id), now, api);
+  assert.equal(resumed.subscriptionId, order.id);
+  await assert.rejects(() => createPremiumInvoice(db, user.id, BigInt(id), now, api, 'gpoint-premium-monthly-v1'));
+  assert.equal(await db.premiumSubscription.count({ where: { userId: user.id } }), 1);
   const q = { id: 'query-' + id, telegramUserId: String(id), invoicePayload: order.invoicePayload, currency: 'XTR', totalAmount: 42 };
   assert.equal(await premiumPreCheckout(db, { ...q, totalAmount: 41 }), false);
   assert.equal(await premiumPreCheckout(db, { ...q, telegramUserId: '1' }), false);

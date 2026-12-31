@@ -87,6 +87,21 @@ function isOneTimePilot(order: { invoicePayload: string; planVersion: string; pr
   return order.invoicePayload.startsWith('premium_pilot_') && order.planVersion === PLUS_PLAN && order.priceStars === 1;
 }
 
+// A pending invoice can be resumed for its original terms by createPremiumInvoice.
+// A checkout already accepted by Telegram must wait for reconciliation.
+export function premiumCheckoutOpen(input: {
+  hasActivePeriod: boolean; renewalNeedsCancellation: boolean; plan: string; price: number | null;
+  order: { status: string; planVersion: string; priceStars: number; firstChargeId: string | null } | null;
+}): boolean {
+  if (input.hasActivePeriod || input.renewalNeedsCancellation || input.price === null) return false;
+  const order = input.order;
+  if (order?.status === 'CHECKOUT_PENDING') return false;
+  if (order?.status === 'PENDING') {
+    return !order.firstChargeId && order.planVersion === input.plan && order.priceStars === input.price;
+  }
+  return true;
+}
+
 export async function createPremiumInvoice(db: PrismaClient, userId: string, telegramId: bigint, now = new Date(), api = telegramPremiumApi, plan: string = PLUS_PLAN) {
   const flags = premiumFlags();
   const price = purchasePlanPrice(plan, telegramId.toString());
@@ -339,7 +354,6 @@ export class PremiumController {
     const price = purchasePlanPrice(PLUS_PLAN, user.telegramUserId.toString());
     const renewalNeedsCancellation = !period && !!order?.firstChargeId &&
       (order.renewalStatus === 'ON' || order.renewalStatus === 'UNKNOWN') && !isOneTimePilot(order);
-    const checkoutOpen = !period && !renewalNeedsCancellation && order?.status !== 'PENDING' && order?.status !== 'CHECKOUT_PENDING';
     const plans = ([PLUS_PLAN, PREMIUM_TIER_PLAN] as const).map(id => {
       const checkoutPrice = purchasePlanPrice(id, user.telegramUserId.toString());
       const referencePrice = id === PLUS_PLAN ? PLUS_REFERENCE_STARS : PREMIUM_TIER_STARS;
@@ -347,7 +361,8 @@ export class PremiumController {
         process.env.GPOINT_PAYMENT_PILOT_PRICING === 'true' && checkoutPrice === 1 ? 1 : referencePrice;
       return { id, name: subscriptionPlans[id].name, priceStars: displayPrice,
         dailyPoints: id === PLUS_PLAN ? POINTS_LIMITS.plus : POINTS_LIMITS.premium,
-        purchaseAvailable: checkoutOpen && premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()) && checkoutPrice === displayPrice };
+        purchaseAvailable: premiumCheckoutOpen({ hasActivePeriod: !!period, renewalNeedsCancellation, plan: id, price: checkoutPrice, order }) &&
+          premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()) && checkoutPrice === displayPrice };
     });
     return { supportUrl: paymentSupportUrl(), termsUrl: paymentTermsUrl(), plans, freeDailyPoints: POINTS_LIMITS.free, planVersion: order?.planVersion ?? PREMIUM_PLAN, priceStars: price, subscriptionPriceStars: order?.priceStars ?? null, purchaseAvailable: plans[0].purchaseAvailable,
       renewalNeedsCancellation,

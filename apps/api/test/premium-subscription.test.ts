@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { premiumFlags, premiumInvoiceRequest, PREMIUM_PERIOD } from '../src/premium-subscription.js';
-import { PLUS_PLAN, PRO_PLAN } from '../src/premium-plans.js';
+import { premiumCheckoutOpen, premiumFlags, premiumInvoiceRequest, PREMIUM_PERIOD } from '../src/premium-subscription.js';
+import { PLUS_PLAN, PREMIUM_TIER_PLAN, PRO_PLAN } from '../src/premium-plans.js';
+
+test('only the original unpaid pending plan can be resumed', () => {
+  const input = { hasActivePeriod: false, renewalNeedsCancellation: false, plan: PLUS_PLAN, price: 499,
+    order: { status: 'PENDING', planVersion: PLUS_PLAN, priceStars: 499, firstChargeId: null } };
+  assert.equal(premiumCheckoutOpen(input), true);
+  assert.equal(premiumCheckoutOpen({ ...input, plan: PREMIUM_TIER_PLAN, price: 999 }), false);
+  assert.equal(premiumCheckoutOpen({ ...input, price: 498 }), false);
+  assert.equal(premiumCheckoutOpen({ ...input, order: { ...input.order, firstChargeId: 'charge' } }), false);
+  assert.equal(premiumCheckoutOpen({ ...input, order: { ...input.order, status: 'CHECKOUT_PENDING' } }), false);
+  assert.equal(premiumCheckoutOpen({ ...input, hasActivePeriod: true }), false);
+  assert.equal(premiumCheckoutOpen({ ...input, renewalNeedsCancellation: true }), false);
+  assert.equal(premiumCheckoutOpen({ ...input, price: null }), false);
+  assert.equal(premiumCheckoutOpen({ ...input, order: null }), true);
+});
 
 test('Premium flags fail closed in production, on remote DB, and without price', () => {
   const env = { NODE_ENV: 'test', DATABASE_URL: 'postgresql://localhost/gpoint_test',
