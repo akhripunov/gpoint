@@ -105,3 +105,54 @@ test('latest reel requires a reel publication', async () => {
   }}} as never;
   assert.deepEqual(await retrieveContentAwareness(db,{creatorId:'creator',text:'Show your latest reel'}),[]);
 });
+
+test('previous publication selects the requested type and keeps it for follow-ups in three languages', async () => {
+  const posts = [
+    {id:'older-video', kind:'VIDEO', day:1},
+    {id:'previous-photo', kind:'IMAGE', day:2},
+    {id:'anchor-video', kind:'VIDEO', day:3},
+    {id:'newer-photo', kind:'IMAGE', day:4},
+  ].map(p => ({...p, publishedAt:new Date(Date.UTC(2026, 11, p.day))}));
+  const db = {
+    post:{findFirst:async ({where}:any) => {
+      if (where.id) return posts.find(p => p.id === where.id) ?? null;
+      const [, media, dates] = where.AND;
+      const kind = media.media?.some?.media?.kind;
+      const anchor = dates.OR[0].publishedAt.lt;
+      return posts.filter(p => p.publishedAt < anchor && (!kind || p.kind === kind))
+        .sort((a,b) => +b.publishedAt - +a.publishedAt)[0] ?? null;
+    }},
+    contentAwareness:{findMany:async ({where}:any) => posts.filter(p =>
+      (!where.postId || (typeof where.postId === 'string' ? p.id === where.postId : where.postId.in.includes(p.id))) &&
+      (!where.postMedia?.post?.id || p.id === where.postMedia.post.id) &&
+      (!where.postMedia?.media?.kind || p.kind === where.postMedia.media.kind)
+    ).map(p => ({postId:p.id, mediaAssetId:p.id, description:'Woman takes a selfie in a white dress.',
+      keywords:[], sourceVersion:awarenessSourceVersion(p.id,p.id),
+      postMedia:{media:{id:p.id, kind:p.kind,status:'READY',creatorId:'creator',storageKey:p.id},
+        post:{id:p.id,publishedAt:p.publishedAt,caption:'Caption',type:p.kind}}}))}
+  } as never;
+  const cases: [string,string][] = [
+    ['What was the previous publication before that video?', 'previous-photo'],
+    ['What was the previous photo before that video?', 'previous-photo'],
+    ['What was the previous video before that photo?', 'older-video'],
+    ['Предыдущая публикация перед этим видео', 'previous-photo'],
+    ['Предыдущее фото перед этим видео', 'previous-photo'],
+    ['Предыдущее видео перед этим фото', 'older-video'],
+    ['La publicación anterior a ese vídeo', 'previous-photo'],
+    ['La foto anterior a ese vídeo', 'previous-photo'],
+    ['El vídeo anterior a esa foto', 'older-video'],
+  ];
+  for (const [text, expected] of cases) {
+    const anchor = expected === 'older-video' ? 'previous-photo' : 'anchor-video';
+    const rows = await retrieveContentAwareness(db, {creatorId:'creator',text,previousPostId:anchor});
+    assert.equal(rows[0]?.postId, expected, text);
+    for (const follow of ['What does the caption say?', 'Что написано под фото?', '¿Qué dice la descripción?']) {
+      const next = await retrieveContentAwareness(db, {creatorId:'creator',text:follow,previousPostId:rows[0].postId});
+      assert.equal(next[0]?.postId, expected, follow);
+    }
+  }
+  assert.deepEqual(await retrieveContentAwareness(db, {creatorId:'creator',text:cases[0][0]}), []);
+  assert.deepEqual(await retrieveContentAwareness(db, {
+    creatorId:'creator',text:'Previous photo before that video',previousPostId:'older-video'
+  }), []);
+});

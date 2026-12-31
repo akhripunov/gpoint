@@ -130,12 +130,14 @@ export function latestAwarenessKind(text: string): 'IMAGE' | 'VIDEO' | 'REEL' | 
   if (isPublicationQuestion(text)) return 'POST';
 }
 export function previousPublicationRequest(text: string) {
-  return /\b(?:previous|preceding|prior) (?:publication|post|photo|picture|video|reel)\b|(?:предыдущ[\p{L}]* (?:публикаци[\p{L}]*|пост[\p{L}]*|фото|видео))|(?:publicaci[oó]n anterior)/iu.test(text);
+  return /\b(?:previous|preceding|prior) (?:publication|post|photo|picture|video|reel)\b|предыдущ[\p{L}]* (?:публикаци[\p{L}]*|пост[\p{L}]*|фото|сним[\p{L}]*|видео|ролик[\p{L}]*)|(?:publicaci[oó]n|foto|fotograf[ií]a|v[ií]deo|reel|entrada) anterior|anterior (?:publicaci[oó]n|foto|fotograf[ií]a|v[ií]deo|reel|entrada)/iu.test(text);
 }
 export function refersToPreviousAwareness(text: string) {
-  if (leavesAwarenessTopic(text) || latestAwarenessKind(text) ||
-      /(?:\b(?:another|different|new) (?:photo|video|post|picture|reel)|друг[\p{L}]* (?:фото|видео|пост)|(?:otra|otro) (?:foto|video|vídeo|publicaci[oó]n))/iu.test(text)) return false;
+  if (leavesAwarenessTopic(text)) return false;
   if (previousPublicationRequest(text)) return true;
+  if (/^\s*[¿?]?(?:y\s+)?(?:qu[eé] dice|qu[eé] pone) (?:la |el )?(?:descripci[oó]n|texto|pie de foto)[?¿]?\s*$/iu.test(text)) return true;
+  if (latestAwarenessKind(text) ||
+      /(?:\b(?:another|different|new) (?:photo|video|post|picture|reel)|друг[\p{L}]* (?:фото|видео|пост)|(?:otra|otro) (?:foto|video|vídeo|publicaci[oó]n))/iu.test(text)) return false;
   // Elliptical questions can name the attribute without a pronoun.
   if (/^(?:\s*(?:and|so|а|и)\s+)?(?:what (?:does|did) (?:the |its )?(?:caption|description|text) (?:say|mean)|(?:where|when) (?:was|is) (?:the |this |that )?(?:photo|picture|video|post|reel) (?:taken|filmed|published|shot)|(?:is|was) (?:the |this |that )?(?:post|publication) (?:a )?(?:photo|image|video)|(?:что (?:написано|говорится) (?:в|под) (?:подписи|фото|видео|публикацией)|где (?:снято|сделано) (?:это |это фото|это видео|фото|видео)))/iu.test(text)) return true;
   return /(?:^|[^\p{L}])(?:that|those|it|same|this|это|этого|этому|этом|этой|эту|этот|ней|него|нём|нем|esa|ese|eso|esta|este|misma|mismo|ella)(?=$|[^\p{L}])/iu.test(text)
@@ -281,12 +283,15 @@ async function retrieveTextAwareness(db: PrismaClient, input: {
 }
 
 function requestedMediaKind(input: {text:string; previousPostId?:string; postId?:string}): 'IMAGE' | 'VIDEO' | undefined {
+  if (previousPublicationRequest(input.text)) {
+    // Only the noun paired with "previous" describes the requested post.
+    // A later "before that video" identifies the anchor.
+    if (/\b(?:previous|preceding|prior) (?:photo|picture)\b|предыдущ[\p{L}]* (?:фото|сним[\p{L}]*)|(?:foto|fotograf[ií]a) anterior|anterior (?:foto|fotograf[ií]a)/iu.test(input.text)) return 'IMAGE';
+    if (/\b(?:previous|preceding|prior) (?:video|reel)\b|предыдущ[\p{L}]* (?:видео|ролик[\p{L}]*)|(?:v[ií]deo|reel) anterior|anterior (?:v[ií]deo|reel)/iu.test(input.text)) return 'VIDEO';
+    return undefined;
+  }
   const latest = latestAwarenessKind(input.text);
   if (!input.postId && latest) return latest === 'POST' ? undefined : latest === 'IMAGE' ? 'IMAGE' : 'VIDEO';
-  if (previousPublicationRequest(input.text)) {
-    if (/\b(?:previous|preceding|prior) (?:photo|picture)\b|предыдущ[\p{L}]* фото/iu.test(input.text)) return 'IMAGE';
-    if (/\b(?:previous|preceding|prior) (?:video|reel)\b|предыдущ[\p{L}]* видео/iu.test(input.text)) return 'VIDEO';
-  }
   return input.previousPostId && refersToPreviousAwareness(input.text) ? referenceMediaKind(input.text) : undefined;
 }
 type AwarenessInput = {
