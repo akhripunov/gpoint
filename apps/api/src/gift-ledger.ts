@@ -61,7 +61,7 @@ export async function postGiftLedger(tx: Prisma.TransactionClient, paymentId: st
       { ...common, recipientKind: 'CREATOR', creatorId: order.recipientCreatorId, amountStars: order.creatorStars },
       ...(order.platformStars > 0 ? [{ ...common, recipientKind: 'PLATFORM', creatorId: null, amountStars: order.platformStars }] : []),
     ] });
-    await tx.giftOrder.update({ where: { id: order.id }, data: { deliveryStatus: 'DELIVERED', deliveredAt: at } });
+    await tx.giftOrder.update({ where: { id: order.id }, data: { deliveryStatus: 'DELIVERED', deliveredAt: at, reactionStatus: 'PENDING' } });
     console.info('GIFT_LEDGER_POSTED', { orderId: order.id });
     console.info('GIFT_EVENT_DELIVERED', { orderId: order.id });
   }

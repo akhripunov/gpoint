@@ -149,7 +149,8 @@ test('a ledger failure rolls back payment and reconciliation can recover the con
     source: { type: 'user', transaction_type: 'invoice_payment', invoice_payload: payment.invoicePayload, user: { id: Number(payment.payerTelegramUserId) } } };
   await stars.reconcileTestTransaction(secretHeaders, { transaction });
   assert.equal(await db.giftLedgerEntry.count({ where: { orderId: created.id } }), 2);
-  assert.equal((await gifts.events(headers, creatorId)).items.some(e => e.id === created.id), false);
+  assert.equal((await gifts.events(headers, creatorId)).items.some(e => e.id === created.id), true);
+  assert.equal((await gifts.events(otherHeaders, creatorId)).items.some(e => e.id === created.id), false);
   const tips = await gifts.creatorTips(otherHeaders).catch(() => null);
   assert.equal(tips, null);
 });
@@ -179,4 +180,48 @@ test('refund timeout reconciles Telegram proof without sending a second refund',
     assert.equal(entries.length, 4);
     assert.equal(entries.reduce((sum, e) => sum + e.amountStars, 0), 0);
   } finally { globalThis.fetch = previousFetch; }
+});
+
+test('profile gift produces one durable reaction without changing ledger or exposing other users', { skip: !integration }, async () => {
+  const { loadGiftTrait, processGiftReaction } = await import('../src/gift-awareness.js');
+  const previousFetch = globalThis.fetch;
+  const previousKey = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'local-test-only';
+  let calls = 0;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === 'https://openrouter.ai/api/v1/chat/completions') {
+      calls++;
+      assert.match(String(init?.body), /Heart/);
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'That heart made me smile!' } }] });
+    }
+    return previousFetch(input, init);
+  };
+  try {
+    const created = await gifts.create(headers, { requestId: randomUUID(), recipientCreatorId: creatorId, giftId: 'heart', source: 'profile' });
+    const payment = await db.telegramStarsPayment.findUniqueOrThrow({ where: { id: created.paymentId } });
+    const proof = { updateId: 4, telegramUserId: payment.payerTelegramUserId.toString(), payment: {
+      invoicePayload: payment.invoicePayload, currency: 'XTR', totalAmount: 50, telegramPaymentChargeId: 'charge-' + randomUUID() } };
+    await stars.successfulPayment(secretHeaders, proof);
+    await stars.successfulPayment(secretHeaders, proof);
+    await Promise.all(Array.from({ length: 4 }, () => processGiftReaction(db, created.id)));
+    let order = await db.giftOrder.findUniqueOrThrow({ where: { id: created.id } });
+    for (let i = 0; i < 100 && order.reactionStatus === 'GENERATING'; i++) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+      order = await db.giftOrder.findUniqueOrThrow({ where: { id: created.id } });
+    }
+    assert.equal(calls, 1);
+    assert.equal(order.reactionStatus, 'READY');
+    assert.equal(order.reactionText, 'That heart made me smile!');
+    assert.equal(await db.giftLedgerEntry.count({ where: { orderId: created.id } }), 2);
+    assert.ok((await gifts.events(headers, creatorId)).items.some(e => e.id === created.id && e.reaction?.text === order.reactionText));
+    assert.ok(!(await gifts.events(otherHeaders, creatorId)).items.some(e => e.id === created.id));
+    assert.match((await loadGiftTrait(db, senderId, creatorId, 'TEST'))?.text ?? '', /Heart/);
+    assert.equal(await loadGiftTrait(db, senderId, creatorId, 'PRODUCTION'), undefined);
+    await assert.rejects(() => db.giftOrder.update({ where: { id: created.id }, data: { amountStars: 100 } }));
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = previousKey;
+  }
 });

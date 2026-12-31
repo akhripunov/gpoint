@@ -731,8 +731,8 @@ export class ErosEngineClient {
     clientMessageId: string,
     content: string,
     identity?: { creatorId: string; instanceId: string },
-    options: { memoryScope?: ErosMemoryScope; worldEnrollment?: boolean; contentTrait?: { tag: string; text: string } } = {},
-  ): Promise<{ id: string; text: string; contentTraitInjected?: boolean }> {
+    options: { memoryScope?: ErosMemoryScope; worldEnrollment?: boolean; contentTrait?: { tag: string; text: string }; giftTrait?: { tag: string; text: string } } = {},
+  ): Promise<{ id: string; text: string; contentTraitInjected?: boolean; giftTraitInjected?: boolean }> {
     if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(sessionId) || !UUID_PATTERN.test(clientMessageId) || !content.trim() || content.length > 4_000) {
       throw new ErosAdapterError('eros_request_invalid', 400);
     }
@@ -744,6 +744,9 @@ export class ErosEngineClient {
     if (options.contentTrait && (options.contentTrait.tag !== 'gpoint_content_context' ||
       options.contentTrait.text.length < 1 || options.contentTrait.text.length > 2000 ||
       /[\x00-\x1f\x7f]/.test(options.contentTrait.text))) throw new ErosAdapterError('eros_request_invalid', 400);
+    if (options.giftTrait && (options.giftTrait.tag !== 'gpoint_gift_context' ||
+      options.giftTrait.text.length < 1 || options.giftTrait.text.length > 2000 ||
+      /[\x00-\x1f\x7f]/.test(options.giftTrait.text))) throw new ErosAdapterError('eros_request_invalid', 400);
     const bridgeIdentity = signBridgeIdentity({
       tenantId: this.workerTenantId,
       userId,
@@ -767,7 +770,7 @@ export class ErosEngineClient {
         content,
         client_msg_id: clientMessageId,
         ...(options.memoryScope === undefined ? {} : { memory_scope: options.memoryScope }),
-        prompt_traits: options.contentTrait ? [...GPOINT_EROS_RESPONSE_PROMPT_TRAITS, options.contentTrait] : GPOINT_EROS_RESPONSE_PROMPT_TRAITS,
+        prompt_traits: [...GPOINT_EROS_RESPONSE_PROMPT_TRAITS, ...(options.contentTrait ? [options.contentTrait] : []), ...(options.giftTrait ? [options.giftTrait] : [])],
         audit: { user: bridgeIdentity },
       }, 'text/event-stream');
     if (!response.body) throw new ErosAdapterError('eros_response_invalid');
@@ -782,6 +785,7 @@ export class ErosEngineClient {
     let sawDone = false;
     let sawFinal = false;
     let contentTraitInjected = false;
+    let giftTraitInjected = false;
     let truncatedAttempt = false;
     let ghostDone = false;
     let done = false;
@@ -810,6 +814,8 @@ export class ErosEngineClient {
         if (event.ghost_fallback === true) throw new ErosAdapterError('eros_fallback_response');
       } else if (event.type === 'final') {
         contentTraitInjected = Array.isArray(event.prompt_injected) && event.prompt_injected.includes('gpoint_content_context');
+        giftTraitInjected = Array.isArray(event.prompt_injected) && event.prompt_injected.includes('gpoint_gift_context');
+        if (options.giftTrait && !giftTraitInjected) console.warn('EROS_GIFT_TRAIT_NOT_INJECTED');
         if (options.contentTrait && (!Array.isArray(event.prompt_injected) || !event.prompt_injected.includes('gpoint_content_context'))) console.warn('EROS_CONTENT_TRAIT_NOT_INJECTED');
         if (!sawDone) throw new ErosAdapterError('eros_response_invalid');
         sawFinal = true;
@@ -844,7 +850,7 @@ export class ErosEngineClient {
     }
     const canonicalId = erosMessageUuid(messageId);
     if (!canonicalId) throw new ErosAdapterError('eros_response_invalid');
-    return { id: canonicalId, text, ...(options.contentTrait ? { contentTraitInjected } : {}) };
+    return { id: canonicalId, text, ...(options.contentTrait ? { contentTraitInjected } : {}), ...(options.giftTrait ? { giftTraitInjected } : {}) };
   }
 
   async history(userId: string, sessionId: string, limit = 50, before?: string, around?: string): Promise<ErosHistoryPage> {

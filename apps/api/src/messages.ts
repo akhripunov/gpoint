@@ -1,6 +1,7 @@
 import { withOwnerTestSend } from './owner-test-relationship-reset.js';
 import { contentTrait, noPublicationTrait, refersToPreviousAwareness, retrieveContentAwareness } from './content-awareness.js';
 import { giftPurchaseEnvironment } from './gift-policy.js';
+import { loadGiftTrait } from './gift-awareness.js';
 import { revenueEnabled, stageRevenueExchange, completeRevenueExchange } from './creator-revenue.js';
 import { PRO_PLAN } from './premium-plans.js';
 import { reserveAiBudget, type AiAccessTier } from './ai-cost-control.js';
@@ -108,11 +109,12 @@ async function sendErosMessage(userId: string, creatorId: string, creator: {
       userId, creatorId, postId: previous.postId
     } }).catch(() => undefined);
   }
+  const giftTrait = await loadGiftTrait(prisma, userId, creatorId, productionMonetizationConfigured() ? 'PRODUCTION' : 'TEST').catch(() => undefined);
   let response: Awaited<ReturnType<typeof eros.sendMessage>>;
   try {
     response = await eros.sendMessage(identity.userId, session.sessionId, clientMessageId, text, {
       creatorId: identity.creatorId, instanceId: identity.relationshipId,
-    }, trait ? { contentTrait: trait } : {});
+    }, { ...(trait ? { contentTrait: trait } : {}), ...(giftTrait ? { giftTrait } : {}) });
   } catch (error) {
     if (!(error instanceof ErosGhostedError) ||
         !await confirmedErosGhost(eros, identity.userId, session.sessionId, clientMessageId)) throw error;
@@ -303,6 +305,38 @@ async function authenticatedMessageUser(headers: Record<string, string | undefin
   throw new UnauthorizedException();
 }
 
+// A profile gift can arrive before the first Eros session exists.
+async function includeGiftConversations(userId: string, conversations: Awaited<ReturnType<typeof localErosConversations>>) {
+  const state = await loadGpointChatState(prisma, userId);
+  if (!isGpointMessageAgeEligible(state)) return conversations;
+  const gifts = await prisma.giftOrder.findMany({ where: { senderId: userId, source: 'profile',
+    environment: productionMonetizationConfigured() ? 'PRODUCTION' : 'TEST',
+    deliveryStatus: 'DELIVERED', payment: { status: 'PAID' }, deliveredAt: { not: null } },
+    orderBy: [{ deliveredAt: 'desc' }, { id: 'desc' }], take: 100,
+    select: { recipientCreatorId: true, giftName: true, deliveredAt: true, reactionText: true, reactionAt: true, reactionStatus: true } });
+  if (!gifts.length) return conversations;
+  const latest = new Map<string, typeof gifts[number]>();
+  for (const gift of gifts) if (!latest.has(gift.recipientCreatorId)) latest.set(gift.recipientCreatorId, gift);
+  const creators = await prisma.creator.findMany({ where: { id: { in: [...latest.keys()] }, profile: { status: 'APPROVED', isTestPersona: false } }, include: CREATOR_INCLUDE });
+  const avatars = await connectedTelegramChannelAvatarUrls(creators.map(c => c.id), prisma);
+  const byCreator = new Map(conversations.map(c => [c.creator.id, c]));
+  for (const creator of creators) {
+    if (!await canRouteErosChat(userId, creator)) continue;
+    const gift = latest.get(creator.id)!;
+    const at = gift.reactionStatus === 'READY' && gift.reactionText && gift.reactionAt ? gift.reactionAt : gift.deliveredAt;
+    if (!at) continue;
+    const previous = byCreator.get(creator.id);
+    if (previous && Date.parse(previous.lastMessageAt) >= at.getTime()) continue;
+    const dto = await publicCreator(creator);
+    byCreator.set(creator.id, { creator: messageThreadCreatorDto(dto, avatars.get(creator.id) ?? null),
+      lastMessagePreview: gift.reactionStatus === 'READY' && gift.reactionText ? gift.reactionText.slice(0, 240) : gift.giftName + ' gift',
+      lastMessageRole: gift.reactionStatus === 'READY' && gift.reactionText ? 'assistant' : 'user',
+      lastMessageAt: at.toISOString(), unreadCount: previous?.unreadCount ?? 0 });
+  }
+  return [...byCreator.values()].sort((a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt));
+}
+
+
 async function findApprovedCreator(id: string, userId: string, testPersonaManagement = false) {
   const creator = await prisma.creator.findFirst({
     where: { id, OR: [{ profile: { status: 'APPROVED', isTestPersona: false } }, { profile: { status: 'DRAFT', isTestPersona: true }, owners: { some: { userId } } }] },
@@ -411,7 +445,10 @@ export class MessagesController {
   async inbox(@Headers() headers: Record<string, string | undefined>, @Query('cursor') _cursor?: string) {
     const userId = authenticatedUser(headers);
     if (!gpointChatPolicyCreator(userId)) return { items: [], nextCursor: null };
-    try { return { items: await localErosConversations(userId), nextCursor: null }; }
+    try {
+      const conversations = await localErosConversations(userId);
+      return { items: await includeGiftConversations(userId, conversations).catch(() => conversations), nextCursor: null };
+    }
     catch (error) { if (error instanceof HttpException) throw error; throw mapErosError(error); }
   }
 

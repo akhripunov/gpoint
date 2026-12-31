@@ -109,7 +109,7 @@ export const creatorAnalytics=()=>request<any>('/creator/me/analytics');
 export const creatorEarnings=()=>request<CreatorEarningsSummaryDTO>('/creator/me/earnings');
 export type GiftCatalogItem={id:string;iconId:string;name:string;amountStars:number|null;available:boolean;sortOrder:number;priceVersion:string};
 export type GiftOrderDTO={id:string;paymentId:string;giftId:string;giftName:string;amountStars:number;status:string;deliveryStatus:string;invoiceUrl:string|null;createdAt:string;environment:'TEST'|'PRODUCTION'};
-export type GiftEventDTO={id:string;giftId:string;giftName:string;amountStars:number;occurredAt:string;status:'confirmed'|'refunded'};
+export type GiftEventDTO={id:string;giftId:string;giftName:string;amountStars:number;occurredAt:string;status:'confirmed'|'refunded';reactionPending?:boolean;reaction?:{text:string;occurredAt:string}};
 export type GiftTipsDTO={environment:'TEST'|'PRODUCTION';thisMonthStars:number;lifetimeStars:number;withdrawableStars:null;giftsReceived:number;uniqueSupporters:number;averageGiftValue:number|null;received:{id:string;giftId:string;giftName:string;amountStars:number;creatorStars:number;occurredAt:string;status:string}[];items:{id:string;operation:string;amountStars:number;occurredAt:string}[];nextCursor:string|null};
 export const giftCatalog=()=>request<{environment:'TEST'|'PRODUCTION';supportUrl?:string|null;termsUrl?:string|null;maxStars:number;stepStars:number;items:GiftCatalogItem[]}>('/gifts/catalog');
 export const createGiftOrder=(body:{requestId:string;recipientCreatorId:string;giftId:string;customAmount?:number;source:'chat'|'profile'})=>request<GiftOrderDTO>('/gifts/orders',{method:'POST',body:JSON.stringify(body)});

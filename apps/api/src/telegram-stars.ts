@@ -5,6 +5,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { resolveVerifiedTelegramTestSession } from './session.js';
 import { giftOrderAuthorized, giftPurchaseEnvironment } from './gift-policy.js';
 import { GIFT_PILOT_CONTRACT, postGiftLedger } from './gift-ledger.js';
+import { processGiftReaction } from './gift-awareness.js';
 
 const prisma = new PrismaClient();
 const TEST_AMOUNT_STARS = 1;
@@ -298,6 +299,12 @@ async function recordSuccessfulPayment(input: { updateId: number; telegramUserId
     const current = await prisma.telegramStarsPayment.findUnique({ where: { id: order.id } });
     if (current && ['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(current.status) && current.telegramPaymentChargeId === input.payment.telegramPaymentChargeId) return { status: current.status, duplicate: true };
     throw new ConflictException('Payment order changed');
+  }
+  // Payment and delivery are already committed. Generation cannot delay their acknowledgement.
+  if (order.invoicePayload.startsWith('gift_')) {
+    void prisma.giftOrder.findUnique({ where: { paymentId: order.id }, select: { id: true } })
+      .then(gift => gift ? processGiftReaction(prisma, gift.id) : undefined)
+      .catch(() => console.warn('GIFT_REACTION_START_FAILED'));
   }
   console.info('GIFT_PAYMENT_CONFIRMED', { paymentId: order.id });
   return { status: 'PAID', duplicate: false };

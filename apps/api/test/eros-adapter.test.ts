@@ -1072,3 +1072,27 @@ test('native terminal ghost accepts omitted ghost_fallback without accepting inc
   frames.pop();
   await assert.rejects(send(),/eros_response_invalid/);
 });
+
+test('gift and content traits travel together and report the native injection result', async () => {
+  const user = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc0';
+  const session = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc1';
+  const message = '7f43ff08-7bf9-5647-9dc2-bb4a46f8edc2';
+  let body: { prompt_traits: { tag: string; text: string }[] } | undefined;
+  let tags = ['gpoint_content_context', 'gpoint_gift_context'];
+  const client = new ErosEngineClient({ baseUrl: 'http://eros:8080', jwtSecret: 'unit-test-eros-jwt-secret-at-least-32-bytes',
+    ...bridgeTestOptions, fetchImpl: async (_input, init = {}) => {
+      body = JSON.parse(String(init.body));
+      return new Response([{ type: 'meta', message_id: message, action_type: 'reply' }, { type: 'delta', content: 'Thanks.' },
+        { type: 'done' }, { type: 'final', prompt_injected: tags }].map(event => `data: ${JSON.stringify(event)}\n\n`).join(''));
+    } });
+  const options = { worldEnrollment: false, contentTrait: { tag: 'gpoint_content_context', text: 'Photo.' },
+    giftTrait: { tag: 'gpoint_gift_context', text: 'Rose.' } };
+  const result = await client.sendMessage(user, session, message, 'What did I send?', bridgeTestIdentity, options);
+  assert.equal(result.contentTraitInjected, true);
+  assert.equal(result.giftTraitInjected, true);
+  assert.deepEqual(body?.prompt_traits.slice(-2).map(t => t.tag), tags);
+  tags = ['gpoint_content_context'];
+  assert.equal((await client.sendMessage(user, session, message, 'What did I send?', bridgeTestIdentity, options)).giftTraitInjected, false);
+  await assert.rejects(client.sendMessage(user, session, message, 'Hello', bridgeTestIdentity,
+    { ...options, giftTrait: { tag: 'gpoint_gift_context', text: 'bad\ntext' } }), /eros_request_invalid/);
+});

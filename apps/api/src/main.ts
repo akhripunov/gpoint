@@ -16,6 +16,7 @@ import { recoverPoints } from './points-recovery.js';
 import { pointsPolicyApproved } from './points-policy.js';
 import { Controller, Get, Module } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { startGiftReactionRecovery } from './gift-awareness.js';
 import { initializePublicLaunch } from './public-launch.js';
 import { referralFlags } from './user-referral-policy.js';
 import { mediaOptimizationStatus } from './media-delivery.js';
@@ -159,6 +160,11 @@ export async function bootstrap(options: { isolatedMonetizationTest?: boolean } 
     run();
     const timer = setInterval(run, 60_000); timer.unref();
     cleanup.push(async () => { clearInterval(timer); await db.$disconnect(); });
+  }
+  if (!options.isolatedMonetizationTest) {
+    const db = new PrismaClient();
+    const stop = startGiftReactionRecovery(db);
+    cleanup.push(async () => { stop(); await db.$disconnect(); });
   }
   serving = true;
   if (!options.isolatedMonetizationTest) { startErosGenomeProvisioning(); startTelegramChannelMetadataSync(); startSmartImportScheduler(); }

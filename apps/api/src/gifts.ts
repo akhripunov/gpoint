@@ -161,14 +161,17 @@ export class GiftsController {
   async events(@Headers() headers: Record<string, string | undefined>, @Query('creatorId') creatorId?: string, @Query('cursor') cursor?: string) {
     const user = await giftUser(headers);
     if (!creatorId) throw new BadRequestException('Creator required');
-    const orders = await prisma.giftOrder.findMany({ where: { senderId: user.id, recipientCreatorId: creatorId, source: 'chat',
+    const orders = await prisma.giftOrder.findMany({ where: { senderId: user.id, recipientCreatorId: creatorId,
       environment: productionMonetizationConfigured() ? 'PRODUCTION' : 'TEST', deliveryStatus: { in: ['DELIVERED', 'REFUNDED'] } },
       orderBy: [{ deliveredAt: 'desc' }, { id: 'desc' }], take: 51,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      select: { id: true, giftId: true, giftName: true, amountStars: true, deliveredAt: true, deliveryStatus: true } });
+      select: { id: true, giftId: true, giftName: true, amountStars: true, deliveredAt: true, deliveryStatus: true, reactionStatus: true, reactionText: true, reactionAt: true } });
     const page = orders.slice(0, 50);
     return { items: page.map(o => ({ id: o.id, giftId: o.giftId, giftName: o.giftName, amountStars: o.amountStars,
-      occurredAt: o.deliveredAt?.toISOString(), status: o.deliveryStatus === 'REFUNDED' ? 'refunded' : 'confirmed' })),
+      occurredAt: o.deliveredAt?.toISOString(), status: o.deliveryStatus === 'REFUNDED' ? 'refunded' : 'confirmed',
+      reactionPending: o.deliveryStatus === 'DELIVERED' && ['PENDING', 'GENERATING'].includes(o.reactionStatus ?? ''),
+      ...(o.deliveryStatus === 'DELIVERED' && o.reactionStatus === 'READY' && o.reactionText && o.reactionAt
+        ? { reaction: { text: o.reactionText, occurredAt: o.reactionAt.toISOString() } } : {}) })),
       nextCursor: orders.length > 50 ? page.at(-1)!.id : null };
   }
 

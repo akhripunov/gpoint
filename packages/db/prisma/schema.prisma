@@ -664,6 +664,9 @@ model GiftOrder {
   deliveryStatus String @default("PENDING")
   createdAt DateTime @default(now())
   deliveredAt DateTime?
+  reactionStatus String?
+  reactionText String?
+  reactionAt DateTime?
   payment TelegramStarsPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   entries GiftLedgerEntry[]
   receipt GiftReceipt?

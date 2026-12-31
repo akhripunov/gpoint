@@ -113,6 +113,7 @@ function ModelChatContent({ slug, postId, back, openProfile, active = true, from
     initialPageParam: undefined as string | undefined, getNextPageParam: page => page.nextCursor ?? undefined,
     enabled: Boolean(active && visible && creatorId && canSendGift && state.data?.giftTestEnabled && state.data.enabled && !state.data.ageAssuranceRequired),
     retry: false,
+    refetchInterval: query => query.state.data?.pages.some(page => page.items.some(gift => gift.reactionPending)) ? 3000 : false,
   });
   const history = useInfiniteQuery({
     queryKey: ["creator-messages", creatorId],
@@ -287,6 +288,7 @@ function ModelChatContent({ slug, postId, back, openProfile, active = true, from
   const giftItems = gifts.data?.pages.flatMap(page => page.items) ?? [];
   const giftById = new Map(giftItems.map(gift => [gift.id, gift]));
   for (const gift of giftItems) runtimeMessages.push({ id: gift.id, role: "user", content: `${gift.giftName} gift`, createdAt: new Date(gift.occurredAt) });
+  for (const gift of giftItems) if (gift.reaction) runtimeMessages.push({ id: "gift-reaction:" + gift.id, role: "assistant", content: gift.reaction.text, createdAt: new Date(gift.reaction.occurredAt) });
   if (giftItems.length) runtimeMessages.sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
   // Development-only event participates in the same assistant-ui timeline as messages.
   const giftFixtureId = "gift-event-visual-fixture";
