@@ -28,6 +28,26 @@ after(async () => {
   await db.$disconnect();
   if (admin) { try { if (created) await admin.$executeRawUnsafe('DROP DATABASE "' + name + '" WITH (FORCE)'); } finally { await admin.$disconnect(); } }
 });
+test('switching an unaccepted invoice invalidates the old payload and protects an accepted checkout', async () => {
+  const payer = randomInt(1000000000, 2000000000);
+  process.env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS = String(payer);
+  try {
+    const now = new Date();
+    const user = await registerVerifiedTelegram(db, { id: payer }, undefined, now);
+    const api = async () => 'https://t.me/$test';
+    const first = await createPremiumInvoice(db, user.id, BigInt(payer), now, api);
+    const old = await db.premiumSubscription.findUniqueOrThrow({ where: { id: first.subscriptionId } });
+    const second = await createPremiumInvoice(db, user.id, BigInt(payer), now, api, 'gpoint-premium-monthly-v1');
+    const next = await db.premiumSubscription.findUniqueOrThrow({ where: { id: second.subscriptionId } });
+    assert.notEqual(old.id, next.id);
+    assert.equal((await db.premiumSubscription.findUniqueOrThrow({ where: { id: old.id } })).status, 'EXPIRED');
+    const query = { id: 'switch-' + payer, telegramUserId: String(payer), invoicePayload: old.invoicePayload, currency: 'XTR', totalAmount: old.priceStars };
+    assert.equal(await premiumPreCheckout(db, query), false);
+    assert.equal(await premiumPreCheckout(db, { ...query, invoicePayload: next.invoicePayload, totalAmount: next.priceStars }), true);
+    await assert.rejects(() => createPremiumInvoice(db, user.id, BigInt(payer), now, api));
+    assert.equal(await db.telegramStarsPayment.count({ where: { userId: user.id } }), 1);
+  } finally { process.env.GPOINT_TELEGRAM_STARS_TEST_USER_IDS = String(id); }
+});
 test('purchase, duplicate, renewal, cancellation, refund preserve free access', async () => {
   const now = new Date();
   const user = await registerVerifiedTelegram(db, { id }, undefined, now);
@@ -38,7 +58,7 @@ test('purchase, duplicate, renewal, cancellation, refund preserve free access', 
   const order = await db.premiumSubscription.findFirstOrThrow({ where: { userId: user.id } });
   const resumed = await createPremiumInvoice(db, user.id, BigInt(id), now, api);
   assert.equal(resumed.subscriptionId, order.id);
-  await assert.rejects(() => createPremiumInvoice(db, user.id, BigInt(id), now, api, 'gpoint-premium-monthly-v1'));
+  await assert.rejects(() => createPremiumInvoice(db, user.id, BigInt(id), now, api, 'invalid-plan'));
   assert.equal(await db.premiumSubscription.count({ where: { userId: user.id } }), 1);
   const q = { id: 'query-' + id, telegramUserId: String(id), invoicePayload: order.invoicePayload, currency: 'XTR', totalAmount: 42 };
   assert.equal(await premiumPreCheckout(db, { ...q, totalAmount: 41 }), false);

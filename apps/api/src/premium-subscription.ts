@@ -87,17 +87,17 @@ function isOneTimePilot(order: { invoicePayload: string; planVersion: string; pr
   return order.invoicePayload.startsWith('premium_pilot_') && order.planVersion === PLUS_PLAN && order.priceStars === 1;
 }
 
-// A pending invoice can be resumed for its original terms by createPremiumInvoice.
-// A checkout already accepted by Telegram must wait for reconciliation.
+// An unaccepted invoice can be replaced. An accepted checkout must be reconciled.
 export function premiumCheckoutOpen(input: {
   hasActivePeriod: boolean; renewalNeedsCancellation: boolean; plan: string; price: number | null;
+  hasPendingPayment?: boolean;
   order: { status: string; planVersion: string; priceStars: number; firstChargeId: string | null } | null;
 }): boolean {
-  if (input.hasActivePeriod || input.renewalNeedsCancellation || input.price === null) return false;
+  if (input.hasActivePeriod || input.renewalNeedsCancellation || input.hasPendingPayment || input.price === null) return false;
   const order = input.order;
   if (order?.status === 'CHECKOUT_PENDING') return false;
   if (order?.status === 'PENDING') {
-    return !order.firstChargeId && order.planVersion === input.plan && order.priceStars === input.price;
+    return !order.firstChargeId;
   }
   return true;
 }
@@ -117,10 +117,16 @@ export async function createPremiumInvoice(db: PrismaClient, userId: string, tel
       periods: { none: { refundedAt: null, endsAt: { gt: now } } } }, data: { status: 'EXPIRED' } });
     const current = await tx.premiumSubscription.findFirst({ where: { userId, status: { in: ['PENDING','CHECKOUT_PENDING','ACTIVE','CANCELLED'] } } });
     if (current?.status === 'PENDING') {
-      if (current.planVersion !== plan || current.priceStars !== price) throw new ConflictException('Pending invoice terms differ');
-      return current;
+      const payment = await tx.telegramStarsPayment.findUnique({ where: { invoicePayload: current.invoicePayload } });
+      const periods = await tx.premiumSubscriptionPeriod.count({ where: { subscriptionId: current.id } });
+      if (current.firstChargeId || payment || periods) throw new ConflictException('Payment requires reconciliation');
+      if (current.planVersion === plan && current.priceStars === price) return current;
+      // The old payload is no longer accepted by pre-checkout. Both operations
+      // serialize with pre-checkout so an accepted payment cannot be replaced.
+      await tx.premiumSubscription.update({ where: { id: current.id }, data: { status: 'EXPIRED' } });
+    } else if (current) {
+      throw new ConflictException('Premium subscription already exists');
     }
-    if (current) throw new ConflictException('Premium subscription already exists');
     if (price === 1 && productionMonetizationConfigured() &&
         await tx.premiumSubscription.findFirst({ where: { userId, planVersion: PLUS_PLAN, priceStars: 1 } })) {
       throw new ConflictException('Payment pilot subscription already used');
@@ -347,7 +353,10 @@ export class PremiumController {
   @Get('state') async state(@Headers() headers: Record<string, string | undefined>) {
     const user = await this.user(headers);
     const order = await db.premiumSubscription.findFirst({ where: { userId: user.id }, orderBy: { createdAt: 'desc' },
-      include: { periods: { where: { refundedAt: null }, orderBy: { endsAt: 'desc' } } } });
+      include: { periods: { where: { refundedAt: null }, orderBy: { endsAt: 'desc' } }, _count: { select: { periods: true } } } });
+    const pendingPayment = order?.status === 'PENDING' ? await db.telegramStarsPayment.findUnique({
+      where: { invoicePayload: order.invoicePayload }, select: { id: true } }) : null;
+    const hasPendingPayment = !!pendingPayment || (order?.status === 'PENDING' && order._count.periods > 0);
     const now = new Date();
     const period = order?.periods.find(p => p.startsAt <= now && p.endsAt > now);
     const end = period?.endsAt ?? order?.periods[0]?.endsAt;
@@ -361,7 +370,7 @@ export class PremiumController {
         process.env.GPOINT_PAYMENT_PILOT_PRICING === 'true' && checkoutPrice === 1 ? 1 : referencePrice;
       return { id, name: subscriptionPlans[id].name, priceStars: displayPrice,
         dailyPoints: id === PLUS_PLAN ? POINTS_LIMITS.plus : POINTS_LIMITS.premium,
-        purchaseAvailable: premiumCheckoutOpen({ hasActivePeriod: !!period, renewalNeedsCancellation, plan: id, price: checkoutPrice, order }) &&
+        purchaseAvailable: premiumCheckoutOpen({ hasActivePeriod: !!period, renewalNeedsCancellation, hasPendingPayment, plan: id, price: checkoutPrice, order }) &&
           premiumFlags().purchase && premiumUserAllowed(user.telegramUserId.toString()) && checkoutPrice === displayPrice };
     });
     return { supportUrl: paymentSupportUrl(), termsUrl: paymentTermsUrl(), plans, freeDailyPoints: POINTS_LIMITS.free, planVersion: order?.planVersion ?? PREMIUM_PLAN, priceStars: price, subscriptionPriceStars: order?.priceStars ?? null, purchaseAvailable: plans[0].purchaseAvailable,
