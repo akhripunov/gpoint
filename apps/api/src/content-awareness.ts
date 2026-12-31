@@ -135,6 +135,10 @@ export function previousPublicationRequest(text: string) {
 export function refersToPreviousAwareness(text: string) {
   if (leavesAwarenessTopic(text)) return false;
   if (previousPublicationRequest(text)) return true;
+  // Possessive references to a publication attribute resolve to the current
+  // post. Do not treat arbitrary uses of "its" or "su" as publication queries.
+  if (/(?:\b(?:its|that (?:post|photo|video)'s)\s+(?:(?:original|published)\s+)?(?:caption|description|text|title)\b|\bsu\s+(?:descripci[oó]n|pie de foto|texto original)\b|(?:её|ее|его)\s+(?:(?:оригинальн[\p{L}]*|исходн[\p{L}]*)\s+)?(?:подпис[ьи][\p{L}]*|описани[\p{L}]*|текст))/iu.test(text) &&
+      !latestAwarenessKind(text)) return true;
   if (/^\s*[¿?]?(?:y\s+)?(?:qu[eé] dice|qu[eé] pone) (?:la |el )?(?:descripci[oó]n|texto|pie de foto)[?¿]?\s*$/iu.test(text)) return true;
   if (latestAwarenessKind(text) ||
       /(?:\b(?:another|different|new) (?:photo|video|post|picture|reel)|друг[\p{L}]* (?:фото|видео|пост)|(?:otra|otro) (?:foto|video|vídeo|publicaci[oó]n))/iu.test(text)) return false;

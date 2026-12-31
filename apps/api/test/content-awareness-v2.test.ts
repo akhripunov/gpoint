@@ -56,6 +56,24 @@ test('a follow-up retrieves every distinct safe media description of the confirm
 test('an explicit topic switch does not refer to an old publication', () => {
   assert.equal(refersToPreviousAwareness("Let's leave the photos aside. What music do you like?"),false);
 });
+test('possessive caption questions preserve the confirmed post and abstain without it', async () => {
+  const questions = [
+    'Can you quote its original caption and say what you cannot verify?',
+    'What does its caption say?',
+    'Что написано в её оригинальной подписи?',
+    '¿Qué dice su descripción?'
+  ];
+  for (const text of questions) {
+    assert.equal(refersToPreviousAwareness(text), true, text);
+    const rows = await retrieveContentAwareness(database(), {creatorId:'creator',text,previousPostId:'bed'});
+    assert.deepEqual([...new Set(rows.map(row => row.postId))], ['bed'], text);
+    const absent = await retrieveContentAwareness(database(), {creatorId:'creator',text});
+    assert.deepEqual(absent, [], text);
+    assert.match(noPublicationTrait(text, absent)!.text, /No verified publication match/);
+  }
+  assert.equal(refersToPreviousAwareness('How is its battery life?'), false);
+  assert.equal(refersToPreviousAwareness('Show your latest photo and its caption'), false);
+});
 test('elliptical caption and location questions keep the selected publication', async () => {
   for (const text of ['What does the caption say?', 'Where was the photo taken?']) {
     assert.equal(refersToPreviousAwareness(text), true);
