@@ -455,6 +455,36 @@ jobs:
             cd "$source_dir"
             export CARGO_INCREMENTAL=0 CARGO_PROFILE_TEST_DEBUG=0
             cargo test --locked -p eros-engine-server repetition::tests::
+            # Validate the unchanged production configuration using the target
+            # upstream's own boot validators. This test makes no model calls.
+            export GPOINT_EROS_CONFIG="$GITHUB_WORKSPACE/services/eros-engine/eros-production-model-config.toml"
+            cat >> crates/eros-engine-llm/src/model_config.rs <<'RUST_CONFIG_CHECK'
+          #[cfg(test)]
+          mod gpoint_production_config_check {
+              use super::ModelConfig;
+              #[test]
+              fn validates_without_model_calls() {
+                  let path = std::env::var("GPOINT_EROS_CONFIG").unwrap();
+                  let cfg = ModelConfig::from_toml_file(std::path::Path::new(&path)).unwrap();
+                  macro_rules! gate {
+                      ($($method:ident),+ $(,)?) => { $(cfg.$method().unwrap();)+ };
+                  }
+                  gate!(validate_affinity_prompt_unset, validate_prompt_variants,
+                      validate_extraction_prompts, validate_view_extraction, validate_auto_bio,
+                      validate_voice_model, validate_speech_model,
+                      validate_tier_blocks, validate_group_blocks, validate_event_script,
+                      validate_sampling, validate_tones, validate_styles, validate_reaction,
+                      validate_pde, validate_timeouts, validate_history_rows, validate_recall_floors,
+                      validate_recall_domains, validate_recall_chance, validate_removed_tasks,
+                      validate_group_director_prompt);
+                  cfg.validate_providers_with(|_| Some("synthetic-test-key".into())).unwrap();
+                  cfg.validate_world_prompts(true, true).unwrap();
+                  cfg.validate_thread_comments().unwrap();
+                  cfg.compile_output_regex().unwrap();
+              }
+          }
+          RUST_CONFIG_CHECK
+            cargo test --locked -p eros-engine-llm gpoint_production_config_check:: -- --nocapture
           )
           echo "EROS_ENGLISH_REGRESSION=PASS UPSTREAM=$EROS_UPSTREAM_SHA PATCH=$EROS_PATCH_SET" >> "$GITHUB_STEP_SUMMARY"
       - name: Select exact immutable image version
@@ -1441,7 +1471,7 @@ jobs:
           # v3.3 and v3.4 transitions stop the old server before the full backup
           # and any schema migration. Never stop an unverified role.
           target_upstream="$(cat services/eros-engine/upstream.sha)"
-          if [[ ( "$target_upstream" == 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 || "$target_upstream" == d164ced0509e2ade0c9086d80ec78bcbee4cb6b9 ) && "$EROS_INSTALLED" == true ]]; then
+          if [[ ( "$target_upstream" == 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 || "$target_upstream" == d164ced0509e2ade0c9086d80ec78bcbee4cb6b9 || "$target_upstream" == 6c5c572c7ebf69ab945935580c40d7cfde5f4a09 ) && "$EROS_INSTALLED" == true ]]; then
             [[ "$EROS_VERSION" =~ ^[0-9a-f]{40}-[0-9]+-[0-9]+$ ]]
             test "${EROS_VERSION%%-*}" = "$EROS_SOURCE_SHA"
             # Keep the exact old configuration beside the protected Eros backup.
@@ -1473,6 +1503,10 @@ jobs:
               case "$target_upstream" in
                 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1) test "$old_upstream" = a829848d99fec031979fb767088e9e6984e13295 ;;
                 d164ced0509e2ade0c9086d80ec78bcbee4cb6b9) test "$old_upstream" = 64a81b0c9f26ca5a48ff9cc015c4ab70543498f1 ;;
+                6c5c572c7ebf69ab945935580c40d7cfde5f4a09)
+                  test "$old_upstream" = d164ced0509e2ade0c9086d80ec78bcbee4cb6b9
+                  ssh -T "root@${GPOINT_PRODUCTION_HOST}" env DOCKER_CONFIG="$remote_docker_config" docker pull --platform linux/amd64 ghcr.io/etherfunlab/eros-engine@sha256:2dfc0ff0985b28889197930cd21995eeb62bcb83e024f68d6fbd14af7a75a054
+                  ;;
                 *) exit 1 ;;
               esac
               ssh -T "root@${GPOINT_PRODUCTION_HOST}" bash -s -- gpoint-eros-pilot-engine "$EROS_VERSION" "$EROS_SOURCE_SHA" \

@@ -113,3 +113,5 @@ The patch SHA-256 remains
 ## v3.4 compatibility
 
 The official v3.4 source accepts patch 0005 unchanged; the native Rust regression gate runs on the pinned source before Build.
+
+The official v3.5.1 source accepts patch 0005 unchanged. The hosted Rust regression and native E2E remain mandatory.

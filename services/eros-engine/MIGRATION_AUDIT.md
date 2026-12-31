@@ -1,3 +1,24 @@
+# Eros v3.4 → v3.5.1
+
+The native migrator first runs the official v3.4.2 image pinned by digest
+and verifies the exact 0,110,111,112 ledger. The candidate then folds the
+baseline and applies 113 and 114. Target ledger: 0,113,114; SHA-256
+`67dba51e7464528208676d2327471caca778e95002e0a04f3535932ff45be1e1`.
+The original ledger SHA-256 is
+`c95e0113980d9828c09c0bec251701e7822fbceee4c4a5a3c57439e72ec18a71`.
+All entries are checked against the official SQL files' SHA-384.
+
+The verified Eros role is stopped before the encrypted backup. The native
+pipeline restores and rehearses both stages on an isolated database, checks
+existing table counts, then applies the same stages to the dedicated Eros
+database. No SQL downgrade or ledger unfolding is supported. Recovery uses
+the verified Eros-only backup and matching old image and configuration.
+Event Scriptwriter and World Town Posts remain unconfigured; existing cards
+are retained without phases. See upstream migration guides
+`v3-4-2-her-asks-style-text-and-the-world-reads.md`,
+`v3-5-migration-baseline.md`, `v3-5-event-scriptwriter.md`,
+`v3-5-card-2-0-phases.md` and `v3-5-1-world-town-posts.md`.
+
 # Eros v3.3.2 → v3.4 release migration
 
 Official v3.4 commits a ledger-only fold through 109, then applies 0110

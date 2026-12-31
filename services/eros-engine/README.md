@@ -2,8 +2,8 @@
 
 ## Upstream and patch policy
 
-Use the official `etherfunlab/eros-engine` v3.4 source at
-`d164ced0509e2ade0c9086d80ec78bcbee4cb6b9` as the immutable base. Keep that
+Use the official `etherfunlab/eros-engine` v3.5.1 source at
+`6c5c572c7ebf69ab945935580c40d7cfde5f4a09` as the immutable base. Keep that
 upstream repository unchanged and do not create a fork. For V10.10 only, the
 existing GPoint Native Release Build applies
 [`patches/0005-english-noise-cancellation.patch`](patches/0005-english-noise-cancellation.patch)

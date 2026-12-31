@@ -137,6 +137,18 @@ EROS_V340_HISTORY = {
     110: ('chat turn merge', 'a3503ab66a20d287d34947b69970121f3c9938b543c0a6449c2bbb85be4e46ca25af1199ef9ba1deb79b1460185ab229'),
     111: ('user bio', '6ae3534c8ad983d015cbdaabebe062f484c18237e4c28981ce812216eed69303783d289c6c254f5af5e943b55c489d2e'),
 }
+# Official v3.4.2 applies 0112 before v3.5 folds the ledger.
+EROS_V342_SHA = "59d5886a833995b422af5c24993b6238be009e45"
+EROS_V342_IMAGE = "ghcr.io/etherfunlab/eros-engine@sha256:2dfc0ff0985b28889197930cd21995eeb62bcb83e024f68d6fbd14af7a75a054"
+EROS_V351_SHA = "6c5c572c7ebf69ab945935580c40d7cfde5f4a09"
+EROS_V342_HISTORY = {**EROS_V340_HISTORY,
+    112: ("life choice variant", "bec23b52eb0e38722388f0dd5242b690b6776b49ca82b5da897fbf039b5a971d65979c27d819fe47b1e50432f336b8b1"),
+}
+EROS_V351_HISTORY = {
+    0: ("baseline", "49e6fa5c58d50cdab3baf9d9fbac669ef1790fac79dc9616e6691e2460a8232557934cd2c4fca6b7614fb5fa43aeb5db"),
+    113: ("event scripts", "234fcc4563f76b8bbe098788a5a6600634ccdf5884b0da6b702f327d7584ab226761ef0df918eb308e9bbf3bb661ba0c"),
+    114: ("persona genome phases", "9a7fae3da1bae095598cc313db58b6ef6cc3d561e6f96bcb197543e9ec3ec3841c703a488c97ea97fa47c67ce155e10c"),
+}
 # Previously recognized world keys removed by the official 3.x engine.
 EROS_V311_REMOVED_WORLDS = ("racing", "hellenistic", "mythology", "high_fantasy", "literati", "war_torn", "uploaded", "card_duelists", "cooking_duels", "agrarian", "savanna", "scientists", "anime", "harmony_ru", "harmony_dao", "harmony_fo", "ai_rule", "simulation",)
 
@@ -380,6 +392,31 @@ def _schema_fingerprint(database: str) -> str:
                    '--restrict-key=GpointSchemaFingerprint -U "$POSTGRES_USER" -d "$1"',
                    "eros-native-schema", database], timeout=180)
     return hashlib.sha256(result.stdout.encode("utf-8")).hexdigest()
+
+
+def _engine_row_counts(database: str = "eros") -> dict[str, int]:
+    """Collect counts only; never export user rows."""
+    names = _docker_psql(database, """SELECT c.relname FROM pg_class c
+      JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='engine' AND c.relkind IN ('r','p') ORDER BY c.relname""").splitlines()
+    result = {}
+    for name in names:
+        if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", name):
+            raise RuntimeError("invalid Eros table name")
+        count = _docker_psql(database, f'SELECT count(*) FROM engine."{name}"')
+        if not re.fullmatch(r"[0-9]+", count):
+            raise RuntimeError("invalid Eros table count")
+        result[name] = int(count)
+    if not result:
+        raise RuntimeError("empty Eros engine inventory")
+    return result
+
+
+def _validate_preserved_counts(actual: dict, baseline: dict) -> None:
+    if any(actual.get(name) != count for name, count in baseline.items()):
+        raise RuntimeError("existing Eros table counts changed during migration")
+    if any(count != 0 for name, count in actual.items() if name not in baseline):
+        raise RuntimeError("new Eros migration tables contain unexpected rows")
 
 
 def _memory_inventory(database: str = "eros") -> dict:
@@ -671,6 +708,18 @@ def _image_upstream_sha(image: str) -> str:
     return sha
 
 
+def _verify_v342_image(image: str) -> None:
+    if image != EROS_V342_IMAGE:
+        raise RuntimeError("intermediate Eros image must be pinned by digest")
+    result = _run(["docker", "image", "inspect", "--format", "{{json .}}", image], timeout=30)
+    info = json.loads(result.stdout)
+    labels = info.get("Config", {}).get("Labels") or {}
+    if (image not in (info.get("RepoDigests") or [])
+            or info.get("Os") != "linux" or info.get("Architecture") != "amd64"
+            or labels.get("org.opencontainers.image.version") != "3.4.2"):
+        raise RuntimeError("intermediate Eros image identity mismatch")
+
+
 def _migration_stage_images(before: list[dict], image: str, *, rollback: bool = False) -> list[tuple[str, str]]:
     versions = _versions(before)
     legacy_v221 = tuple(range(72))
@@ -679,6 +728,15 @@ def _migration_stage_images(before: list[dict], image: str, *, rollback: bool = 
     if rollback:
         return [(image, "")]
     upstream_sha = _image_upstream_sha(image)
+    if upstream_sha == EROS_V351_SHA:
+        if versions == tuple(EROS_V351_HISTORY):
+            _validate_exact_history(before, EROS_V351_HISTORY)
+            return [(image, EROS_V351_SHA)]
+        if versions == tuple(EROS_V342_HISTORY):
+            _validate_exact_history(before, EROS_V342_HISTORY)
+            return [(image, EROS_V351_SHA)]
+        _validate_exact_history(before, EROS_V340_HISTORY)
+        return [(EROS_V342_IMAGE, EROS_V342_SHA), (image, EROS_V351_SHA)]
     if upstream_sha == EROS_V340_SHA:
         if versions == tuple(EROS_V340_HISTORY):
             _validate_exact_history(before, EROS_V340_HISTORY)
@@ -773,6 +831,23 @@ def _run_migration_chain(image: str, database: str, env: dict[str, str], before:
         # Check all source versions, descriptions and SHA-384 checksums before
         # any stock migrator can change the rehearsal or live database.
         _validate_v231_source_history(before, EROS_V231_SHA)
+    if stages[-1][1] == EROS_V351_SHA and not rollback:
+        current = before
+        applied, receipts = [], []
+        for stage_image, upstream_sha in stages:
+            if upstream_sha == EROS_V342_SHA:
+                _verify_v342_image(stage_image)
+            _run_migrator(stage_image, database, env)
+            current = _ledger(database)
+            history = EROS_V342_HISTORY if upstream_sha == EROS_V342_SHA else EROS_V351_HISTORY
+            _validate_exact_history(current, history)
+            if upstream_sha == EROS_V342_SHA:
+                applied.extend(row for row in current if row["version"] == 112)
+            elif _versions(before) != tuple(EROS_V351_HISTORY):
+                applied.extend(row for row in current if row["version"] in (113, 114))
+            receipts.append({"image": stage_image, "upstreamSha": upstream_sha,
+                             "ledgerSha256": _ledger_digest(current)})
+        return current, applied, receipts
     if stages[-1][1] == EROS_V340_SHA and not rollback:
         # Official v3.4 folds versions through 109 before applying 110/111.
         _run_migrator(image, database, env)
@@ -1207,6 +1282,9 @@ def lifecycle(mode: str, candidate: str, image: str, run_id: str, *, rollback: b
         memory_already_cleared = False
         if memory_baseline is not None:
             memory_already_cleared = _memory_reset_is_cleared(live_inventory, memory_baseline, prior_reset)
+        preserve_counts = (_engine_row_counts("eros") if not rollback
+                           and _image_upstream_sha(image) == EROS_V351_SHA
+                           and _versions(before) != tuple(EROS_V351_HISTORY) else None)
         backup, backup_sha = _prepare_backup_and_restore(run_id)
         restore_db = "eros_check_" + run_id.replace("-", "_")
         try:
@@ -1218,6 +1296,8 @@ def lifecycle(mode: str, candidate: str, image: str, run_id: str, *, rollback: b
                 raise RuntimeError("isolated Eros restore SQLx ledger differs from the live database")
             after, pending, migration_stages = _run_migration_chain(
                 image, restore_db, env, before, rollback=rollback)
+            if preserve_counts is not None:
+                _validate_preserved_counts(_engine_row_counts(restore_db), preserve_counts)
             if memory_baseline is not None:
                 if pending:
                     raise RuntimeError("SQLx migrations are not allowed during test memory cleanup")
@@ -1238,6 +1318,8 @@ def lifecycle(mode: str, candidate: str, image: str, run_id: str, *, rollback: b
                     "targetLedger": after, "targetLedgerSha256": _ledger_digest(after),
                     "pendingMigrations": pending, "migrationStages": migration_stages,
                     "schemaApply": bool(pending), "rollbackCheck": rollback}
+            if preserve_counts is not None:
+                plan["preservedTableCounts"] = preserve_counts
             if memory_baseline is not None:
                 plan["testMemoryResetBaseline"] = memory_baseline
             if prior_reset is not None:
@@ -1382,7 +1464,13 @@ def lifecycle(mode: str, candidate: str, image: str, run_id: str, *, rollback: b
                           for row in plan.get("migrationStages", [])]
         if planned_stages != expected_stages:
             raise RuntimeError("Eros migration stage plan differs from the isolated rehearsal")
+        preserved_counts = plan.get("preservedTableCounts")
+        if _image_upstream_sha(image) == EROS_V351_SHA:
+            if not isinstance(preserved_counts, dict) or _engine_row_counts("eros") != preserved_counts:
+                raise RuntimeError("Eros table counts changed after migration rehearsal")
         after, _, migration_stages = _run_migration_chain(image, "eros", env, before)
+        if preserved_counts is not None:
+            _validate_preserved_counts(_engine_row_counts("eros"), preserved_counts)
         _database_facts(env_identity)
         if (migration_stages != plan.get("migrationStages")
                 or after != plan["targetLedger"] or _ledger_digest(after) != plan["targetLedgerSha256"]):

@@ -952,3 +952,55 @@ class ErosV340MigrationTests(unittest.TestCase):
             with patch.object(DB, "_ledger", return_value=broken), self.assertRaises(RuntimeError):
                 DB._run_migration_chain("candidate-image", "eros_check_1_1", {}, source)
             migrate.assert_called_once()
+
+
+class ErosV351MigrationTests(unittest.TestCase):
+    rows = staticmethod(ErosV332MigrationTests.rows)
+
+    def test_exact_stages_and_noop(self):
+        old = self.rows(DB.EROS_V340_HISTORY)
+        intermediate = self.rows(DB.EROS_V342_HISTORY)
+        target = self.rows(DB.EROS_V351_HISTORY)
+        for before, ledgers, versions, stages in [
+            (old, [intermediate, target], [112, 113, 114], [DB.EROS_V342_SHA, DB.EROS_V351_SHA]),
+            (intermediate, [target], [113, 114], [DB.EROS_V351_SHA]),
+            (target, [target], [], [DB.EROS_V351_SHA]),
+        ]:
+            with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V351_SHA), \
+                 patch.object(DB, "_verify_v342_image") as verify, \
+                 patch.object(DB, "_run_migrator") as migrate, patch.object(DB, "_ledger", side_effect=ledgers):
+                final, applied, receipts = DB._run_migration_chain("candidate", "eros", {}, before)
+            self.assertEqual(final, target)
+            self.assertEqual([r["version"] for r in applied], versions)
+            self.assertEqual([r["upstreamSha"] for r in receipts], stages)
+            self.assertEqual(migrate.call_count, len(stages))
+            self.assertEqual(verify.call_count, int(DB.EROS_V342_SHA in stages))
+
+    def test_partial_or_corrupt_history_never_migrates(self):
+        old = self.rows(DB.EROS_V340_HISTORY)
+        corrupt = self.rows(DB.EROS_V342_HISTORY)
+        corrupt[-1]["checksum"] = "0" * 96
+        with patch.object(DB, "_image_upstream_sha", return_value=DB.EROS_V351_SHA), \
+             patch.object(DB, "_run_migrator") as migrate:
+            for before in ([], old[:-1], corrupt, self.rows(DB.EROS_V351_HISTORY)[:-1]):
+                with self.assertRaises(RuntimeError):
+                    DB._run_migration_chain("candidate", "eros", {}, before)
+            migrate.assert_not_called()
+
+    def test_preservation_rejects_lost_rows_and_populated_new_tables(self):
+        DB._validate_preserved_counts({"memories": 3, "new": 0}, {"memories": 3})
+        for actual in ({"memories": 2}, {"memories": 3, "new": 1}, {}):
+            with self.assertRaises(RuntimeError):
+                DB._validate_preserved_counts(actual, {"memories": 3})
+
+    def test_intermediate_image_requires_exact_digest_platform_and_version(self):
+        image = DB.EROS_V342_IMAGE
+        info = {"RepoDigests": [image], "Os": "linux", "Architecture": "amd64",
+                "Config": {"Labels": {"org.opencontainers.image.version": "3.4.2"}}}
+        with patch.object(DB, "_run", return_value=SimpleNamespace(stdout=json.dumps(info))):
+            DB._verify_v342_image(image)
+        for key, value in (("RepoDigests", []), ("Architecture", "arm64"), ("Config", {})):
+            broken = {**info, key: value}
+            with patch.object(DB, "_run", return_value=SimpleNamespace(stdout=json.dumps(broken))):
+                with self.assertRaises(RuntimeError):
+                    DB._verify_v342_image(image)
